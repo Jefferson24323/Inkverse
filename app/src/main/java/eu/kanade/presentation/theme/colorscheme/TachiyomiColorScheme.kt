@@ -17,28 +17,28 @@ import androidx.compose.ui.graphics.Color
 internal object TachiyomiColorScheme : BaseColorScheme() {
 
     override val darkScheme = darkColorScheme(
-        primary = Color(0xFFB0C6FF),
-        onPrimary = Color(0xFF002D6E),
-        primaryContainer = Color(0xFF00429B),
+        primary = Color(0xFFB79CFF),
+        onPrimary = Color(0xFF23005C),
+        primaryContainer = Color(0xFF4C2A9E),
         onPrimaryContainer = Color(0xFFD9E2FF),
-        inversePrimary = Color(0xFF0058CA),
-        secondary = Color(0xFFB0C6FF), // Unread badge
-        onSecondary = Color(0xFF002D6E), // Unread badge text
-        secondaryContainer = Color(0xFF00429B), // Navigation bar selector pill & pro
+        inversePrimary = Color(0xFF8B5CF6),
+        secondary = Color(0xFFB79CFF), // Unread badge
+        onSecondary = Color(0xFF23005C), // Unread badge text
+        secondaryContainer = Color(0xFF4C2A9E), // Navigation bar selector pill & pro
         onSecondaryContainer = Color(0xFFD9E2FF), // Navigation bar selector icon
-        tertiary = Color(0xFF7ADC77), // Downloaded badge
+        tertiary = Color(0xFF20C7D9), // Downloaded badge
         onTertiary = Color(0xFF003909), // Downloaded badge text
         tertiaryContainer = Color(0xFF005312),
         onTertiaryContainer = Color(0xFF95F990),
-        background = Color(0xFF1B1B1F),
+        background = Color(0xFF090B12),
         onBackground = Color(0xFFE3E2E6),
-        surface = Color(0xFF1B1B1F),
+        surface = Color(0xFF090B12),
         onSurface = Color(0xFFE3E2E6),
-        surfaceVariant = Color(0xFF211F26), // Navigation bar background (ThemePrefWidget)
+        surfaceVariant = Color(0xFF171B2B), // Navigation bar background (ThemePrefWidget)
         onSurfaceVariant = Color(0xFFC5C6D0),
-        surfaceTint = Color(0xFFB0C6FF),
+        surfaceTint = Color(0xFFB79CFF),
         inverseSurface = Color(0xFFE3E2E6),
-        inverseOnSurface = Color(0xFF1B1B1F),
+        inverseOnSurface = Color(0xFF090B12),
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
@@ -47,7 +47,7 @@ internal object TachiyomiColorScheme : BaseColorScheme() {
         outlineVariant = Color(0xFF44464F),
         surfaceContainerLowest = Color(0xFF1A181D),
         surfaceContainerLow = Color(0xFF1E1C22),
-        surfaceContainer = Color(0xFF211F26), // Navigation bar background
+        surfaceContainer = Color(0xFF171B2B), // Navigation bar background
         surfaceContainerHigh = Color(0xFF292730),
         surfaceContainerHighest = Color(0xFF302E38),
     )
