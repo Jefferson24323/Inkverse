@@ -1,0 +1,80 @@
+name: Montar INKVERSE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Personalizar
+        run: |
+          # nome e identificador proprios
+          sed -i 's|>Mihon</string>|>INKVERSE</string>|' i18n/src/commonMain/moko-resources/base/strings.xml
+          sed -i 's|applicationId = "app.mihon"|applicationId = "app.inkverse"|' app/build.gradle.kts
+
+          # icone: usa o icon.png do repositorio, se existir
+          if [ -f icon.png ]; then
+            mkdir -p app/src/main/res/drawable-nodpi
+            cp icon.png app/src/main/res/drawable-nodpi/ink_icon.png
+            cat > app/src/main/res/drawable/ink_fg.xml <<'FIM'
+          <inset xmlns:android="http://schemas.android.com/apk/res/android"
+              android:drawable="@drawable/ink_icon" android:inset="16%"/>
+          FIM
+          else
+            cat > app/src/main/res/drawable/ink_fg.xml <<'FIM'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#00000000"/>
+          </shape>
+          FIM
+          fi
+          cat > app/src/main/res/mipmap/ic_launcher.xml <<'FIM'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ink_bg"/>
+              <foreground android:drawable="@drawable/ink_fg"/>
+          </adaptive-icon>
+          FIM
+          cat > app/src/main/res/drawable/ink_bg.xml <<'FIM'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#2A1459"/>
+          </shape>
+          FIM
+
+          # cores do INKVERSE no tema escuro
+          python3 - <<'FIM'
+          p = "app/src/main/java/eu/kanade/presentation/theme/colorscheme/TachiyomiColorScheme.kt"
+          s = open(p).read()
+          a, b = s.index("val darkScheme"), s.index("val lightScheme")
+          d = s[a:b]
+          for velha, nova in [("B0C6FF","B79CFF"),("002D6E","23005C"),("00429B","4C2A9E"),("0058CA","8B5CF6"),("7ADC77","20C7D9"),("1B1B1F","090B12"),("211F26","171B2B")]:
+              d = d.replace("0xFF" + velha, "0xFF" + nova)
+          open(p, "w").write(s[:a] + d + s[b:])
+          FIM
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app i18n
+          git diff --cached --quiet || git commit -m "Personalizar como INKVERSE"
+          git push
+
+      - name: Compilar
+        run: ./gradlew assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inkverse-app
+          path: app/build/outputs/apk/release/*universal*.apk
