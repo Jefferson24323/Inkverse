@@ -219,6 +219,7 @@ fun InicioTab() {
                     Text("Ver tudo")
                 }
             }
+            SecaoAtualizacoes()
         }
     }
 
