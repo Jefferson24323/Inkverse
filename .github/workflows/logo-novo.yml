@@ -1,0 +1,67 @@
+name: Logo NOVO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Colocar a imagem dentro do app
+        run: |
+          set -e
+          ARQ=app/src/main/java/eu/kanade/presentation/more/LogoHeader.kt
+          test -f icon.png || { echo "icon.png nao esta na pagina principal"; exit 1; }
+          grep -q "fun LogoHeader(" "$ARQ" || { echo "LogoHeader diferente do esperado (v3)"; exit 1; }
+          R_IMPORT=$(grep -E '^import .*\.R$' "$ARQ" || echo "import eu.kanade.tachiyomi.R")
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp icon.png app/src/main/res/drawable-nodpi/inkverse_logo.png
+          cat > "$ARQ" <<KOTLIN
+          package eu.kanade.presentation.more
+
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.PaddingValues
+          import androidx.compose.foundation.layout.fillMaxWidth
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.layout.size
+          import androidx.compose.material3.HorizontalDivider
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.res.painterResource
+          import androidx.compose.ui.unit.dp
+          $R_IMPORT
+
+          @Composable
+          fun LogoHeader(
+              iconPadding: PaddingValues = PaddingValues(),
+          ) {
+              Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                  Image(
+                      painter = painterResource(R.drawable.inkverse_logo),
+                      contentDescription = null,
+                      modifier = Modifier
+                          .padding(iconPadding)
+                          .size(128.dp),
+                  )
+                  HorizontalDivider()
+              }
+          }
+          KOTLIN
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main
+          git diff --cached --quiet || git commit -m "Coloca o logo do INKVERSE dentro do app"
+          git push
