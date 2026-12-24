@@ -175,6 +175,8 @@ fun HomeScreen() {
         navigationSuiteType = navigationSuiteType,
         state = navigationSuiteState,
         navigationSuiteColors = NavigationSuiteDefaults.colors(
+            navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            navigationBarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             navigationRailContainerColor = MaterialTheme.colorScheme
                 .surfaceColorAtElevation(3.dp),
         ),

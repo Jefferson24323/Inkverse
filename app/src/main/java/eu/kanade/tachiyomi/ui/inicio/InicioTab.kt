@@ -1,18 +1,27 @@
 package eu.kanade.tachiyomi.ui.inicio
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -24,7 +33,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +47,8 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.history.HistoryUiModel
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -65,7 +81,27 @@ fun InicioTab() {
     }
 
     Scaffold(
-        topBar = { AppBar(title = "INKVERSE") },
+        topBar = {
+            AppBar(
+                titleContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.ink_icon),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "INKVERSE",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Column(
@@ -78,7 +114,19 @@ fun InicioTab() {
         ) {
             val destaque = recentes?.firstOrNull()
             if (destaque != null) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                    ),
+                    ),
+                ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -91,32 +139,64 @@ fun InicioTab() {
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
+                                text = "Última leitura",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
                                 text = destaque.title,
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Button(onClick = { continuar(destaque) }) {
-                                Text("Continuar")
+                            Text(
+                                text = "Você parou no capítulo " +
+                                    formatChapterNumber(destaque.chapterNumber),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = { continuar(destaque) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.Transparent,
+                                ),
+                                contentPadding = PaddingValues(),
+                                modifier = Modifier.background(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                                    ),
+                                    shape = RoundedCornerShape(50),
+                                ),
+                            ) {
+                                Text(
+                                    text = "Continuar",
+                                    color = Color.White,
+                                    modifier = Modifier.padding(
+                                        horizontal = 20.dp,
+                                        vertical = 10.dp,
+                                    ),
+                                )
                             }
                         }
                     }
                 }
-                Text("Continue lendo", style = MaterialTheme.typography.titleMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recentes.orEmpty(), key = { it.mangaId }) { item ->
-                        Column(modifier = Modifier.width(110.dp)) {
-                            MangaCover.Book(
-                                data = item.coverData,
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = { continuar(item) },
-                            )
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                if ((recentes?.size ?: 0) > 1) {
+                    Text("Continue lendo", style = MaterialTheme.typography.titleMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(recentes.orEmpty().drop(1), key = { it.mangaId }) { item ->
+                            Column(modifier = Modifier.width(110.dp)) {
+                                MangaCover.Book(
+                                    data = item.coverData,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { continuar(item) },
+                                )
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -127,8 +207,17 @@ fun InicioTab() {
                     Text("Abrir a Biblioteca")
                 }
             }
-            TextButton(onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) }) {
-                Text("Ver atualizações")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Atualizações",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
+                ) {
+                    Text("Ver tudo")
+                }
             }
         }
     }
