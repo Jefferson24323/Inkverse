@@ -123,8 +123,8 @@ fun InicioTab() {
                     border = BorderStroke(
                         width = 1.dp,
                         brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                    ),
+                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                        ),
                     ),
                 ) {
                     Row(
