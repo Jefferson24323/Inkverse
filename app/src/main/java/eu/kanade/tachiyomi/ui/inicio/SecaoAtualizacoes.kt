@@ -32,7 +32,7 @@ fun SecaoAtualizacoes() {
 
     if (state.isLoading) return
 
-    val novos = state.items.take(5)
+    val novos = state.items.distinctBy { it.update.mangaId }.take(5)
     if (novos.isEmpty()) {
         Text(
             text = "Nenhum capítulo novo por enquanto.",
