@@ -5,9 +5,9 @@ name: Pacote 1 identidade moderna
 # Aplica a melhoria da tela Inicio (se ainda nao entrou) e o
 # Pacote 1: tema claro INKVERSE, cantos arredondados, navegacao
 # nas cores do app, splash com icone e gradiente roxo -> ciano
-# no card principal. Depois salva no repositorio e compila o APK.
-# Rodar de novo nao duplica nada. Depois que der certo, pode
-# apagar este workflow.
+# no card principal. Formata o codigo, salva no repositorio e
+# compila o APK. Rodar de novo nao duplica nada. Depois que der
+# certo, pode apagar este workflow.
 
 on:
   workflow_dispatch:
@@ -278,9 +278,11 @@ jobs:
 
 
           def add_import(text, import_line, anchors):
-              if import_line in text:
-                  print(f"ja aplicado: import {import_line.split('.')[-1]}")
-                  return text
+              # Remove e reinsere na posicao certa: corrige ordem de imports
+              # de rodadas anteriores sem duplicar.
+              existed = import_line in text
+              if existed:
+                  text = text.replace(import_line + "\n", "", 1)
               for anchor in anchors:
                   if anchor in text:
                       print(f"alterado: import {import_line.split('.')[-1]}")
@@ -367,18 +369,18 @@ jobs:
           )
           text = add_import(
               text,
-              "import androidx.compose.material3.Shapes",
-              ["import androidx.compose.material3.MaterialExpressiveTheme"],
+              "import androidx.compose.material3.MaterialTheme",
+              ["import androidx.compose.runtime.Composable"],
           )
           text = add_import(
               text,
-              "import androidx.compose.material3.MaterialTheme",
-              ["import androidx.compose.material3.Shapes"],
+              "import androidx.compose.material3.Shapes",
+              ["import androidx.compose.runtime.Composable"],
           )
           text = add_import(
               text,
               "import androidx.compose.ui.unit.dp",
-              ["import androidx.compose.ui.platform.LocalContext"],
+              ["import eu.kanade.domain.ui.model.AppTheme", "import eu.kanade."],
           )
           # O MaterialExpressiveTheme desta versao nao aceita shapes direto;
           # os cantos entram por um MaterialTheme interno reaproveitando
@@ -533,8 +535,16 @@ jobs:
 
           gradient = (
               "Brush.horizontalGradient(\n"
+              "                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),\n"
+              "                        )"
+          )
+          # Corrige a indentacao da borda aplicada em rodada anterior.
+          text = text.replace(
+              "                        brush = Brush.horizontalGradient(\n"
               "                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),\n"
-              "                    )"
+              "                    ),",
+              f"                        brush = {gradient},",
+              1,
           )
           text = replace_once(
               text,
@@ -587,11 +597,14 @@ jobs:
           print("Pronto: identidade moderna aplicada.")
           PY
 
+      - name: Formatar codigo
+        run: ./gradlew :app:spotlessApply
+
       - name: Salvar no repositorio
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add app/src/main/java/eu/kanade/presentation/theme/colorscheme/TachiyomiColorScheme.kt app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt app/src/main/java/eu/kanade/tachiyomi/ui/inicio/InicioTab.kt app/src/main/res/values/colors.xml app/src/main/res/values-night/colors.xml app/src/main/res/drawable/ic_mihon_splash.xml
+          git add app/src/main/java app/src/main/res/values/colors.xml app/src/main/res/values-night/colors.xml app/src/main/res/drawable/ic_mihon_splash.xml
           git diff --cached --quiet || git commit -m "INKVERSE Pacote 1: identidade moderna"
           git push
 
