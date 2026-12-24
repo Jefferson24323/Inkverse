@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
+import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -70,6 +72,17 @@ sealed interface TopLevelRoute : NavKey {
 
     @Composable
     fun options(isSelected: Boolean): TabOptions
+
+    @Serializable
+    data object Inicio : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = "Início",
+                icon = painterResource(R.drawable.ic_inicio),
+            )
+        }
+    }
 
     @Serializable
     data object Library : TopLevelRoute {
@@ -136,7 +149,7 @@ sealed interface TopLevelRoute : NavKey {
 
 @Composable
 fun HomeScreen() {
-    val tabNavigator = rememberNavigator(TopLevelRoute.Library)
+    val tabNavigator = rememberNavigator(TopLevelRoute.Inicio)
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
@@ -185,6 +198,10 @@ fun HomeScreen() {
             popTransitionSpec = { spec },
             predictivePopTransitionSpec = { predictiveBackPop() },
             entryProvider = entryProvider {
+                entry<TopLevelRoute.Inicio> {
+                    InicioTab()
+                }
+
                 entry<TopLevelRoute.Library> {
                     LibraryTab()
                 }
@@ -350,8 +367,8 @@ private val spec = materialFadeThroughIn(
 ) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
 
 private val TABS: List<TopLevelRoute> = listOf(
+    TopLevelRoute.Inicio,
     TopLevelRoute.Library,
-    TopLevelRoute.Updates,
     TopLevelRoute.History,
     TopLevelRoute.Browse,
     TopLevelRoute.More,
