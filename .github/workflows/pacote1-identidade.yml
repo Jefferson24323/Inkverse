@@ -6,7 +6,8 @@ name: Pacote 1 identidade moderna
 # Pacote 1: tema claro INKVERSE, cantos arredondados, navegacao
 # nas cores do app, splash com icone e gradiente roxo -> ciano
 # no card principal. Depois salva no repositorio e compila o APK.
-# Depois que der certo, pode apagar este workflow.
+# Rodar de novo nao duplica nada. Depois que der certo, pode
+# apagar este workflow.
 
 on:
   workflow_dispatch:
@@ -153,17 +154,21 @@ jobs:
           )
 
           # 2) Capitulo onde parou, acima do botao Continuar
-          replace_once(
-              "Button(onClick = { continuar(destaque) }) {",
-              "Text(\n"
-              '                                text = "Você parou no capítulo " +\n'
-              "                                    formatChapterNumber(destaque.chapterNumber),\n"
-              "                                style = MaterialTheme.typography.bodyMedium,\n"
-              "                                color = MaterialTheme.colorScheme.onSurfaceVariant,\n"
-              "                            )\n"
-              "                            Button(onClick = { continuar(destaque) }) {",
-              "capitulo no card",
-          )
+          # (o marcador basta: o botao pode ter mudado depois, ex. gradiente)
+          if "Você parou no capítulo" in text:
+              print("ja aplicado: capitulo no card")
+          else:
+              replace_once(
+                  "Button(onClick = { continuar(destaque) }) {",
+                  "Text(\n"
+                  '                                text = "Você parou no capítulo " +\n'
+                  "                                    formatChapterNumber(destaque.chapterNumber),\n"
+                  "                                style = MaterialTheme.typography.bodyMedium,\n"
+                  "                                color = MaterialTheme.colorScheme.onSurfaceVariant,\n"
+                  "                            )\n"
+                  "                            Button(onClick = { continuar(destaque) }) {",
+                  "capitulo no card",
+              )
 
           # 3) Continue lendo sem repetir a obra do card, e some se so houver uma
           if "drop(1)" not in text:
@@ -367,12 +372,18 @@ jobs:
           )
           text = add_import(
               text,
+              "import androidx.compose.material3.MaterialTheme",
+              ["import androidx.compose.material3.Shapes"],
+          )
+          text = add_import(
+              text,
               "import androidx.compose.ui.unit.dp",
               ["import androidx.compose.ui.platform.LocalContext"],
           )
-          text = replace_once(
-              text,
-              "        content = content,",
+          # O MaterialExpressiveTheme desta versao nao aceita shapes direto;
+          # os cantos entram por um MaterialTheme interno reaproveitando
+          # cores e tipografia atuais. Tambem corrige a forma antiga.
+          shapes_block = (
               "        shapes = Shapes(\n"
               "            extraSmall = RoundedCornerShape(8.dp),\n"
               "            small = RoundedCornerShape(12.dp),\n"
@@ -380,9 +391,36 @@ jobs:
               "            large = RoundedCornerShape(24.dp),\n"
               "            extraLarge = RoundedCornerShape(32.dp),\n"
               "        ),\n"
-              "        content = content,",
-              "cantos arredondados do tema",
+              "        content = content,"
           )
+          nested = (
+              "        content = {\n"
+              "            MaterialTheme(\n"
+              "                colorScheme = MaterialTheme.colorScheme,\n"
+              "                typography = MaterialTheme.typography,\n"
+              "                shapes = Shapes(\n"
+              "                    extraSmall = RoundedCornerShape(8.dp),\n"
+              "                    small = RoundedCornerShape(12.dp),\n"
+              "                    medium = RoundedCornerShape(16.dp),\n"
+              "                    large = RoundedCornerShape(24.dp),\n"
+              "                    extraLarge = RoundedCornerShape(32.dp),\n"
+              "                ),\n"
+              "                content = content,\n"
+              "            )\n"
+              "        },"
+          )
+          if "colorScheme = MaterialTheme.colorScheme" in text:
+              print("ja aplicado: cantos arredondados do tema")
+          elif shapes_block in text:
+              text = text.replace(shapes_block, nested, 1)
+              print("alterado: cantos arredondados do tema (correcao)")
+          else:
+              text = replace_once(
+                  text,
+                  "        content = content,",
+                  nested,
+                  "cantos arredondados do tema",
+              )
           save(path, REL, text, original)
 
           # ---------------------------------------------------------------- navegacao
