@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalSlider
@@ -104,9 +105,11 @@ fun ChapterNavigator(
     val mainAxisPadding = if (isTabletUi) 24.dp else 8.dp
 
     // Match with toolbar background color set in ReaderActivity
-    val backgroundColor = MaterialTheme.colorScheme
-        .surfaceColorAtElevation(3.dp)
-        .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
+    val backgroundColor = if (isSystemInDarkTheme()) {
+        Color(0xFF090B12).copy(alpha = 0.92f)
+    } else {
+        MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp).copy(alpha = 0.95f)
+    }
     val buttonColor = IconButtonDefaults.filledIconButtonColors(
         containerColor = backgroundColor,
         disabledContainerColor = backgroundColor,
@@ -217,6 +220,11 @@ fun HorizontalChapterNavigator(
                             onValueChange = { onPageChange(it.roundToInt()) },
                             onValueChangeFinished = onPageChangeFinished,
                             interactionSource = interactionSource,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color(0xFF7C3AED),
+                                activeTrackColor = Color(0xFF06B6D4),
+                                inactiveTrackColor = Color(0xFF7C3AED).copy(alpha = 0.3f),
+                            ),
                         )
 
                         Text(text = totalPages.toString())
@@ -296,6 +304,11 @@ fun VerticalChapterNavigator(
                     onValueChange = { onPageChange(it.roundToInt()) },
                     onValueChangeFinished = onPageChangeFinished,
                     interactionSource = interactionSource,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFF7C3AED),
+                        activeTrackColor = Color(0xFF06B6D4),
+                        inactiveTrackColor = Color(0xFF7C3AED).copy(alpha = 0.3f),
+                    ),
                 )
 
                 Text(text = totalPages.toString())
