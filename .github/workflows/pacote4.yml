@@ -1,0 +1,296 @@
+name: Pacote 4 leitor unico
+
+# Uso unico: aplica, formata e salva. Depois rode o Montar INKVERSE.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Aplicar Pacote 4
+        run: |
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          """Pacote 4 do INKVERSE: leitor unico (Modo Tinta).
+
+          - Barras do leitor no fundo escuro INKVERSE translucido, com
+            linha em gradiente roxo -> ciano separando da pagina.
+          - Slider de paginas roxo/ciano (horizontal e vertical).
+          - Indicador de pagina em pilula escura com borda em gradiente
+            e porcentagem lida.
+
+          Uso: aplicar_pacote4.py [raiz-do-repositorio]
+          Idempotente: rodar de novo nao duplica nada.
+          """
+
+          import sys
+          from pathlib import Path
+
+          ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
+
+
+          def load(rel):
+              path = ROOT / rel
+              if not path.exists():
+                  raise SystemExit(f"Arquivo nao encontrado: {rel}")
+              return path, path.read_text(encoding="utf-8")
+
+
+          def save(path, rel, text, original):
+              if text != original:
+                  path.write_text(text, encoding="utf-8")
+                  print(f"alterado: {rel}")
+
+
+          def replace_once(text, old, new, what):
+              if new in text:
+                  print(f"ja aplicado: {what}")
+                  return text
+              if old not in text:
+                  raise SystemExit(f"Trecho nao encontrado ({what}): {old.strip()[:80]}")
+              print(f"alterado: {what}")
+              return text.replace(old, new, 1)
+
+
+          def add_import(text, import_line, anchors):
+              existed = import_line in text
+              if existed:
+                  text = text.replace(import_line + "\n", "", 1)
+              for anchor in anchors:
+                  if anchor in text:
+                      print(f"{'ja aplicado' if existed else 'alterado'}: import {import_line.split('.')[-1]}")
+                      return text.replace(anchor, import_line + "\n" + anchor, 1)
+              raise SystemExit(f"Import ancora nao encontrado: {import_line}")
+
+
+          GRADIENT = "Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)))"
+          DARK_BG = (
+              "if (isSystemInDarkTheme()) {\n"
+              "        Color(0xFF090B12).copy(alpha = 0.92f)\n"
+              "    } else {\n"
+              "        MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp).copy(alpha = 0.95f)\n"
+              "    }"
+          )
+          OLD_BG = (
+              "MaterialTheme.colorScheme\n"
+              "        .surfaceColorAtElevation(3.dp)\n"
+              "        .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)"
+          )
+
+          # ------------------------------------------------------------ barras
+          REL = "app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt"
+          path, text = load(REL)
+          original = text
+          text = add_import(text, "import androidx.compose.foundation.layout.height", [
+              "import androidx.compose.foundation.layout.navigationBars",
+              "import androidx.compose.foundation.layout.padding",
+              "import androidx.compose.material3.MaterialTheme",
+          ])
+          text = add_import(text, "import androidx.compose.ui.graphics.Brush", [
+              "import androidx.compose.ui.platform.LocalLayoutDirection",
+              "import androidx.compose.ui.unit.IntOffset",
+              "import androidx.compose.ui.unit.dp",
+          ])
+          text = add_import(text, "import androidx.compose.ui.graphics.Color", [
+              "import androidx.compose.ui.platform.LocalLayoutDirection",
+              "import androidx.compose.ui.unit.IntOffset",
+              "import androidx.compose.ui.unit.dp",
+          ])
+          text = replace_once(
+              text,
+              f"    val backgroundColor = {OLD_BG}",
+              f"    val backgroundColor = {DARK_BG}",
+              "fundo Modo Tinta das barras",
+          )
+          # Linha em gradiente logo abaixo da barra de cima: envolve a
+          # ReaderTopBar numa Column com a linha no fim.
+          text = replace_once(
+              text,
+              "            ReaderTopBar(\n",
+              "            Column {\n"
+              "                ReaderTopBar(\n",
+              "coluna da barra de cima",
+          )
+          # Fecha a Column depois da ReaderTopBar e adiciona a linha.
+          top_close_old = (
+              "                onShare = onShare,\n"
+              "            )\n"
+              "        }\n"
+          )
+          top_close_new = (
+              "                    onShare = onShare,\n"
+              "                )\n"
+              "                Box(\n"
+              "                    modifier = Modifier\n"
+              "                        .fillMaxWidth()\n"
+              "                        .height(2.dp)\n"
+              f"                        .background({GRADIENT}),\n"
+              "                )\n"
+              "            }\n"
+              "        }\n"
+          )
+          if "height(2.dp)" in text:
+              print("ja aplicado: linha gradiente da barra de cima")
+          elif top_close_old in text:
+              text = text.replace(top_close_old, top_close_new, 1)
+              print("alterado: linha gradiente da barra de cima")
+          else:
+              raise SystemExit("Trecho nao encontrado (linha gradiente da barra de cima)")
+          # Reindenta os parametros da ReaderTopBar (spotless confere).
+          for param in [
+              "modifier = Modifier",
+              "mangaTitle = mangaTitle,",
+              "chapterTitle = chapterTitle,",
+              "navigateUp = navigateUp,",
+              "bookmarked = bookmarked,",
+              "onToggleBookmarked = onToggleBookmarked,",
+              "onOpenInWebView = onOpenInWebView,",
+              "onOpenInBrowser = onOpenInBrowser,",
+          ]:
+              text = text.replace(f"\n                {param}", f"\n                    {param}", 1)
+          text = text.replace(
+              "                    modifier = Modifier\n                    .background(backgroundColor)\n                    .clickable(onClick = onClickTopAppBar),",
+              "                    modifier = Modifier\n                        .background(backgroundColor)\n                        .clickable(onClick = onClickTopAppBar),",
+              1,
+          )
+          # Linha em gradiente acima da barra de baixo.
+          text = replace_once(
+              text,
+              "                ReaderBottomBar(\n",
+              "                Box(\n"
+              "                    modifier = Modifier\n"
+              "                        .fillMaxWidth()\n"
+              "                        .height(2.dp)\n"
+              f"                        .background({GRADIENT}),\n"
+              "                )\n"
+              "\n"
+              "                ReaderBottomBar(\n",
+              "linha gradiente da barra de baixo",
+          )
+          save(path, REL, text, original)
+
+          # ------------------------------------------------- slider de paginas
+          REL = "app/src/main/java/eu/kanade/presentation/reader/components/ChapterNavigator.kt"
+          path, text = load(REL)
+          original = text
+          text = add_import(text, "import androidx.compose.material3.SliderDefaults", [
+              "import androidx.compose.material3.Text",
+          ])
+          text = replace_once(
+              text,
+              f"    val backgroundColor = {OLD_BG}",
+              f"    val backgroundColor = {DARK_BG}",
+              "fundo Modo Tinta do navegador de capitulo",
+          )
+          slider_colors = (
+              "                            colors = SliderDefaults.colors(\n"
+              "                                thumbColor = Color(0xFF7C3AED),\n"
+              "                                activeTrackColor = Color(0xFF06B6D4),\n"
+              "                                inactiveTrackColor = Color(0xFF7C3AED).copy(alpha = 0.3f),\n"
+              "                            ),\n"
+          )
+          text = replace_once(
+              text,
+              "                            interactionSource = interactionSource,\n                        )\n\n                        Text(text = totalPages.toString())",
+              "                            interactionSource = interactionSource,\n"
+              + slider_colors
+              + "                        )\n\n                        Text(text = totalPages.toString())",
+              "slider horizontal roxo/ciano",
+          )
+          vertical_colors = (
+              "                    colors = SliderDefaults.colors(\n"
+              "                        thumbColor = Color(0xFF7C3AED),\n"
+              "                        activeTrackColor = Color(0xFF06B6D4),\n"
+              "                        inactiveTrackColor = Color(0xFF7C3AED).copy(alpha = 0.3f),\n"
+              "                    ),\n"
+          )
+          text = replace_once(
+              text,
+              "                    interactionSource = interactionSource,\n                )\n\n                Text(text = totalPages.toString())",
+              "                    interactionSource = interactionSource,\n"
+              + vertical_colors
+              + "                )\n\n                Text(text = totalPages.toString())",
+              "slider vertical roxo/ciano",
+          )
+          save(path, REL, text, original)
+
+          # --------------------------------------------- indicador de pagina
+          REL = "app/src/main/java/eu/kanade/presentation/reader/ReaderPageIndicator.kt"
+          path, text = load(REL)
+          original = text
+          text = add_import(text, "import androidx.compose.foundation.background", [
+              "import androidx.compose.foundation.layout.Box",
+          ])
+          text = add_import(text, "import androidx.compose.foundation.border", [
+              "import androidx.compose.foundation.layout.Box",
+          ])
+          text = add_import(text, "import androidx.compose.foundation.layout.padding", [
+              "import androidx.compose.material3.MaterialTheme",
+          ])
+          text = add_import(text, "import androidx.compose.foundation.shape.RoundedCornerShape", [
+              "import androidx.compose.material3.MaterialTheme",
+          ])
+          text = add_import(text, "import androidx.compose.ui.draw.clip", [
+              "import androidx.compose.ui.graphics.Color",
+          ])
+          text = add_import(text, "import androidx.compose.ui.graphics.Brush", [
+              "import androidx.compose.ui.graphics.Color",
+          ])
+          text = add_import(text, "import androidx.compose.ui.unit.dp", [
+              "import androidx.compose.ui.unit.sp",
+              "import eu.kanade.presentation.theme.TachiyomiPreviewTheme",
+          ])
+          text = replace_once(
+              text,
+              '    val text = "$currentPage / $totalPages"',
+              '    val percent = (currentPage * 100) / totalPages\n'
+              '    val text = "$currentPage / $totalPages · $percent%"',
+              "porcentagem no indicador",
+          )
+          text = replace_once(
+              text,
+              "        modifier = modifier,\n    ) {",
+              "        modifier = modifier\n"
+              "            .clip(RoundedCornerShape(50))\n"
+              "            .background(Color(0xFF090B12).copy(alpha = 0.85f))\n"
+              "            .border(\n"
+              "                width = 1.dp,\n"
+              f"                brush = {GRADIENT},\n"
+              "                shape = RoundedCornerShape(50),\n"
+              "            )\n"
+              "            .padding(horizontal = 12.dp, vertical = 4.dp),\n"
+              "    ) {",
+              "pilula do indicador de pagina",
+          )
+          save(path, REL, text, original)
+
+          print("Pronto: Pacote 4 aplicado.")
+          PY
+
+      - name: Formatar codigo
+        run: ./gradlew :app:spotlessApply
+
+      - name: Conferir formatacao
+        run: ./gradlew :app:spotlessCheck
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main/java/eu/kanade/presentation/reader
+          git diff --cached --quiet || git commit -m "INKVERSE Pacote 4: leitor unico"
+          git push
