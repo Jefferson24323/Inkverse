@@ -1,0 +1,177 @@
+name: Pacote 3 biblioteca e descoberta
+
+# Uso unico: aplica, formata e salva. Depois rode o Montar INKVERSE.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Aplicar Pacote 3
+        run: |
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          """Pacote 3 do INKVERSE: biblioteca e descoberta.
+
+          - Capas com cantos mais arredondados (12dp) em todo o app:
+            biblioteca, Navegar, Início e busca.
+          - Fundo de capa carregando em roxo translúcido INKVERSE.
+          - Selos da biblioteca nas cores da casa: não lidos roxo,
+            baixados ciano, idioma/local no escuro INKVERSE.
+
+          Uso: aplicar_pacote3.py [raiz-do-repositorio]
+          Idempotente: rodar de novo nao duplica nada.
+          """
+
+          import sys
+          from pathlib import Path
+
+          ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
+
+
+          def load(rel):
+              path = ROOT / rel
+              if not path.exists():
+                  raise SystemExit(f"Arquivo nao encontrado: {rel}")
+              return path, path.read_text(encoding="utf-8")
+
+
+          def save(path, rel, text, original):
+              if text != original:
+                  path.write_text(text, encoding="utf-8")
+                  print(f"alterado: {rel}")
+
+
+          def replace_once(text, old, new, what):
+              if new in text:
+                  print(f"ja aplicado: {what}")
+                  return text
+              if old not in text:
+                  raise SystemExit(f"Trecho nao encontrado ({what}): {old.strip()[:80]}")
+              print(f"alterado: {what}")
+              return text.replace(old, new, 1)
+
+
+          def add_import(text, import_line, anchors):
+              existed = import_line in text
+              if existed:
+                  text = text.replace(import_line + "\n", "", 1)
+              for anchor in anchors:
+                  if anchor in text:
+                      print(f"{'ja aplicado' if existed else 'alterado'}: import {import_line.split('.')[-1]}")
+                      return text.replace(anchor, import_line + "\n" + anchor, 1)
+              raise SystemExit(f"Import ancora nao encontrado: {import_line}")
+
+
+          # ---------------------------------------------------------------- capas
+          REL = "app/src/main/java/eu/kanade/presentation/manga/components/MangaCover.kt"
+          path, text = load(REL)
+          original = text
+          text = add_import(text, "import androidx.compose.foundation.shape.RoundedCornerShape", [
+              "import androidx.compose.material3.MaterialTheme",
+              "import androidx.compose.runtime.Composable",
+          ])
+          text = add_import(text, "import androidx.compose.ui.unit.dp", [
+              "import coil3.compose.AsyncImage",
+          ])
+          text = replace_once(
+              text,
+              "        shape: Shape = MaterialTheme.shapes.extraSmall,",
+              "        shape: Shape = RoundedCornerShape(12.dp),",
+              "capas com cantos arredondados",
+          )
+          text = replace_once(
+              text,
+              "private val CoverPlaceholderColor = Color(0x1F888888)",
+              "private val CoverPlaceholderColor = Color(0x337C3AED)",
+              "fundo de capa roxo INKVERSE",
+          )
+          if "MaterialTheme." not in text:
+              text = text.replace("import androidx.compose.material3.MaterialTheme\n", "", 1)
+          save(path, REL, text, original)
+
+          # ---------------------------------------------------------------- selos
+          REL = "app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt"
+          path, text = load(REL)
+          original = text
+          text = add_import(text, "import androidx.compose.ui.graphics.Color", [
+              "import androidx.compose.ui.tooling.preview.PreviewLightDark",
+          ])
+          # Baixados: ciano com texto escuro.
+          text = replace_once(
+              text,
+              "            text = \"$count\",\n"
+              "            color = MaterialTheme.colorScheme.tertiary,\n"
+              "            textColor = MaterialTheme.colorScheme.onTertiary,",
+              "            text = \"$count\",\n"
+              "            color = Color(0xFF06B6D4),\n"
+              "            textColor = Color(0xFF090B12),",
+              "selo de baixados ciano",
+          )
+          # Nao lidos: roxo com texto branco.
+          text = replace_once(
+              text,
+              "        Badge(text = \"$count\")",
+              "        Badge(\n"
+              "            text = \"$count\",\n"
+              "            color = Color(0xFF7C3AED),\n"
+              "            textColor = Color.White,\n"
+              "        )",
+              "selo de nao lidos roxo",
+          )
+          # Local: escuro INKVERSE com icone ciano.
+          text = replace_once(
+              text,
+              "            imageVector = MaterialSymbols.Rounded.Folder,\n"
+              "            color = MaterialTheme.colorScheme.tertiary,\n"
+              "            iconColor = MaterialTheme.colorScheme.onTertiary,",
+              "            imageVector = MaterialSymbols.Rounded.Folder,\n"
+              "            color = Color(0xFF090B12),\n"
+              "            iconColor = Color(0xFF06B6D4),",
+              "selo local escuro INKVERSE",
+          )
+          # Idioma: escuro INKVERSE com texto ciano.
+          text = replace_once(
+              text,
+              "            text = sourceLanguage.uppercase(),\n"
+              "            color = MaterialTheme.colorScheme.tertiary,\n"
+              "            textColor = MaterialTheme.colorScheme.onTertiary,",
+              "            text = sourceLanguage.uppercase(),\n"
+              "            color = Color(0xFF090B12),\n"
+              "            textColor = Color(0xFF06B6D4),",
+              "selo de idioma escuro INKVERSE",
+          )
+          if "MaterialTheme." not in text:
+              text = text.replace("import androidx.compose.material3.MaterialTheme\n", "", 1)
+          save(path, REL, text, original)
+
+          print("Pronto: Pacote 3 aplicado.")
+          PY
+
+      - name: Formatar codigo
+        run: ./gradlew :app:spotlessApply
+
+      - name: Conferir formatacao
+        run: ./gradlew :app:spotlessCheck
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main/java/eu/kanade/presentation/manga/components/MangaCover.kt app/src/main/java/eu/kanade/presentation/library/components/LibraryBadges.kt
+          git diff --cached --quiet || git commit -m "INKVERSE Pacote 3: biblioteca e descoberta"
+          git push
