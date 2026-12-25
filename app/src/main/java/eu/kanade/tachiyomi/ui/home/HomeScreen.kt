@@ -1,13 +1,30 @@
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -18,10 +35,17 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -156,14 +180,17 @@ fun HomeScreen() {
     val navigationSuiteType = if (tabletUi) {
         NavigationSuiteType.NavigationRail
     } else {
-        NavigationSuiteType.NavigationBar
+        NavigationSuiteType.None
     }
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
+
+    var barraFlutuanteVisivel by remember { mutableStateOf(true) }
     LaunchedEffect(navigationSuiteState, tabletUi) {
         if (tabletUi) navigationSuiteState.show()
     }
 
     ResultEffect<ShowBottomNavEvent> {
+        barraFlutuanteVisivel = it.visible
         if (tabletUi || it.visible) {
             navigationSuiteState.show()
         } else {
@@ -185,46 +212,61 @@ fun HomeScreen() {
             TABS.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
         },
     ) {
-        val tabStateHolder = rememberSaveableStateHolder()
-        NavigatorDisplay(
-            navigator = tabNavigator,
-            entryDecorators = listOf(
-                remember(tabStateHolder) {
-                    NavEntryDecorator { entry ->
-                        tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
-                    }
-                },
-                rememberPredictiveBackNavEntryDecorator(tabNavigator),
-            ),
-            transitionSpec = { spec },
-            popTransitionSpec = { spec },
-            predictivePopTransitionSpec = { predictiveBackPop() },
-            entryProvider = entryProvider {
-                entry<TopLevelRoute.Inicio> {
-                    InicioTab()
-                }
+        Box(modifier = Modifier.fillMaxSize()) {
+            val tabStateHolder = rememberSaveableStateHolder()
+            Box(modifier = Modifier.padding(bottom = if (tabletUi) 0.dp else 92.dp)) {
+                NavigatorDisplay(
+                    navigator = tabNavigator,
+                    entryDecorators = listOf(
+                        remember(tabStateHolder) {
+                            NavEntryDecorator { entry ->
+                                tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
+                            }
+                        },
+                        rememberPredictiveBackNavEntryDecorator(tabNavigator),
+                    ),
+                    transitionSpec = { spec },
+                    popTransitionSpec = { spec },
+                    predictivePopTransitionSpec = { predictiveBackPop() },
+                    entryProvider = entryProvider {
+                        entry<TopLevelRoute.Inicio> {
+                            InicioTab()
+                        }
 
-                entry<TopLevelRoute.Library> {
-                    LibraryTab()
-                }
+                        entry<TopLevelRoute.Library> {
+                            LibraryTab()
+                        }
 
-                entry<TopLevelRoute.Updates> {
-                    UpdatesTab()
-                }
+                        entry<TopLevelRoute.Updates> {
+                            UpdatesTab()
+                        }
 
-                entry<TopLevelRoute.History> {
-                    HistoryTab()
-                }
+                        entry<TopLevelRoute.History> {
+                            HistoryTab()
+                        }
 
-                entry<TopLevelRoute.Browse> {
-                    BrowseTab()
-                }
+                        entry<TopLevelRoute.Browse> {
+                            BrowseTab()
+                        }
 
-                entry<TopLevelRoute.More> {
-                    MoreTab()
+                        entry<TopLevelRoute.More> {
+                            MoreTab()
+                        }
+                    },
+                )
+            }
+
+            if (!tabletUi) {
+                AnimatedVisibility(
+                    visible = barraFlutuanteVisivel,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    BarraFlutuanteInkverse(tabNavigator = tabNavigator)
                 }
-            },
-        )
+            }
+        }
     }
 
     ResultEffect<TabEvent> {
@@ -375,3 +417,87 @@ private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Browse,
     TopLevelRoute.More,
 )
+
+@Composable
+private fun BarraFlutuanteInkverse(
+    tabNavigator: Navigator,
+    modifier: Modifier = Modifier,
+) {
+    val resultEventBus = LocalResultEventBus.current
+    val gradiente = Brush.horizontalGradient(
+        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+    )
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
+            .border(width = 1.dp, brush = gradiente, shape = RoundedCornerShape(28.dp)),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TABS.fastForEach { tab ->
+                val selected = tabNavigator.current == tab
+                val options = tab.options(selected)
+                val badge = tabBadge(tab)
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .then(
+                            if (selected) {
+                                Modifier.background(brush = gradiente)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clickable {
+                            if (!selected) {
+                                tabNavigator.replaceAll(tab)
+                            } else {
+                                resultEventBus.sendResult(
+                                    resultKey = tab.reselectEventKey,
+                                    result = Unit,
+                                )
+                            }
+                        }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            painter = options.icon,
+                            contentDescription = options.title,
+                            tint = if (selected) {
+                                Color.White
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                        badge?.invoke()
+                    }
+                    Text(
+                        text = options.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
