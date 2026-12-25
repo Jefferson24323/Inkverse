@@ -1,8 +1,8 @@
 package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -14,8 +14,8 @@ internal fun DownloadsBadge(count: Int) {
     if (count > 0) {
         Badge(
             text = "$count",
-            color = MaterialTheme.colorScheme.tertiary,
-            textColor = MaterialTheme.colorScheme.onTertiary,
+            color = Color(0xFF06B6D4),
+            textColor = Color(0xFF090B12),
         )
     }
 }
@@ -23,7 +23,11 @@ internal fun DownloadsBadge(count: Int) {
 @Composable
 internal fun UnreadBadge(count: Long) {
     if (count > 0) {
-        Badge(text = "$count")
+        Badge(
+            text = "$count",
+            color = Color(0xFF7C3AED),
+            textColor = Color.White,
+        )
     }
 }
 
@@ -35,14 +39,14 @@ internal fun LanguageBadge(
     if (isLocal) {
         Badge(
             imageVector = MaterialSymbols.Rounded.Folder,
-            color = MaterialTheme.colorScheme.tertiary,
-            iconColor = MaterialTheme.colorScheme.onTertiary,
+            color = Color(0xFF090B12),
+            iconColor = Color(0xFF06B6D4),
         )
     } else if (sourceLanguage.isNotEmpty()) {
         Badge(
             text = sourceLanguage.uppercase(),
-            color = MaterialTheme.colorScheme.tertiary,
-            textColor = MaterialTheme.colorScheme.onTertiary,
+            color = Color(0xFF090B12),
+            textColor = Color(0xFF06B6D4),
         )
     }
 }
