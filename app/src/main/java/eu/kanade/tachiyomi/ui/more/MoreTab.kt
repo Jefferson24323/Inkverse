@@ -3,7 +3,9 @@ package eu.kanade.tachiyomi.ui.more
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.result.ResultEffect
@@ -19,23 +21,31 @@ import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import logcat.LogPriority
+import mihon.app.di.appGraph
 import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.NewUpdateRoute
 import mihon.core.navigation.StatsRoute
-import mihon.core.navigation.SupportUsRoute
 import mihon.presentation.core.util.isTabletUi
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.release.interactor.GetApplicationRelease
+import tachiyomi.i18n.MR
 
 @Composable
 fun MoreTab() {
     val navigator = LocalNavigator.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isTabletUi = isTabletUi()
     val viewModel = metroViewModel<MoreViewModel>()
     val downloadQueueState by viewModel.downloadQueueState.collectAsState()
@@ -52,7 +62,29 @@ fun MoreTab() {
             navigator.openSettings(SettingsDataScreen, isTabletUi)
         },
         onClickSettings = { navigator.openSettings(twoPane = isTabletUi) },
-        onClickSupport = { navigator.push(SupportUsRoute) },
+        onClickSupport = {
+            scope.launch {
+                context.toast(MR.strings.check_for_updates)
+                try {
+                    val result = context.appGraph.updateChecker.checkForUpdate(forceCheck = true)
+                    if (result is GetApplicationRelease.Result.NewUpdate) {
+                        navigator.push(
+                            NewUpdateRoute(
+                                versionName = result.release.version,
+                                changelogInfo = result.release.info,
+                                releaseLink = result.release.releaseLink,
+                                downloadLink = result.release.downloadLink,
+                            ),
+                        )
+                    } else {
+                        context.toast(MR.strings.update_check_no_new_updates)
+                    }
+                } catch (e: Exception) {
+                    context.toast(e.message)
+                    logcat(LogPriority.ERROR, e)
+                }
+            }
+        },
         onClickAbout = { navigator.openSettings(AboutRoute, isTabletUi) },
     )
 

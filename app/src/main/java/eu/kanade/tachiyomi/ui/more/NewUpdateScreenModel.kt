@@ -58,6 +58,10 @@ class NewUpdateScreenModel(
 
     private var downloadJob: Job? = null
 
+    init {
+        startDownload()
+    }
+
     fun startDownload() {
         if (downloadJob?.isActive == true) return
 

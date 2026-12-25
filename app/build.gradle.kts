@@ -37,11 +37,11 @@ android {
     defaultConfig {
         applicationId = "app.inkverse"
 
-        versionCode = 39
-        versionName = "0.21.3"
+        versionCode = 40
+        versionName = "1.2"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
-        buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
+        buildConfigField("boolean", "UPDATER_ENABLED", "true")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
