@@ -143,11 +143,7 @@ fun InicioTab() {
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = saudacao,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                SaudacaoTexto(saudacao)
                 Text(
                     text = dataHoje,
                     style = MaterialTheme.typography.bodyMedium,
