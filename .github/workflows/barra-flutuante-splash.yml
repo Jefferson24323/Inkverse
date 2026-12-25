@@ -1,6 +1,13 @@
 name: Barra flutuante e splash animada
 
-# Uso unico: aplica, formata e salva. Depois rode o Montar INKVERSE.
+# Uso unico: sobe este arquivo para .github/workflows/, roda em
+# Actions > Barra flutuante e splash animada > Run workflow.
+# No celular a barra inferior vira pilula flutuante arredondada
+# com borda em gradiente roxo -> ciano e seletor em gradiente;
+# no tablet a barra lateral continua. Splash com livro
+# INKVERSE animado. Formata, salva e compila o APK. Rodar de
+# novo nao duplica e nao desfaz os pacotes anteriores. Depois
+# que der certo, pode apagar este workflow.
 
 on:
   workflow_dispatch:
@@ -93,7 +100,6 @@ jobs:
               Surface(
                   modifier = modifier
                       .fillMaxWidth()
-                      .navigationBarsPadding()
                       .padding(horizontal = 16.dp, vertical = 12.dp)
                       .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
                       .border(width = 1.dp, brush = gradiente, shape = RoundedCornerShape(28.dp)),
@@ -197,8 +203,6 @@ jobs:
                ["import androidx.compose.material3.Badge"]),
               ("import androidx.compose.foundation.layout.fillMaxWidth",
                ["import androidx.compose.material3.Badge"]),
-              ("import androidx.compose.foundation.layout.navigationBarsPadding",
-               ["import androidx.compose.material3.Badge"]),
               ("import androidx.compose.foundation.layout.padding",
                ["import androidx.compose.material3.Badge"]),
               ("import androidx.compose.foundation.shape.RoundedCornerShape",
@@ -254,7 +258,7 @@ jobs:
           # Envolve o conteudo num Box para a pilula flutuar por cima.
           text = replace_once(
               text,
-              "    ) {\n        val tabStateHolder = rememberSaveableStateHolder()\n",
+              "    ) {\n\n        val tabStateHolder = rememberSaveableStateHolder()\n",
               "    ) {\n\n        Box(modifier = Modifier.fillMaxSize()) {\n\n"
               "        val tabStateHolder = rememberSaveableStateHolder()\n",
               "conteudo em Box para a pilula flutuar",
@@ -273,6 +277,7 @@ jobs:
           # Fecha o Box com a pilula animada antes de fechar a suite.
           close_old = (
               "        )\n"
+              "\n"
               "    }\n"
               "\n"
               "    ResultEffect<TabEvent> {\n"
@@ -423,3 +428,27 @@ jobs:
           git add app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt app/src/main/res/drawable/ink_splash_animado.xml app/src/main/res/values/themes.xml
           git diff --cached --quiet || git commit -m "INKVERSE: barra flutuante e splash animada"
           git push
+
+      - name: Preparar a chave
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Faltam os secrets KEYSTORE_BASE64 ou KEYSTORE_PASSWORD"; exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/inkverse.jks"
+
+      - name: Compilar
+        env:
+          MIHON_GITHUB_RELEASE: true
+          storeFile: ${{ runner.temp }}/inkverse.jks
+          storePassword: ${{ secrets.KEYSTORE_PASSWORD }}
+          keyAlias: inkverse
+          keyPassword: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inkverse-barra-flutuante
+          path: app/build/outputs/apk/release/*universal*.apk
