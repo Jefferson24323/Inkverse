@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.flow.collectLatest
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -60,6 +62,9 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun InicioTab() {
@@ -68,6 +73,17 @@ fun InicioTab() {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val viewModel = metroViewModel<HistoryViewModel>()
+
+    val updatesViewModel = metroViewModel<UpdatesViewModel>()
+
+    val updatesState by updatesViewModel.state.collectAsStateWithLifecycle()
+
+    val novidades = updatesState.items
+        .map { it.update }
+        .distinctBy { it.mangaId }
+        .take(10)
+
+    val capitulosNovos = updatesState.items.count { !it.update.read }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val recentes = state.list
@@ -112,6 +128,64 @@ fun InicioTab() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val agora = remember { Calendar.getInstance() }
+
+            val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
+                in 5..11 -> "Bom dia"
+                in 12..17 -> "Boa tarde"
+                else -> "Boa noite"
+            }
+
+            val dataHoje = remember {
+                SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR"))
+                    .format(agora.time)
+                    .replaceFirstChar { it.uppercase() }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = saudacao,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = dataHoje,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    OutlinedButton(
+                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
+                    ) {
+                        Text("Biblioteca")
+                    }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.History) },
+                    ) {
+                        Text("Histórico")
+                    }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },
+                    ) {
+                        Text("Navegar")
+                    }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
+                    ) {
+                        Text("Atualizações")
+                    }
+                }
+            }
+
             val destaque = recentes?.firstOrNull()
             if (destaque != null) {
                 Card(
@@ -209,7 +283,7 @@ fun InicioTab() {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Atualizações",
+                    text = "Novidades pra você",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -219,7 +293,71 @@ fun InicioTab() {
                     Text("Ver tudo")
                 }
             }
-            SecaoAtualizacoes()
+
+            if (novidades.isEmpty()) {
+                Text(
+                    text = "Nenhum capítulo novo por aqui ainda. " +
+                        "Quando sair capítulo das suas obras, ele aparece nesta tela.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(novidades, key = { it.mangaId }) { item ->
+                        Column(modifier = Modifier.width(110.dp)) {
+                            MangaCover.Book(
+                                data = item.coverData,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { navigator.push(MangaRoute(item.mangaId)) },
+                            )
+                            Text(
+                                text = item.mangaTitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = item.chapterName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.horizontalGradient(
+                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                    ),
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "Seu universo",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "${recentes?.size ?: 0} obras na sua leitura recente · " +
+                            "$capitulosNovos capítulos novos esperando",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 
