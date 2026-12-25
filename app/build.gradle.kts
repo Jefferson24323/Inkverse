@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "app.inkverse"
 
-        versionCode = 42
-        versionName = "1.4"
+        versionCode = 43
+        versionName = "1.5"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "true")
