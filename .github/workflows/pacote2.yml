@@ -1,0 +1,290 @@
+name: Pacote 2 inicio vivo
+
+# Uso unico: aplica, formata e salva. Depois rode o Montar INKVERSE.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Aplicar Pacote 2
+        run: |
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          """Pacote 2 do INKVERSE: tela Inicio viva.
+
+          Edita apenas InicioTab.kt:
+          - saudacao por horario com a data ("Boa noite, Jefferson")
+          - atalhos rapidos: Biblioteca, Historico, Navegar, Atualizacoes
+          - secao "Novidades pra voce" com capas das atualizacoes recentes
+            e o capitulo novo, tocando abre a obra
+          - card "Seu universo" com obras recentes e capitulos novos
+
+          Uso: aplicar_pacote2.py [raiz-do-repositorio]
+          Idempotente: rodar de novo nao duplica nada.
+          """
+
+          import sys
+          from pathlib import Path
+
+          ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
+          REL = "app/src/main/java/eu/kanade/tachiyomi/ui/inicio/InicioTab.kt"
+          path = ROOT / REL
+          if not path.exists():
+              raise SystemExit(f"Arquivo nao encontrado: {REL}")
+          text = path.read_text(encoding="utf-8")
+          original = text
+
+
+          def replace_once(old, new, what):
+              global text
+              if new in text:
+                  print(f"ja aplicado: {what}")
+                  return
+              if old not in text:
+                  raise SystemExit(f"Trecho nao encontrado ({what}): {old.strip()[:80]}")
+              text = text.replace(old, new, 1)
+              print(f"alterado: {what}")
+
+
+          def add_import(import_line, anchors):
+              global text
+              existed = import_line in text
+              if existed:
+                  text = text.replace(import_line + "\n", "", 1)
+              for anchor in anchors:
+                  if anchor in text:
+                      text = text.replace(anchor, import_line + "\n" + anchor, 1)
+                      print(f"{'ja aplicado' if existed else 'alterado'}: import {import_line.split('.')[-1]}")
+                      return
+              raise SystemExit(f"Import ancora nao encontrado: {import_line}")
+
+
+          # ---------------------------------------------------------------- imports
+          add_import(
+              "import androidx.compose.material3.OutlinedButton",
+              ["import androidx.compose.material3.SnackbarHost"],
+          )
+          add_import(
+              "import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel",
+              ["import kotlinx.coroutines.flow.collectLatest"],
+          )
+          add_import(
+              "import java.text.SimpleDateFormat",
+              ["import kotlinx.coroutines.flow.collectLatest"],
+          )
+          add_import(
+              "import java.util.Calendar",
+              ["import kotlinx.coroutines.flow.collectLatest"],
+          )
+          add_import(
+              "import java.util.Locale",
+              ["import kotlinx.coroutines.flow.collectLatest"],
+          )
+
+          # ------------------------------------------------- dados das atualizacoes
+          replace_once(
+              "    val viewModel = metroViewModel<HistoryViewModel>()\n",
+              "    val viewModel = metroViewModel<HistoryViewModel>()\n"
+              "\n"
+              "    val updatesViewModel = metroViewModel<UpdatesViewModel>()\n"
+              "\n"
+              "    val updatesState by updatesViewModel.state.collectAsStateWithLifecycle()\n"
+              "\n"
+              "    val novidades = updatesState.items\n"
+              "        .map { it.update }\n"
+              "        .distinctBy { it.mangaId }\n"
+              "        .take(10)\n"
+              "\n"
+              "    val capitulosNovos = updatesState.items.count { !it.update.read }\n",
+              "dados das novidades",
+          )
+
+          # ------------------------------------------- saudacao e atalhos no topo
+          saudacao = '''            val agora = remember { Calendar.getInstance() }
+
+                      val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
+                          in 5..11 -> "Bom dia"
+                          in 12..17 -> "Boa tarde"
+                          else -> "Boa noite"
+                      }
+
+                      val dataHoje = remember {
+                          SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR"))
+                              .format(agora.time)
+                              .replaceFirstChar { it.uppercase() }
+                      }
+
+                      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                          Text(
+                              text = saudacao,
+                              style = MaterialTheme.typography.headlineMedium,
+                              fontWeight = FontWeight.Bold,
+                          )
+                          Text(
+                              text = dataHoje,
+                              style = MaterialTheme.typography.bodyMedium,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                      }
+
+                      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          item {
+                              OutlinedButton(
+                                  onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
+                              ) {
+                                  Text("Biblioteca")
+                              }
+                          }
+                          item {
+                              OutlinedButton(
+                                  onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.History) },
+                              ) {
+                                  Text("Histórico")
+                              }
+                          }
+                          item {
+                              OutlinedButton(
+                                  onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },
+                              ) {
+                                  Text("Navegar")
+                              }
+                          }
+                          item {
+                              OutlinedButton(
+                                  onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
+                              ) {
+                                  Text("Atualizações")
+                              }
+                          }
+                      }
+
+          '''
+          replace_once(
+              "            val destaque = recentes?.firstOrNull()\n",
+              saudacao + "            val destaque = recentes?.firstOrNull()\n",
+              "saudacao e atalhos",
+          )
+
+          # ------------------------------- novidades e resumo apos Atualizacoes
+          replace_once(
+              '                    text = "Atualizações",',
+              '                    text = "Novidades pra você",',
+              "titulo Novidades pra voce",
+          )
+
+          novidades = '''
+                      if (novidades.isEmpty()) {
+                          Text(
+                              text = "Nenhum capítulo novo por aqui ainda. " +
+                                  "Quando sair capítulo das suas obras, ele aparece nesta tela.",
+                              style = MaterialTheme.typography.bodyMedium,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                      } else {
+                          LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                              items(novidades, key = { it.mangaId }) { item ->
+                                  Column(modifier = Modifier.width(110.dp)) {
+                                      MangaCover.Book(
+                                          data = item.coverData,
+                                          modifier = Modifier.fillMaxWidth(),
+                                          onClick = { navigator.push(MangaRoute(item.mangaId)) },
+                                      )
+                                      Text(
+                                          text = item.mangaTitle,
+                                          style = MaterialTheme.typography.bodySmall,
+                                          maxLines = 2,
+                                          overflow = TextOverflow.Ellipsis,
+                                      )
+                                      Text(
+                                          text = item.chapterName,
+                                          style = MaterialTheme.typography.labelSmall,
+                                          color = MaterialTheme.colorScheme.primary,
+                                          maxLines = 1,
+                                          overflow = TextOverflow.Ellipsis,
+                                      )
+                                  }
+                              }
+                          }
+                      }
+
+                      Card(
+                          modifier = Modifier.fillMaxWidth(),
+                          shape = RoundedCornerShape(24.dp),
+                          colors = CardDefaults.cardColors(
+                              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                          ),
+                          border = BorderStroke(
+                              width = 1.dp,
+                              brush = Brush.horizontalGradient(
+                                  listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                              ),
+                          ),
+                      ) {
+                          Column(
+                              modifier = Modifier.padding(16.dp),
+                              verticalArrangement = Arrangement.spacedBy(6.dp),
+                          ) {
+                              Text(
+                                  text = "Seu universo",
+                                  style = MaterialTheme.typography.titleMedium,
+                                  fontWeight = FontWeight.Bold,
+                              )
+                              Text(
+                                  text = "${recentes?.size ?: 0} obras na sua leitura recente · " +
+                                      "$capitulosNovos capítulos novos esperando",
+                                  style = MaterialTheme.typography.bodyMedium,
+                                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                              )
+                          }
+                      }
+          '''
+
+          anchor = '''                TextButton(
+                              onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
+                          ) {
+                              Text("Ver tudo")
+                          }
+                      }
+          '''
+          if "Novidades pra você" in text and "Seu universo" in text:
+              print("ja aplicado: novidades e resumo")
+          elif anchor in text:
+              text = text.replace(anchor, anchor + novidades, 1)
+              print("alterado: novidades e resumo")
+          else:
+              raise SystemExit("Trecho nao encontrado (novidades e resumo)")
+
+          # as capas de "Novidades" substituem a lista antiga
+          text = text.replace("            SecaoAtualizacoes()\n", "", 1)
+
+          if text != original:
+              path.write_text(text, encoding="utf-8")
+              print(f"alterado: {REL}")
+          print("Pronto: Pacote 2 aplicado.")
+          PY
+
+      - name: Formatar codigo
+        run: ./gradlew :app:spotlessApply
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main/java/eu/kanade/tachiyomi/ui/inicio/InicioTab.kt
+          git diff --cached --quiet || git commit -m "INKVERSE Pacote 2: inicio vivo"
+          git push
