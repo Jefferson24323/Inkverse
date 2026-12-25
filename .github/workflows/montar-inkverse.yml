@@ -2,6 +2,14 @@ name: Montar INKVERSE
 
 on:
   workflow_dispatch:
+    inputs:
+      versao:
+        description: "Nova versao (ex: 1.3)"
+        required: true
+      novidades:
+        description: "O que mudou"
+        required: true
+        default: "Melhorias e correcoes."
 
 permissions:
   contents: write
@@ -18,6 +26,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Definir a versao
+        env:
+          V: ${{ inputs.versao }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$V" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "Use o formato 1.3"; exit 1; }
+          F=app/build.gradle.kts
+          ATUAL=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' $F)
+          CODIGO=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' $F)
+          MAIOR=$(printf '%s\n%s\n' "$ATUAL" "$V" | sort -V | tail -1)
+          [ "$MAIOR" = "$V" ] || { echo "A versao $V e menor que a atual $ATUAL"; exit 1; }
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release v$V ja existe. Escolha um numero maior."; exit 1
+          fi
+          if [ "$ATUAL" != "$V" ]; then
+            sed -i "s/versionName = \"$ATUAL\"/versionName = \"$V\"/; s/versionCode = $CODIGO\$/versionCode = $((CODIGO + 1))/" $F
+          fi
 
       - name: Personalizar
         run: |
@@ -94,3 +120,12 @@ jobs:
         with:
           name: inkverse-app
           path: app/build/outputs/apk/release/*universal*.apk
+
+      - name: Publicar a release
+        env:
+          V: ${{ inputs.versao }}
+          NOTAS: ${{ inputs.novidades }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/*universal*.apk "INKVERSE-$V.apk"
+          gh release create "v$V" "INKVERSE-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --title "INKVERSE $V" --notes "$NOTAS" --latest
