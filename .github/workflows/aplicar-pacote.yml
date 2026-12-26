@@ -1,0 +1,41 @@
+name: Aplicar pacote
+
+# Envie um arquivo pacote.py para a pagina principal do repositorio
+# e ele roda sozinho. Depois rode o Montar INKVERSE.
+
+on:
+  push:
+    paths:
+      - pacote.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Rodar o pacote
+        run: |
+          test -f pacote.py || { echo "Nenhum pacote.py para aplicar"; exit 1; }
+          python3 pacote.py
+          rm pacote.py
+
+      - name: Formatar codigo
+        run: ./gradlew spotlessApply
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Aplicar pacote"
+          git push
