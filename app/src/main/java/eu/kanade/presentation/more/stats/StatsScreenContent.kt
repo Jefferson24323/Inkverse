@@ -11,9 +11,13 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,12 +39,17 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -315,18 +324,52 @@ private fun LazyItemScope.PerfilInkverseSection(
 
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(R.drawable.ink_icon),
-                contentDescription = null,
-                modifier = Modifier
+            var avatarBitmap by remember { mutableStateOf(carregarAvatarInkverse(context)) }
+            val seletorFoto = rememberLauncherForActivityResult(
+                ActivityResultContracts.PickVisualMedia(),
+            ) { uri ->
+                if (uri != null) {
+                    avatarBitmap = salvarAvatarInkverse(context, uri) ?: avatarBitmap
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val modificadorAvatar = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
                     .border(
                         width = 3.dp,
                         brush = Brush.horizontalGradient(listOf(InkRoxo, InkCiano)),
                         shape = CircleShape,
-                    ),
-            )
+                    )
+                    .clickable {
+                        seletorFoto.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly,
+                            ),
+                        )
+                    }
+                val fotoAtual = avatarBitmap
+                if (fotoAtual != null) {
+                    Image(
+                        bitmap = fotoAtual.asImageBitmap(),
+                        contentDescription = "Foto do perfil",
+                        contentScale = ContentScale.Crop,
+                        modifier = modificadorAvatar,
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(R.drawable.ink_icon),
+                        contentDescription = "Foto do perfil",
+                        modifier = modificadorAvatar,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Toque p/ trocar",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(
@@ -648,7 +691,9 @@ private fun gerarImagemProgressoInkverse(
     )
 
     // Icone INKVERSE aprovado, redondo, com anel em gradiente.
-    val icone = BitmapFactory.decodeResource(context.resources, R.drawable.ink_icon)
+    // Avatar com foto propria, se houver; senao a logo. (avatar no compartilhar progresso)
+    val icone = carregarAvatarInkverse(context)
+        ?: BitmapFactory.decodeResource(context.resources, R.drawable.ink_icon)
     val raioIcone = 140f
     val centroIconeY = 250f
     if (icone != null) {
@@ -759,4 +804,60 @@ private fun gerarImagemProgressoInkverse(
     )
 
     return imagem
+}
+
+private fun arquivoAvatarInkverse(context: Context): File {
+    return File(context.filesDir, "avatar_inkverse.jpg")
+}
+
+private fun carregarAvatarInkverse(context: Context): Bitmap? {
+    val arquivo = arquivoAvatarInkverse(context)
+    if (!arquivo.exists()) return null
+    return try {
+        BitmapFactory.decodeFile(arquivo.absolutePath)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun salvarAvatarInkverse(context: Context, uri: android.net.Uri): Bitmap? {
+    return try {
+        val original = lerFotoInkverse(context, uri) ?: return null
+        val lado = minOf(original.width, original.height)
+        val recorte = Bitmap.createBitmap(
+            original,
+            (original.width - lado) / 2,
+            (original.height - lado) / 2,
+            lado,
+            lado,
+        )
+        val avatar = Bitmap.createScaledBitmap(recorte, 512, 512, true)
+        FileOutputStream(arquivoAvatarInkverse(context)).use { saida ->
+            avatar.compress(Bitmap.CompressFormat.JPEG, 90, saida)
+        }
+        avatar
+    } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+}
+
+// Le a foto ja reduzida, para fotos grandes nao estourarem a memoria.
+private fun lerFotoInkverse(context: Context, uri: android.net.Uri): Bitmap? {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        // ImageDecoder tambem respeita a rotacao da camera
+        val fonte = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+        return android.graphics.ImageDecoder.decodeBitmap(fonte) { decoder, info, _ ->
+            val menor = minOf(info.size.width, info.size.height)
+            decoder.setTargetSampleSize(maxOf(1, menor / 512))
+            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+    val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, limites) }
+    val opcoes = BitmapFactory.Options().apply {
+        inSampleSize = maxOf(1, minOf(limites.outWidth, limites.outHeight) / 512)
+    }
+    return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opcoes) }
 }
