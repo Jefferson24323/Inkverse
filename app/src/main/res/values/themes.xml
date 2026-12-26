@@ -568,7 +568,7 @@
 
     <!--== Splash Theme ==-->
     <style name="Theme.Tachiyomi.SplashScreen" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ink_splash_animado</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ink_splash_uchu</item>
         <item name="windowSplashScreenAnimationDuration">600</item>
         <item name="windowSplashScreenBackground">@color/splash</item>
         <item name="postSplashScreenTheme">@style/Theme.Tachiyomi</item>
