@@ -188,6 +188,10 @@ private fun LazyItemScope.TrackerStats(
     }
 }
 
+private fun formatarNumeroInkverse(numero: Int): String {
+    return java.text.NumberFormat.getInstance(java.util.Locale("pt", "BR")).format(numero)
+}
+
 private val InkRoxo = Color(0xFF7C3AED)
 private val InkCiano = Color(0xFF06B6D4)
 private data class ConquistaInkverse(
@@ -204,16 +208,27 @@ private fun LazyItemScope.PerfilInkverseSection(
     state: StatsScreenState.Success,
 ) {
     val capitulosLidos = state.chapters.readChapterCount
-    val nivel = 1 + capitulosLidos / 25
-    val progressoNivel = (capitulosLidos % 25) / 25f
-    val faltam = 25 - capitulosLidos % 25
+
+    // Curva progressiva: cada nivel pede mais capitulos que o anterior.
+    fun capitulosParaNivel(n: Int): Int {
+        val anterior = n - 1
+        return 8 * anterior * anterior + 20 * anterior
+    }
+    var nivel = 1
+    while (capitulosLidos >= capitulosParaNivel(nivel + 1)) {
+        nivel++
+    }
+    val baseNivel = capitulosParaNivel(nivel)
+    val proximoNivel = capitulosParaNivel(nivel + 1)
+    val progressoNivel = (capitulosLidos - baseNivel).toFloat() / (proximoNivel - baseNivel)
+    val faltam = proximoNivel - capitulosLidos
     val tituloNivel = when {
-        nivel >= 20 -> "Lenda da Tinta"
-        nivel >= 12 -> "Mestre do Universo"
-        nivel >= 8 -> "Devorador de Capítulos"
-        nivel >= 5 -> "Leitor Voraz"
-        nivel >= 3 -> "Explorador de Mundos"
-        nivel >= 2 -> "Aprendiz de Tinta"
+        nivel >= 50 -> "Lenda da Tinta"
+        nivel >= 40 -> "Mestre do Universo"
+        nivel >= 30 -> "Devorador de Capítulos"
+        nivel >= 20 -> "Leitor Voraz"
+        nivel >= 12 -> "Explorador de Mundos"
+        nivel >= 5 -> "Aprendiz de Tinta"
         else -> "Primeiros Passos"
     }
     val horasLidas = (state.overview.totalReadDuration / 3_600_000L).toInt()
@@ -221,11 +236,27 @@ private fun LazyItemScope.PerfilInkverseSection(
         ConquistaInkverse("Primeiro capítulo", "Comece a sua jornada", capitulosLidos, 1),
         ConquistaInkverse("Maratonista", "Leia 100 capítulos", capitulosLidos, 100),
         ConquistaInkverse("Imparável", "Leia 500 capítulos", capitulosLidos, 500),
+        ConquistaInkverse("Virada de Mil", "Leia 1.000 capítulos", capitulosLidos, 1_000),
+        ConquistaInkverse("Tsunami de Tinta", "Leia 5.000 capítulos", capitulosLidos, 5_000),
+        ConquistaInkverse("Dez Mil Mundos", "Leia 10.000 capítulos", capitulosLidos, 10_000),
+        ConquistaInkverse("Lenda Viva", "Leia 15.000 capítulos", capitulosLidos, 15_000),
         ConquistaInkverse(
             "Primeira obra terminada",
             "Conclua uma obra da biblioteca",
             state.overview.completedMangaCount,
             1,
+        ),
+        ConquistaInkverse(
+            "Finalizador",
+            "Conclua 10 obras da biblioteca",
+            state.overview.completedMangaCount,
+            10,
+        ),
+        ConquistaInkverse(
+            "Colecionador de Finais",
+            "Conclua 25 obras da biblioteca",
+            state.overview.completedMangaCount,
+            25,
         ),
         ConquistaInkverse(
             "Colecionador",
@@ -234,12 +265,32 @@ private fun LazyItemScope.PerfilInkverseSection(
             10,
         ),
         ConquistaInkverse(
+            "Bibliotecário",
+            "Tenha 50 obras na biblioteca",
+            state.overview.libraryMangaCount,
+            50,
+        ),
+        ConquistaInkverse(
             "Semana perfeita",
             "Leia 7 dias seguidos",
             state.profile.bestStreak,
             7,
         ),
+        ConquistaInkverse(
+            "Mês de Tinta",
+            "Leia 30 dias seguidos",
+            state.profile.bestStreak,
+            30,
+        ),
+        ConquistaInkverse(
+            "Cem Dias de Tinta",
+            "Leia 100 dias seguidos",
+            state.profile.bestStreak,
+            100,
+        ),
         ConquistaInkverse("Tempo de tinta", "Some 10 horas de leitura", horasLidas, 10),
+        ConquistaInkverse("Cem Horas de Tinta", "Some 100 horas de leitura", horasLidas, 100),
+        ConquistaInkverse("Eternidade em Tinta", "Some 500 horas de leitura", horasLidas, 500),
     )
     val context = LocalContext.current
     SectionCard {
@@ -300,7 +351,8 @@ private fun LazyItemScope.PerfilInkverseSection(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "$capitulosLidos capítulos lidos · faltam $faltam para o nível ${nivel + 1}",
+            text = "${formatarNumeroInkverse(capitulosLidos)} capítulos lidos · " +
+                "faltam ${formatarNumeroInkverse(faltam)} para o nível ${nivel + 1}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -371,7 +423,8 @@ private fun LazyItemScope.PerfilInkverseSection(
                     )
                 }
                 Text(
-                    text = "${conquista.atual.coerceAtMost(conquista.meta)}/${conquista.meta}",
+                    text = "${formatarNumeroInkverse(conquista.atual.coerceAtMost(conquista.meta))}/" +
+                        formatarNumeroInkverse(conquista.meta),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -381,7 +434,7 @@ private fun LazyItemScope.PerfilInkverseSection(
         Button(
             onClick = {
                 val texto = "Meu universo no INKVERSE: nível $nivel ($tituloNivel), " +
-                    "$capitulosLidos capítulos lidos, " +
+                    "${formatarNumeroInkverse(capitulosLidos)} capítulos lidos, " +
                     "${state.overview.libraryMangaCount} obras na biblioteca e " +
                     "sequência de ${state.profile.currentStreak} dias lendo."
                 val intent = Intent(Intent.ACTION_SEND).apply {
