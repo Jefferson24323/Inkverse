@@ -74,7 +74,7 @@ jobs:
           FIM
           cat > app/src/main/res/drawable/ink_bg.xml <<'FIM'
           <shape xmlns:android="http://schemas.android.com/apk/res/android">
-              <solid android:color="#2A1459"/>
+              <solid android:color="#090B12"/>
           </shape>
           FIM
 
