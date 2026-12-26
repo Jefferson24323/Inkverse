@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import eu.kanade.presentation.more.stats.components.StatsItem
@@ -51,6 +52,7 @@ import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.util.toDurationString
 import eu.kanade.tachiyomi.R
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.LocalLibrary
@@ -476,6 +478,26 @@ private fun LazyItemScope.PerfilInkverseSection(
         ) {
             Text(text = "Compartilhar progresso", color = Color.White)
         }
+        Spacer(Modifier.height(10.dp))
+        val ultimoBackup = remember {
+            context.appGraph.backupPreferences.lastAutoBackupTimestamp.get()
+        }
+        Text(
+            text = if (ultimoBackup > 0L) {
+                val formato = java.text.SimpleDateFormat(
+                    "dd/MM/yyyy 'às' HH:mm",
+                    Locale("pt", "BR"),
+                )
+                "Backup automatico: ultimo em " +
+                    formato.format(java.util.Date(ultimoBackup))
+            } else {
+                "Backup automatico: o primeiro sera feito ao abrir o app"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

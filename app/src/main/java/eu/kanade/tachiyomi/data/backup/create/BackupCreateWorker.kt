@@ -94,7 +94,17 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
     }
 
     private fun getAutomaticBackupLocation(): Uri? {
-        return storageManager.getAutomaticBackupsDirectory()?.uri
+        val diretorioConfigurado = storageManager.getAutomaticBackupsDirectory()
+        if (diretorioConfigurado != null && diretorioConfigurado.canWrite()) {
+            return diretorioConfigurado.uri
+        }
+        // INKVERSE: sem pasta de armazenamento escolhida (ou sem permissao
+        // de escrita nela), salva numa pasta do proprio app em vez de
+        // falhar em silencio. Fica em Android/data/app.inkverse/files/autobackup.
+        val base = context.getExternalFilesDir(null) ?: context.filesDir
+        val pasta = java.io.File(base, "autobackup")
+        if (!pasta.exists()) pasta.mkdirs()
+        return if (pasta.exists()) Uri.fromFile(pasta) else null
     }
 
     companion object {
@@ -123,6 +133,20 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
                     .build()
 
                 context.workManager.enqueueUniquePeriodicWork(TAG_AUTO, ExistingPeriodicWorkPolicy.UPDATE, request)
+
+                // INKVERSE: se nunca houve backup automatico, faz o primeiro
+                // agora em vez de esperar o ciclo inteiro.
+                if (backupPreferences.lastAutoBackupTimestamp.get() == 0L) {
+                    val primeiro = OneTimeWorkRequestBuilder<BackupCreateWorker>()
+                        .addTag(TAG_AUTO)
+                        .setInputData(workDataOf(IS_AUTO_BACKUP_KEY to true))
+                        .build()
+                    context.workManager.enqueueUniqueWork(
+                        "$TAG_AUTO:primeiro",
+                        ExistingWorkPolicy.KEEP,
+                        primeiro,
+                    )
+                }
             } else {
                 context.workManager.cancelUniqueWork(TAG_AUTO)
             }
