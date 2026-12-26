@@ -1,6 +1,16 @@
 package eu.kanade.presentation.more.stats
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
@@ -48,6 +59,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -293,6 +306,11 @@ private fun LazyItemScope.PerfilInkverseSection(
         ConquistaInkverse("Eternidade em Tinta", "Some 500 horas de leitura", horasLidas, 500),
     )
     val context = LocalContext.current
+    val nomeLeitor = context
+        .getSharedPreferences("inkverse", 0)
+        .getString("nome", null)
+        ?.ifEmpty { null } ?: "Leitor"
+
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -310,10 +328,7 @@ private fun LazyItemScope.PerfilInkverseSection(
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(
-                    text = LocalContext.current
-                        .getSharedPreferences("inkverse", 0)
-                        .getString("nome", null)
-                        ?.ifEmpty { null } ?: "Leitor",
+                    text = nomeLeitor,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -437,11 +452,19 @@ private fun LazyItemScope.PerfilInkverseSection(
                     "${formatarNumeroInkverse(capitulosLidos)} capítulos lidos, " +
                     "${state.overview.libraryMangaCount} obras na biblioteca e " +
                     "sequência de ${state.profile.currentStreak} dias lendo."
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, texto)
-                }
-                context.startActivity(Intent.createChooser(intent, "Compartilhar progresso"))
+                compartilharProgressoInkverse(
+                    context = context,
+                    nome = nomeLeitor,
+                    nivel = nivel,
+                    tituloNivel = tituloNivel,
+                    capitulosLidos = capitulosLidos,
+                    sequenciaDias = state.profile.currentStreak,
+                    conquistasDesbloqueadas = conquistas.count { it.desbloqueada },
+                    totalConquistas = conquistas.size,
+                    progressoNivel = progressoNivel,
+                    faltam = faltam,
+                    texto = texto,
+                )
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
             modifier = Modifier
@@ -491,4 +514,227 @@ private fun CalendarioLeitura(readingDays: List<Long>) {
             }
         }
     }
+}
+
+private fun compartilharProgressoInkverse(
+    context: Context,
+    nome: String,
+    nivel: Int,
+    tituloNivel: String,
+    capitulosLidos: Int,
+    sequenciaDias: Int,
+    conquistasDesbloqueadas: Int,
+    totalConquistas: Int,
+    progressoNivel: Float,
+    faltam: Int,
+    texto: String,
+) {
+    try {
+        val imagem = gerarImagemProgressoInkverse(
+            context = context,
+            nome = nome,
+            nivel = nivel,
+            tituloNivel = tituloNivel,
+            capitulosLidos = capitulosLidos,
+            sequenciaDias = sequenciaDias,
+            conquistasDesbloqueadas = conquistasDesbloqueadas,
+            totalConquistas = totalConquistas,
+            progressoNivel = progressoNivel,
+            faltam = faltam,
+        )
+        val arquivo = File(context.cacheDir, "inkverse-progresso.png")
+        FileOutputStream(arquivo).use { saida ->
+            imagem.compress(Bitmap.CompressFormat.PNG, 100, saida)
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            context.packageName + ".provider",
+            arquivo,
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, texto)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val seletor = Intent.createChooser(intent, "Compartilhar progresso")
+        seletor.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(seletor)
+    } catch (e: Exception) {
+        // Se a imagem falhar por qualquer motivo, compartilha so o texto.
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, texto)
+        }
+        context.startActivity(Intent.createChooser(intent, "Compartilhar progresso"))
+    }
+}
+
+private fun gerarImagemProgressoInkverse(
+    context: Context,
+    nome: String,
+    nivel: Int,
+    tituloNivel: String,
+    capitulosLidos: Int,
+    sequenciaDias: Int,
+    conquistasDesbloqueadas: Int,
+    totalConquistas: Int,
+    progressoNivel: Float,
+    faltam: Int,
+): Bitmap {
+    val largura = 1080
+    val altura = 1350
+    val imagem = Bitmap.createBitmap(largura, altura, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(imagem)
+    val roxo = 0xFF7C3AED.toInt()
+    val ciano = 0xFF06B6D4.toInt()
+    val centroX = largura / 2f
+
+    fun pincel(cor: Int, tamanho: Float, negrito: Boolean = false): Paint {
+        return Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = cor
+            textSize = tamanho
+            textAlign = Paint.Align.CENTER
+            if (negrito) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
+
+    fun gradiente(x0: Float, x1: Float): LinearGradient {
+        return LinearGradient(x0, 0f, x1, 0f, roxo, ciano, Shader.TileMode.CLAMP)
+    }
+
+    // Fundo escuro e cartao com borda em gradiente.
+    canvas.drawColor(0xFF090B12.toInt())
+    val cartao = RectF(48f, 48f, largura - 48f, altura - 48f)
+    canvas.drawRoundRect(
+        cartao,
+        56f,
+        56f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF171B2B.toInt()
+        },
+    )
+    canvas.drawRoundRect(
+        cartao,
+        56f,
+        56f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+            shader = gradiente(cartao.left, cartao.right)
+        },
+    )
+
+    // Icone INKVERSE aprovado, redondo, com anel em gradiente.
+    val icone = BitmapFactory.decodeResource(context.resources, R.drawable.ink_icon)
+    val raioIcone = 140f
+    val centroIconeY = 250f
+    if (icone != null) {
+        canvas.save()
+        val circulo = Path().apply {
+            addCircle(centroX, centroIconeY, raioIcone, Path.Direction.CW)
+        }
+        canvas.clipPath(circulo)
+        canvas.drawBitmap(
+            icone,
+            null,
+            RectF(
+                centroX - raioIcone,
+                centroIconeY - raioIcone,
+                centroX + raioIcone,
+                centroIconeY + raioIcone,
+            ),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+        )
+        canvas.restore()
+    }
+    canvas.drawCircle(
+        centroX,
+        centroIconeY,
+        raioIcone,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 8f
+            shader = gradiente(centroX - raioIcone, centroX + raioIcone)
+        },
+    )
+
+    canvas.drawText(
+        "SEU UNIVERSO",
+        centroX,
+        478f,
+        pincel(ciano, 40f, negrito = true).apply { letterSpacing = 0.25f },
+    )
+    val nomeExibido = if (nome.length > 18) nome.take(17) + "…" else nome
+    canvas.drawText(nomeExibido, centroX, 572f, pincel(0xFFFFFFFF.toInt(), 84f, negrito = true))
+    canvas.drawText(
+        "Nível $nivel · $tituloNivel",
+        centroX,
+        644f,
+        pincel(0xFFB79CFF.toInt(), 48f, negrito = true),
+    )
+
+    // Tres numeros: capitulos, sequencia e conquistas.
+    val numeros = listOf(
+        formatarNumeroInkverse(capitulosLidos) to "capítulos lidos",
+        sequenciaDias.toString() to if (sequenciaDias == 1) "dia seguido" else "dias seguidos",
+        "$conquistasDesbloqueadas de $totalConquistas" to "conquistas",
+    )
+    numeros.forEachIndexed { indice, (valor, rotulo) ->
+        val x = 270f + indice * 270f
+        canvas.drawText(valor, x, 786f, pincel(0xFFFFFFFF.toInt(), 62f, negrito = true))
+        canvas.drawText(rotulo, x, 836f, pincel(0xFF9AA3B8.toInt(), 34f))
+    }
+
+    // Barra de progresso ate o proximo nivel.
+    val barraEsquerda = 120f
+    val barraDireita = largura - 120f
+    val barra = RectF(barraEsquerda, 920f, barraDireita, 948f)
+    canvas.drawRoundRect(
+        barra,
+        14f,
+        14f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF262B3D.toInt()
+        },
+    )
+    val preenchimento = RectF(
+        barraEsquerda,
+        920f,
+        barraEsquerda + (barraDireita - barraEsquerda) * progressoNivel.coerceIn(0.02f, 1f),
+        948f,
+    )
+    canvas.drawRoundRect(
+        preenchimento,
+        14f,
+        14f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = gradiente(barraEsquerda, barraDireita)
+        },
+    )
+    canvas.drawText(
+        "Faltam ${formatarNumeroInkverse(faltam)} capítulos para o nível ${nivel + 1}",
+        centroX,
+        1016f,
+        pincel(0xFF9AA3B8.toInt(), 38f),
+    )
+
+    // Assinatura no rodape.
+    canvas.drawText(
+        "INKVERSE",
+        centroX,
+        1180f,
+        pincel(0xFFFFFFFF.toInt(), 60f, negrito = true).apply {
+            letterSpacing = 0.3f
+            shader = gradiente(centroX - 220f, centroX + 220f)
+        },
+    )
+    canvas.drawText(
+        "meu universo de leitura",
+        centroX,
+        1240f,
+        pincel(0xFF9AA3B8.toInt(), 34f),
+    )
+
+    return imagem
 }
