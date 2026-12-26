@@ -1,12 +1,9 @@
 name: Aplicar pacote
 
-# Envie um arquivo pacote.py para a pagina principal do repositorio
-# e ele roda sozinho. Depois rode o Montar INKVERSE.
-
 on:
   push:
     paths:
-      - pacote.py
+      - "pacote*.py"
   workflow_dispatch:
 
 permissions:
@@ -25,9 +22,12 @@ jobs:
 
       - name: Rodar o pacote
         run: |
-          test -f pacote.py || { echo "Nenhum pacote.py para aplicar"; exit 1; }
-          python3 pacote.py
-          rm pacote.py
+          ls pacote*.py >/dev/null 2>&1 || { echo "Nenhum pacote para aplicar"; exit 1; }
+          for arquivo in pacote*.py; do
+            echo "Aplicando $arquivo"
+            python3 "$arquivo"
+            rm "$arquivo"
+          done
 
       - name: Formatar codigo
         run: ./gradlew spotlessApply
