@@ -1,0 +1,217 @@
+name: Pacote 5 v2
+
+# Uso unico: aplica, formata e salva. Depois rode o Montar INKVERSE.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Aplicar perfil e conquistas
+        run: |
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          """INKVERSE Pacote 5: perfil e conquistas.
+
+          - No topo de Mais -> Estatisticas entra "Seu universo": avatar com
+            o icone INKVERSE em anel roxo -> ciano, nome, nivel do leitor
+            calculado dos capitulos lidos de verdade, barra de progresso ate
+            o proximo nivel e sequencia de dias lendo vinda do historico.
+          - Conquistas discretas calculadas dos dados reais do app: primeiro
+            capitulo, 100 e 500 capitulos, primeira obra terminada, 10 obras
+            na biblioteca, 7 dias seguidos e 10 horas de leitura.
+          - Calendario simples dos ultimos 28 dias de leitura e botao de
+            compartilhar o progresso em texto.
+          - Nao desfaz os pacotes anteriores e nao volta o Apoie-nos.
+
+          Uso: aplicar_pacote5.py [raiz-do-repositorio]
+          Idempotente: rodar de novo nao duplica nada.
+          """
+
+          import sys
+          from pathlib import Path
+
+          ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
+
+
+          def load(rel):
+              path = ROOT / rel
+              if not path.exists():
+                  raise SystemExit(f"Arquivo nao encontrado: {rel}")
+              return path, path.read_text(encoding="utf-8")
+
+
+          def save(path, text):
+              path.write_text(text, encoding="utf-8")
+
+
+          def replace_once(text, old, new, label):
+              if new in text:
+                  return text
+              if old not in text:
+                  raise SystemExit(f"Trecho nao encontrado ({label}). Nada foi alterado neste arquivo.")
+              return text.replace(old, new, 1)
+
+
+          # ---------------------------------------------------------------- StatsData
+          rel = "app/src/main/java/eu/kanade/presentation/more/stats/data/StatsData.kt"
+          path, text = load(rel)
+          text = replace_once(
+              text,
+              "    data class Trackers(",
+              '    data class Profile(\n        val currentStreak: Int,\n        val bestStreak: Int,\n        val readingDays: List<Long>,\n    ) : StatsData\n    data class Trackers(',
+              "StatsData.Profile",
+          )
+          save(path, text)
+
+          # ----------------------------------------------------------- StatsScreenState
+          rel = "app/src/main/java/eu/kanade/presentation/more/stats/StatsScreenState.kt"
+          path, text = load(rel)
+          text = replace_once(
+              text,
+              "        val trackers: StatsData.Trackers,\n",
+              '        val trackers: StatsData.Trackers,\n        val profile: StatsData.Profile,\n',
+              "StatsScreenState.profile",
+          )
+          save(path, text)
+
+          # -------------------------------------------------------------- StatsViewModel
+          rel = "app/src/main/java/eu/kanade/tachiyomi/ui/stats/StatsViewModel.kt"
+          path, text = load(rel)
+          text = replace_once(
+              text,
+              "import kotlinx.coroutines.flow.MutableStateFlow\n",
+              'import kotlinx.coroutines.flow.MutableStateFlow\nimport kotlinx.coroutines.flow.first\n',
+              "import first",
+          )
+          text = replace_once(
+              text,
+              "import tachiyomi.domain.history.interactor.GetTotalReadDuration\n",
+              'import tachiyomi.domain.history.interactor.GetHistory\n'
+              "import tachiyomi.domain.history.interactor.GetTotalReadDuration\n",
+              "import GetHistory",
+          )
+          text = replace_once(
+              text,
+              "    private val getTotalReadDuration: GetTotalReadDuration,\n",
+              '    private val getTotalReadDuration: GetTotalReadDuration,\n'
+              "    private val getHistory: GetHistory,\n",
+              " injecao GetHistory",
+          )
+          text = replace_once(
+              text,
+              "            state.update {",
+              '            val profileStatData = getProfileStatData()\n            state.update {',
+              "profileStatData",
+          )
+          text = replace_once(
+              text,
+              "                    trackers = trackersStatData,\n",
+              '                    trackers = trackersStatData,\n                    profile = profileStatData,\n',
+              "Success.profile",
+          )
+          text = replace_once(
+              text,
+              "    private fun getGlobalUpdateItemCount(",
+              '    private suspend fun getProfileStatData(): StatsData.Profile {\n        val timeZone = java.util.TimeZone.getDefault()\n        fun epochDay(millis: Long): Long {\n            return (millis + timeZone.getOffset(millis)) / 86_400_000L\n        }\n        val readingDays = getHistory.subscribe("")\n            .first()\n            .mapNotNull { it.readAt?.toEpochMilliseconds() }\n            .map(::epochDay)\n            .distinct()\n            .sorted()\n        val today = epochDay(System.currentTimeMillis())\n        val daySet = readingDays.toHashSet()\n        var currentStreak = 0\n        var day = if (today in daySet) today else today - 1\n        while (day in daySet) {\n            currentStreak++\n            day--\n        }\n        var bestStreak = 0\n        var running = 0\n        var previous: Long? = null\n        for (readingDay in readingDays) {\n            running = if (previous != null && readingDay == previous + 1) running + 1 else 1\n            if (running > bestStreak) bestStreak = running\n            previous = readingDay\n        }\n        return StatsData.Profile(\n            currentStreak = currentStreak,\n            bestStreak = bestStreak,\n            readingDays = readingDays,\n        )\n    }\n    private fun getGlobalUpdateItemCount(',
+              "getProfileStatData",
+          )
+          save(path, text)
+
+          # ---------------------------------------------------------- StatsScreenContent
+          rel = "app/src/main/java/eu/kanade/presentation/more/stats/StatsScreenContent.kt"
+          path, text = load(rel)
+
+          imports = [
+              ("import androidx.compose.foundation.layout.Arrangement\n",
+               'import android.content.Intent\n'
+               'import androidx.compose.foundation.Image\n'
+               'import androidx.compose.foundation.background\n'
+               'import androidx.compose.foundation.border\n'
+               "import androidx.compose.foundation.layout.Arrangement\n"),
+              ("import androidx.compose.foundation.layout.IntrinsicSize\n",
+               'import androidx.compose.foundation.layout.Box\n'
+               'import androidx.compose.foundation.layout.Column\n'
+               "import androidx.compose.foundation.layout.IntrinsicSize\n"),
+              ("import androidx.compose.foundation.layout.Row\n",
+               'import androidx.compose.foundation.layout.Row\n'
+               'import androidx.compose.foundation.layout.Spacer\n'
+               'import androidx.compose.foundation.layout.fillMaxWidth\n'
+               "import androidx.compose.foundation.layout.padding\n"),
+              ("import androidx.compose.foundation.layout.height\n",
+               'import androidx.compose.foundation.layout.height\n'
+               'import androidx.compose.foundation.layout.size\n'
+               'import androidx.compose.foundation.layout.width\n'
+               'import androidx.compose.foundation.shape.CircleShape\n'
+               "import androidx.compose.foundation.shape.RoundedCornerShape\n"),
+              ("import androidx.compose.material3.MaterialTheme\n",
+               'import androidx.compose.material3.Button\n'
+               'import androidx.compose.material3.ButtonDefaults\n'
+               'import androidx.compose.material3.MaterialTheme\n'
+               "import androidx.compose.material3.Text\n"),
+              ("import androidx.compose.ui.Modifier\n",
+               'import androidx.compose.ui.Alignment\n'
+               'import androidx.compose.ui.Modifier\n'
+               'import androidx.compose.ui.draw.clip\n'
+               'import androidx.compose.ui.graphics.Brush\n'
+               "import androidx.compose.ui.graphics.Color\n"),
+              ("import androidx.compose.ui.platform.LocalContext\n",
+               'import androidx.compose.ui.platform.LocalContext\n'
+               'import androidx.compose.ui.res.painterResource\n'
+               'import androidx.compose.ui.text.font.FontWeight\n'
+               "import androidx.compose.ui.unit.dp\n"),
+              ("import eu.kanade.presentation.more.stats.components.StatsItem\n",
+               "import eu.kanade.presentation.more.stats.components.StatsItem\n"),
+              ("import eu.kanade.presentation.util.toDurationString\n",
+               'import eu.kanade.presentation.util.toDurationString\n'
+               "import eu.kanade.tachiyomi.R\n"),
+          ]
+          for old, new in imports:
+              if old == new:
+                  continue
+              text = replace_once(text, old, new, f"import {old.strip()}")
+
+          text = replace_once(
+              text,
+              '        item {\n            OverviewSection(state.overview)\n        }',
+              '        item {\n            PerfilInkverseSection(state)\n        }\n        item {\n            OverviewSection(state.overview)\n        }',
+              "item perfil",
+          )
+
+          perfil_code = '\nprivate val InkRoxo = Color(0xFF7C3AED)\nprivate val InkCiano = Color(0xFF06B6D4)\nprivate data class ConquistaInkverse(\n    val titulo: String,\n    val descricao: String,\n    val atual: Int,\n    val meta: Int,\n) {\n    val desbloqueada: Boolean get() = atual >= meta\n}\n@Composable\nprivate fun LazyItemScope.PerfilInkverseSection(\n    state: StatsScreenState.Success,\n) {\n    val capitulosLidos = state.chapters.readChapterCount\n    val nivel = 1 + capitulosLidos / 25\n    val progressoNivel = (capitulosLidos % 25) / 25f\n    val faltam = 25 - capitulosLidos % 25\n    val tituloNivel = when {\n        nivel >= 20 -> "Lenda da Tinta"\n        nivel >= 12 -> "Mestre do Universo"\n        nivel >= 8 -> "Devorador de Capítulos"\n        nivel >= 5 -> "Leitor Voraz"\n        nivel >= 3 -> "Explorador de Mundos"\n        nivel >= 2 -> "Aprendiz de Tinta"\n        else -> "Primeiros Passos"\n    }\n    val horasLidas = (state.overview.totalReadDuration / 3_600_000L).toInt()\n    val conquistas = listOf(\n        ConquistaInkverse("Primeiro capítulo", "Comece a sua jornada", capitulosLidos, 1),\n        ConquistaInkverse("Maratonista", "Leia 100 capítulos", capitulosLidos, 100),\n        ConquistaInkverse("Imparável", "Leia 500 capítulos", capitulosLidos, 500),\n        ConquistaInkverse(\n            "Primeira obra terminada",\n            "Conclua uma obra da biblioteca",\n            state.overview.completedMangaCount,\n            1,\n        ),\n        ConquistaInkverse(\n            "Colecionador",\n            "Tenha 10 obras na biblioteca",\n            state.overview.libraryMangaCount,\n            10,\n        ),\n        ConquistaInkverse(\n            "Semana perfeita",\n            "Leia 7 dias seguidos",\n            state.profile.bestStreak,\n            7,\n        ),\n        ConquistaInkverse("Tempo de tinta", "Some 10 horas de leitura", horasLidas, 10),\n    )\n    val context = LocalContext.current\n    SectionCard {\n        Row(verticalAlignment = Alignment.CenterVertically) {\n            Image(\n                painter = painterResource(R.drawable.ink_icon),\n                contentDescription = null,\n                modifier = Modifier\n                    .size(72.dp)\n                    .clip(CircleShape)\n                    .border(\n                        width = 3.dp,\n                        brush = Brush.horizontalGradient(listOf(InkRoxo, InkCiano)),\n                        shape = CircleShape,\n                    ),\n            )\n            Spacer(Modifier.width(16.dp))\n            Column {\n                Text(\n                    text = LocalContext.current\n                        .getSharedPreferences(\"inkverse\", 0)\n                        .getString(\"nome\", null)\n                        ?.ifEmpty { null } ?: \"Leitor\",\n                    style = MaterialTheme.typography.headlineSmall,\n                    fontWeight = FontWeight.Bold,\n                )\n                Text(\n                    text = "Nível $nivel · $tituloNivel",\n                    style = MaterialTheme.typography.bodyMedium,\n                    color = MaterialTheme.colorScheme.primary,\n                )\n                Text(\n                    text = when (state.profile.currentStreak) {\n                        0 -> "Leia hoje para começar uma sequência"\n                        1 -> "Sequência de 1 dia lendo"\n                        else -> "Sequência de ${state.profile.currentStreak} dias lendo"\n                    },\n                    style = MaterialTheme.typography.bodySmall,\n                    color = MaterialTheme.colorScheme.onSurfaceVariant,\n                )\n            }\n        }\n        Spacer(Modifier.height(16.dp))\n        Box(\n            modifier = Modifier\n                .fillMaxWidth()\n                .height(10.dp)\n                .clip(RoundedCornerShape(50))\n                .background(MaterialTheme.colorScheme.surfaceVariant),\n        ) {\n            Box(\n                modifier = Modifier\n                    .fillMaxWidth(progressoNivel.coerceIn(0.02f, 1f))\n                    .height(10.dp)\n                    .clip(RoundedCornerShape(50))\n                    .background(Brush.horizontalGradient(listOf(InkRoxo, InkCiano))),\n            )\n        }\n        Spacer(Modifier.height(6.dp))\n        Text(\n            text = "$capitulosLidos capítulos lidos · faltam $faltam para o nível ${nivel + 1}",\n            style = MaterialTheme.typography.bodySmall,\n            color = MaterialTheme.colorScheme.onSurfaceVariant,\n        )\n        Spacer(Modifier.height(16.dp))\n        Text(\n            text = "Últimos 28 dias",\n            style = MaterialTheme.typography.titleSmall,\n        )\n        Spacer(Modifier.height(8.dp))\n        CalendarioLeitura(state.profile.readingDays)\n        Spacer(Modifier.height(16.dp))\n        Text(\n            text = "Conquistas · ${conquistas.count { it.desbloqueada }} de ${conquistas.size}",\n            style = MaterialTheme.typography.titleSmall,\n        )\n        Spacer(Modifier.height(8.dp))\n        conquistas.forEach { conquista ->\n            Row(\n                modifier = Modifier\n                    .fillMaxWidth()\n                    .padding(vertical = 6.dp),\n                verticalAlignment = Alignment.CenterVertically,\n            ) {\n                Box(\n                    modifier = Modifier\n                        .size(40.dp)\n                        .clip(CircleShape)\n                        .background(\n                            if (conquista.desbloqueada) {\n                                Brush.horizontalGradient(listOf(InkRoxo, InkCiano))\n                            } else {\n                                Brush.horizontalGradient(\n                                    listOf(\n                                        MaterialTheme.colorScheme.surfaceVariant,\n                                        MaterialTheme.colorScheme.surfaceVariant,\n                                    ),\n                                )\n                            },\n                        ),\n                    contentAlignment = Alignment.Center,\n                ) {\n                    Text(\n                        text = if (conquista.desbloqueada) "✓" else "•",\n                        color = if (conquista.desbloqueada) {\n                            Color.White\n                        } else {\n                            MaterialTheme.colorScheme.onSurfaceVariant\n                        },\n                        fontWeight = FontWeight.Bold,\n                    )\n                }\n                Spacer(Modifier.width(12.dp))\n                Column(modifier = Modifier.weight(1f)) {\n                    Text(\n                        text = conquista.titulo,\n                        style = MaterialTheme.typography.bodyMedium,\n                        fontWeight = FontWeight.Bold,\n                        color = if (conquista.desbloqueada) {\n                            MaterialTheme.colorScheme.onSurface\n                        } else {\n                            MaterialTheme.colorScheme.onSurfaceVariant\n                        },\n                    )\n                    Text(\n                        text = conquista.descricao,\n                        style = MaterialTheme.typography.bodySmall,\n                        color = MaterialTheme.colorScheme.onSurfaceVariant,\n                    )\n                }\n                Text(\n                    text = "${conquista.atual.coerceAtMost(conquista.meta)}/${conquista.meta}",\n                    style = MaterialTheme.typography.bodySmall,\n                    color = MaterialTheme.colorScheme.onSurfaceVariant,\n                )\n            }\n        }\n        Spacer(Modifier.height(12.dp))\n        Button(\n            onClick = {\n                val texto = "Meu universo no INKVERSE: nível $nivel ($tituloNivel), " +\n                    "$capitulosLidos capítulos lidos, " +\n                    "${state.overview.libraryMangaCount} obras na biblioteca e " +\n                    "sequência de ${state.profile.currentStreak} dias lendo."\n                val intent = Intent(Intent.ACTION_SEND).apply {\n                    type = "text/plain"\n                    putExtra(Intent.EXTRA_TEXT, texto)\n                }\n                context.startActivity(Intent.createChooser(intent, "Compartilhar progresso"))\n            },\n            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),\n            modifier = Modifier\n                .fillMaxWidth()\n                .background(\n                    brush = Brush.horizontalGradient(listOf(InkRoxo, InkCiano)),\n                    shape = RoundedCornerShape(50),\n                ),\n        ) {\n            Text(text = "Compartilhar progresso", color = Color.White)\n        }\n    }\n}\n@Composable\nprivate fun CalendarioLeitura(readingDays: List<Long>) {\n    val timeZone = java.util.TimeZone.getDefault()\n    val agora = System.currentTimeMillis()\n    val hoje = (agora + timeZone.getOffset(agora)) / 86_400_000L\n    val diasComLeitura = readingDays.toHashSet()\n    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {\n        for (semana in 0 until 4) {\n            Row(\n                modifier = Modifier.fillMaxWidth(),\n                horizontalArrangement = Arrangement.SpaceBetween,\n            ) {\n                for (diaDaSemana in 0 until 7) {\n                    val dia = hoje - 27 + semana * 7 + diaDaSemana\n                    Box(\n                        modifier = Modifier\n                            .size(28.dp)\n                            .clip(CircleShape)\n                            .background(\n                                if (dia in diasComLeitura) {\n                                    Brush.horizontalGradient(listOf(InkRoxo, InkCiano))\n                                } else {\n                                    Brush.horizontalGradient(\n                                        listOf(\n                                            MaterialTheme.colorScheme.surfaceVariant,\n                                            MaterialTheme.colorScheme.surfaceVariant,\n                                        ),\n                                    )\n                                },\n                            ),\n                    )\n                }\n            }\n        }\n    }\n}\n'
+
+          if "PerfilInkverseSection" not in text.split("OverviewSection(state.overview)")[0] or "private val InkRoxo" not in text:
+              if "private val InkRoxo" not in text:
+                  text = text.rstrip("\n") + "\n" + perfil_code
+          save(path, text)
+
+          print("Pacote 5 aplicado: perfil, nivel, conquistas e calendario em Mais -> Estatisticas.")
+          PY
+
+      - name: Formatar codigo
+        run: ./gradlew :app:spotlessApply
+
+      - name: Conferir formatacao
+        run: ./gradlew :app:spotlessCheck
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app
+          git diff --cached --quiet || git commit -m "INKVERSE: Pacote 5 perfil e conquistas"
+          git push
