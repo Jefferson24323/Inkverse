@@ -1,21 +1,45 @@
 package eu.kanade.presentation.more.stats
 
+import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.util.toDurationString
+import eu.kanade.tachiyomi.R
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.LocalLibrary
@@ -37,6 +61,9 @@ fun StatsScreenContent(
         contentPadding = paddingValues,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
+        item {
+            PerfilInkverseSection(state)
+        }
         item {
             OverviewSection(state.overview)
         }
@@ -157,6 +184,258 @@ private fun LazyItemScope.TrackerStats(
                 data.trackerCount.toString(),
                 stringResource(MR.strings.label_used),
             )
+        }
+    }
+}
+
+private val InkRoxo = Color(0xFF7C3AED)
+private val InkCiano = Color(0xFF06B6D4)
+private data class ConquistaInkverse(
+    val titulo: String,
+    val descricao: String,
+    val atual: Int,
+    val meta: Int,
+) {
+    val desbloqueada: Boolean get() = atual >= meta
+}
+
+@Composable
+private fun LazyItemScope.PerfilInkverseSection(
+    state: StatsScreenState.Success,
+) {
+    val capitulosLidos = state.chapters.readChapterCount
+    val nivel = 1 + capitulosLidos / 25
+    val progressoNivel = (capitulosLidos % 25) / 25f
+    val faltam = 25 - capitulosLidos % 25
+    val tituloNivel = when {
+        nivel >= 20 -> "Lenda da Tinta"
+        nivel >= 12 -> "Mestre do Universo"
+        nivel >= 8 -> "Devorador de Capítulos"
+        nivel >= 5 -> "Leitor Voraz"
+        nivel >= 3 -> "Explorador de Mundos"
+        nivel >= 2 -> "Aprendiz de Tinta"
+        else -> "Primeiros Passos"
+    }
+    val horasLidas = (state.overview.totalReadDuration / 3_600_000L).toInt()
+    val conquistas = listOf(
+        ConquistaInkverse("Primeiro capítulo", "Comece a sua jornada", capitulosLidos, 1),
+        ConquistaInkverse("Maratonista", "Leia 100 capítulos", capitulosLidos, 100),
+        ConquistaInkverse("Imparável", "Leia 500 capítulos", capitulosLidos, 500),
+        ConquistaInkverse(
+            "Primeira obra terminada",
+            "Conclua uma obra da biblioteca",
+            state.overview.completedMangaCount,
+            1,
+        ),
+        ConquistaInkverse(
+            "Colecionador",
+            "Tenha 10 obras na biblioteca",
+            state.overview.libraryMangaCount,
+            10,
+        ),
+        ConquistaInkverse(
+            "Semana perfeita",
+            "Leia 7 dias seguidos",
+            state.profile.bestStreak,
+            7,
+        ),
+        ConquistaInkverse("Tempo de tinta", "Some 10 horas de leitura", horasLidas, 10),
+    )
+    val context = LocalContext.current
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.ink_icon),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .border(
+                        width = 3.dp,
+                        brush = Brush.horizontalGradient(listOf(InkRoxo, InkCiano)),
+                        shape = CircleShape,
+                    ),
+            )
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = LocalContext.current
+                        .getSharedPreferences("inkverse", 0)
+                        .getString("nome", null)
+                        ?.ifEmpty { null } ?: "Leitor",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Nível $nivel · $tituloNivel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = when (state.profile.currentStreak) {
+                        0 -> "Leia hoje para começar uma sequência"
+                        1 -> "Sequência de 1 dia lendo"
+                        else -> "Sequência de ${state.profile.currentStreak} dias lendo"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progressoNivel.coerceIn(0.02f, 1f))
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(InkRoxo, InkCiano))),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "$capitulosLidos capítulos lidos · faltam $faltam para o nível ${nivel + 1}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Últimos 28 dias",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Spacer(Modifier.height(8.dp))
+        CalendarioLeitura(state.profile.readingDays)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Conquistas · ${conquistas.count { it.desbloqueada }} de ${conquistas.size}",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Spacer(Modifier.height(8.dp))
+        conquistas.forEach { conquista ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (conquista.desbloqueada) {
+                                Brush.horizontalGradient(listOf(InkRoxo, InkCiano))
+                            } else {
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    ),
+                                )
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (conquista.desbloqueada) "✓" else "•",
+                        color = if (conquista.desbloqueada) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = conquista.titulo,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (conquista.desbloqueada) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        text = conquista.descricao,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = "${conquista.atual.coerceAtMost(conquista.meta)}/${conquista.meta}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                val texto = "Meu universo no INKVERSE: nível $nivel ($tituloNivel), " +
+                    "$capitulosLidos capítulos lidos, " +
+                    "${state.overview.libraryMangaCount} obras na biblioteca e " +
+                    "sequência de ${state.profile.currentStreak} dias lendo."
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, texto)
+                }
+                context.startActivity(Intent.createChooser(intent, "Compartilhar progresso"))
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.horizontalGradient(listOf(InkRoxo, InkCiano)),
+                    shape = RoundedCornerShape(50),
+                ),
+        ) {
+            Text(text = "Compartilhar progresso", color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun CalendarioLeitura(readingDays: List<Long>) {
+    val timeZone = java.util.TimeZone.getDefault()
+    val agora = System.currentTimeMillis()
+    val hoje = (agora + timeZone.getOffset(agora)) / 86_400_000L
+    val diasComLeitura = readingDays.toHashSet()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (semana in 0 until 4) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                for (diaDaSemana in 0 until 7) {
+                    val dia = hoje - 27 + semana * 7 + diaDaSemana
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (dia in diasComLeitura) {
+                                    Brush.horizontalGradient(listOf(InkRoxo, InkCiano))
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                        ),
+                                    )
+                                },
+                            ),
+                    )
+                }
+            }
         }
     }
 }

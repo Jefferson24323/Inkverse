@@ -17,8 +17,10 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -38,6 +40,7 @@ class StatsViewModel(
     private val downloadManager: DownloadManager,
     private val getLibraryManga: GetLibraryManga,
     private val getTotalReadDuration: GetTotalReadDuration,
+    private val getHistory: GetHistory,
     private val getTracksPerManga: GetTracksPerManga,
     private val preferences: LibraryPreferences,
     private val trackerManager: TrackerManager,
@@ -85,17 +88,52 @@ class StatsViewModel(
                 trackerCount = loggedInTrackers.size,
             )
 
+            val profileStatData = getProfileStatData()
             state.update {
                 StatsScreenState.Success(
                     overview = overviewStatData,
                     titles = titlesStatData,
                     chapters = chaptersStatData,
                     trackers = trackersStatData,
+                    profile = profileStatData,
                 )
             }
         }
     }
 
+    private suspend fun getProfileStatData(): StatsData.Profile {
+        val timeZone = java.util.TimeZone.getDefault()
+        fun epochDay(millis: Long): Long {
+            return (millis + timeZone.getOffset(millis)) / 86_400_000L
+        }
+        val readingDays = getHistory.subscribe("")
+            .first()
+            .mapNotNull { it.readAt?.toEpochMilliseconds() }
+            .map(::epochDay)
+            .distinct()
+            .sorted()
+        val today = epochDay(System.currentTimeMillis())
+        val daySet = readingDays.toHashSet()
+        var currentStreak = 0
+        var day = if (today in daySet) today else today - 1
+        while (day in daySet) {
+            currentStreak++
+            day--
+        }
+        var bestStreak = 0
+        var running = 0
+        var previous: Long? = null
+        for (readingDay in readingDays) {
+            running = if (previous != null && readingDay == previous + 1) running + 1 else 1
+            if (running > bestStreak) bestStreak = running
+            previous = readingDay
+        }
+        return StatsData.Profile(
+            currentStreak = currentStreak,
+            bestStreak = bestStreak,
+            readingDays = readingDays,
+        )
+    }
     private fun getGlobalUpdateItemCount(libraryManga: List<LibraryManga>): Int {
         val includedCategories = preferences.updateCategories.get().map { it.toLong() }
         val excludedCategories = preferences.updateCategoriesExclude.get().map { it.toLong() }

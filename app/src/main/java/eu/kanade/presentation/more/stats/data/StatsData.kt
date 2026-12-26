@@ -20,6 +20,11 @@ sealed interface StatsData {
         val downloadCount: Int,
     ) : StatsData
 
+    data class Profile(
+        val currentStreak: Int,
+        val bestStreak: Int,
+        val readingDays: List<Long>,
+    ) : StatsData
     data class Trackers(
         val trackedTitleCount: Int,
         val meanScore: Double,
