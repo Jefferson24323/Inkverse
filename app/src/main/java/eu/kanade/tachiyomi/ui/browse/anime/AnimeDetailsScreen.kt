@@ -61,7 +61,12 @@ import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeDetailsRoute
@@ -102,7 +107,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     val escopo = rememberCoroutineScope()
 
     var carregada by remember { mutableStateOf(AnimeFontes.fonte(fonteId)) }
-    var anime by remember { mutableStateOf(AnimeFontes.animeVisto(fonteId, animeUrl)) }
+    var anime by remember {
+        mutableStateOf(
+            AnimeFontes.animeVisto(fonteId, animeUrl)
+                ?.let { sanitizarAnime(it, animeUrl) },
+        )
+    }
     var episodios by remember { mutableStateOf<List<SEpisode>>(emptyList()) }
     var temporadas by remember { mutableStateOf<List<SAnime>>(emptyList()) }
     var carregando by remember { mutableStateOf(true) }
@@ -118,54 +128,66 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var videos by remember { mutableStateOf<List<VideoEscolhivel>>(emptyList()) }
     var carregandoVideos by remember { mutableStateOf(false) }
     var erroVideos by remember { mutableStateOf<String?>(null) }
+    // Geracao + Job: resposta velha nao sobrescreve a atual, e
+    // video do episodio A nunca aparece nem toca no episodio B.
+    var geracao by remember { mutableStateOf(0) }
+    var tarefa by remember { mutableStateOf<Job?>(null) }
+    var geracaoVideos by remember { mutableStateOf(0) }
+    var tarefaVideos by remember { mutableStateOf<Job?>(null) }
 
     fun carregar() {
         val atual = carregada ?: return
+        geracao++
+        tarefa?.cancel()
+        val minhaGeracao = geracao
         carregando = true
         erro = null
-        escopo.launch {
+        tarefa = escopo.launch {
             try {
                 val base = anime ?: SAnime.create().apply {
                     url = animeUrl
                     title = ""
                 }
                 val resultado: Triple<SAnime, List<SEpisode>, List<SAnime>> =
-                    withContext(Dispatchers.IO) {
-                        val fonte = atual.fonte
-                        if (base.fetch_type == FetchType.Seasons) {
-                            val atualizacao = fonte.getAnimeSeasonUpdate(
-                                anime = base,
-                                seasons = emptyList(),
-                                fetchDetails = true,
-                                fetchSeasons = true,
-                            )
-                            Triple(atualizacao.anime, emptyList<SEpisode>(), atualizacao.seasons)
-                        } else {
-                            val atualizacao = fonte.getAnimeEpisodeUpdate(
-                                anime = base,
-                                episodes = emptyList(),
-                                fetchDetails = true,
-                                fetchEpisodes = true,
-                            )
-                            // Fonte pode revelar só nos detalhes que usa seasons.
-                            if (atualizacao.anime.fetch_type == FetchType.Seasons &&
-                                atualizacao.episodes.isEmpty()
-                            ) {
-                                val comTemporadas = fonte.getAnimeSeasonUpdate(
-                                    anime = atualizacao.anime,
+                    chamarFonte {
+                        withContext(Dispatchers.IO) {
+                            val fonte = atual.fonte
+                            if (base.fetch_type == FetchType.Seasons) {
+                                val atualizacao = fonte.getAnimeSeasonUpdate(
+                                    anime = base,
                                     seasons = emptyList(),
-                                    fetchDetails = false,
+                                    fetchDetails = true,
                                     fetchSeasons = true,
                                 )
-                                Triple(comTemporadas.anime, emptyList<SEpisode>(), comTemporadas.seasons)
+                                Triple(atualizacao.anime, emptyList<SEpisode>(), atualizacao.seasons)
                             } else {
-                                Triple(atualizacao.anime, atualizacao.episodes, emptyList<SAnime>())
+                                val atualizacao = fonte.getAnimeEpisodeUpdate(
+                                    anime = base,
+                                    episodes = emptyList(),
+                                    fetchDetails = true,
+                                    fetchEpisodes = true,
+                                )
+                                // Fonte pode revelar só nos detalhes que usa seasons.
+                                if (atualizacao.anime.fetch_type == FetchType.Seasons &&
+                                    atualizacao.episodes.isEmpty()
+                                ) {
+                                    val comTemporadas = fonte.getAnimeSeasonUpdate(
+                                        anime = atualizacao.anime,
+                                        seasons = emptyList(),
+                                        fetchDetails = false,
+                                        fetchSeasons = true,
+                                    )
+                                    Triple(comTemporadas.anime, emptyList<SEpisode>(), comTemporadas.seasons)
+                                } else {
+                                    Triple(atualizacao.anime, atualizacao.episodes, emptyList<SAnime>())
+                                }
                             }
                         }
                     }
-                anime = resultado.first
-                episodios = resultado.second
-                temporadas = resultado.third
+                if (minhaGeracao != geracao) return@launch
+                anime = sanitizarAnime(resultado.first, animeUrl)
+                episodios = sanitizarEpisodios(resultado.second)
+                temporadas = sanitizarTemporadas(resultado.third)
                 AnimeFontes.lembrarAnime(fonteId, resultado.first)
                 // Fase 3a: grava no banco (preserva favorito,
                 // assistidos e posições) pra biblioteca/histórico.
@@ -173,8 +195,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     animeIdSalvo = AnimeBanco.sincronizar(
                         context = context,
                         fonteId = fonteId,
-                        anime = resultado.first,
-                        episodios = resultado.second,
+                        anime = anime ?: resultado.first,
+                        episodios = episodios,
                     )
                     naBiblioteca = AnimeBanco.naBiblioteca(
                         context,
@@ -186,12 +208,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         animeIdSalvo ?: -1L,
                     )
                 }
-            } catch (e: Exception) {
-                erro = mensagemErroFonte(e)
-            } catch (e: LinkageError) {
-                erro = mensagemErroFonte(e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (minhaGeracao == geracao) {
+                    erro = mensagemErroFonte(e)
+                }
+            } finally {
+                if (minhaGeracao == geracao) {
+                    carregando = false
+                }
             }
-            carregando = false
         }
     }
 
@@ -253,65 +280,94 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     fun buscarVideos(episodio: SEpisode) {
         val atual = carregada ?: return
         val animeAtual = anime ?: return
+        // Episodio novo cancela a busca do anterior: video do
+        // episodio A nao aparece (nem toca/grava) no episodio B.
+        geracaoVideos++
+        tarefaVideos?.cancel()
+        val minhaGeracao = geracaoVideos
         episodioEscolhido = episodio
         videos = emptyList()
         erroVideos = null
         carregandoVideos = true
-        escopo.launch {
+        tarefaVideos = escopo.launch {
             try {
-                val encontrados = withContext(Dispatchers.IO) {
-                    val fonte = atual.fonte
-                    val hosters = try {
-                        fonte.getHosterList(animeAtual, episodio)
-                    } catch (e: IllegalStateException) {
-                        // Fonte antiga (pré-hoster): vídeos direto do episódio.
-                        listOf(
-                            Hoster(
-                                hosterName = atual.nome,
-                                videoList = fonte.getVideoList(episodio),
-                            ),
-                        )
-                    }
-                    val lista = mutableListOf<VideoEscolhivel>()
-                    for (hoster in hosters) {
-                        val doHoster = try {
-                            hoster.videoList ?: fonte.getVideoList(hoster)
-                        } catch (e: Exception) {
-                            // Erro isolado por servidor: os outros continuam.
-                            emptyList()
-                        } catch (e: LinkageError) {
-                            emptyList()
-                        }
-                        for (video in doHoster) {
-                            val resolvido = if (!video.initialized &&
-                                fonte is AnimeHttpSource
-                            ) {
-                                try {
-                                    fonte.resolveVideo(video) ?: video
-                                } catch (e: Exception) {
-                                    video
-                                }
-                            } else {
-                                video
-                            }
-                            lista += VideoEscolhivel(
-                                servidor = hoster.hosterName.ifBlank { atual.nome },
-                                video = resolvido,
+                val encontrados = run {
+                    withContext(Dispatchers.IO) {
+                        val fonte = atual.fonte
+                        val hosters = try {
+                            chamarFonte { fonte.getHosterList(animeAtual, episodio) }
+                        } catch (e: IllegalStateException) {
+                            // Fonte antiga (pré-hoster): vídeos direto
+                            // do episódio.
+                            listOf(
+                                Hoster(
+                                    hosterName = atual.nome,
+                                    videoList = chamarFonte { fonte.getVideoList(episodio) },
+                                ),
                             )
                         }
+                        // Servidores em paralelo, cada um com seu
+                        // timeout e erro isolado: um servidor lento
+                        // ou quebrado nao trava os outros.
+                        coroutineScope {
+                            hosters.map { hoster ->
+                                async {
+                                    val doHoster = try {
+                                        chamarFonte {
+                                            hoster.videoList
+                                                ?: fonte.getVideoList(hoster)
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        emptyList()
+                                    }
+                                    doHoster.map { video ->
+                                        val resolvido = if (!video.initialized &&
+                                            fonte is AnimeHttpSource
+                                        ) {
+                                            try {
+                                                chamarFonte {
+                                                    fonte.resolveVideo(video)
+                                                } ?: video
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: Throwable) {
+                                                video
+                                            }
+                                        } else {
+                                            video
+                                        }
+                                        VideoEscolhivel(
+                                            servidor = hoster.hosterName
+                                                .takeIf {
+                                                    it.isNotBlank() &&
+                                                        it != "no_hoster_list"
+                                                } ?: atual.nome,
+                                            video = resolvido,
+                                        )
+                                    }
+                                }
+                            }.awaitAll().flatten()
+                        }
                     }
-                    lista
                 }
+                if (minhaGeracao != geracaoVideos) return@launch
                 videos = encontrados
                 if (encontrados.isEmpty()) {
                     erroVideos = "Nenhum servidor devolveu vídeo pra este episódio."
                 }
-            } catch (e: Exception) {
-                erroVideos = mensagemErroFonte(e)
-            } catch (e: LinkageError) {
-                erroVideos = mensagemErroFonte(e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (minhaGeracao == geracaoVideos) {
+                    erroVideos = mensagemErroFonte(e)
+                }
+            } finally {
+                if (minhaGeracao == geracaoVideos) {
+                    carregandoVideos = false
+                }
             }
-            carregandoVideos = false
         }
     }
 
@@ -566,7 +622,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         }
                         items(
                             episodiosOrdenados,
-                            key = { it.url + "|" + it.name },
+                            key = { it.url },
                         ) { episodio ->
                             ItemEpisodio(
                                 episodio = episodio,
@@ -801,7 +857,8 @@ private fun CabecalhoAnime(anime: SAnime?, nomeFonte: String) {
                             }
                         }
                     }
-                    val generos = anime.getGenres().orEmpty()
+                    val generos = runCatching { anime.getGenres() }
+                        .getOrNull().orEmpty()
                     if (generos.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         FlowRow(

@@ -64,10 +64,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -80,6 +82,7 @@ import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import mihon.icons.materialsymbols.roundedfilled.Visibility
@@ -170,7 +173,12 @@ private fun normalizarUrlIndice(entrada: String): String {
     var url = entrada.trim()
     val marcador = "url="
     if (!url.startsWith("http") && url.contains(marcador)) {
-        url = URLDecoder.decode(url.substringAfter(marcador).substringBefore("&"), "UTF-8").trim()
+        val codificada = url.substringAfter(marcador).substringBefore("&")
+        // % inválido no link colado não pode fechar o app: usa como veio,
+        // e a validação de https logo abaixo recusa se não for endereço.
+        url = runCatching { URLDecoder.decode(codificada, "UTF-8") }
+            .getOrDefault(codificada)
+            .trim()
     }
     url = url.removeSuffix("/")
     return when {
@@ -265,11 +273,22 @@ private fun rotuloIdioma(idioma: String): String = when (idioma) {
 }
 
 private fun baixarTexto(url: String): String {
+    require(url.startsWith("https://")) {
+        "Endereço sem https recusado por segurança: " + url
+    }
     val conexao = URL(url).openConnection() as HttpURLConnection
     conexao.connectTimeout = 15000
     conexao.readTimeout = 30000
     conexao.instanceFollowRedirects = true
     conexao.setRequestProperty("User-Agent", "INKVERSE")
+    val codigo = conexao.responseCode
+    if (codigo !in 200..299) {
+        // O código vai na mensagem pra tela dizer o motivo (ex.: 404).
+        throw java.io.IOException("HTTP " + codigo + " ao ler " + url)
+    }
+    if (conexao.url.protocol != "https") {
+        throw java.io.IOException("A leitura saiu do https e foi cancelada por segurança.")
+    }
     return conexao.inputStream.bufferedReader().use { it.readText() }
 }
 
@@ -388,6 +407,9 @@ private fun iconeInstalado(context: Context, pacote: String): Bitmap? {
 }
 
 private fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
+    require(extensao.apkUrl.startsWith("https://")) {
+        "Este repositório não usa https, então não vou baixar a extensão dele."
+    }
     val pasta = File(context.cacheDir, "anime-extensions").apply { mkdirs() }
     val arquivo = File(pasta, File(extensao.apk).name)
     val conexao = URL(extensao.apkUrl).openConnection() as HttpURLConnection
@@ -395,6 +417,16 @@ private fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
     conexao.readTimeout = 60000
     conexao.instanceFollowRedirects = true
     conexao.setRequestProperty("User-Agent", "INKVERSE")
+    val codigo = conexao.responseCode
+    if (codigo !in 200..299) {
+        throw java.io.IOException(
+            "O repositório respondeu HTTP " + codigo + " ao baixar " +
+                extensao.nome + ". Tente de novo mais tarde.",
+        )
+    }
+    if (conexao.url.protocol != "https") {
+        throw java.io.IOException("O download saiu do https e foi cancelado por segurança.")
+    }
     conexao.inputStream.use { entrada ->
         arquivo.outputStream().use { saida -> entrada.copyTo(saida) }
     }
@@ -524,7 +556,8 @@ class AnimeCatalogoState {
             try {
                 withContext(Dispatchers.IO) { baixarEInstalar(context, extensao) }
             } catch (e: Exception) {
-                erro = "Falha ao baixar " + extensao.nome + ". Tente de novo."
+                erro = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Falha ao baixar " + extensao.nome + ". Tente de novo."
             }
             baixando = baixando - extensao.pacote
         }
@@ -549,11 +582,17 @@ class AnimeCatalogoState {
     }
 
     /** Valida lendo o índice antes de salvar, igual ao mangá. */
-    fun adicionarRepositorio(context: Context, escopo: CoroutineScope, entrada: String) {
+    fun adicionarRepositorio(
+        context: Context,
+        escopo: CoroutineScope,
+        entrada: String,
+        aoCadastrar: () -> Unit = {},
+    ) {
         val indiceUrl = normalizarUrlIndice(entrada)
-        if (!indiceUrl.startsWith("http")) {
-            mensagemRepositorio = "Endereço inválido. Cole o endereço do índice do " +
-                "repositório, terminando em index.min.json."
+        if (!indiceUrl.startsWith("https://")) {
+            mensagemRepositorio = "Endereço inválido. Use o endereço https do " +
+                "índice do repositório, terminando em index.min.json. " +
+                "Repositório sem https não é aceito por segurança."
             return
         }
         if (repositorios.any { it.indiceUrl == indiceUrl }) {
@@ -604,6 +643,7 @@ class AnimeCatalogoState {
                     salvarRepositorios(context, repositorios)
                     mensagemRepositorio = "Repositório " + repositorio.nome +
                         " cadastrado, com " + quantidade.toString() + " extensões."
+                    aoCadastrar()
                     atualizar(context, escopo)
                 }
                 .onFailure { falha ->
@@ -650,6 +690,8 @@ private data class FonteAnime(
     // Fase 2b: id da fonte carregada (null = extensao com erro).
     val fonteId: Long? = null,
     val erro: String? = null,
+    // Engrenagem só aparece se a fonte tiver configurações próprias.
+    val configuravel: Boolean = false,
 ) {
     val chave: String get() = pacote + "|" + (fonteId?.toString() ?: nome)
     val chaveFixada: String get() = fonteId?.let { "fonte:" + it } ?: pacote
@@ -701,6 +743,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 adulta = carregada.adulta || (doCatalogo?.adulta ?: false),
                 iconeUrl = doCatalogo?.iconeUrl,
                 fonteId = carregada.id,
+                configuravel = carregada.fonte is ConfigurableAnimeSource,
             )
         }
         val comErro = estado.errosFontes.map { falha ->
@@ -853,6 +896,7 @@ private fun ItemFonteAnime(
     onClick: () -> Unit = {},
     onRecentes: () -> Unit = {},
 ) {
+    val navigator = LocalNavigator.current
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -906,6 +950,21 @@ private fun ItemFonteAnime(
             if (fonte.erro == null) {
                 TextButton(onClick = onRecentes) {
                     Text("Recentes")
+                }
+            }
+            if (fonte.configuravel) {
+                IconButton(
+                    onClick = {
+                        fonte.fonteId?.let { id ->
+                            navigator.push(AnimeSourcePreferencesRoute(id))
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Settings,
+                        contentDescription = "Configurações da fonte",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             IconButton(onClick = onFixar) {
@@ -1249,8 +1308,11 @@ private fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding:
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        estado.adicionarRepositorio(context, escopo, entrada)
-                        entrada = ""
+                        // Só limpa o campo se cadastrar de verdade: se a
+                        // validação falhar, o endereço fica pra corrigir.
+                        estado.adicionarRepositorio(context, escopo, entrada) {
+                            entrada = ""
+                        }
                     },
                     enabled = entrada.isNotBlank() && !estado.adicionandoRepositorio,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),

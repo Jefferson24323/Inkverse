@@ -74,7 +74,9 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,12 +122,22 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     var busca by remember { mutableStateOf("") }
     var filtros by remember { mutableStateOf<AnimeFilterList?>(null) }
     var mostrarFiltros by remember { mutableStateOf(false) }
+    // Estados dos filtros antes de abrir a folha: cancelar
+    // restaura, em vez de aplicar sem querer.
+    var estadosFiltrosAntes by remember {
+        mutableStateOf<List<Pair<AnimeFilter<*>, Any?>>?>(null)
+    }
     var animes by remember { mutableStateOf<List<SAnime>>(emptyList()) }
     var pagina by remember { mutableStateOf(0) }
     var temProxima by remember { mutableStateOf(false) }
     var carregando by remember { mutableStateOf(true) }
     var carregandoMais by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<String?>(null) }
+    var erroPaginacao by remember { mutableStateOf<String?>(null) }
+    // Geracao + Job: resposta velha (busca anterior, pagina antiga)
+    // nunca sobrescreve a listagem atual.
+    var geracao by remember { mutableStateOf(0) }
+    var tarefa by remember { mutableStateOf<Job?>(null) }
     val grade = rememberLazyGridState()
     val lista = rememberLazyListState()
 
@@ -134,60 +146,83 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         if (proxima) {
             if (carregandoMais || !temProxima) return
             carregandoMais = true
+            erroPaginacao = null
         } else {
+            // Listagem nova cancela a anterior: a resposta velha
+            // nao pode sobrescrever esta.
+            geracao++
+            tarefa?.cancel()
             carregando = true
             erro = null
+            erroPaginacao = null
         }
+        val minhaGeracao = geracao
         val paginaAlvo = if (proxima) pagina + 1 else 1
         val modo = listagem
         val texto = busca.trim()
-        escopo.launch {
+        val filtrosAtuais = filtros
+        tarefa = escopo.launch {
             try {
-                val resultado = withContext(Dispatchers.IO) {
-                    val fonte = atual.fonte
-                    when (modo) {
-                        ListagemAnime.POPULARES -> fonte.getPopularAnime(paginaAlvo)
-                        ListagemAnime.RECENTES -> fonte.getLatestUpdates(paginaAlvo)
-                        ListagemAnime.BUSCA -> {
-                            val lista = filtros ?: fonte.getFilterList().also { filtros = it }
-                            // Com texto, filtro placeholder (só Header/Separator)
-                            // é descartado, como no AniZen.
-                            val uteis = if (texto.isNotBlank()) {
-                                AnimeFilterList(
-                                    lista.filter {
-                                        it !is AnimeFilter.Header &&
-                                            it !is AnimeFilter.Separator
-                                    },
-                                )
-                            } else {
-                                lista
+                val (resultado, filtrosObtidos) = chamarFonte {
+                    withContext(Dispatchers.IO) {
+                        val fonte = atual.fonte
+                        when (modo) {
+                            ListagemAnime.POPULARES ->
+                                fonte.getPopularAnime(paginaAlvo) to null
+                            ListagemAnime.RECENTES ->
+                                fonte.getLatestUpdates(paginaAlvo) to null
+                            ListagemAnime.BUSCA -> {
+                                val lista = filtrosAtuais ?: fonte.getFilterList()
+                                // Com texto, filtro placeholder (só
+                                // Header/Separator) é descartado,
+                                // como no AniZen.
+                                val uteis = if (texto.isNotBlank()) {
+                                    AnimeFilterList(
+                                        lista.filter {
+                                            it !is AnimeFilter.Header &&
+                                                it !is AnimeFilter.Separator
+                                        },
+                                    )
+                                } else {
+                                    lista
+                                }
+                                fonte.getSearchAnime(paginaAlvo, texto, uteis) to lista
                             }
-                            fonte.getSearchAnime(paginaAlvo, texto, uteis)
                         }
                     }
                 }
-                val novos = resultado.animes
+                if (minhaGeracao != geracao) return@launch
+                if (filtros == null && filtrosObtidos != null) {
+                    filtros = filtrosObtidos
+                }
+                val novos = sanitizarAnimes(resultado.animes)
                 animes = if (proxima) {
                     (animes + novos).distinctBy { it.url }
                 } else {
-                    novos.distinctBy { it.url }
+                    novos
                 }
                 pagina = paginaAlvo
                 temProxima = resultado.hasNextPage && novos.isNotEmpty()
                 erro = null
-            } catch (e: Exception) {
-                if (!proxima) {
+                erroPaginacao = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (minhaGeracao != geracao) return@launch
+                if (proxima) {
+                    // Erro de paginacao aparece, com tentar de novo,
+                    // em vez de a lista simplesmente parar.
+                    erroPaginacao = mensagemErroFonte(e)
+                } else {
                     animes = emptyList()
                     erro = mensagemErroFonte(e)
                 }
-            } catch (e: LinkageError) {
-                if (!proxima) {
-                    animes = emptyList()
-                    erro = mensagemErroFonte(e)
+            } finally {
+                if (minhaGeracao == geracao) {
+                    carregando = false
+                    carregandoMais = false
                 }
             }
-            carregando = false
-            carregandoMais = false
         }
     }
 
@@ -199,14 +234,19 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     fun abrirFiltros() {
         escopo.launch {
             if (filtros == null) {
-                filtros = withContext(Dispatchers.IO) {
-                    try {
-                        carregada?.fonte?.getFilterList()
-                    } catch (e: Throwable) {
-                        AnimeFilterList()
+                filtros = try {
+                    chamarFonte {
+                        withContext(Dispatchers.IO) {
+                            carregada?.fonte?.getFilterList()
+                        }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    AnimeFilterList()
                 }
             }
+            estadosFiltrosAntes = filtros?.let { fotografarFiltros(it) }
             mostrarFiltros = true
         }
     }
@@ -223,7 +263,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         // "Recentes" da aba Fontes cai pra Populares se a fonte nao
         // suportar listagem de recentes.
         if (listagem == ListagemAnime.RECENTES &&
-            carregada?.fonte?.supportsLatest != true
+            carregada?.suportaRecentes != true
         ) {
             listagem = ListagemAnime.POPULARES
         }
@@ -384,7 +424,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     carregarPagina(proxima = false)
                 },
             )
-            if (carregada?.fonte?.supportsLatest == true) {
+            if (carregada?.suportaRecentes == true) {
                 ChipListagemAnime(
                     rotulo = "Recentes",
                     icone = MaterialSymbols.Rounded.Schedule,
@@ -476,6 +516,28 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                                 }
                             }
                         }
+                        erroPaginacao?.let { mensagem ->
+                            item(key = "erro-paginacao") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = mensagem,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Button(
+                                        onClick = { carregarPagina(proxima = true) },
+                                    ) {
+                                        Text("Tentar de novo")
+                                    }
+                                }
+                            }
+                        }
                     }
                 } else {
                     LazyVerticalGrid(
@@ -506,6 +568,31 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     CircularProgressIndicator()
+                                }
+                            }
+                        }
+                        erroPaginacao?.let { mensagem ->
+                            item(
+                                key = "erro-paginacao",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = mensagem,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Button(
+                                        onClick = { carregarPagina(proxima = true) },
+                                    ) {
+                                        Text("Tentar de novo")
+                                    }
                                 }
                             }
                         }
@@ -544,12 +631,19 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = { mostrarFiltros = false }) {
+                    TextButton(
+                        onClick = {
+                            estadosFiltrosAntes?.let { restaurarFiltros(it) }
+                            estadosFiltrosAntes = null
+                            mostrarFiltros = false
+                        },
+                    ) {
                         Text("Cancelar")
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
+                            estadosFiltrosAntes = null
                             mostrarFiltros = false
                             listagem = ListagemAnime.BUSCA
                             carregarPagina(proxima = false)
@@ -692,6 +786,31 @@ private fun ItemAnimeLista(anime: SAnime, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+/**
+ * Fotografa o estado de cada filtro (inclusive filhos de Group),
+ * pra folha de filtros poder cancelar sem aplicar. Copiar os
+ * filtros em si nao da: sao subclasses abstratas da extensao.
+ */
+private fun fotografarFiltros(
+    filtros: List<AnimeFilter<*>>,
+): List<Pair<AnimeFilter<*>, Any?>> {
+    val foto = mutableListOf<Pair<AnimeFilter<*>, Any?>>()
+    for (filtro in filtros) {
+        foto += filtro to filtro.state
+        val filhos = (filtro as? AnimeFilter.Group<*>)?.state
+        @Suppress("UNCHECKED_CAST")
+        (filhos as? List<AnimeFilter<*>>)?.let { foto += fotografarFiltros(it) }
+    }
+    return foto
+}
+
+private fun restaurarFiltros(foto: List<Pair<AnimeFilter<*>, Any?>>) {
+    for ((filtro, estado) in foto) {
+        @Suppress("UNCHECKED_CAST")
+        (filtro as AnimeFilter<Any?>).state = estado
     }
 }
 

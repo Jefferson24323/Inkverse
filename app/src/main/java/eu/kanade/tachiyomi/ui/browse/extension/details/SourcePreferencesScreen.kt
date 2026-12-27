@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import androidx.appcompat.widget.AppCompatButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.widget.doAfterTextChanged
@@ -53,12 +55,14 @@ import eu.kanade.presentation.more.settings.widget.PreferenceDialogMessage
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.data.preference.SharedPreferencesDataStore
 import eu.kanade.tachiyomi.source.ConfigurableSource
-import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.displayName
 import eu.kanade.tachiyomi.source.sourcePreferences
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.util.view.setIncognito
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
@@ -72,23 +76,103 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 @Composable
 fun SourcePreferencesScreen(sourceId: Long) {
     val context = LocalContext.current
-    val navigator = LocalNavigator.current
-
-    // The preferences are made anew after a configuration change, so an open dialog is restored by key
-    var savedDialogKey by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val screen by produceState<ExtensionPreferenceScreen?>(initialValue = null) {
+    ExtensionPreferencesContent { savedDialogKey ->
         val source = context.appGraph.sourceManager.getOrStub(sourceId)
         // Reading a value loads the file, which shouldn't happen on the main thread
         val sourcePreferences = (source as? ConfigurableSource)?.let {
             withContext(Dispatchers.IO) { it.sourcePreferences().apply { all } }
         }
-        value = ExtensionPreferenceScreen(context, source, sourcePreferences, savedDialogKey)
+        ExtensionPreferenceScreen(
+            context = context,
+            title = source.displayName,
+            sourcePreferences = sourcePreferences,
+            dialogKey = savedDialogKey,
+            setup = { screen -> (source as? ConfigurableSource)?.setupPreferenceScreen(screen) },
+        )
+    }
+}
+
+/**
+ * INKVERSE: configurações de uma fonte de anime, na mesma tela das
+ * fontes de mangá. As preferências vão pro arquivo que a própria
+ * extensão lê ([ConfigurableAnimeSource.getSourcePreferences], que
+ * por padrão é o `source_<id>` da API de anime).
+ */
+@Composable
+fun AnimeSourcePreferencesScreen(sourceId: Long) {
+    val context = LocalContext.current
+    ExtensionPreferencesContent { savedDialogKey ->
+        if (AnimeFontes.fonte(sourceId) == null) {
+            AnimeFontes.carregar(context)
+        }
+        val carregada = AnimeFontes.fonte(sourceId)
+            ?: throw IllegalStateException("Fonte de anime não carregada.")
+        val fonte = carregada.fonte as? ConfigurableAnimeSource
+            ?: throw IllegalStateException("Esta fonte não tem configurações próprias.")
+        // Reading a value loads the file, which shouldn't happen on the main thread
+        val sourcePreferences = withContext(Dispatchers.IO) {
+            fonte.getSourcePreferences().apply { all }
+        }
+        ExtensionPreferenceScreen(
+            context = context,
+            title = carregada.nome,
+            sourcePreferences = sourcePreferences,
+            dialogKey = savedDialogKey,
+            setup = { screen -> fonte.setupPreferenceScreen(screen) },
+        )
+    }
+}
+
+/**
+ * Monta a tela de preferências de uma extensão (mangá ou anime).
+ * Se a extensão der erro ao montar as próprias configurações, a
+ * pessoa vê um aviso em português em vez de o app fechar.
+ */
+@Composable
+private fun ExtensionPreferencesContent(
+    load: suspend (savedDialogKey: String?) -> ExtensionPreferenceScreen,
+) {
+    val navigator = LocalNavigator.current
+
+    // The preferences are made anew after a configuration change, so an open dialog is restored by key
+    var savedDialogKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val result by produceState<Result<ExtensionPreferenceScreen>?>(initialValue = null) {
+        value = try {
+            Result.success(load(savedDialogKey))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
     }
 
-    val preferenceScreen = screen
-    if (preferenceScreen == null) {
+    val loaded = result
+    if (loaded == null) {
         LoadingScreen()
+        return
+    }
+
+    val preferenceScreen = loaded.getOrNull()
+    if (preferenceScreen == null) {
+        Scaffold(
+            topBar = {
+                AppBar(
+                    title = "Configurações da fonte",
+                    navigateUp = navigator::pop,
+                    scrollBehavior = it,
+                )
+            },
+        ) { contentPadding ->
+            Text(
+                text = "Não consegui abrir as configurações desta fonte. " +
+                    "A extensão deu erro ao montar a tela. Tente atualizar " +
+                    "a extensão e abrir de novo.",
+                modifier = Modifier
+                    .padding(contentPadding)
+                    .padding(16.dp),
+            )
+        }
         return
     }
 
@@ -121,19 +205,18 @@ fun SourcePreferencesScreen(sourceId: Long) {
 }
 
 /**
- * The screen an extension fills in [ConfigurableSource.setupPreferenceScreen]. The [androidx.preference] objects stay
+ * The screen an extension fills in `setupPreferenceScreen` (manga or anime). The [androidx.preference] objects stay
  * the model, so extensions keep the exact behaviour of the library, and are only drawn with Compose.
  */
 @Stable
 @SuppressLint("RestrictedApi")
 private class ExtensionPreferenceScreen(
     context: Context,
-    source: Source,
+    val title: String,
     sourcePreferences: SharedPreferences?,
     dialogKey: String?,
+    setup: (PreferenceScreen) -> Unit,
 ) {
-    val title = source.displayName
-
     // Bumped on every change the library would rebind a preference's view for
     var version by mutableIntStateOf(0)
         private set
@@ -150,7 +233,7 @@ private class ExtensionPreferenceScreen(
         preferenceManager.setOnDisplayPreferenceDialogListener { dialogPreference = it as? DialogPreference }
 
         screen = preferenceManager.createPreferenceScreen(context)
-        (source as? ConfigurableSource)?.setupPreferenceScreen(screen)
+        setup(screen)
         preferenceManager.setPreferences(screen)
         screen.onAttached()
         observe(screen)

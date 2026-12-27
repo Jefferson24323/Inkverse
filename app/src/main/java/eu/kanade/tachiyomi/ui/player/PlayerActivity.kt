@@ -4,19 +4,27 @@
 package eu.kanade.tachiyomi.ui.player
 
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +39,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -180,6 +192,7 @@ private fun TelaPlayerInkverse(
 @Composable
 private fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Unit) {
     var link by remember { mutableStateOf("") }
+    var erroLink by remember { mutableStateOf<String?>(null) }
     val seletorArquivo = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -206,15 +219,34 @@ private fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Uni
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
             value = link,
-            onValueChange = { link = it },
+            onValueChange = {
+                link = it
+                erroLink = null
+            },
             label = { Text("Link do vídeo") },
             placeholder = { Text("https://.../video.mp4") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        erroLink?.let { mensagem ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = mensagem,
+                color = Color(0xFFF87171),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Button(
-            onClick = { if (link.isNotBlank()) onAssistir(link.trim().toUri()) },
+            onClick = {
+                val uriLink = validarLinkVideo(link)
+                if (uriLink == null) {
+                    erroLink = "Link inválido. Cole um link http:// ou " +
+                        "https:// direto do vídeo."
+                } else {
+                    onAssistir(uriLink)
+                }
+            },
             enabled = link.isNotBlank(),
             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
             modifier = Modifier
@@ -298,6 +330,14 @@ private fun PlayerInkverse(
     var arrastandoBarra by remember { mutableStateOf(false) }
     var posicaoArrasto by remember { mutableFloatStateOf(0f) }
     var ultimaInteracao by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var destruido by remember { mutableStateOf(false) }
+    var menuFaixasAberto by remember { mutableStateOf(false) }
+    var faixasAudio by remember { mutableStateOf<List<FaixaPlayer>>(emptyList()) }
+    var faixasLegenda by remember { mutableStateOf<List<FaixaPlayer>>(emptyList()) }
+    var legendaDesligada by remember { mutableStateOf(false) }
+    var emPip by remember { mutableStateOf(false) }
+    var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
+    var retomarAoGanharFoco by remember { mutableStateOf(false) }
 
     val motor = remember(uri) {
         MPV(context.applicationContext) { mpv ->
@@ -311,7 +351,9 @@ private fun PlayerInkverse(
     }
 
     fun salvar() {
-        salvarPosicao(context, uri, motor, animeId, episodioId)
+        if (!destruido) {
+            runCatching { salvarPosicao(context, uri, motor, animeId, episodioId) }
+        }
     }
 
     fun mostrarControles() {
@@ -378,44 +420,119 @@ private fun PlayerInkverse(
     DisposableEffect(motor) {
         onDispose {
             salvar()
+            // Depois daqui ninguem le o MPV: polling, gestos e
+            // foco de audio checam esta flag antes de tocar nele.
+            destruido = true
             runCatching { motor.command("stop") }
             runCatching { motor.nativeDestroy() }
             runCatching { motor.destroySession() }
         }
     }
 
+    // Foco de audio basico: outro app tocando pausa aqui e,
+    // quando o foco volta, retoma se estava tocando.
+    val gerenteAudio = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    val pedidoFoco = remember(uri) {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build(),
+            )
+            .setOnAudioFocusChangeListener(
+                { mudanca ->
+                    if (!destruido) {
+                        runCatching {
+                            when (mudanca) {
+                                AudioManager.AUDIOFOCUS_LOSS -> {
+                                    retomarAoGanharFoco = false
+                                    motor.setPropertyBoolean("pause", true)
+                                }
+                                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+                                -> {
+                                    if (motor.getPropertyBoolean("pause") == false) {
+                                        retomarAoGanharFoco = true
+                                        motor.setPropertyBoolean("pause", true)
+                                    }
+                                }
+                                AudioManager.AUDIOFOCUS_GAIN -> {
+                                    if (retomarAoGanharFoco) {
+                                        retomarAoGanharFoco = false
+                                        motor.setPropertyBoolean("pause", false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+            .build()
+    }
+    DisposableEffect(pedidoFoco) {
+        runCatching { gerenteAudio?.requestAudioFocus(pedidoFoco) }
+        onDispose {
+            runCatching { gerenteAudio?.abandonAudioFocusRequest(pedidoFoco) }
+        }
+    }
+
+    // Saiu do app (sem PiP): pausa e salva. Voltou: retoma se
+    // estava tocando. Em PiP o ON_STOP nao dispara.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        estavaTocandoAntesDeParar = !destruido && runCatching {
+            motor.getPropertyBoolean("pause") == false
+        }.getOrDefault(false)
         salvar()
-        motor.setPropertyBoolean("pause", true)
+        if (!destruido) {
+            runCatching { motor.setPropertyBoolean("pause", true) }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (estavaTocandoAntesDeParar && !destruido) {
+            estavaTocandoAntesDeParar = false
+            runCatching { motor.setPropertyBoolean("pause", false) }
+        }
     }
 
     // Estado do motor + salvamento periodico (historico/continuar).
+    // Protegido: para na flag de destruido e nenhuma leitura do
+    // MPV derruba a tela se o motor ja tiver sido encerrado.
     LaunchedEffect(motor) {
         var ciclosSalvando = 0
         var ciclosSemDuracao = 0
-        while (true) {
+        while (!destruido) {
             delay(500)
-            val duracao = (motor.getPropertyDouble("duration") ?: 0.0)
-            val posicao = (motor.getPropertyDouble("time-pos") ?: 0.0)
-            duracaoMs = (duracao * 1000).toLong()
-            if (!arrastandoBarra) posicaoMs = (posicao * 1000).toLong()
-            pausado = motor.getPropertyBoolean("pause") ?: true
-            carregando = (motor.getPropertyBoolean("paused-for-cache") ?: false) ||
-                (duracaoMs <= 0 && erroPlayer == null)
-            if (duracaoMs > 0) {
-                ciclosSemDuracao = 0
-            } else if (++ciclosSemDuracao > 60 && erroPlayer == null) {
-                erroPlayer = "Não consegui tocar este vídeo. " +
-                    "Volte e tente outro servidor ou qualidade."
-            }
-            if (++ciclosSalvando >= 10) {
-                ciclosSalvando = 0
-                if (!pausado) salvar()
-            }
-            if (controlesVisiveis && !pausado &&
-                System.currentTimeMillis() - ultimaInteracao > 3500
-            ) {
-                controlesVisiveis = false
+            if (destruido) break
+            runCatching {
+                val duracao = (motor.getPropertyDouble("duration") ?: 0.0)
+                val posicao = (motor.getPropertyDouble("time-pos") ?: 0.0)
+                duracaoMs = (duracao * 1000).toLong()
+                if (!arrastandoBarra) posicaoMs = (posicao * 1000).toLong()
+                pausado = motor.getPropertyBoolean("pause") ?: true
+                emPip = activity?.isInPictureInPictureMode == true
+                if (duracaoMs > 0) {
+                    ciclosSemDuracao = 0
+                    // Demorou, mas abriu: o erro dos 30s sai da tela.
+                    if (erroPlayer != null) erroPlayer = null
+                } else if (++ciclosSemDuracao > 60 && erroPlayer == null) {
+                    erroPlayer = "Não consegui tocar este vídeo. " +
+                        "Volte e tente outro servidor ou qualidade."
+                }
+                carregando = (motor.getPropertyBoolean("paused-for-cache") ?: false) ||
+                    (duracaoMs <= 0 && erroPlayer == null)
+                if (++ciclosSalvando >= 10) {
+                    ciclosSalvando = 0
+                    if (!pausado) salvar()
+                }
+                if (controlesVisiveis && !pausado && !menuFaixasAberto && !emPip &&
+                    System.currentTimeMillis() - ultimaInteracao > 3500
+                ) {
+                    controlesVisiveis = false
+                }
             }
         }
     }
@@ -428,16 +545,71 @@ private fun PlayerInkverse(
     }
 
     fun alternarPausa() {
-        val novo = !(motor.getPropertyBoolean("pause") ?: true)
-        motor.setPropertyBoolean("pause", novo)
+        if (destruido) return
+        val novo = runCatching {
+            val estado = !(motor.getPropertyBoolean("pause") ?: true)
+            motor.setPropertyBoolean("pause", estado)
+            estado
+        }.getOrNull() ?: return
         pausado = novo
         mostrarControles()
     }
 
     fun pular(segundos: Int) {
-        motor.command("seek", segundos.toString(), "relative")
+        if (destruido) return
+        runCatching { motor.command("seek", segundos.toString(), "relative") }
         aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
         mostrarControles()
+    }
+
+    fun abrirMenuFaixas() {
+        if (destruido) return
+        val (audios, legendasFaixas) = lerFaixas(motor)
+        faixasAudio = audios
+        faixasLegenda = legendasFaixas
+        legendaDesligada = runCatching {
+            motor.getPropertyString("sid")
+        }.getOrNull() == "no"
+        menuFaixasAberto = true
+        mostrarControles()
+    }
+
+    // propriedade e "aid" ou "sid"; id null desliga (sid=no).
+    fun escolherFaixa(propriedade: String, id: Int?) {
+        if (destruido) return
+        runCatching { motor.setPropertyString(propriedade, id?.toString() ?: "no") }
+        if (propriedade == "sid") legendaDesligada = id == null
+        aviso = when {
+            propriedade == "aid" -> "Áudio trocado"
+            id == null -> "Legenda desligada"
+            else -> "Legenda trocada"
+        }
+        // Rele as faixas pra selecao do menu ficar certa.
+        val (audios, legendasFaixas) = lerFaixas(motor)
+        faixasAudio = audios
+        faixasLegenda = legendasFaixas
+        mostrarControles()
+    }
+
+    fun entrarPip() {
+        val atual = activity ?: return
+        val suporta = runCatching {
+            atual.packageManager.hasSystemFeature(
+                PackageManager.FEATURE_PICTURE_IN_PICTURE,
+            )
+        }.getOrDefault(false)
+        if (!suporta) {
+            aviso = "PiP não disponível neste aparelho"
+            mostrarControles()
+            return
+        }
+        runCatching {
+            atual.enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build(),
+            )
+        }
     }
 
     Box(
@@ -532,7 +704,7 @@ private fun PlayerInkverse(
             }
         }
 
-        if (controlesVisiveis && erroPlayer == null) {
+        if (controlesVisiveis && erroPlayer == null && !emPip) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
@@ -576,6 +748,12 @@ private fun PlayerInkverse(
                     ) {
                         Text(text = "${velocidade}x", color = Color.White)
                     }
+                    TextButton(onClick = { abrirMenuFaixas() }) {
+                        Text(text = "Faixas", color = Color.White)
+                    }
+                    TextButton(onClick = { entrarPip() }) {
+                        Text(text = "PiP", color = Color.White)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -600,6 +778,10 @@ private fun PlayerInkverse(
                     }
                     TextButton(onClick = { pular(10) }) {
                         Text(text = "+10s", color = Color.White)
+                    }
+                    // Pular abertura, padrao dos apps de anime.
+                    TextButton(onClick = { pular(85) }) {
+                        Text(text = "+85s", color = Color.White)
                     }
                 }
                 Column(
@@ -642,11 +824,13 @@ private fun PlayerInkverse(
                             mostrarControles()
                         },
                         onValueChangeFinished = {
-                            if (duracaoMs > 0) {
-                                motor.setPropertyDouble(
-                                    "time-pos",
-                                    posicaoArrasto * duracaoMs / 1000.0,
-                                )
+                            if (duracaoMs > 0 && !destruido) {
+                                runCatching {
+                                    motor.setPropertyDouble(
+                                        "time-pos",
+                                        posicaoArrasto * duracaoMs / 1000.0,
+                                    )
+                                }
                             }
                             arrastandoBarra = false
                             mostrarControles()
@@ -658,6 +842,60 @@ private fun PlayerInkverse(
                     )
                 }
             }
+        }
+
+        if (menuFaixasAberto) {
+            AlertDialog(
+                onDismissRequest = {
+                    menuFaixasAberto = false
+                    mostrarControles()
+                },
+                title = { Text(text = "Faixas") },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(text = "Áudio", fontWeight = FontWeight.Bold)
+                        if (faixasAudio.isEmpty()) {
+                            Text(text = "Nenhuma faixa de áudio encontrada.")
+                        }
+                        faixasAudio.forEach { faixa ->
+                            LinhaFaixa(
+                                rotulo = faixa.rotulo,
+                                selecionada = faixa.selecionada,
+                                onClick = { escolherFaixa("aid", faixa.id) },
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(text = "Legenda", fontWeight = FontWeight.Bold)
+                        LinhaFaixa(
+                            rotulo = "Desligar legenda",
+                            selecionada = legendaDesligada,
+                            onClick = { escolherFaixa("sid", null) },
+                        )
+                        if (faixasLegenda.isEmpty()) {
+                            Text(text = "Nenhuma legenda encontrada.")
+                        }
+                        faixasLegenda.forEach { faixa ->
+                            LinhaFaixa(
+                                rotulo = faixa.rotulo,
+                                selecionada = faixa.selecionada,
+                                onClick = { escolherFaixa("sid", faixa.id) },
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            menuFaixasAberto = false
+                            mostrarControles()
+                        },
+                    ) {
+                        Text(text = "Fechar")
+                    }
+                },
+            )
         }
 
         if (erroPlayer != null) {
@@ -690,6 +928,74 @@ private fun Context.encontrarActivity(): Activity? {
         atual = atual.baseContext
     }
     return atual as? Activity
+}
+
+/** Faixa de audio ou legenda do MPV, ja com rotulo pronto. */
+private data class FaixaPlayer(
+    val id: Int,
+    val rotulo: String,
+    val selecionada: Boolean,
+)
+
+/**
+ * Le audio e legenda de track-list/N/... (a lib nao expoe node).
+ * Propriedade que some no meio da leitura so pula a faixa.
+ */
+private fun lerFaixas(motor: MPV): Pair<List<FaixaPlayer>, List<FaixaPlayer>> {
+    val audios = mutableListOf<FaixaPlayer>()
+    val legendas = mutableListOf<FaixaPlayer>()
+    runCatching {
+        val total = motor.getPropertyInt("track-list/count") ?: 0
+        for (indice in 0 until total) {
+            val tipo = motor.getPropertyString("track-list/$indice/type")
+                ?: continue
+            if (tipo != "audio" && tipo != "sub") continue
+            val id = motor.getPropertyInt("track-list/$indice/id") ?: continue
+            val idioma = motor.getPropertyString("track-list/$indice/lang")
+                ?.takeIf { it.isNotBlank() }
+            val tituloFaixa = motor.getPropertyString("track-list/$indice/title")
+                ?.takeIf { it.isNotBlank() }
+            val externa =
+                motor.getPropertyBoolean("track-list/$indice/external") == true
+            val selecionada =
+                motor.getPropertyBoolean("track-list/$indice/selected") == true
+            val nome = listOfNotNull(tituloFaixa, idioma?.uppercase())
+                .joinToString(" · ")
+                .ifBlank {
+                    if (tipo == "audio") "Áudio $id" else "Legenda $id"
+                }
+            val rotulo = if (externa) "$nome (externa)" else nome
+            val faixa = FaixaPlayer(id, rotulo, selecionada)
+            if (tipo == "audio") audios.add(faixa) else legendas.add(faixa)
+        }
+    }
+    return audios to legendas
+}
+
+@Composable
+private fun LinhaFaixa(rotulo: String, selecionada: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selecionada, onClick = onClick)
+        Text(text = rotulo, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** Link colado so vale http/https com host, content:// ou file://. */
+private fun validarLinkVideo(link: String): Uri? {
+    val texto = link.trim()
+    if (texto.isEmpty() || texto.any { it.isWhitespace() }) return null
+    val uri = runCatching { texto.toUri() }.getOrNull() ?: return null
+    return when (uri.scheme?.lowercase()) {
+        "http", "https" -> uri.takeIf { !it.host.isNullOrBlank() }
+        "content", "file" -> uri
+        else -> null
+    }
 }
 
 /** Link, arquivo ou content:// viram caminho que o MPV abre. */
@@ -769,8 +1075,16 @@ private fun salvarPosicao(
     animeId: Long = -1L,
     episodioId: Long = -1L,
 ) {
-    val posicaoMs = ((motor.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong()
-    val duracaoMs = ((motor.getPropertyDouble("duration") ?: 0.0) * 1000).toLong()
+    val posicaoMs = (
+        runCatching {
+            motor.getPropertyDouble("time-pos")
+        }.getOrNull() ?: 0.0
+        ).let { (it * 1000).toLong() }
+    val duracaoMs = (
+        runCatching {
+            motor.getPropertyDouble("duration")
+        }.getOrNull() ?: 0.0
+        ).let { (it * 1000).toLong() }
     if (duracaoMs <= 0) return
     val terminou = posicaoMs >= duracaoMs - 5000
     context.getSharedPreferences("inkverse_videos", 0).edit()

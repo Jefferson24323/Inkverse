@@ -60,6 +60,10 @@ data class AnimeDetailsRoute(
     val animeUrl: String,
 ) : NavKey
 
+// INKVERSE: configurações de uma fonte de anime (engrenagem em Fontes).
+@Serializable
+data class AnimeSourcePreferencesRoute(val sourceId: Long) : NavKey
+
 @Serializable
 data class ExtensionDetailsRoute(val pkgName: String) : NavKey
 

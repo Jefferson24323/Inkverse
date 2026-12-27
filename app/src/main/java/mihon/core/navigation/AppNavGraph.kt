@@ -26,6 +26,7 @@ import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
+import eu.kanade.tachiyomi.ui.browse.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.migration.manga.MigrateMangaScreen
@@ -101,6 +102,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<AnimeDetailsRoute> { route ->
         AnimeDetailsScreen(route.sourceId, route.animeUrl)
+    }
+    entry<AnimeSourcePreferencesRoute> { route ->
+        AnimeSourcePreferencesScreen(route.sourceId)
     }
     entry<ExtensionDetailsRoute> { route ->
         ExtensionDetailsScreen(route.pkgName)

@@ -8,10 +8,13 @@ import dalvik.system.PathClassLoader
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /*
  * INKVERSE - Carregador de extensões de anime (fase 2b).
@@ -32,9 +35,17 @@ data class FonteAnimeCarregada(
     val pacote: String,
     val adulta: Boolean,
 ) {
-    val id: Long get() = fonte.id
-    val nome: String get() = fonte.name
-    val idioma: String get() = fonte.lang
+    // Nome/idioma/recents sao lidos uma unica vez, aqui na carga e
+    // com rede de seguranca: getter de extensao quebrada pode lancar
+    // LinkageError, e isso nao pode acontecer no meio da composicao.
+    val id: Long = runCatching { fonte.id }
+        .getOrElse { pacote.hashCode().toLong() }
+    val nome: String = runCatching { fonte.name }.getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: pacote.substringAfterLast('.')
+    val idioma: String = runCatching { fonte.lang }.getOrNull().orEmpty()
+    val suportaRecentes: Boolean = runCatching { fonte.supportsLatest }
+        .getOrDefault(false)
 }
 
 /** Extensão instalada que não carregou, com o motivo legível. */
@@ -68,16 +79,37 @@ object AnimeFontes {
 
     suspend fun carregar(context: Context, forcar: Boolean = false) {
         mutex.withLock {
-            val pacotes = withContext(Dispatchers.IO) { pacotesDeAnime(context) }
-            val chave = pacotes.joinToString("|") { it.pacote + "@" + it.versaoCodigo }
-            if (carregou && !forcar && chave == chaveCache) return
-            val (novasFontes, novosErros) = withContext(Dispatchers.IO) {
-                carregarPacotes(context, pacotes)
+            try {
+                val pacotes = withContext(Dispatchers.IO) { pacotesDeAnime(context) }
+                val chave = pacotes.joinToString("|") {
+                    it.pacote + "@" + it.versaoCodigo
+                }
+                if (carregou && !forcar && chave == chaveCache) return
+                val (novasFontes, novosErros) = withContext(Dispatchers.IO) {
+                    carregarPacotes(context, pacotes)
+                }
+                fontes = novasFontes.sortedBy { it.nome.lowercase() }
+                erros = novosErros.sortedBy { it.nome.lowercase() }
+                chaveCache = chave
+                carregou = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Nunca crashar quem chamou: lista vazia + motivo
+                // legivel, e carregou=false pra proxima chamada
+                // tentar de novo em vez de ficar preso no erro.
+                fontes = emptyList()
+                erros = listOf(
+                    ErroExtensaoAnime(
+                        pacote = "",
+                        nome = "Extensões de anime",
+                        motivo = "Não consegui carregar as extensões de anime. " +
+                            "Tente de novo; se continuar, reinicie o INKVERSE.",
+                        detalhe = e.javaClass.simpleName + ": " + (e.message ?: ""),
+                    ),
+                )
+                carregou = false
             }
-            fontes = novasFontes.sortedBy { it.nome.lowercase() }
-            erros = novosErros.sortedBy { it.nome.lowercase() }
-            chaveCache = chave
-            carregou = true
         }
     }
 
@@ -317,15 +349,103 @@ private class CarregadorFilhoPrimeiro(
     }
 }
 
-/** Mensagem curta em português pra erro vindo de dentro da fonte. */
-fun mensagemErroFonte(e: Throwable): String = when (e) {
-    is LinkageError, is NoSuchMethodError, is AbstractMethodError,
-    is NoClassDefFoundError,
-    -> "Esta fonte não é compatível com esta versão do INKVERSE. " +
-        "Tente atualizar a extensão."
-    is java.net.UnknownHostException, is java.net.SocketTimeoutException,
-    is java.io.IOException,
-    -> "Falha de conexão com a fonte. Confira a internet e tente de novo."
-    else -> e.message?.takeIf { it.isNotBlank() }
-        ?: "A fonte devolveu um erro sem explicação. Tente de novo."
+/**
+ * Mensagem em português pra erro vindo de dentro da fonte. A
+ * mensagem principal nunca e o e.message cru (costuma vir em ingles
+ * e tecnico); ele vai separado, como detalhe tecnico.
+ */
+fun mensagemErroFonte(e: Throwable): String {
+    val principal = when (e) {
+        is LinkageError, is NoSuchMethodError, is AbstractMethodError,
+        is NoClassDefFoundError,
+        -> "Esta fonte não é compatível com esta versão do INKVERSE. " +
+            "Tente atualizar a extensão."
+        is java.util.concurrent.TimeoutException ->
+            "A fonte demorou demais pra responder. Tente de novo."
+        is java.net.UnknownHostException, is java.net.SocketTimeoutException,
+        is java.io.IOException,
+        -> "Falha de conexão com a fonte. Confira a internet e tente de novo."
+        else ->
+            "A fonte devolveu um erro. Tente de novo; se continuar, " +
+                "tente outra fonte ou atualize a extensão."
+    }
+    val detalhe = (e.javaClass.simpleName + ": " + (e.message ?: ""))
+        .replace("\n", " ")
+        .trim()
+        .take(200)
+    return principal + "\nDetalhe técnico: " + detalhe
 }
+
+/**
+ * Chamada de fonte com timeout generoso: fonte travada nao pode
+ * deixar a tela carregando pra sempre. O trabalho bloqueante pode
+ * continuar em segundo plano, mas o resultado e descartado.
+ */
+suspend fun <T> chamarFonte(bloco: suspend () -> T): T {
+    return try {
+        withTimeout(60_000) { bloco() }
+    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+        throw java.util.concurrent.TimeoutException("Passou de 60 segundos")
+    }
+}
+
+/**
+ * Garante url/title inicializados num anime vindo da fonte (sao
+ * lateinit na API; fonte que nao preenche crashava a composicao).
+ */
+fun sanitizarAnime(anime: SAnime, urlPadrao: String): SAnime {
+    runCatching { anime.url }
+        .onFailure { runCatching { anime.url = urlPadrao } }
+    runCatching { anime.title }
+        .onFailure { runCatching { anime.title = "" } }
+    return anime
+}
+
+/** Descarta anime sem url, preenche titulo que falta e deduplica. */
+fun sanitizarAnimes(lista: List<SAnime>): List<SAnime> =
+    lista.filter { anime ->
+        runCatching { anime.url.isNotBlank() }.getOrDefault(false)
+    }.onEach { anime ->
+        val titulo = runCatching { anime.title }.getOrNull()
+        if (titulo.isNullOrBlank()) {
+            runCatching { anime.title = "Sem título" }
+        }
+    }.distinctBy { it.url }
+
+/** Descarta temporada sem url, preenche titulo que falta e deduplica. */
+fun sanitizarTemporadas(lista: List<SAnime>): List<SAnime> =
+    lista.filter { temporada ->
+        runCatching { temporada.url.isNotBlank() }.getOrDefault(false)
+    }.onEach { temporada ->
+        val titulo = runCatching { temporada.title }.getOrNull()
+        if (titulo.isNullOrBlank()) {
+            runCatching { temporada.title = "Temporada" }
+        }
+    }.distinctBy { it.url }
+
+/**
+ * Descarta episodio sem url (sem url nao da pra assistir nem salvar
+ * posicao), preenche nome que falta e deduplica pela url, pra chave
+ * da lista nunca repetir.
+ */
+fun sanitizarEpisodios(lista: List<SEpisode>): List<SEpisode> =
+    lista.filter { episodio ->
+        runCatching { episodio.url.isNotBlank() }.getOrDefault(false)
+    }.onEach { episodio ->
+        val nome = runCatching { episodio.name }.getOrNull()
+        if (nome.isNullOrBlank()) {
+            val numero = runCatching { episodio.episode_number }
+                .getOrDefault(-1f)
+            runCatching {
+                episodio.name = if (numero > 0) {
+                    "Episódio " + if (numero % 1f == 0f) {
+                        numero.toInt().toString()
+                    } else {
+                        numero.toString()
+                    }
+                } else {
+                    "Episódio"
+                }
+            }
+        }
+    }.distinctBy { it.url }
