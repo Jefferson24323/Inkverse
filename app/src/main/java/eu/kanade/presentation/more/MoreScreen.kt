@@ -1,8 +1,10 @@
 package eu.kanade.presentation.more
 
+import android.content.Intent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
@@ -15,6 +17,7 @@ import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.PlayArrow
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
@@ -111,6 +114,22 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_stats),
                     icon = MaterialSymbols.Rounded.QueryStats,
                     onPreferenceClick = onClickStats,
+                )
+            }
+            item {
+                val context = LocalContext.current
+                TextPreferenceWidget(
+                    title = "Player de vídeo",
+                    subtitle = "Assistir vídeo de link ou arquivo",
+                    icon = MaterialSymbols.Rounded.PlayArrow,
+                    onPreferenceClick = {
+                        context.startActivity(
+                            Intent(
+                                context,
+                                eu.kanade.tachiyomi.ui.player.PlayerActivity::class.java,
+                            ),
+                        )
+                    },
                 )
             }
             item {

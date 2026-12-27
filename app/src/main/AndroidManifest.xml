@@ -259,6 +259,13 @@
             android:name="android.webkit.WebView.MetricsOptOut"
             android:value="true" />
 
+        <activity
+            android:name=".ui.player.PlayerActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:label="Player de vídeo"
+            android:theme="@style/Theme.Tachiyomi" />
+
     </application>
 
 </manifest>
