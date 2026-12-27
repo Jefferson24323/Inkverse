@@ -91,3 +91,10 @@
     public <init>();
     public void destroy();
 }
+
+# INKVERSE (auditoria 9): callbacks JNI do MPV chamados pelo
+# codigo nativo pelo nome (eventProperty, event, logMessage,
+# nativeHandle, MPVNode). O AAR nao traz regras de consumidor;
+# sem este keep o R8 remove os metodos e o app fecha ao dar
+# play. Igual ao AniZen, que usa a mesma lib.
+-keep class is.xyz.mpv.** { *; }
