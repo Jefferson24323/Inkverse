@@ -38,9 +38,11 @@ class ReleaseServiceImpl(
 
         return Release(
             version = release.version,
-            info = release.info.substringBeforeLast("<!-->").replace(gitHubUsernameMentionRegex) { mention ->
-                "[${mention.value}](https://github.com/${mention.value.substring(1)})"
-            },
+            info = formatarNotasVersao(
+                release.info.substringBeforeLast("<!-->").replace(gitHubUsernameMentionRegex) { mention ->
+                    "[${mention.value}](https://github.com/${mention.value.substring(1)})"
+                },
+            ),
             releaseLink = release.releaseLink,
             downloadLink = downloadLink,
         )
@@ -75,4 +77,45 @@ class ReleaseServiceImpl(
         private val gitHubUsernameMentionRegex = """\B@([a-z0-9](?:-(?=[a-z0-9])|[a-z0-9]){0,38}(?<=[a-z0-9]))"""
             .toRegex(RegexOption.IGNORE_CASE)
     }
+}
+
+/**
+ * INKVERSE: as notas coladas no campo de uma linha do workflow de
+ * release chegam achatadas (sem quebras de linha, itens separados
+ * por "•"). Reconstrói a formatação para a tela de atualização
+ * mostrar títulos, itens e respiro entre seções. Notas que já vêm
+ * em markdown (títulos com #, listas com -) passam intactas.
+ */
+private fun formatarNotasVersao(texto: String): String {
+    var notas = texto.replace("\r\n", "\n").trim()
+    if (!notas.contains('\n')) {
+        // Linhas em branco viraram espaço duplo ao achatar.
+        notas = notas.replace(Regex(" {2,}"), "\n\n")
+    }
+    notas = notas
+        .replace(Regex("(?m)^\\s*•\\s+"), "- ")
+        .replace(" • ", "\n- ")
+
+    val linhas = notas.lines().map { it.trim() }
+    val resultado = StringBuilder()
+    var anterior = ""
+    for (linha in linhas) {
+        if (linha.isEmpty()) {
+            if (anterior.isNotEmpty()) resultado.append("\n")
+            anterior = ""
+            continue
+        }
+        val ehTituloSecao = !linha.startsWith("-") && !linha.startsWith("#") &&
+            linha.length <= 80 &&
+            (linha.first().isHighSurrogate() || linha.first().code > 0x2500)
+        val formatada = if (ehTituloSecao) "## $linha" else linha
+        val precisaRespiro = anterior.isNotEmpty() &&
+            (ehTituloSecao || (formatada.startsWith("- ") && !anterior.startsWith("- ")))
+        if (resultado.isNotEmpty()) {
+            resultado.append(if (precisaRespiro) "\n\n" else "\n")
+        }
+        resultado.append(formatada)
+        anterior = formatada
+    }
+    return resultado.toString()
 }
