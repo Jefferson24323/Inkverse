@@ -65,7 +65,9 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -102,6 +104,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var carregando by remember { mutableStateOf(true) }
     var erro by remember { mutableStateOf<String?>(null) }
     var ordemCrescente by remember { mutableStateOf(true) }
+    var animeIdSalvo by remember { mutableStateOf<Long?>(null) }
+    var naBiblioteca by remember { mutableStateOf(false) }
 
     var episodioEscolhido by remember { mutableStateOf<SEpisode?>(null) }
     var videos by remember { mutableStateOf<List<VideoEscolhivel>>(emptyList()) }
@@ -156,6 +160,21 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 episodios = resultado.second
                 temporadas = resultado.third
                 AnimeFontes.lembrarAnime(fonteId, resultado.first)
+                // Fase 3a: grava no banco (preserva favorito,
+                // assistidos e posições) pra biblioteca/histórico.
+                runCatching {
+                    animeIdSalvo = AnimeBanco.sincronizar(
+                        context = context,
+                        fonteId = fonteId,
+                        anime = resultado.first,
+                        episodios = resultado.second,
+                    )
+                    naBiblioteca = AnimeBanco.naBiblioteca(
+                        context,
+                        fonteId,
+                        resultado.first.url,
+                    )
+                }
             } catch (e: Exception) {
                 erro = mensagemErroFonte(e)
             } catch (e: LinkageError) {
@@ -326,6 +345,38 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(
+                onClick = {
+                    val atual = anime ?: return@IconButton
+                    escopo.launch {
+                        runCatching {
+                            naBiblioteca = AnimeBanco.alternarBiblioteca(
+                                context,
+                                fonteId,
+                                atual,
+                            )
+                        }
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = if (naBiblioteca) {
+                        MaterialSymbols.RoundedFilled.Favorite
+                    } else {
+                        MaterialSymbols.Rounded.Favorite
+                    },
+                    contentDescription = if (naBiblioteca) {
+                        "Remover da biblioteca"
+                    } else {
+                        "Salvar na biblioteca"
+                    },
+                    tint = if (naBiblioteca) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
             IconButton(onClick = { carregar() }) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Refresh,
@@ -370,6 +421,42 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             anime = anime,
                             nomeFonte = carregada?.nome.orEmpty(),
                         )
+                        if (anime != null) {
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    val atual = anime ?: return@Button
+                                    escopo.launch {
+                                        runCatching {
+                                            naBiblioteca =
+                                                AnimeBanco.alternarBiblioteca(
+                                                    context,
+                                                    fonteId,
+                                                    atual,
+                                                )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = if (naBiblioteca) {
+                                        MaterialSymbols.RoundedFilled.Favorite
+                                    } else {
+                                        MaterialSymbols.Rounded.Favorite
+                                    },
+                                    contentDescription = null,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (naBiblioteca) {
+                                        "Na biblioteca — toque pra remover"
+                                    } else {
+                                        "Salvar na biblioteca"
+                                    },
+                                )
+                            }
+                        }
                         if (carregando) {
                             Spacer(Modifier.height(12.dp))
                             CircularProgressIndicator()

@@ -63,10 +63,10 @@ import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
-import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.collectLatest
@@ -234,7 +234,7 @@ fun HomeScreen() {
                         }
 
                         entry<TopLevelRoute.Library> {
-                            LibraryTab()
+                            BibliotecaComAnimes()
                         }
 
                         entry<TopLevelRoute.Updates> {

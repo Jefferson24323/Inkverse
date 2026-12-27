@@ -44,6 +44,7 @@ import mihon.data.cache.ChapterCache
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
 import nl.adaptivity.xmlutil.serialization.XML
+import tachiyomi.data.Database
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
@@ -74,6 +75,9 @@ interface AppGraph : ViewModelGraph {
     fun inject(extensionInstallActivity: ExtensionInstallActivity)
 
     val context: Context
+
+    // INKVERSE fase 3a: banco SQLDelight (biblioteca/histórico de anime).
+    val database: Database
 
     val viewModelFactory: MetroViewModelFactory
 

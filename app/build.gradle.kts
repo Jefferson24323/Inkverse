@@ -241,6 +241,9 @@ dependencies {
 
     implementation(libs.bundles.kotlinx.coroutines)
 
+    // INKVERSE fase 3a: biblioteca/histórico de anime no SQLDelight.
+    implementation(libs.bundles.sqldelight)
+
     implementation(libs.kotlinx.datetime)
 
     // AndroidX libraries

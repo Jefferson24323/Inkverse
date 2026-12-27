@@ -1,0 +1,164 @@
+-- INKVERSE fase 3a: biblioteca, episodios e historico de anime.
+-- Tabelas novas no mesmo banco SQLDelight do app (migracao 23.sqm);
+-- nenhuma tabela de manga e tocada. O backup existente continua
+-- valendo pros mangas e, nesta fase, ainda nao inclui anime.
+
+CREATE TABLE anime(
+    id INTEGER NOT NULL PRIMARY KEY,
+    source_id INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    thumbnail_url TEXT,
+    author TEXT,
+    artist TEXT,
+    description TEXT,
+    genre TEXT,
+    status INTEGER NOT NULL DEFAULT 0,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    favorite_at INTEGER,
+    last_update INTEGER NOT NULL DEFAULT 0,
+    initialized INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(source_id, url)
+);
+
+CREATE INDEX anime_favorite_index ON anime(favorite);
+
+CREATE TABLE anime_episode(
+    id INTEGER NOT NULL PRIMARY KEY,
+    anime_id INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    name TEXT NOT NULL,
+    episode_number REAL NOT NULL DEFAULT 0,
+    scanlator TEXT,
+    summary TEXT,
+    preview_url TEXT,
+    date_upload INTEGER NOT NULL DEFAULT 0,
+    seen INTEGER NOT NULL DEFAULT 0,
+    last_position_ms INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    last_seen_at INTEGER,
+    UNIQUE(anime_id, url),
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX anime_episode_anime_id_index ON anime_episode(anime_id);
+
+CREATE TABLE anime_history(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    episode_id INTEGER NOT NULL,
+    position_ms INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    watched_at INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE,
+    FOREIGN KEY(episode_id) REFERENCES anime_episode (id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX anime_history_watched_at_index ON anime_history(watched_at);
+
+getAnimeBySourceAndUrl:
+SELECT id, favorite
+FROM anime
+WHERE source_id = :sourceId AND url = :url;
+
+-- Sincroniza os dados vindos da fonte sem mexer no favorito.
+upsertAnime:
+INSERT INTO anime(
+    source_id, url, title, thumbnail_url, author, artist,
+    description, genre, status, last_update, initialized
+) VALUES (
+    :sourceId, :url, :title, :thumbnailUrl, :author, :artist,
+    :description, :genre, :status, :lastUpdate, :initialized
+)
+ON CONFLICT(source_id, url) DO UPDATE SET
+    title = excluded.title,
+    thumbnail_url = coalesce(excluded.thumbnail_url, anime.thumbnail_url),
+    author = coalesce(excluded.author, anime.author),
+    artist = coalesce(excluded.artist, anime.artist),
+    description = coalesce(excluded.description, anime.description),
+    genre = coalesce(excluded.genre, anime.genre),
+    status = excluded.status,
+    last_update = excluded.last_update,
+    initialized = excluded.initialized;
+
+setAnimeFavorite:
+UPDATE anime
+SET favorite = :favorite, favorite_at = :favoriteAt
+WHERE id = :id;
+
+getAnimeLibrary:
+SELECT
+    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id) AS total_episodes,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 0)
+        AS unseen_episodes
+FROM anime a
+WHERE a.favorite = 1
+ORDER BY a.title COLLATE NOCASE;
+
+-- Sincroniza o episodio vindo da fonte preservando assistido,
+-- posicao salva e duracao ja gravados.
+upsertAnimeEpisode:
+INSERT INTO anime_episode(
+    anime_id, url, name, episode_number, scanlator, summary,
+    preview_url, date_upload
+) VALUES (
+    :animeId, :url, :name, :episodeNumber, :scanlator, :summary,
+    :previewUrl, :dateUpload
+)
+ON CONFLICT(anime_id, url) DO UPDATE SET
+    name = excluded.name,
+    episode_number = excluded.episode_number,
+    scanlator = coalesce(excluded.scanlator, anime_episode.scanlator),
+    summary = coalesce(excluded.summary, anime_episode.summary),
+    preview_url = coalesce(excluded.preview_url, anime_episode.preview_url),
+    date_upload = excluded.date_upload;
+
+getAnimeEpisodes:
+SELECT id, url, name, episode_number, seen, last_position_ms, duration_ms
+FROM anime_episode
+WHERE anime_id = :animeId;
+
+markAnimeEpisodeSeen:
+UPDATE anime_episode
+SET seen = 1, last_position_ms = 0
+WHERE id = :id;
+
+markAnimeEpisodeUnseen:
+UPDATE anime_episode
+SET seen = 0
+WHERE id = :id;
+
+updateAnimeEpisodeProgress:
+UPDATE anime_episode
+SET
+    last_position_ms = :positionMs,
+    duration_ms = :durationMs,
+    seen = CASE WHEN :seen = 1 THEN 1 ELSE seen END,
+    last_seen_at = :watchedAt
+WHERE id = :id;
+
+upsertAnimeHistory:
+INSERT INTO anime_history(anime_id, episode_id, position_ms, duration_ms, watched_at)
+VALUES (:animeId, :episodeId, :positionMs, :durationMs, :watchedAt)
+ON CONFLICT(anime_id) DO UPDATE SET
+    episode_id = excluded.episode_id,
+    position_ms = excluded.position_ms,
+    duration_ms = excluded.duration_ms,
+    watched_at = excluded.watched_at;
+
+getAnimeHistory:
+SELECT
+    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    e.id, e.url, e.name, e.episode_number, e.preview_url,
+    h.position_ms, h.duration_ms, h.watched_at
+FROM anime_history h
+JOIN anime a ON a.id = h.anime_id
+JOIN anime_episode e ON e.id = h.episode_id
+ORDER BY h.watched_at DESC;
+
+deleteAnimeHistory:
+DELETE FROM anime_history
+WHERE anime_id = :animeId;
