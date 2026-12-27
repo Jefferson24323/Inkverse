@@ -60,10 +60,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +83,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
+import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
+import eu.kanade.tachiyomi.ui.browse.anime.qualidadeDoVideo
+import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
 import `is`.xyz.mpv.BaseMPVView
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.Utils
@@ -90,6 +96,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.SkipNext
+import mihon.icons.materialsymbols.rounded.SkipPrevious
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
@@ -115,6 +123,14 @@ class PlayerActivity : ComponentActivity() {
         val episodioIdInicial =
             intent?.getLongExtra(EXTRA_EPISODIO_ID, -1L) ?: -1L
         val posicaoInicial = intent?.getLongExtra(EXTRA_POSICAO_MS, -1L) ?: -1L
+        val fonteIdInicial = intent?.getLongExtra(EXTRA_FONTE_ID, -1L) ?: -1L
+        val animeUrlInicial = intent?.getStringExtra(EXTRA_ANIME_URL)
+        val animeTituloInicial = intent?.getStringExtra(EXTRA_ANIME_TITULO)
+        val servidorInicial = intent?.getStringExtra(EXTRA_SERVIDOR)
+        val qualidadeInicial =
+            intent?.getIntExtra(EXTRA_QUALIDADE, -1)?.takeIf { it > 0 }
+        val ordemCrescenteInicial =
+            intent?.getBooleanExtra(EXTRA_ORDEM_CRESCENTE, true) ?: true
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -132,6 +148,12 @@ class PlayerActivity : ComponentActivity() {
                     animeId = animeIdInicial,
                     episodioId = episodioIdInicial,
                     posicaoInicialMs = posicaoInicial,
+                    animeUrl = animeUrlInicial,
+                    animeTitulo = animeTituloInicial,
+                    servidorPreferido = servidorInicial,
+                    qualidadePreferida = qualidadeInicial,
+                    ordemCrescente = ordemCrescenteInicial,
+                    fonteId = fonteIdInicial,
                     onVoltar = { finish() },
                 )
             }
@@ -147,8 +169,26 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_ANIME_ID = "inkverse_player_anime_id"
         const val EXTRA_EPISODIO_ID = "inkverse_player_episodio_id"
         const val EXTRA_POSICAO_MS = "inkverse_player_posicao_ms"
+        const val EXTRA_FONTE_ID = "inkverse_player_fonte_id"
+        const val EXTRA_ANIME_URL = "inkverse_player_anime_url"
+        const val EXTRA_ANIME_TITULO = "inkverse_player_anime_titulo"
+        const val EXTRA_SERVIDOR = "inkverse_player_servidor"
+        const val EXTRA_QUALIDADE = "inkverse_player_qualidade"
+        const val EXTRA_ORDEM_CRESCENTE = "inkverse_player_ordem_crescente"
     }
 }
+
+/** Episodio em exibicao no player (auditoria 6). */
+private data class EstadoEpisodioPlayer(
+    val uri: Uri,
+    val titulo: String?,
+    val headers: Map<String, String>,
+    val legendas: List<Pair<String, String>>,
+    val episodioId: Long,
+    val posicaoInicialMs: Long,
+    val servidorPreferido: String?,
+    val qualidadePreferida: Int?,
+)
 
 @Composable
 private fun TelaPlayerInkverse(
@@ -159,32 +199,76 @@ private fun TelaPlayerInkverse(
     animeId: Long = -1L,
     episodioId: Long = -1L,
     posicaoInicialMs: Long = -1L,
+    animeUrl: String? = null,
+    animeTitulo: String? = null,
+    servidorPreferido: String? = null,
+    qualidadePreferida: Int? = null,
+    ordemCrescente: Boolean = true,
+    fonteId: Long = -1L,
     onVoltar: () -> Unit,
 ) {
     var uriVideo by remember { mutableStateOf(uriInicial) }
-    val uriAtual = uriVideo
+    var estado by remember(uriInicial) {
+        mutableStateOf(
+            uriVideo?.let { uri ->
+                EstadoEpisodioPlayer(
+                    uri = uri,
+                    titulo = tituloInicial,
+                    headers = headersIniciais,
+                    legendas = legendasIniciais,
+                    episodioId = episodioId,
+                    posicaoInicialMs = posicaoInicialMs,
+                    servidorPreferido = servidorPreferido,
+                    qualidadePreferida = qualidadePreferida,
+                )
+            },
+        )
+    }
+    val estadoAtual = estado
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF090B12)),
     ) {
-        if (uriAtual == null) {
+        if (estadoAtual == null) {
             EscolherVideoInkverse(
-                onAssistir = { uriVideo = it },
+                onAssistir = { uri ->
+                    // Link/arquivo avulso: sem anime, sem botao de
+                    // proximo episodio e sem avanco automatico.
+                    estado = EstadoEpisodioPlayer(
+                        uri = uri,
+                        titulo = null,
+                        headers = emptyMap(),
+                        legendas = emptyList(),
+                        episodioId = -1L,
+                        posicaoInicialMs = -1L,
+                        servidorPreferido = null,
+                        qualidadePreferida = null,
+                    )
+                },
                 onVoltar = onVoltar,
             )
         } else {
-            PlayerInkverse(
-                uri = uriAtual,
-                titulo = tituloInicial,
-                headers = headersIniciais,
-                legendas = legendasIniciais,
-                animeId = animeId,
-                episodioId = episodioId,
-                posicaoInicialMs = posicaoInicialMs,
-                onVoltar = onVoltar,
-            )
+            key(estadoAtual.episodioId, estadoAtual.uri.toString()) {
+                PlayerInkverse(
+                    uri = estadoAtual.uri,
+                    titulo = estadoAtual.titulo,
+                    headers = estadoAtual.headers,
+                    legendas = estadoAtual.legendas,
+                    animeId = animeId,
+                    episodioId = estadoAtual.episodioId,
+                    posicaoInicialMs = estadoAtual.posicaoInicialMs,
+                    animeUrl = animeUrl,
+                    animeTitulo = animeTitulo,
+                    servidorPreferido = estadoAtual.servidorPreferido,
+                    qualidadePreferida = estadoAtual.qualidadePreferida,
+                    ordemCrescente = ordemCrescente,
+                    onTrocarEpisodio = { estado = it },
+                    fonteId = fonteId,
+                    onVoltar = onVoltar,
+                )
+            }
         }
     }
 }
@@ -314,6 +398,13 @@ private fun PlayerInkverse(
     animeId: Long = -1L,
     episodioId: Long = -1L,
     posicaoInicialMs: Long = -1L,
+    animeUrl: String? = null,
+    animeTitulo: String? = null,
+    servidorPreferido: String? = null,
+    qualidadePreferida: Int? = null,
+    ordemCrescente: Boolean = true,
+    onTrocarEpisodio: (EstadoEpisodioPlayer) -> Unit = {},
+    fonteId: Long = -1L,
     onVoltar: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -338,6 +429,14 @@ private fun PlayerInkverse(
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     var retomarAoGanharFoco by remember { mutableStateOf(false) }
+    var episodiosLista by remember {
+        mutableStateOf<List<EpisodioSalvo>>(emptyList())
+    }
+    var trocandoEpisodio by remember { mutableStateOf(false) }
+    var erroTroca by remember { mutableStateOf<String?>(null) }
+    var contagemProximo by remember { mutableStateOf<Int?>(null) }
+    var avancoCancelado by remember { mutableStateOf(false) }
+    val escopoTroca = rememberCoroutineScope()
 
     val motor = remember(uri) {
         MPV(context.applicationContext) { mpv ->
@@ -359,6 +458,98 @@ private fun PlayerInkverse(
     fun mostrarControles() {
         controlesVisiveis = true
         ultimaInteracao = System.currentTimeMillis()
+    }
+
+    // Proximo/anterior (auditoria 6): a lista vem do banco de
+    // anime, na ordem exibida nos detalhes. Sem anime/fonte
+    // (link ou arquivo avulso) a lista fica vazia e nao ha botao
+    // nem avanco automatico.
+    LaunchedEffect(animeId, fonteId) {
+        episodiosLista = if (animeId >= 0 && fonteId >= 0) {
+            val salvos: List<EpisodioSalvo> = runCatching {
+                AnimeBanco.episodiosSalvos(context, animeId).values.toList()
+            }.getOrDefault(emptyList())
+            val ordenados: List<EpisodioSalvo> = salvos.sortedWith(
+                compareBy<EpisodioSalvo> { it.numero }
+                    .thenBy { it.nome.lowercase() },
+            )
+            if (ordemCrescente) ordenados else ordenados.reversed()
+        } else {
+            emptyList()
+        }
+    }
+    val indiceAtual = episodiosLista.indexOfFirst { it.id == episodioId }
+    val episodioAnterior: EpisodioSalvo? =
+        if (indiceAtual > 0) episodiosLista[indiceAtual - 1] else null
+    val proximoEpisodio: EpisodioSalvo? =
+        if (indiceAtual >= 0 && indiceAtual < episodiosLista.lastIndex) {
+            episodiosLista[indiceAtual + 1]
+        } else {
+            null
+        }
+
+    fun trocarEpisodio(direcao: Int) {
+        val vizinho = if (direcao > 0) proximoEpisodio else episodioAnterior
+        val urlAnime = animeUrl
+        if (vizinho == null || urlAnime.isNullOrBlank() || trocandoEpisodio) {
+            return
+        }
+        contagemProximo = null
+        trocandoEpisodio = true
+        erroTroca = null
+        mostrarControles()
+        // Posicao/assistido do episodio atual ficam salvos antes
+        // de sair dele (o dispose do player antigo salva de novo).
+        salvar()
+        escopoTroca.launch {
+            try {
+                val escolhido = resolverEpisodioVizinho(
+                    context = context,
+                    fonteId = fonteId,
+                    animeUrl = urlAnime,
+                    animeTitulo = animeTitulo.orEmpty(),
+                    episodio = vizinho,
+                    servidorPreferido = servidorPreferido,
+                    qualidadePreferida = qualidadePreferida,
+                )
+                if (escolhido == null) {
+                    erroTroca = "Nenhum servidor devolveu vídeo pra " +
+                        vizinho.nome.ifBlank { "este episódio" } +
+                        ". Volte e escolha o servidor manualmente " +
+                        "nos detalhes do anime."
+                } else {
+                    onTrocarEpisodio(
+                        EstadoEpisodioPlayer(
+                            uri = escolhido.video.videoUrl.trim().toUri(),
+                            titulo = listOfNotNull(
+                                animeTitulo?.takeIf { it.isNotBlank() },
+                                vizinho.nome.takeIf { it.isNotBlank() },
+                            ).joinToString(" - "),
+                            headers = escolhido.headers,
+                            legendas = escolhido.video.subtitleTracks.map {
+                                it.url to it.lang
+                            },
+                            episodioId = vizinho.id,
+                            posicaoInicialMs = vizinho.posicaoMs,
+                            servidorPreferido = escolhido.servidor,
+                            qualidadePreferida =
+                            qualidadeDoVideo(escolhido.video)
+                                ?: qualidadePreferida,
+                        ),
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                erroTroca = "Não consegui abrir " +
+                    vizinho.nome.ifBlank { "este episódio" } + ". " +
+                    mensagemErroFonte(e) +
+                    "\nVolte e escolha o servidor manualmente " +
+                    "nos detalhes do anime."
+            } finally {
+                trocandoEpisodio = false
+            }
+        }
     }
 
     // Paisagem + tela cheia, igual aos outros apps de anime.
@@ -524,6 +715,26 @@ private fun PlayerInkverse(
                 }
                 carregando = (motor.getPropertyBoolean("paused-for-cache") ?: false) ||
                     (duracaoMs <= 0 && erroPlayer == null)
+                val terminouAgora = duracaoMs > 0 &&
+                    motor.getPropertyBoolean("eof-reached") == true
+                if (!terminouAgora && duracaoMs > 0 &&
+                    posicaoMs < duracaoMs - 15_000
+                ) {
+                    avancoCancelado = false
+                }
+                if (terminouAgora && !avancoCancelado &&
+                    contagemProximo == null && !trocandoEpisodio &&
+                    erroTroca == null
+                ) {
+                    val indice = episodiosLista.indexOfFirst {
+                        it.id == episodioId
+                    }
+                    if (indice >= 0 && indice < episodiosLista.lastIndex) {
+                        salvar()
+                        contagemProximo = 5
+                        mostrarControles()
+                    }
+                }
                 if (++ciclosSalvando >= 10) {
                     ciclosSalvando = 0
                     if (!pausado) salvar()
@@ -541,6 +752,19 @@ private fun PlayerInkverse(
         if (aviso != null) {
             delay(900)
             aviso = null
+        }
+    }
+
+    LaunchedEffect(contagemProximo) {
+        val contagem = contagemProximo ?: return@LaunchedEffect
+        if (contagem > 0) {
+            delay(1000)
+            if (contagemProximo == contagem) {
+                contagemProximo = contagem - 1
+            }
+        } else {
+            contagemProximo = null
+            trocarEpisodio(1)
         }
     }
 
@@ -761,6 +985,19 @@ private fun PlayerInkverse(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (episodioAnterior != null) {
+                        IconButton(
+                            onClick = { trocarEpisodio(-1) },
+                            enabled = !trocandoEpisodio,
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.SkipPrevious,
+                                contentDescription = "Episódio anterior",
+                                tint = Color.White,
+                                modifier = Modifier.size(40.dp),
+                            )
+                        }
+                    }
                     TextButton(onClick = { pular(-10) }) {
                         Text(text = "-10s", color = Color.White)
                     }
@@ -782,6 +1019,19 @@ private fun PlayerInkverse(
                     // Pular abertura, padrao dos apps de anime.
                     TextButton(onClick = { pular(85) }) {
                         Text(text = "+85s", color = Color.White)
+                    }
+                    if (proximoEpisodio != null) {
+                        IconButton(
+                            onClick = { trocarEpisodio(1) },
+                            enabled = !trocandoEpisodio,
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.SkipNext,
+                                contentDescription = "Próximo episódio",
+                                tint = Color.White,
+                                modifier = Modifier.size(40.dp),
+                            )
+                        }
                     }
                 }
                 Column(
@@ -842,6 +1092,81 @@ private fun PlayerInkverse(
                     )
                 }
             }
+        }
+
+        if (trocandoEpisodio) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color(0xAA000000), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = "Buscando episódio...",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        contagemProximo?.let { contagem ->
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 110.dp)
+                    .background(Color(0xE6171B2B), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "Próximo episódio em " + contagem + "s",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+                proximoEpisodio?.nome?.takeIf { it.isNotBlank() }?.let { nome ->
+                    Text(text = nome, color = Color(0xFFB9BED6), maxLines = 1)
+                }
+                Row {
+                    TextButton(onClick = { trocarEpisodio(1) }) {
+                        Text(text = "Assistir agora", color = Color(0xFF06B6D4))
+                    }
+                    TextButton(
+                        onClick = {
+                            contagemProximo = null
+                            avancoCancelado = true
+                            mostrarControles()
+                        },
+                    ) {
+                        Text(text = "Cancelar", color = Color.White)
+                    }
+                }
+            }
+        }
+        if (erroTroca != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    erroTroca = null
+                    avancoCancelado = true
+                    mostrarControles()
+                },
+                title = { Text(text = "Não consegui trocar de episódio") },
+                text = { Text(text = erroTroca.orEmpty()) },
+                confirmButton = {
+                    TextButton(onClick = onVoltar) {
+                        Text(text = "Voltar e escolher manualmente")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            erroTroca = null
+                            avancoCancelado = true
+                            mostrarControles()
+                        },
+                    ) {
+                        Text(text = "Continuar neste episódio")
+                    }
+                },
+            )
         }
 
         if (menuFaixasAberto) {

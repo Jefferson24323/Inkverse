@@ -48,15 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
-import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -149,57 +145,18 @@ private fun HistoricoAnimesContent() {
                     name = item.episodioNome
                     episode_number = item.episodioNumero.toFloat()
                 }
-                val video = withContext(Dispatchers.IO) {
-                    val fonte = carregada.fonte
-                    val hosters = try {
-                        fonte.getHosterList(anime, episodio)
-                    } catch (e: IllegalStateException) {
-                        listOf(
-                            Hoster(
-                                hosterName = carregada.nome,
-                                videoList = fonte.getVideoList(episodio),
-                            ),
-                        )
-                    }
-                    val videos = hosters.flatMap { hoster ->
-                        val doHoster = try {
-                            hoster.videoList ?: fonte.getVideoList(hoster)
-                        } catch (e: Exception) {
-                            emptyList()
-                        } catch (e: LinkageError) {
-                            emptyList()
-                        }
-                        doHoster.map { bruto ->
-                            if (!bruto.initialized && fonte is AnimeHttpSource) {
-                                try {
-                                    fonte.resolveVideo(bruto) ?: bruto
-                                } catch (e: Exception) {
-                                    bruto
-                                }
-                            } else {
-                                bruto
-                            }
-                        }
-                    }
-                    videos
-                        .filter {
-                            val url = it.videoUrl.trim()
-                            url.isNotBlank() && url != "null" &&
-                                !url.startsWith("magnet:") &&
-                                !url.endsWith(".torrent", ignoreCase = true) &&
-                                !url.contains("localhost:1") &&
-                                !url.contains("127.0.0.1:1")
-                        }
-                        .sortedByDescending { it.preferred }
-                        .firstOrNull()
-                } ?: throw IllegalStateException(
+                val escolhido = escolherVideoAutomatico(
+                    videos = buscarVideosEpisodio(carregada, anime, episodio),
+                    servidorPreferido = null,
+                    qualidadePreferida = null,
+                    evitarLocal = true,
+                ) ?: throw IllegalStateException(
                     "Nenhum servidor devolveu vídeo pra este episódio. " +
                         "Abra o anime e escolha o servidor manualmente.",
                 )
-                val headers = video.headers
-                    ?: (carregada.fonte as? AnimeHttpSource)?.headers
+                val video = escolhido.video
                 val headersJson = JSONObject()
-                headers?.forEach { (nome, valor) ->
+                escolhido.headers.forEach { (nome, valor) ->
                     if (!headersJson.has(nome)) headersJson.put(nome, valor)
                 }
                 val legendasJson = JSONArray()
@@ -224,6 +181,20 @@ private fun HistoricoAnimesContent() {
                     putExtra(PlayerActivity.EXTRA_ANIME_ID, item.animeId)
                     putExtra(PlayerActivity.EXTRA_EPISODIO_ID, item.episodioId)
                     putExtra(PlayerActivity.EXTRA_POSICAO_MS, item.posicaoMs)
+                    // Auditoria 6: proximo episodio no player.
+                    // A chave do id da fonte e a mesma do
+                    // EXTRA_FONTE_ID.
+                    putExtra("inkverse_player_fonte_id", item.fonteId)
+                    putExtra(PlayerActivity.EXTRA_ANIME_URL, item.animeUrl)
+                    putExtra(
+                        PlayerActivity.EXTRA_ANIME_TITULO,
+                        item.animeTitulo,
+                    )
+                    putExtra(PlayerActivity.EXTRA_SERVIDOR, escolhido.servidor)
+                    putExtra(
+                        PlayerActivity.EXTRA_QUALIDADE,
+                        qualidadeDoVideo(video) ?: -1,
+                    )
                 }
                 context.startActivity(intent)
             } catch (e: Exception) {

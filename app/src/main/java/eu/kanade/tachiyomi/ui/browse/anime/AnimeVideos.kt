@@ -1,0 +1,190 @@
+package eu.kanade.tachiyomi.ui.browse.anime
+
+import android.content.Context
+import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+
+// INKVERSE: resolucao de servidores/qualidades de um episodio,
+// compartilhada entre detalhes, historico e o proximo episodio do
+// player (auditoria 6), no padrao AniZen/Aniyomi. So dados das
+// fontes dos repositorios que o usuario cadastrou: nenhum site
+// especifico e nenhuma fonte embutida.
+
+/** Video de um servidor, ja resolvido e com headers prontos. */
+data class VideoEscolhivel(
+    val servidor: String,
+    val video: Video,
+    val headers: Map<String, String>,
+)
+
+/**
+ * Busca os servidores do episodio na fonte e resolve cada video
+ * (resolveVideo quando a fonte pede), servidores em paralelo e
+ * cada um com seu timeout e erro isolado: um servidor lento ou
+ * quebrado nao trava os outros.
+ */
+suspend fun buscarVideosEpisodio(
+    carregada: FonteAnimeCarregada,
+    anime: SAnime,
+    episodio: SEpisode,
+): List<VideoEscolhivel> = withContext(Dispatchers.IO) {
+    val fonte = carregada.fonte
+    val hosters = try {
+        chamarFonte { fonte.getHosterList(anime, episodio) }
+    } catch (e: IllegalStateException) {
+        // Fonte antiga (pre-hoster): videos direto do episodio.
+        listOf(
+            Hoster(
+                hosterName = carregada.nome,
+                videoList = chamarFonte { fonte.getVideoList(episodio) },
+            ),
+        )
+    }
+    coroutineScope {
+        hosters.map { hoster ->
+            async {
+                val doHoster = try {
+                    chamarFonte {
+                        hoster.videoList ?: fonte.getVideoList(hoster)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    emptyList()
+                }
+                doHoster.map { video ->
+                    val resolvido = if (!video.initialized &&
+                        fonte is AnimeHttpSource
+                    ) {
+                        try {
+                            chamarFonte { fonte.resolveVideo(video) } ?: video
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            video
+                        }
+                    } else {
+                        video
+                    }
+                    val headers = mutableMapOf<String, String>()
+                    val brutos = resolvido.headers
+                        ?: (fonte as? AnimeHttpSource)?.headers
+                    brutos?.forEach { (nome, valor) ->
+                        if (nome !in headers) headers[nome] = valor
+                    }
+                    VideoEscolhivel(
+                        servidor = hoster.hosterName
+                            .takeIf {
+                                it.isNotBlank() && it != "no_hoster_list"
+                            } ?: carregada.nome,
+                        video = resolvido,
+                        headers = headers,
+                    )
+                }
+            }
+        }.awaitAll().flatten()
+    }
+}
+
+/** Qualidade em p (720, 1080...) do video, se a fonte informar. */
+fun qualidadeDoVideo(video: Video): Int? {
+    video.resolution?.takeIf { it > 0 }?.let { return it }
+    return Regex("""(\d{3,4})\s*p""", RegexOption.IGNORE_CASE)
+        .find(video.videoTitle)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.toIntOrNull()
+}
+
+/** URL que o player consegue tentar tocar (torrent nao toca). */
+fun urlTocavel(url: String): Boolean {
+    val limpa = url.trim()
+    return limpa.isNotBlank() && limpa != "null" &&
+        !limpa.startsWith("magnet:") &&
+        !limpa.endsWith(".torrent", ignoreCase = true)
+}
+
+private fun usaServidorLocal(escolhivel: VideoEscolhivel): Boolean {
+    val url = escolhivel.video.videoUrl
+    return url.contains("localhost:1") || url.contains("127.0.0.1:1")
+}
+
+/**
+ * Escolha automatica ao trocar de episodio: mesmo servidor de
+ * antes primeiro, depois a qualidade mais proxima da escolhida,
+ * depois o recomendado da fonte. Com evitarLocal, video de
+ * servidor local da fonte so entra se nao houver outro.
+ */
+fun escolherVideoAutomatico(
+    videos: List<VideoEscolhivel>,
+    servidorPreferido: String?,
+    qualidadePreferida: Int?,
+    evitarLocal: Boolean = false,
+): VideoEscolhivel? {
+    val tocaveis: List<VideoEscolhivel> =
+        videos.filter { urlTocavel(it.video.videoUrl) }
+    return tocaveis.sortedWith(
+        compareByDescending<VideoEscolhivel> {
+            servidorPreferido != null &&
+                it.servidor.equals(servidorPreferido, ignoreCase = true)
+        }.thenBy {
+            if (evitarLocal && usaServidorLocal(it)) 1 else 0
+        }.thenBy {
+            val qualidade = qualidadeDoVideo(it.video)
+            when {
+                qualidadePreferida == null -> 0
+                qualidade == null -> 10_000
+                else -> kotlin.math.abs(qualidade - qualidadePreferida)
+            }
+        }.thenByDescending {
+            it.video.preferred
+        }.thenByDescending {
+            qualidadeDoVideo(it.video) ?: 0
+        },
+    ).firstOrNull()
+}
+
+/**
+ * Resolve o episodio vizinho pro player: carrega a fonte se
+ * precisar, busca os servidores e escolhe lembrando servidor e
+ * qualidade. Devolve null se nenhum servidor devolver video
+ * tocavel; erro da fonte sobe pra quem chamou mostrar em PT.
+ */
+suspend fun resolverEpisodioVizinho(
+    context: Context,
+    fonteId: Long,
+    animeUrl: String,
+    animeTitulo: String,
+    episodio: EpisodioSalvo,
+    servidorPreferido: String?,
+    qualidadePreferida: Int?,
+): VideoEscolhivel? {
+    if (AnimeFontes.fonte(fonteId) == null) {
+        AnimeFontes.carregar(context)
+    }
+    val carregada = AnimeFontes.fonte(fonteId) ?: return null
+    val anime = SAnime.create().apply {
+        url = animeUrl
+        title = animeTitulo
+    }
+    val episodioFonte = SEpisode.create().apply {
+        url = episodio.url
+        name = episodio.nome
+        episode_number = episodio.numero.toFloat()
+    }
+    val videos = buscarVideosEpisodio(carregada, anime, episodioFonte)
+    return escolherVideoAutomatico(
+        videos = videos,
+        servidorPreferido = servidorPreferido,
+        qualidadePreferida = qualidadePreferida,
+    )
+}

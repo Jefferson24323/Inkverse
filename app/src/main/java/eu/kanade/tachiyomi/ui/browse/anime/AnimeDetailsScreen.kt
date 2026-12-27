@@ -55,18 +55,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
-import eu.kanade.tachiyomi.animesource.model.Video
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeDetailsRoute
@@ -93,11 +87,6 @@ import java.util.Locale
  * exigir. Sem banco: tudo em memória. Torrent/magnet e servidor HTTP
  * local da fonte não tocam nesta versão — a tela avisa em vez de travar.
  */
-
-private data class VideoEscolhivel(
-    val servidor: String,
-    val video: Video,
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -222,8 +211,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
-    fun tocar(video: Video, servidor: String) {
-        val atual = carregada ?: return
+    fun tocar(escolhivel: VideoEscolhivel) {
+        val video = escolhivel.video
+        val servidor = escolhivel.servidor
+        carregada ?: return
         val url = video.videoUrl.trim()
         when {
             url.isBlank() || url == "null" -> {
@@ -241,9 +232,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 return
             }
         }
-        val headers = video.headers ?: (atual.fonte as? AnimeHttpSource)?.headers
         val headersJson = JSONObject()
-        headers?.forEach { (nome, valor) ->
+        escolhivel.headers.forEach { (nome, valor) ->
             if (!headersJson.has(nome)) headersJson.put(nome, valor)
         }
         val legendasJson = JSONArray()
@@ -272,6 +262,19 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     putExtra(PlayerActivity.EXTRA_POSICAO_MS, salvo.posicaoMs)
                 }
             }
+            // Auditoria 6: proximo episodio no player. A lista
+            // vem do banco; aqui vao so fonte, anime, servidor e
+            // qualidade escolhidos e a ordem exibida. A chave do
+            // id da fonte e a mesma do EXTRA_FONTE_ID.
+            putExtra("inkverse_player_fonte_id", fonteId)
+            putExtra(PlayerActivity.EXTRA_ANIME_URL, anime?.url ?: animeUrl)
+            putExtra(PlayerActivity.EXTRA_ANIME_TITULO, anime?.title.orEmpty())
+            putExtra(PlayerActivity.EXTRA_SERVIDOR, servidor)
+            putExtra(
+                PlayerActivity.EXTRA_QUALIDADE,
+                qualidadeDoVideo(video) ?: -1,
+            )
+            putExtra(PlayerActivity.EXTRA_ORDEM_CRESCENTE, ordemCrescente)
         }
         episodioEscolhido = null
         context.startActivity(intent)
@@ -291,67 +294,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         carregandoVideos = true
         tarefaVideos = escopo.launch {
             try {
-                val encontrados = run {
-                    withContext(Dispatchers.IO) {
-                        val fonte = atual.fonte
-                        val hosters = try {
-                            chamarFonte { fonte.getHosterList(animeAtual, episodio) }
-                        } catch (e: IllegalStateException) {
-                            // Fonte antiga (pré-hoster): vídeos direto
-                            // do episódio.
-                            listOf(
-                                Hoster(
-                                    hosterName = atual.nome,
-                                    videoList = chamarFonte { fonte.getVideoList(episodio) },
-                                ),
-                            )
-                        }
-                        // Servidores em paralelo, cada um com seu
-                        // timeout e erro isolado: um servidor lento
-                        // ou quebrado nao trava os outros.
-                        coroutineScope {
-                            hosters.map { hoster ->
-                                async {
-                                    val doHoster = try {
-                                        chamarFonte {
-                                            hoster.videoList
-                                                ?: fonte.getVideoList(hoster)
-                                        }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Throwable) {
-                                        emptyList()
-                                    }
-                                    doHoster.map { video ->
-                                        val resolvido = if (!video.initialized &&
-                                            fonte is AnimeHttpSource
-                                        ) {
-                                            try {
-                                                chamarFonte {
-                                                    fonte.resolveVideo(video)
-                                                } ?: video
-                                            } catch (e: CancellationException) {
-                                                throw e
-                                            } catch (e: Throwable) {
-                                                video
-                                            }
-                                        } else {
-                                            video
-                                        }
-                                        VideoEscolhivel(
-                                            servidor = hoster.hosterName
-                                                .takeIf {
-                                                    it.isNotBlank() &&
-                                                        it != "no_hoster_list"
-                                                } ?: atual.nome,
-                                            video = resolvido,
-                                        )
-                                    }
-                                }
-                            }.awaitAll().flatten()
-                        }
-                    }
-                }
+                // O rotulo "no_hoster_list" ja vira o nome
+                // da fonte dentro do resolver compartilhado.
+                val encontrados =
+                    buscarVideosEpisodio(atual, animeAtual, episodio)
                 if (minhaGeracao != geracaoVideos) return@launch
                 videos = encontrados
                 if (encontrados.isEmpty()) {
@@ -721,7 +667,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                tocar(escolhivel.video, servidor)
+                                                tocar(escolhivel)
                                             }
                                             .padding(vertical = 10.dp),
                                     ) {
