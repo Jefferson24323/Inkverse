@@ -47,6 +47,16 @@ data class BrowseSourceRoute(
     val listingQuery: String?,
 ) : NavKey
 
+// INKVERSE fase 2b: fonte de anime aberta e detalhes do anime.
+@Serializable
+data class AnimeSourceRoute(val sourceId: Long) : NavKey
+
+@Serializable
+data class AnimeDetailsRoute(
+    val sourceId: Long,
+    val animeUrl: String,
+) : NavKey
+
 @Serializable
 data class ExtensionDetailsRoute(val pkgName: String) : NavKey
 

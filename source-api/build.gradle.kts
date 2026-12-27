@@ -13,6 +13,14 @@ android {
     }
 }
 
+// INKVERSE fase 2b: DefaultImpls nas interfaces da API, pra extensao
+// compilada contra a lib 16/17 nao quebrar com AbstractMethodError.
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xjvm-default=all-compatibility")
+    }
+}
+
 dependencies {
     implementation(projects.core.common)
 
@@ -22,6 +30,12 @@ dependencies {
     implementation(libs.jsoup)
 
     implementation(libs.androidx.preference)
+
+    // INKVERSE fase 2b: API de anime (animesource) adaptada do AniZen.
+    // NanoHTTPD e o servidor HTTP local da lib 17; kotlin-reflect e
+    // usado por extensoes em runtime, como no AniZen.
+    implementation(libs.nanohttpd)
+    implementation(libs.kotlin.reflect)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.runtime)

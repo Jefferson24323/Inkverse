@@ -11,6 +11,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.navigation.AnimeSourceRoute
+import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Add
@@ -419,6 +422,11 @@ class AnimeCatalogoState {
     var contagens by mutableStateOf<Map<String, Int>>(emptyMap())
     var ocultos by mutableStateOf<Set<String>>(emptySet())
     var fixadas by mutableStateOf<Set<String>>(emptySet())
+
+    // INKVERSE fase 2b: fontes de anime carregadas de verdade.
+    var fontesCarregadas by mutableStateOf<List<FonteAnimeCarregada>>(emptyList())
+    var errosFontes by mutableStateOf<List<ErroExtensaoAnime>>(emptyList())
+    var carregandoFontes by mutableStateOf(false)
     var mostrarRepositorios by mutableStateOf(false)
     var adicionandoRepositorio by mutableStateOf(false)
     var mensagemRepositorio by mutableStateOf<String?>(null)
@@ -436,6 +444,14 @@ class AnimeCatalogoState {
             .toSet()
         val cadastrados = repositorios
         val escondidos = ocultos
+        // Fase 2b: instancia as fontes das extensoes instaladas.
+        carregandoFontes = true
+        escopo.launch {
+            AnimeFontes.carregar(context, forcar = true)
+            fontesCarregadas = AnimeFontes.fontes
+            errosFontes = AnimeFontes.erros
+            carregandoFontes = false
+        }
         escopo.launch {
             val falhas = mutableListOf<String>()
             val contagem = mutableMapOf<String, Int>()
@@ -606,28 +622,65 @@ private data class FonteAnime(
     val idioma: String,
     val adulta: Boolean,
     val iconeUrl: String?,
-)
+    // Fase 2b: id da fonte carregada (null = extensao com erro).
+    val fonteId: Long? = null,
+    val erro: String? = null,
+) {
+    val chave: String get() = pacote + "|" + (fonteId?.toString() ?: nome)
+    val chaveFixada: String get() = fonteId?.let { "fonte:" + it } ?: pacote
+}
 
 @Composable
 private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
+    val navigator = LocalNavigator.current
+
+    // Fase 2b: tocar numa fonte abre a fonte; extensao com erro tenta
+    // carregar de novo.
+    fun abrirFonte(fonte: FonteAnime) {
+        val id = fonte.fonteId
+        if (id != null) {
+            navigator.push(AnimeSourceRoute(id))
+        } else {
+            estado.atualizar(context, escopo)
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
 
-    val fontes = remember(estado.instaladas, estado.extensoes) {
-        estado.instaladas.keys.map { pacote ->
-            val doCatalogo = estado.extensoes.firstOrNull { it.pacote == pacote }
+    // Fase 2b: fontes carregadas de verdade (nome/idioma da propria
+    // fonte) + extensoes que falharam, com o motivo.
+    val fontes = remember(
+        estado.fontesCarregadas,
+        estado.errosFontes,
+        estado.extensoes,
+    ) {
+        val carregadas = estado.fontesCarregadas.map { carregada ->
+            val doCatalogo = estado.extensoes.firstOrNull { it.pacote == carregada.pacote }
             FonteAnime(
-                pacote = pacote,
-                nome = doCatalogo?.nome ?: nomeInstalado(context, pacote),
-                idioma = doCatalogo?.idioma ?: idiomaDoPacote(pacote),
+                pacote = carregada.pacote,
+                nome = carregada.nome,
+                idioma = carregada.idioma,
+                adulta = carregada.adulta || (doCatalogo?.adulta ?: false),
+                iconeUrl = doCatalogo?.iconeUrl,
+                fonteId = carregada.id,
+            )
+        }
+        val comErro = estado.errosFontes.map { falha ->
+            val doCatalogo = estado.extensoes.firstOrNull { it.pacote == falha.pacote }
+            FonteAnime(
+                pacote = falha.pacote,
+                nome = doCatalogo?.nome ?: falha.nome,
+                idioma = doCatalogo?.idioma ?: idiomaDoPacote(falha.pacote),
                 adulta = doCatalogo?.adulta ?: false,
                 iconeUrl = doCatalogo?.iconeUrl,
+                erro = falha.motivo,
             )
-        }.sortedBy { it.nome.lowercase() }
+        }
+        (carregadas + comErro).sortedBy { it.nome.lowercase() }
     }
     val visiveis = fontes.filter { fonte ->
         (!estado.soAdultasFontes || fonte.adulta) &&
@@ -636,8 +689,13 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                     fonte.nome.contains(estado.buscaFontes, ignoreCase = true)
                 )
     }
-    val fixadas = visiveis.filter { it.pacote in estado.fixadas }
-    val demais = visiveis.filter { it.pacote !in estado.fixadas }
+    // Pin por id da fonte; pin antigo por pacote continua valendo.
+    val fixadas = visiveis.filter {
+        it.chaveFixada in estado.fixadas || it.pacote in estado.fixadas
+    }
+    val demais = visiveis.filter {
+        it.chaveFixada !in estado.fixadas && it.pacote !in estado.fixadas
+    }
         .groupBy { it.idioma }
         .entries
         .sortedBy { prioridadeIdioma(it.key) }
@@ -675,12 +733,14 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Abrir a fonte para buscar e assistir entra na próxima fase.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (estado.carregandoFontes) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Carregando fontes instaladas...",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         estado.erro?.let { erro ->
             Spacer(Modifier.height(8.dp))
             Text(text = erro, color = MaterialTheme.colorScheme.error)
@@ -716,11 +776,14 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 ) {
                     if (fixadas.isNotEmpty()) {
                         item(key = "secao-fixadas") { TituloSecao("Fixadas") }
-                        items(fixadas, key = { it.pacote }) { fonte ->
+                        items(fixadas, key = { it.chave }) { fonte ->
                             ItemFonteAnime(
                                 fonte = fonte,
                                 fixada = true,
-                                onFixar = { estado.alternarFixada(context, fonte.pacote) },
+                                onFixar = {
+                                    estado.alternarFixada(context, fonte.chaveFixada)
+                                },
+                                onClick = { abrirFonte(fonte) },
                             )
                         }
                     }
@@ -728,11 +791,14 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                         item(key = "secao-" + idioma) {
                             TituloSecao(rotuloIdioma(idioma))
                         }
-                        items(doIdioma, key = { it.pacote }) { fonte ->
+                        items(doIdioma, key = { it.chave }) { fonte ->
                             ItemFonteAnime(
                                 fonte = fonte,
                                 fixada = false,
-                                onFixar = { estado.alternarFixada(context, fonte.pacote) },
+                                onFixar = {
+                                    estado.alternarFixada(context, fonte.chaveFixada)
+                                },
+                                onClick = { abrirFonte(fonte) },
                             )
                         }
                     }
@@ -743,10 +809,16 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
 }
 
 @Composable
-private fun ItemFonteAnime(fonte: FonteAnime, fixada: Boolean, onFixar: () -> Unit) {
+private fun ItemFonteAnime(
+    fonte: FonteAnime,
+    fixada: Boolean,
+    onFixar: () -> Unit,
+    onClick: () -> Unit = {},
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -780,6 +852,13 @@ private fun ItemFonteAnime(fonte: FonteAnime, fixada: Boolean, onFixar: () -> Un
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
+            if (fonte.erro != null) {
+                Text(
+                    text = fonte.erro + " Toque para tentar de novo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
         IconButton(onClick = onFixar) {

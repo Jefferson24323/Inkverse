@@ -51,4 +51,4 @@ O app não hospeda nem distribui quadrinhos. Use apenas conteúdo que você tem 
 
 ## Créditos e licença
 
-Baseado no [Mihon](https://github.com/mihonapp/mihon), que continua o trabalho do Tachiyomi. A parte de anime usa o [AniZen](https://github.com/salmanbappi/AniZen) e o formato de extensões do [Aniyomi](https://github.com/aniyomiorg/aniyomi) como referência, inclusive o visual das telas de fontes, extensões e repositórios de anime, adaptado ao INKVERSE. Distribuído sob a [Licença Apache 2.0](LICENSE).
+Baseado no [Mihon](https://github.com/mihonapp/mihon), que continua o trabalho do Tachiyomi. A parte de anime usa o [AniZen](https://github.com/salmanbappi/AniZen) e o formato de extensões do [Aniyomi](https://github.com/aniyomiorg/aniyomi) como referência, inclusive o visual das telas de fontes, extensões e repositórios de anime e a API de fontes de anime (`animesource`, adaptada do AniZen), tudo adaptado ao INKVERSE. Distribuído sob a [Licença Apache 2.0](LICENSE).

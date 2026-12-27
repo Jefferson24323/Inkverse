@@ -1,3 +1,15 @@
+# INKVERSE fase 2b: API de anime adaptada do AniZen (Apache 2.0).
+# Sem estes keeps o R8 remove o que so a extensao referencia, incluindo
+# os construtores/copy de compatibilidade lib 16 de Video/Hoster.
+-keep class eu.kanade.tachiyomi.animesource.** { *; }
+-keep class eu.kanade.tachiyomi.animesource.model.** { public protected *; }
+-keep class eu.kanade.tachiyomi.animesource.online.** { public protected *; }
+-keep class eu.kanade.tachiyomi.torrentutils.** { public protected *; }
+-keep class exh.source.** { public protected *; }
+-keep,allowoptimization class eu.kanade.tachiyomi.util.RxExtensionKt { public protected *; }
+-keep class fi.iki.elonen.** { public protected *; }
+-keep class **$DefaultImpls { *; }
+
 # Types extensions implement, extend or construct
 -keep class eu.kanade.tachiyomi.source.Source { public protected *; }
 -keep class eu.kanade.tachiyomi.source.Source$DefaultImpls { public protected *; }
