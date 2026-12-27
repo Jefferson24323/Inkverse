@@ -63,7 +63,11 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -83,6 +87,10 @@ class PlayerActivity : ComponentActivity() {
         val headersIniciais = lerHeaders(intent?.getStringExtra(EXTRA_HEADERS))
         val legendasIniciais = lerLegendas(intent?.getStringExtra(EXTRA_LEGENDAS))
         val mimeInicial = intent?.getStringExtra(EXTRA_MIME)
+        val animeIdInicial = intent?.getLongExtra(EXTRA_ANIME_ID, -1L) ?: -1L
+        val episodioIdInicial =
+            intent?.getLongExtra(EXTRA_EPISODIO_ID, -1L) ?: -1L
+        val posicaoInicial = intent?.getLongExtra(EXTRA_POSICAO_MS, -1L) ?: -1L
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -98,6 +106,9 @@ class PlayerActivity : ComponentActivity() {
                     headersIniciais = headersIniciais,
                     legendasIniciais = legendasIniciais,
                     mimeInicial = mimeInicial,
+                    animeId = animeIdInicial,
+                    episodioId = episodioIdInicial,
+                    posicaoInicialMs = posicaoInicial,
                     onVoltar = { finish() },
                 )
             }
@@ -110,6 +121,9 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_HEADERS = "inkverse_player_headers"
         const val EXTRA_LEGENDAS = "inkverse_player_legendas"
         const val EXTRA_MIME = "inkverse_player_mime"
+        const val EXTRA_ANIME_ID = "inkverse_player_anime_id"
+        const val EXTRA_EPISODIO_ID = "inkverse_player_episodio_id"
+        const val EXTRA_POSICAO_MS = "inkverse_player_posicao_ms"
     }
 }
 
@@ -120,6 +134,9 @@ private fun TelaPlayerInkverse(
     headersIniciais: Map<String, String> = emptyMap(),
     legendasIniciais: List<Pair<String, String>> = emptyList(),
     mimeInicial: String? = null,
+    animeId: Long = -1L,
+    episodioId: Long = -1L,
+    posicaoInicialMs: Long = -1L,
     onVoltar: () -> Unit,
 ) {
     var uriVideo by remember { mutableStateOf(uriInicial) }
@@ -142,6 +159,9 @@ private fun TelaPlayerInkverse(
                 headers = headersIniciais,
                 legendas = legendasIniciais,
                 mime = mimeInicial,
+                animeId = animeId,
+                episodioId = episodioId,
+                posicaoInicialMs = posicaoInicialMs,
                 onVoltar = onVoltar,
             )
         }
@@ -219,6 +239,9 @@ private fun PlayerInkverse(
     headers: Map<String, String> = emptyMap(),
     legendas: List<Pair<String, String>> = emptyList(),
     mime: String? = null,
+    animeId: Long = -1L,
+    episodioId: Long = -1L,
+    posicaoInicialMs: Long = -1L,
     onVoltar: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -305,6 +328,18 @@ private fun PlayerInkverse(
                             semImagem = null
                         }
 
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED) {
+                                salvarPosicao(
+                                    context,
+                                    uri,
+                                    this@apply,
+                                    animeId,
+                                    episodioId,
+                                )
+                            }
+                        }
+
                         override fun onVideoSizeChanged(videoSize: VideoSize) {
                             if (videoSize.width > 0 && videoSize.height > 0) {
                                 proporcaoVideo = videoSize.width.toFloat() /
@@ -315,8 +350,12 @@ private fun PlayerInkverse(
                 )
                 setMediaItem(item)
                 seekTo(
-                    context.getSharedPreferences("inkverse_videos", 0)
-                        .getLong("ms:$uri", 0L),
+                    if (posicaoInicialMs >= 0) {
+                        posicaoInicialMs
+                    } else {
+                        context.getSharedPreferences("inkverse_videos", 0)
+                            .getLong("ms:$uri", 0L)
+                    },
                 )
                 prepare()
                 playWhenReady = true
@@ -324,14 +363,25 @@ private fun PlayerInkverse(
     }
     DisposableEffect(player) {
         onDispose {
-            salvarPosicao(context, uri, player)
+            salvarPosicao(context, uri, player, animeId, episodioId)
             player.release()
         }
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        salvarPosicao(context, uri, player)
+        salvarPosicao(context, uri, player, animeId, episodioId)
         player.pause()
+    }
+
+    // Fase 3a: salva o progresso a cada 5s, pra histórico e
+    // continuar de onde parou mesmo se o app fechar de repente.
+    LaunchedEffect(player) {
+        while (true) {
+            delay(5000)
+            if (player.isPlaying) {
+                salvarPosicao(context, uri, player, animeId, episodioId)
+            }
+        }
     }
 
     // Se o audio tocar mas o primeiro frame nao chegar, avisa na
@@ -345,7 +395,7 @@ private fun PlayerInkverse(
             if (tentativa < 2) {
                 // Sem imagem: tenta outra estrategia de mime antes
                 // de desistir, mantendo a posicao salva.
-                salvarPosicao(context, uri, player)
+                salvarPosicao(context, uri, player, animeId, episodioId)
                 tentativa++
             } else {
                 val formato = player.videoFormat
@@ -500,11 +550,35 @@ private fun lerLegendas(json: String?): List<Pair<String, String>> {
     }
 }
 
-private fun salvarPosicao(context: android.content.Context, uri: Uri, player: ExoPlayer) {
+private fun salvarPosicao(
+    context: android.content.Context,
+    uri: Uri,
+    player: ExoPlayer,
+    animeId: Long = -1L,
+    episodioId: Long = -1L,
+) {
     val terminou = player.duration > 0 && player.currentPosition >= player.duration - 5000
     context.getSharedPreferences("inkverse_videos", 0).edit()
         .putLong("ms:$uri", if (terminou) 0L else player.currentPosition)
         .apply()
+    // Fase 3a: episódio de anime grava posição, assistido e
+    // histórico no banco (link/arquivo avulso não entra).
+    if (animeId >= 0 && episodioId >= 0 && player.duration > 0) {
+        val posicao = player.currentPosition
+        val duracao = player.duration
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                AnimeBanco.salvarProgresso(
+                    context = appContext,
+                    animeId = animeId,
+                    episodioId = episodioId,
+                    posicaoMs = posicao,
+                    duracaoMs = duracao,
+                )
+            }
+        }
+    }
 }
 
 private fun tipoConfiavel(url: String, mimeFonte: String?, tentativa: Int): String? {

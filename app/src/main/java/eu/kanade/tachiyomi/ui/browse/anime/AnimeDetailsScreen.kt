@@ -44,12 +44,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -65,6 +68,7 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.roundedfilled.Favorite
@@ -106,6 +110,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var ordemCrescente by remember { mutableStateOf(true) }
     var animeIdSalvo by remember { mutableStateOf<Long?>(null) }
     var naBiblioteca by remember { mutableStateOf(false) }
+    var episodiosSalvos by remember {
+        mutableStateOf<Map<String, EpisodioSalvo>>(emptyMap())
+    }
 
     var episodioEscolhido by remember { mutableStateOf<SEpisode?>(null) }
     var videos by remember { mutableStateOf<List<VideoEscolhivel>>(emptyList()) }
@@ -174,6 +181,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         fonteId,
                         resultado.first.url,
                     )
+                    episodiosSalvos = AnimeBanco.episodiosSalvos(
+                        context,
+                        animeIdSalvo ?: -1L,
+                    )
                 }
             } catch (e: Exception) {
                 erro = mensagemErroFonte(e)
@@ -225,6 +236,14 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             putExtra(PlayerActivity.EXTRA_LEGENDAS, legendasJson.toString())
             if (!video.mimeType.isNullOrBlank()) {
                 putExtra(PlayerActivity.EXTRA_MIME, video.mimeType)
+            }
+            // Fase 3a: o player salva posição, assistido e histórico.
+            animeIdSalvo?.let { putExtra(PlayerActivity.EXTRA_ANIME_ID, it) }
+            episodioEscolhido?.let { episodio ->
+                episodiosSalvos[episodio.url]?.let { salvo ->
+                    putExtra(PlayerActivity.EXTRA_EPISODIO_ID, salvo.id)
+                    putExtra(PlayerActivity.EXTRA_POSICAO_MS, salvo.posicaoMs)
+                }
             }
         }
         episodioEscolhido = null
@@ -308,6 +327,15 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             carregando = false
             erro = "Esta fonte não está mais carregada. Volte e abra de novo " +
                 "pela aba Fontes."
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val id = animeIdSalvo ?: return@LifecycleEventEffect
+        escopo.launch {
+            runCatching {
+                episodiosSalvos = AnimeBanco.episodiosSalvos(context, id)
+            }
         }
     }
 
@@ -540,7 +568,30 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             episodiosOrdenados,
                             key = { it.url + "|" + it.name },
                         ) { episodio ->
-                            ItemEpisodio(episodio) { buscarVideos(episodio) }
+                            ItemEpisodio(
+                                episodio = episodio,
+                                salvo = episodiosSalvos[episodio.url],
+                                onAlternarAssistido = {
+                                    val salvo = episodiosSalvos[episodio.url]
+                                    if (salvo != null) {
+                                        escopo.launch {
+                                            runCatching {
+                                                AnimeBanco.marcarAssistido(
+                                                    context,
+                                                    salvo.id,
+                                                    !salvo.assistido,
+                                                )
+                                                episodiosSalvos =
+                                                    AnimeBanco.episodiosSalvos(
+                                                        context,
+                                                        animeIdSalvo ?: -1L,
+                                                    )
+                                            }
+                                        }
+                                    }
+                                },
+                                onClick = { buscarVideos(episodio) },
+                            )
                             HorizontalDivider()
                         }
                     }
@@ -817,7 +868,13 @@ private fun CapaMiniatura(capa: String?, titulo: String) {
 }
 
 @Composable
-private fun ItemEpisodio(episodio: SEpisode, onClick: () -> Unit) {
+private fun ItemEpisodio(
+    episodio: SEpisode,
+    salvo: EpisodioSalvo?,
+    onAlternarAssistido: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val assistido = salvo?.assistido == true
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -857,7 +914,11 @@ private fun ItemEpisodio(episodio: SEpisode, onClick: () -> Unit) {
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (assistido) 0.55f else 1f),
+            ) {
                 Text(
                     text = episodio.name.ifBlank {
                         if (episodio.episode_number > 0) {
@@ -884,6 +945,23 @@ private fun ItemEpisodio(episodio: SEpisode, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (assistido) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Assistido",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else if (salvo != null && salvo.posicaoMs > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Continuar de onde parou",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 val resumo = episodio.summary?.takeIf { it.isNotBlank() }
                 if (resumo != null) {
                     Spacer(Modifier.height(2.dp))
@@ -896,7 +974,22 @@ private fun ItemEpisodio(episodio: SEpisode, onClick: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            IconButton(onClick = onAlternarAssistido) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Check,
+                    contentDescription = if (assistido) {
+                        "Marcar como não assistido"
+                    } else {
+                        "Marcar como assistido"
+                    },
+                    tint = if (assistido) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Spacer(Modifier.width(2.dp))
             Box(
                 modifier = Modifier
                     .size(40.dp)

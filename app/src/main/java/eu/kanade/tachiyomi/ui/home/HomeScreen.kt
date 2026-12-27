@@ -64,7 +64,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
-import eu.kanade.tachiyomi.ui.history.HistoryTab
+import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -242,7 +242,7 @@ fun HomeScreen() {
                         }
 
                         entry<TopLevelRoute.History> {
-                            HistoryTab()
+                            HistoricoComAnimes()
                         }
 
                         entry<TopLevelRoute.Browse> {
