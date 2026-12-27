@@ -1,31 +1,46 @@
+// Adapted from https://github.com/salmanbappi/AniZen
+// Copyright AniZen/Aniyomi contributors, Apache License 2.0
+// Player engine: mpv via aniyomi-mpv-lib (MIT), mpv itself GPL/LGPL.
 package eu.kanade.tachiyomi.ui.player
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.TextureView
+import android.os.ParcelFileDescriptor
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -34,7 +49,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,38 +57,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.ui.PlayerView
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import `is`.xyz.mpv.BaseMPVView
+import `is`.xyz.mpv.MPV
+import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
- * INKVERSE - Player de video (fase 1).
- * Toca video de link direto (mp4, mkv, m3u8) ou arquivo do celular.
+ * INKVERSE - Player de video com motor MPV, no padrao do AniZen/Aniyomi.
+ * O MPV decodifica por software quase tudo (HEVC, AV1, VP9, MKV, HLS),
+ * entao episodio de fonte toca com imagem mesmo quando o codec nao tem
+ * decoder de hardware no aparelho.
  */
 class PlayerActivity : ComponentActivity() {
 
@@ -81,12 +93,9 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val uriInicial = intent?.getStringExtra(EXTRA_URI)?.toUri()
-        // INKVERSE fase 2b: video vindo de fonte de anime traz titulo,
-        // headers exigidos pela fonte e legendas externas.
         val tituloInicial = intent?.getStringExtra(EXTRA_TITULO)
         val headersIniciais = lerHeaders(intent?.getStringExtra(EXTRA_HEADERS))
         val legendasIniciais = lerLegendas(intent?.getStringExtra(EXTRA_LEGENDAS))
-        val mimeInicial = intent?.getStringExtra(EXTRA_MIME)
         val animeIdInicial = intent?.getLongExtra(EXTRA_ANIME_ID, -1L) ?: -1L
         val episodioIdInicial =
             intent?.getLongExtra(EXTRA_EPISODIO_ID, -1L) ?: -1L
@@ -105,7 +114,6 @@ class PlayerActivity : ComponentActivity() {
                     tituloInicial = tituloInicial,
                     headersIniciais = headersIniciais,
                     legendasIniciais = legendasIniciais,
-                    mimeInicial = mimeInicial,
                     animeId = animeIdInicial,
                     episodioId = episodioIdInicial,
                     posicaoInicialMs = posicaoInicial,
@@ -133,7 +141,6 @@ private fun TelaPlayerInkverse(
     tituloInicial: String? = null,
     headersIniciais: Map<String, String> = emptyMap(),
     legendasIniciais: List<Pair<String, String>> = emptyList(),
-    mimeInicial: String? = null,
     animeId: Long = -1L,
     episodioId: Long = -1L,
     posicaoInicialMs: Long = -1L,
@@ -158,7 +165,6 @@ private fun TelaPlayerInkverse(
                 titulo = tituloInicial,
                 headers = headersIniciais,
                 legendas = legendasIniciais,
-                mime = mimeInicial,
                 animeId = animeId,
                 episodioId = episodioId,
                 posicaoInicialMs = posicaoInicialMs,
@@ -232,243 +238,430 @@ private fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Uni
     }
 }
 
+/** Superficie do MPV com as opcoes que o AniZen usa. */
+private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
+    fun iniciar(motor: MPV) {
+        mpv = motor
+        setVo("gpu")
+        motor.setOptionString("profile", "fast")
+        motor.setOptionString("hwdec", "auto-copy")
+        motor.setOptionString("idle", "yes")
+        motor.setOptionString("ytdl", "no")
+        motor.setOptionString("keep-open", "yes")
+        motor.setOptionString("demuxer-max-bytes", "${64 * 1024 * 1024}")
+        motor.setOptionString("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
+        motor.setOptionString("alang", "pt,por,pob,en")
+        motor.setOptionString("slang", "pt,por,pob,en")
+        motor.setOptionString("sub-auto", "fuzzy")
+        motor.setOptionString("vd-lavc-film-grain", "cpu")
+        val certificado = File(context.filesDir, "mpv/cacert.pem")
+        if (!certificado.exists()) {
+            runCatching {
+                certificado.parentFile?.mkdirs()
+                context.assets.open("cacert.pem").use { entrada ->
+                    certificado.outputStream().use { saida -> entrada.copyTo(saida) }
+                }
+            }
+        }
+        if (certificado.exists()) {
+            motor.setOptionString("tls-verify", "yes")
+            motor.setOptionString("tls-ca-file", certificado.path)
+        }
+    }
+}
+
 @Composable
 private fun PlayerInkverse(
     uri: Uri,
     titulo: String? = null,
     headers: Map<String, String> = emptyMap(),
     legendas: List<Pair<String, String>> = emptyList(),
-    mime: String? = null,
     animeId: Long = -1L,
     episodioId: Long = -1L,
     posicaoInicialMs: Long = -1L,
     onVoltar: () -> Unit,
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.encontrarActivity() }
+
+    var pausado by remember { mutableStateOf(true) }
+    var carregando by remember { mutableStateOf(true) }
+    var posicaoMs by remember { mutableLongStateOf(0L) }
+    var duracaoMs by remember { mutableLongStateOf(0L) }
     var velocidade by remember { mutableFloatStateOf(1f) }
+    var controlesVisiveis by remember { mutableStateOf(true) }
+    var aviso by remember { mutableStateOf<String?>(null) }
     var erroPlayer by remember { mutableStateOf<String?>(null) }
-    var primeiroFrame by remember { mutableStateOf(false) }
-    var semImagem by remember { mutableStateOf<String?>(null) }
-    var proporcaoVideo by remember { mutableFloatStateOf(16f / 9f) }
-    // Estrategia de mime: 0 = confiavel pelo link, 1 = farejar,
-    // 2 = forcar streaming. Retenta sozinho se a imagem nao vier.
-    var tentativa by remember(uri) { mutableIntStateOf(0) }
+    var arrastandoBarra by remember { mutableStateOf(false) }
+    var posicaoArrasto by remember { mutableFloatStateOf(0f) }
+    var ultimaInteracao by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    val player = remember(uri, tentativa) {
-        // Fase 2b: headers da fonte (User-Agent, Referer etc.) valem pro
-        // manifesto, pros segmentos e pras legendas.
-        val fabricaHttp = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(headers)
-        headers.entries
-            .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
-            ?.let { fabricaHttp.setUserAgent(it.value) }
-        val item = MediaItem.Builder()
-            .setUri(uri)
-            .apply {
-                // Nao forca o mime da fonte: o AniZen toca via MPV,
-                // que fareja o conteudo; no ExoPlayer, mime errado
-                // monta a fonte de midia errada e sobra so o audio.
-                val tipo = tipoConfiavel(uri.toString(), mime, tentativa)
-                if (tipo != null) setMimeType(tipo)
-                if (legendas.isNotEmpty()) {
-                    setSubtitleConfigurations(
-                        legendas.map { (urlLegenda, idioma) ->
-                            MediaItem.SubtitleConfiguration.Builder(urlLegenda.toUri())
-                                .setMimeType(
-                                    when {
-                                        urlLegenda.contains(".srt", ignoreCase = true) ->
-                                            MimeTypes.APPLICATION_SUBRIP
-                                        urlLegenda.contains(".ass", ignoreCase = true) ||
-                                            urlLegenda.contains(".ssa", ignoreCase = true) ->
-                                            MimeTypes.TEXT_SSA
-                                        else -> MimeTypes.TEXT_VTT
-                                    },
-                                )
-                                .setLanguage(idioma)
-                                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                                .build()
-                        },
-                    )
-                }
-            }
-            .build()
-        ExoPlayer.Builder(context)
-            .setRenderersFactory(
-                DefaultRenderersFactory(context)
-                    .setEnableDecoderFallback(true),
-            )
-            .setTrackSelector(
-                DefaultTrackSelector(context).apply {
-                    setParameters(
-                        buildUponParameters()
-                            .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
-                            .setMaxVideoBitrate(Int.MAX_VALUE)
-                            .setPreferredAudioLanguage("pt")
-                            .build(),
-                    )
-                },
-            )
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(
-                    DefaultDataSource.Factory(context, fabricaHttp),
-                ),
-            )
-            .build()
-            .apply {
-                addListener(
-                    object : Player.Listener {
-                        override fun onPlayerError(error: PlaybackException) {
-                            erroPlayer = "Não consegui tocar este vídeo. " +
-                                "Volte e tente outro servidor ou qualidade."
-                        }
-
-                        override fun onRenderedFirstFrame() {
-                            primeiroFrame = true
-                            semImagem = null
-                        }
-
-                        override fun onPlaybackStateChanged(playbackState: Int) {
-                            if (playbackState == Player.STATE_ENDED) {
-                                salvarPosicao(
-                                    context,
-                                    uri,
-                                    this@apply,
-                                    animeId,
-                                    episodioId,
-                                )
-                            }
-                        }
-
-                        override fun onVideoSizeChanged(videoSize: VideoSize) {
-                            if (videoSize.width > 0 && videoSize.height > 0) {
-                                proporcaoVideo = videoSize.width.toFloat() /
-                                    videoSize.height.toFloat()
-                            }
-                        }
-                    },
-                )
-                setMediaItem(item)
-                seekTo(
-                    if (posicaoInicialMs >= 0) {
-                        posicaoInicialMs
-                    } else {
-                        context.getSharedPreferences("inkverse_videos", 0)
-                            .getLong("ms:$uri", 0L)
-                    },
-                )
-                prepare()
-                playWhenReady = true
-            }
+    val motor = remember(uri) {
+        MPV(context.applicationContext) { mpv ->
+            mpv.setOptionString("config", "no")
+            mpv.setOptionString("gpu-shader-cache-dir", context.cacheDir.path)
+            mpv.setOptionString("icc-cache-dir", context.cacheDir.path)
+        }
     }
-    DisposableEffect(player) {
+    val visaoMpv = remember(uri) {
+        InkverseMPVView(context).also { it.iniciar(motor) }
+    }
+
+    fun salvar() {
+        salvarPosicao(context, uri, motor, animeId, episodioId)
+    }
+
+    fun mostrarControles() {
+        controlesVisiveis = true
+        ultimaInteracao = System.currentTimeMillis()
+    }
+
+    // Paisagem + tela cheia, igual aos outros apps de anime.
+    DisposableEffect(activity) {
+        val orientacaoAnterior = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.window?.let { janela ->
+            WindowCompat.setDecorFitsSystemWindows(janela, false)
+            WindowInsetsControllerCompat(janela, janela.decorView).apply {
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
         onDispose {
-            salvarPosicao(context, uri, player, animeId, episodioId)
-            player.release()
+            activity?.requestedOrientation =
+                orientacaoAnterior ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            activity?.window?.let { janela ->
+                WindowCompat.setDecorFitsSystemWindows(janela, true)
+                WindowInsetsControllerCompat(janela, janela.decorView)
+                    .show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    LaunchedEffect(uri) {
+        val caminho = resolverCaminho(context, uri)
+        if (caminho == null) {
+            erroPlayer = "Não consegui abrir este vídeo. " +
+                "Volte e tente outro servidor ou qualidade."
+            return@LaunchedEffect
+        }
+        val posicaoSalva = if (posicaoInicialMs >= 0) {
+            posicaoInicialMs
+        } else {
+            context.getSharedPreferences("inkverse_videos", 0)
+                .getLong("ms:$uri", 0L)
+        }
+        val opcoes = mutableListOf<Pair<String, String>>()
+        if (headers.isNotEmpty() && caminho.startsWith("http")) {
+            val campos = headers.entries.joinToString(",") { (chave, valor) ->
+                "$chave: ${valor.replace(",", "\\,")}"
+            }
+            opcoes += "http-header-fields" to campos
+        }
+        if (caminho.contains(".mpd", ignoreCase = true)) {
+            opcoes += "demuxer-lavf-format" to "dash"
+        }
+        if (posicaoSalva > 0) {
+            opcoes += "start" to (posicaoSalva / 1000.0).toString()
+        }
+        legendas.forEach { (urlLegenda, _) ->
+            opcoes += "sub-files-append" to urlLegenda
+        }
+        motor.command("loadfile", caminho, "replace", "0", formatarOpcoes(opcoes))
+        motor.setPropertyBoolean("pause", false)
+    }
+
+    DisposableEffect(motor) {
+        onDispose {
+            salvar()
+            runCatching { motor.command("stop") }
+            runCatching { motor.nativeDestroy() }
+            runCatching { motor.destroySession() }
         }
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        salvarPosicao(context, uri, player, animeId, episodioId)
-        player.pause()
+        salvar()
+        motor.setPropertyBoolean("pause", true)
     }
 
-    // Fase 3a: salva o progresso a cada 5s, pra histórico e
-    // continuar de onde parou mesmo se o app fechar de repente.
-    LaunchedEffect(player) {
+    // Estado do motor + salvamento periodico (historico/continuar).
+    LaunchedEffect(motor) {
+        var ciclosSalvando = 0
+        var ciclosSemDuracao = 0
         while (true) {
-            delay(5000)
-            if (player.isPlaying) {
-                salvarPosicao(context, uri, player, animeId, episodioId)
+            delay(500)
+            val duracao = (motor.getPropertyDouble("duration") ?: 0.0)
+            val posicao = (motor.getPropertyDouble("time-pos") ?: 0.0)
+            duracaoMs = (duracao * 1000).toLong()
+            if (!arrastandoBarra) posicaoMs = (posicao * 1000).toLong()
+            pausado = motor.getPropertyBoolean("pause") ?: true
+            carregando = (motor.getPropertyBoolean("paused-for-cache") ?: false) ||
+                (duracaoMs <= 0 && erroPlayer == null)
+            if (duracaoMs > 0) {
+                ciclosSemDuracao = 0
+            } else if (++ciclosSemDuracao > 60 && erroPlayer == null) {
+                erroPlayer = "Não consegui tocar este vídeo. " +
+                    "Volte e tente outro servidor ou qualidade."
             }
-        }
-    }
-
-    // Se o audio tocar mas o primeiro frame nao chegar, avisa na
-    // tela com o formato do video em vez de tela preta silenciosa.
-    LaunchedEffect(player) {
-        // So conta o prazo depois que o video comeca de fato, pra
-        // internet lenta nao disparar a retentativa.
-        while (player.playbackState != Player.STATE_READY) delay(500)
-        delay(8000)
-        if (!primeiroFrame && erroPlayer == null) {
-            if (tentativa < 2) {
-                // Sem imagem: tenta outra estrategia de mime antes
-                // de desistir, mantendo a posicao salva.
-                salvarPosicao(context, uri, player, animeId, episodioId)
-                tentativa++
-            } else {
-                val formato = player.videoFormat
-                semImagem = "O vídeo está tocando, mas a imagem não chegou. " +
-                    "Volte e tente outro servidor ou qualidade." +
-                    if (formato != null) {
-                        " (${formato.codecs ?: formato.sampleMimeType ?: "codec?"}" +
-                            " ${formato.width}x${formato.height})"
-                    } else {
-                        " (sem faixa de vídeo; mime da fonte: " +
-                            "${mime ?: "nenhum"}; faixas: ${descricaoFaixas(player)})"
-                    }
+            if (++ciclosSalvando >= 10) {
+                ciclosSalvando = 0
+                if (!pausado) salvar()
             }
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Imagem num TextureView: compoe como view normal dentro do
-        // Compose, sem o buraco do SurfaceView atras do fundo/overlay
-        // (era a tela preta com o tempo avancando).
-        AndroidView(
-            factory = { ctx ->
-                TextureView(ctx).also { textura ->
-                    player.setVideoTextureView(textura)
-                }
-            },
-            update = { textura ->
-                player.setVideoTextureView(textura)
-            },
-            modifier = Modifier
-                .align(Alignment.Center)
-                .aspectRatio(proporcaoVideo),
-        )
-        AndroidView(
-            factory = { ctx ->
-                val visao = LayoutInflater.from(ctx)
-                    .inflate(R.layout.inkverse_player_view, null) as PlayerView
-                visao.apply {
-                    this.player = player
-                    useController = true
-                    controllerShowTimeoutMs = 3000
-                    setShowNextButton(false)
-                    setShowPreviousButton(false)
-                }
-            },
-            update = { visao ->
-                if (visao.player !== player) visao.player = player
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (semImagem != null && erroPlayer == null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+            if (controlesVisiveis && !pausado &&
+                System.currentTimeMillis() - ultimaInteracao > 3500
             ) {
-                Text(
-                    text = semImagem.orEmpty(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onVoltar) {
-                    Text("Voltar e escolher outro servidor")
+                controlesVisiveis = false
+            }
+        }
+    }
+
+    LaunchedEffect(aviso) {
+        if (aviso != null) {
+            delay(900)
+            aviso = null
+        }
+    }
+
+    fun alternarPausa() {
+        val novo = !(motor.getPropertyBoolean("pause") ?: true)
+        motor.setPropertyBoolean("pause", novo)
+        pausado = novo
+        mostrarControles()
+    }
+
+    fun pular(segundos: Int) {
+        motor.command("seek", segundos.toString(), "relative")
+        aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
+        mostrarControles()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        AndroidView(factory = { visaoMpv }, modifier = Modifier.fillMaxSize())
+
+        // Gestos: toque mostra/esconde, dois toques pulam 10s,
+        // segurar acelera pra 2x, arrastar nas laterais ajusta
+        // brilho (esquerda) e volume (direita).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = {
+                            if (controlesVisiveis) {
+                                controlesVisiveis = false
+                            } else {
+                                mostrarControles()
+                            }
+                        },
+                        onDoubleTap = { toque ->
+                            if (toque.x < size.width / 2) pular(-10) else pular(10)
+                        },
+                        onLongPress = {
+                            motor.setPropertyDouble("speed", 2.0)
+                            aviso = "2x"
+                        },
+                        onPress = {
+                            tryAwaitRelease()
+                            motor.setPropertyDouble("speed", velocidade.toDouble())
+                        },
+                    )
+                },
+        )
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures { _, arrasto ->
+                            val janela = activity?.window ?: return@detectVerticalDragGestures
+                            val atual = janela.attributes.screenBrightness
+                                .takeIf { it >= 0f } ?: 0.5f
+                            val novo = (atual - arrasto / size.height)
+                                .coerceIn(0.01f, 1f)
+                            janela.attributes = janela.attributes.apply {
+                                screenBrightness = novo
+                            }
+                            aviso = "Brilho ${(novo * 100).toInt()}%"
+                        }
+                    },
+            )
+            Spacer(Modifier.weight(2f))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures { _, arrasto ->
+                            val audio = context.getSystemService(Context.AUDIO_SERVICE)
+                                as AudioManager
+                            val maximo = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            val atual = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            val passo = if (arrasto < 0) 1 else -1
+                            val novo = (atual + passo).coerceIn(0, maximo)
+                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, novo, 0)
+                            aviso = "Volume ${(novo * 100 / maximo.coerceAtLeast(1))}%"
+                        }
+                    },
+            )
+        }
+
+        if (carregando && erroPlayer == null) {
+            CircularProgressIndicator(
+                color = Color(0xFF06B6D4),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        aviso?.let { texto ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color(0xAA000000), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(text = texto, color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (controlesVisiveis && erroPlayer == null) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xCC000000), Color.Transparent),
+                            ),
+                        )
+                        .statusBarsPadding()
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onVoltar) {
+                        Icon(
+                            imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = Color.White,
+                        )
+                    }
+                    Text(
+                        text = titulo.orEmpty(),
+                        color = Color.White,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp),
+                    )
+                    TextButton(
+                        onClick = {
+                            velocidade = when (velocidade) {
+                                1f -> 1.25f
+                                1.25f -> 1.5f
+                                1.5f -> 2f
+                                2f -> 0.5f
+                                else -> 1f
+                            }
+                            motor.setPropertyDouble("speed", velocidade.toDouble())
+                            mostrarControles()
+                        },
+                    ) {
+                        Text(text = "${velocidade}x", color = Color.White)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { pular(-10) }) {
+                        Text(text = "-10s", color = Color.White)
+                    }
+                    IconButton(onClick = { alternarPausa() }) {
+                        Icon(
+                            imageVector = if (pausado) {
+                                MaterialSymbols.RoundedFilled.PlayArrow
+                            } else {
+                                MaterialSymbols.RoundedFilled.Pause
+                            },
+                            contentDescription = if (pausado) "Tocar" else "Pausar",
+                            tint = Color.White,
+                            modifier = Modifier.size(56.dp),
+                        )
+                    }
+                    TextButton(onClick = { pular(10) }) {
+                        Text(text = "+10s", color = Color.White)
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color(0xCC000000)),
+                            ),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = formatarTempo(
+                                if (arrastandoBarra) {
+                                    (posicaoArrasto * duracaoMs).toLong()
+                                } else {
+                                    posicaoMs
+                                },
+                            ),
+                            color = Color.White,
+                        )
+                        Text(text = formatarTempo(duracaoMs), color = Color.White)
+                    }
+                    Slider(
+                        value = if (arrastandoBarra) {
+                            posicaoArrasto
+                        } else if (duracaoMs > 0) {
+                            (posicaoMs.toFloat() / duracaoMs).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        },
+                        onValueChange = { valor ->
+                            arrastandoBarra = true
+                            posicaoArrasto = valor
+                            mostrarControles()
+                        },
+                        onValueChangeFinished = {
+                            if (duracaoMs > 0) {
+                                motor.setPropertyDouble(
+                                    "time-pos",
+                                    posicaoArrasto * duracaoMs / 1000.0,
+                                )
+                            }
+                            arrastandoBarra = false
+                            mostrarControles()
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFF06B6D4),
+                            activeTrackColor = Color(0xFF7C3AED),
+                        ),
+                    )
                 }
             }
         }
+
         if (erroPlayer != null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(Color(0xE6000000))
                     .padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -484,44 +677,60 @@ private fun PlayerInkverse(
                 }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onVoltar) {
-                Text(text = "‹ Voltar", color = Color.White)
-            }
-            if (!titulo.isNullOrBlank()) {
-                Text(
-                    text = titulo,
-                    color = Color.White,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            TextButton(
-                onClick = {
-                    velocidade = when (velocidade) {
-                        1f -> 1.25f
-                        1.25f -> 1.5f
-                        1.5f -> 2f
-                        2f -> 0.5f
-                        else -> 1f
+    }
+}
+
+private fun Context.encontrarActivity(): Activity? {
+    var atual: Context? = this
+    while (atual is ContextWrapper) {
+        if (atual is Activity) return atual
+        atual = atual.baseContext
+    }
+    return atual as? Activity
+}
+
+/** Link, arquivo ou content:// viram caminho que o MPV abre. */
+private fun resolverCaminho(context: Context, uri: Uri): String? {
+    return when (uri.scheme?.lowercase()) {
+        "file" -> uri.path
+        "content" -> runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")
+                ?.detachFd()?.let { fd ->
+                    val caminhoReal = Utils.findRealPath(fd)
+                    if (caminhoReal != null && File(caminhoReal).canRead()) {
+                        ParcelFileDescriptor.adoptFd(fd).close()
+                        caminhoReal
+                    } else {
+                        "fd://$fd"
                     }
-                    player.setPlaybackSpeed(velocidade)
-                },
-            ) {
-                Text(text = "${velocidade}x", color = Color.White)
-            }
+                }
+        }.getOrNull()
+        else -> uri.toString()
+    }
+}
+
+/** Opcoes do loadfile com escape por tamanho, igual ao AniZen. */
+private fun formatarOpcoes(opcoes: List<Pair<String, String>>): String {
+    val simples = Regex("^[a-zA-Z0-9_.:/+-]*$")
+    return opcoes.joinToString(",") { (nome, valor) ->
+        if (simples.matches(valor)) {
+            "$nome=$valor"
+        } else {
+            "$nome=%${valor.toByteArray().size}%$valor"
         }
+    }
+}
+
+private fun formatarTempo(ms: Long): String {
+    if (ms <= 0) return "00:00"
+    val totalSegundos = ms / 1000
+    val horas = totalSegundos / 3600
+    val minutos = (totalSegundos % 3600) / 60
+    val segundos = totalSegundos % 60
+    return if (horas > 0) {
+        "%d:%02d:%02d".format(horas, minutos, segundos)
+    } else {
+        "%02d:%02d".format(minutos, segundos)
     }
 }
 
@@ -551,21 +760,20 @@ private fun lerLegendas(json: String?): List<Pair<String, String>> {
 }
 
 private fun salvarPosicao(
-    context: android.content.Context,
+    context: Context,
     uri: Uri,
-    player: ExoPlayer,
+    motor: MPV,
     animeId: Long = -1L,
     episodioId: Long = -1L,
 ) {
-    val terminou = player.duration > 0 && player.currentPosition >= player.duration - 5000
+    val posicaoMs = ((motor.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong()
+    val duracaoMs = ((motor.getPropertyDouble("duration") ?: 0.0) * 1000).toLong()
+    if (duracaoMs <= 0) return
+    val terminou = posicaoMs >= duracaoMs - 5000
     context.getSharedPreferences("inkverse_videos", 0).edit()
-        .putLong("ms:$uri", if (terminou) 0L else player.currentPosition)
+        .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
         .apply()
-    // Fase 3a: episódio de anime grava posição, assistido e
-    // histórico no banco (link/arquivo avulso não entra).
-    if (animeId >= 0 && episodioId >= 0 && player.duration > 0) {
-        val posicao = player.currentPosition
-        val duracao = player.duration
+    if (animeId >= 0 && episodioId >= 0) {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             runCatching {
@@ -573,56 +781,10 @@ private fun salvarPosicao(
                     context = appContext,
                     animeId = animeId,
                     episodioId = episodioId,
-                    posicaoMs = posicao,
-                    duracaoMs = duracao,
+                    posicaoMs = posicaoMs,
+                    duracaoMs = duracaoMs,
                 )
             }
         }
     }
-}
-
-private fun tipoConfiavel(url: String, mimeFonte: String?, tentativa: Int): String? {
-    val link = url.lowercase()
-    val mime = mimeFonte?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
-    val ehHls = ".m3u8" in link || "playlist" in link
-    val ehDash = ".mpd" in link
-    val ehArquivo = listOf(".mp4", ".mkv", ".webm", ".mov", ".avi")
-        .any { it in link }
-    return when (tentativa) {
-        // Farejar: nenhum mime forcado, o ExoPlayer decide pelo conteudo.
-        1 -> null
-        // Forcar streaming quando o link ou a fonte sugerem HLS/DASH.
-        2 -> when {
-            ehDash || mime == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD
-            ehHls || mime == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8
-            else -> null
-        }
-        // Quem manda e o link; mime da fonte so vale se for de
-        // streaming e o link nao disser nada. Mime generico ou de
-        // arquivo forcado num streaming derruba a faixa de video.
-        else -> when {
-            ehHls -> MimeTypes.APPLICATION_M3U8
-            ehDash -> MimeTypes.APPLICATION_MPD
-            ehArquivo -> null
-            mime == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8
-            mime == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD
-            else -> null
-        }
-    }
-}
-
-private fun descricaoFaixas(player: ExoPlayer): String {
-    val faixas = player.currentTracks.groups.flatMap { grupo ->
-        (0 until grupo.length).map { indice ->
-            val formato = grupo.getTrackFormat(indice)
-            val tipo = when (grupo.type) {
-                C.TRACK_TYPE_VIDEO -> "video"
-                C.TRACK_TYPE_AUDIO -> "audio"
-                C.TRACK_TYPE_TEXT -> "legenda"
-                else -> "outra"
-            }
-            "$tipo:${formato.codecs ?: formato.sampleMimeType ?: "?"}"
-        }
-    }
-    return if (faixas.isEmpty()) "nenhuma" else faixas.distinct().joinToString(", ")
 }

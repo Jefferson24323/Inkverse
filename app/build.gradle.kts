@@ -266,6 +266,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.exoplayer.dash)
     implementation(libs.androidx.media3.ui)
+    // INKVERSE: motor MPV do player (AniZen/Aniyomi)
+    implementation(libs.aniyomi.mpv)
 
     // RxJava
     implementation(libs.rxJava)
