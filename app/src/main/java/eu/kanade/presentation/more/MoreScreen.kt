@@ -17,7 +17,6 @@ import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
-import mihon.icons.materialsymbols.rounded.PlayArrow
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
@@ -122,7 +121,7 @@ fun MoreScreen(
                 TextPreferenceWidget(
                     title = "Player de vídeo",
                     subtitle = "Assistir vídeo de link ou arquivo",
-                    icon = MaterialSymbols.Rounded.PlayArrow,
+                    icon = MaterialSymbols.RoundedFilled.PlayArrow,
                     onPreferenceClick = {
                         context.startActivity(
                             Intent(
