@@ -1,8 +1,15 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,15 +22,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,17 +49,36 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.TabContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.Keep
+import mihon.icons.materialsymbols.roundedfilled.Visibility
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.i18n.MR
@@ -58,14 +88,13 @@ import java.net.URL
 import java.net.URLDecoder
 
 /**
- * INKVERSE - Fontes de anime na aba Navegar (fase 2a, revisão 2).
+ * INKVERSE - Fontes de anime na aba Navegar (fase 2a, refinamento visual).
  *
  * Em Navegar -> Animes, a aba Fontes mostra as extensões de anime
- * instaladas e a aba Extensões lista o catálogo dos repositórios
- * CADASTRADOS pelo usuário, igual ao cadastro de repositórios de
- * mangá: cola o endereço do índice, o app valida lendo o índice
- * antes de salvar, e dá pra remover quando quiser. Nenhum
- * repositório vem cadastrado. A navegação dentro da fonte (buscar anime,
+ * instaladas com ícone e nome de verdade (como nas fontes de mangá)
+ * e a aba Extensões lista o catálogo dos repositórios CADASTRADOS
+ * pelo usuário, agrupado por idioma, com ícone, selo do repositório
+ * e botão de baixar. A navegação dentro da fonte (buscar anime,
  * episódios, vídeos) entra na fase 2b. As extensões são de
  * terceiros; o INKVERSE não hospeda nem distribui nenhum conteúdo.
  */
@@ -73,8 +102,11 @@ data class RepositorioAnime(val nome: String, val indiceUrl: String) {
     val baseUrl: String get() = indiceUrl.removeSuffix("index.min.json")
 }
 
+data class MetaRepositorio(val nome: String, val selo: String, val site: String?)
+
 private const val PREFS_ANIME = "inkverse_anime"
 private const val CHAVE_REPOSITORIOS = "repositorios_anime"
+private const val CHAVE_FIXADAS = "fontes_anime_fixadas"
 
 private fun carregarRepositorios(context: Context): List<RepositorioAnime> {
     val prefs = context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
@@ -110,6 +142,20 @@ private fun salvarRepositorios(context: Context, repositorios: List<RepositorioA
         .apply()
 }
 
+private fun carregarFixadas(context: Context): Set<String> {
+    return context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+        .getStringSet(CHAVE_FIXADAS, emptySet())
+        .orEmpty()
+        .toSet()
+}
+
+private fun salvarFixadas(context: Context, fixadas: Set<String>) {
+    context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+        .edit()
+        .putStringSet(CHAVE_FIXADAS, fixadas)
+        .apply()
+}
+
 /**
  * Aceita o endereço completo do índice (.../index.min.json), o
  * endereço da pasta do repositório e até um link de adicionar
@@ -142,6 +188,27 @@ private fun nomeDoRepositorio(indiceUrl: String): String {
     }
 }
 
+/** Selo curto do repositório, no estilo SB / Yū / Nox da referência. */
+private fun seloDoRepositorio(nome: String, apelido: String?): String {
+    val base = (apelido?.ifBlank { null } ?: nome).trim()
+    val minusculo = base.lowercase()
+    return when {
+        minusculo.contains("salman") -> "SB"
+        minusculo.contains("yuzono") || minusculo.contains("yūzōnō") -> "Yū"
+        minusculo.contains("nox") -> "Nox"
+        else -> {
+            val palavras = base.split(' ', '-', '_').filter { it.isNotBlank() }
+            when {
+                palavras.isEmpty() -> "?"
+                palavras.first().length <= 4 -> palavras.first()
+                palavras.size > 1 -> palavras.take(2)
+                    .joinToString("") { it.first().uppercase() }
+                else -> base.take(2)
+            }
+        }
+    }
+}
+
 data class ExtensaoAnime(
     val nome: String,
     val pacote: String,
@@ -151,7 +218,10 @@ data class ExtensaoAnime(
     val versao: String,
     val adulta: Boolean,
     val repositorio: String,
+    val seloRepositorio: String,
     val apkUrl: String,
+    val iconeUrl: String,
+    val siteUrl: String?,
 )
 
 private fun prioridadeIdioma(idioma: String): Int = when (idioma) {
@@ -159,6 +229,18 @@ private fun prioridadeIdioma(idioma: String): Int = when (idioma) {
     "all" -> 1
     "en" -> 2
     else -> 3
+}
+
+private fun rotuloIdioma(idioma: String): String = when (idioma) {
+    "all" -> "Múltiplos"
+    "pt-BR" -> "Português (Brasil)"
+    "pt" -> "Português"
+    "en" -> "Inglês"
+    "es" -> "Espanhol"
+    "ja" -> "Japonês"
+    "ko" -> "Coreano"
+    "zh" -> "Chinês"
+    else -> idioma.uppercase()
 }
 
 private fun baixarTexto(url: String): String {
@@ -170,7 +252,30 @@ private fun baixarTexto(url: String): String {
     return conexao.inputStream.bufferedReader().use { it.readText() }
 }
 
-private fun lerIndice(repositorio: RepositorioAnime): List<ExtensaoAnime> {
+/** Nome bonito, selo e site do repositório, do repo.json ao lado do índice. */
+private fun lerMetaRepositorio(repositorio: RepositorioAnime): MetaRepositorio {
+    return try {
+        val meta = JSONObject(baixarTexto(repositorio.baseUrl + "repo.json"))
+            .optJSONObject("meta")
+        val nome = meta?.optString("name")?.ifBlank { null } ?: repositorio.nome
+        MetaRepositorio(
+            nome = nome,
+            selo = seloDoRepositorio(nome, meta?.optString("shortName")),
+            site = meta?.optString("website")?.ifBlank { null },
+        )
+    } catch (e: Exception) {
+        MetaRepositorio(
+            nome = repositorio.nome,
+            selo = seloDoRepositorio(repositorio.nome, null),
+            site = null,
+        )
+    }
+}
+
+private fun lerIndice(
+    repositorio: RepositorioAnime,
+    meta: MetaRepositorio,
+): List<ExtensaoAnime> {
     val raiz = JSONArray(baixarTexto(repositorio.indiceUrl))
     val extensoes = mutableListOf<ExtensaoAnime>()
     for (i in 0 until raiz.length()) {
@@ -178,6 +283,10 @@ private fun lerIndice(repositorio: RepositorioAnime): List<ExtensaoAnime> {
         val pacote = item.optString("pkg")
         val apk = item.optString("apk")
         if (pacote.isBlank() || apk.isBlank()) continue
+        val site = item.optJSONArray("sources")
+            ?.optJSONObject(0)
+            ?.optString("baseUrl")
+            ?.ifBlank { null }
         extensoes += ExtensaoAnime(
             nome = item.optString("name").removePrefix("Aniyomi: ").ifBlank { pacote },
             pacote = pacote,
@@ -186,8 +295,11 @@ private fun lerIndice(repositorio: RepositorioAnime): List<ExtensaoAnime> {
             codigo = item.optInt("code", 0),
             versao = item.optString("version"),
             adulta = item.optInt("nsfw", 0) == 1,
-            repositorio = repositorio.nome,
+            repositorio = meta.nome,
+            seloRepositorio = meta.selo,
             apkUrl = repositorio.baseUrl + "apk/" + apk,
+            iconeUrl = repositorio.baseUrl + "icon/" + pacote + ".png",
+            siteUrl = site,
         )
     }
     return extensoes
@@ -205,6 +317,53 @@ private fun extensoesInstaladas(context: Context): Map<String, String> {
         }
     }
     return instaladas
+}
+
+/** Nome bonito da extensão instalada, pelo rótulo do app no Android. */
+private fun nomeInstalado(context: Context, pacote: String): String {
+    val rotulo = try {
+        val info = context.packageManager.getApplicationInfo(pacote, 0)
+        context.packageManager.getApplicationLabel(info).toString()
+    } catch (e: Exception) {
+        ""
+    }
+    val limpo = rotulo.removePrefix("Aniyomi: ").trim()
+    if (limpo.isNotBlank() && limpo != pacote) return limpo
+    // Sem rótulo utilizável: enfeita o último pedaço do pacote
+    // (ex.: ...all.hentaitorrent vira Hentaitorrent), nunca o pacote inteiro.
+    return pacote.substringAfterLast('.')
+        .replaceFirstChar { it.uppercase() }
+}
+
+/** Idioma pelo próprio pacote (…animeextension.<idioma>.<nome>). */
+private fun idiomaDoPacote(pacote: String): String {
+    val partes = pacote.split('.')
+    val indice = partes.indexOf("animeextension")
+    val idioma = if (indice >= 0) partes.getOrNull(indice + 1) else null
+    return when (idioma) {
+        null, "" -> "all"
+        "pt" -> "pt-BR"
+        else -> idioma
+    }
+}
+
+private fun iconeInstalado(context: Context, pacote: String): Bitmap? {
+    return try {
+        val drawable = context.packageManager.getApplicationIcon(pacote)
+        if (drawable is BitmapDrawable) {
+            drawable.bitmap
+        } else {
+            val largura = drawable.intrinsicWidth.coerceAtLeast(96)
+            val altura = drawable.intrinsicHeight.coerceAtLeast(96)
+            val bitmap = Bitmap.createBitmap(largura, altura, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            bitmap
+        }
+    } catch (e: Exception) {
+        null
+    }
 }
 
 private fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
@@ -227,6 +386,22 @@ private fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
     context.startActivity(intent)
 }
 
+private fun abrirSite(context: Context, url: String) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } catch (e: Exception) {
+        // Sem navegador disponível: ignora.
+    }
+}
+
+private fun copiarTexto(context: Context, texto: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText("INKVERSE", texto))
+}
+
 /** Estado compartilhado entre as abas Fontes e Extensões de anime. */
 class AnimeCatalogoState {
     var carregando by mutableStateOf(true)
@@ -234,11 +409,16 @@ class AnimeCatalogoState {
     var extensoes by mutableStateOf<List<ExtensaoAnime>>(emptyList())
     var instaladas by mutableStateOf<Map<String, String>>(emptyMap())
     var busca by mutableStateOf("")
+    var buscaFontes by mutableStateOf("")
     var filtroIdioma by mutableStateOf("pt-BR")
     var mostrarAdultas by mutableStateOf(false)
+    var soAdultasFontes by mutableStateOf(false)
     var baixando by mutableStateOf<Set<String>>(emptySet())
     var repositorios by mutableStateOf<List<RepositorioAnime>>(emptyList())
+    var metas by mutableStateOf<Map<String, MetaRepositorio>>(emptyMap())
     var contagens by mutableStateOf<Map<String, Int>>(emptyMap())
+    var ocultos by mutableStateOf<Set<String>>(emptySet())
+    var fixadas by mutableStateOf<Set<String>>(emptySet())
     var mostrarRepositorios by mutableStateOf(false)
     var adicionandoRepositorio by mutableStateOf(false)
     var mensagemRepositorio by mutableStateOf<String?>(null)
@@ -249,32 +429,34 @@ class AnimeCatalogoState {
         carregando = true
         erro = null
         repositorios = carregarRepositorios(context)
-        if (repositorios.isEmpty()) {
-            extensoes = emptyList()
-            contagens = emptyMap()
-            escopo.launch {
-                instaladas = withContext(Dispatchers.IO) { extensoesInstaladas(context) }
-                carregando = false
-            }
-            return
-        }
+        fixadas = carregarFixadas(context)
+        ocultos = context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .getStringSet("repositorios_ocultos", emptySet())
+            .orEmpty()
+            .toSet()
         val cadastrados = repositorios
+        val escondidos = ocultos
         escopo.launch {
             val falhas = mutableListOf<String>()
             val contagem = mutableMapOf<String, Int>()
+            val metasLidas = mutableMapOf<String, MetaRepositorio>()
             val todas = withContext(Dispatchers.IO) {
                 val lista = mutableListOf<ExtensaoAnime>()
                 for (repositorio in cadastrados) {
+                    val meta = lerMetaRepositorio(repositorio)
+                    metasLidas[repositorio.indiceUrl] = meta
+                    if (repositorio.indiceUrl in escondidos) continue
                     try {
-                        val doRepositorio = lerIndice(repositorio)
+                        val doRepositorio = lerIndice(repositorio, meta)
                         contagem[repositorio.indiceUrl] = doRepositorio.size
                         lista += doRepositorio
                     } catch (e: Exception) {
-                        falhas += repositorio.nome
+                        falhas += meta.nome
                     }
                 }
                 lista
             }
+            metas = metasLidas
             contagens = contagem
             // A mesma extensão pode estar em mais de um repositório:
             // fica só a versão de maior código.
@@ -307,6 +489,24 @@ class AnimeCatalogoState {
         }
     }
 
+    fun alternarFixada(context: Context, pacote: String) {
+        fixadas = if (pacote in fixadas) fixadas - pacote else fixadas + pacote
+        salvarFixadas(context, fixadas)
+    }
+
+    fun alternarOculto(context: Context, escopo: CoroutineScope, repositorio: RepositorioAnime) {
+        ocultos = if (repositorio.indiceUrl in ocultos) {
+            ocultos - repositorio.indiceUrl
+        } else {
+            ocultos + repositorio.indiceUrl
+        }
+        context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("repositorios_ocultos", ocultos)
+            .apply()
+        atualizar(context, escopo)
+    }
+
     /** Valida lendo o índice antes de salvar, igual ao mangá. */
     fun adicionarRepositorio(context: Context, escopo: CoroutineScope, entrada: String) {
         val indiceUrl = normalizarUrlIndice(entrada)
@@ -328,7 +528,8 @@ class AnimeCatalogoState {
                         nome = nomeDoRepositorio(indiceUrl),
                         indiceUrl = indiceUrl,
                     )
-                    val lidas = lerIndice(candidato)
+                    val meta = lerMetaRepositorio(candidato)
+                    val lidas = lerIndice(candidato, meta)
                     val deAnime = lidas.count { it.pacote.contains("animeextension") }
                     when {
                         lidas.isEmpty() -> Result.failure(
@@ -342,7 +543,9 @@ class AnimeCatalogoState {
                                     "Confira se copiou o endereço certo.",
                             ),
                         )
-                        else -> Result.success(candidato to lidas.size)
+                        else -> Result.success(
+                            candidato.copy(nome = meta.nome) to lidas.size,
+                        )
                     }
                 } catch (e: Exception) {
                     Result.failure(
@@ -396,6 +599,15 @@ fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
     )
 }
 
+/** Fonte instalada já resolvida pra exibição (nome, idioma, ícone). */
+private data class FonteAnime(
+    val pacote: String,
+    val nome: String,
+    val idioma: String,
+    val adulta: Boolean,
+    val iconeUrl: String?,
+)
+
 @Composable
 private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
     val context = LocalContext.current
@@ -405,51 +617,92 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
 
-    val doCatalogo = estado.extensoes.filter { it.pacote in estado.instaladas }
-    val foraDoCatalogo = estado.instaladas.keys
-        .filter { pacote -> estado.extensoes.none { it.pacote == pacote } }
-        .sorted()
+    val fontes = remember(estado.instaladas, estado.extensoes) {
+        estado.instaladas.keys.map { pacote ->
+            val doCatalogo = estado.extensoes.firstOrNull { it.pacote == pacote }
+            FonteAnime(
+                pacote = pacote,
+                nome = doCatalogo?.nome ?: nomeInstalado(context, pacote),
+                idioma = doCatalogo?.idioma ?: idiomaDoPacote(pacote),
+                adulta = doCatalogo?.adulta ?: false,
+                iconeUrl = doCatalogo?.iconeUrl,
+            )
+        }.sortedBy { it.nome.lowercase() }
+    }
+    val visiveis = fontes.filter { fonte ->
+        (!estado.soAdultasFontes || fonte.adulta) &&
+            (
+                estado.buscaFontes.isBlank() ||
+                    fonte.nome.contains(estado.buscaFontes, ignoreCase = true)
+                )
+    }
+    val fixadas = visiveis.filter { it.pacote in estado.fixadas }
+    val demais = visiveis.filter { it.pacote !in estado.fixadas }
+        .groupBy { it.idioma }
+        .entries
+        .sortedBy { prioridadeIdioma(it.key) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Fontes de anime instaladas",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = estado.buscaFontes,
+                onValueChange = { estado.buscaFontes = it },
+                placeholder = { Text("Pesquisar...") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Search,
+                        contentDescription = null,
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { estado.atualizar(context, escopo) }) {
-                Text(text = "Atualizar")
+            Spacer(Modifier.width(8.dp))
+            Botao18(
+                ativo = estado.soAdultasFontes,
+                onClick = { estado.soAdultasFontes = !estado.soAdultasFontes },
+            )
+            IconButton(onClick = { estado.atualizar(context, escopo) }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Refresh,
+                    contentDescription = "Atualizar",
+                )
             }
         }
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "Abrir a fonte para buscar e assistir entra na próxima fase.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(12.dp))
         estado.erro?.let { erro ->
-            Text(text = erro, color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(8.dp))
+            Text(text = erro, color = MaterialTheme.colorScheme.error)
         }
+        Spacer(Modifier.height(8.dp))
         when {
             estado.carregando -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
-            doCatalogo.isEmpty() && foraDoCatalogo.isEmpty() -> {
+            fontes.isEmpty() -> {
                 Text(
                     text = "Nenhuma fonte de anime instalada ainda. " +
                         "Instale uma na aba Extensões, aqui do lado.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            visiveis.isEmpty() -> {
+                Text(
+                    text = "Nenhuma fonte encontrada com esse filtro.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -460,42 +713,89 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                     contentPadding = PaddingValues(
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(doCatalogo, key = { it.pacote }) { extensao ->
-                        CartaoExtensaoAnime(
-                            extensao = extensao,
-                            versaoInstalada = estado.instaladas[extensao.pacote],
-                            baixando = extensao.pacote in estado.baixando,
-                            mostrarBotao = false,
-                            onInstalar = {},
-                        )
-                    }
-                    items(foraDoCatalogo, key = { it }) { pacote ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    RoundedCornerShape(16.dp),
-                                )
-                                .padding(16.dp),
-                        ) {
-                            Text(
-                                text = pacote,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                    if (fixadas.isNotEmpty()) {
+                        item(key = "secao-fixadas") { TituloSecao("Fixadas") }
+                        items(fixadas, key = { it.pacote }) { fonte ->
+                            ItemFonteAnime(
+                                fonte = fonte,
+                                fixada = true,
+                                onFixar = { estado.alternarFixada(context, fonte.pacote) },
                             )
-                            Text(
-                                text = "Instalada (" + estado.instaladas[pacote].orEmpty() + ")",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        }
+                    }
+                    for ((idioma, doIdioma) in demais) {
+                        item(key = "secao-" + idioma) {
+                            TituloSecao(rotuloIdioma(idioma))
+                        }
+                        items(doIdioma, key = { it.pacote }) { fonte ->
+                            ItemFonteAnime(
+                                fonte = fonte,
+                                fixada = false,
+                                onFixar = { estado.alternarFixada(context, fonte.pacote) },
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ItemFonteAnime(fonte: FonteAnime, fixada: Boolean, onFixar: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconeExtensao(
+            nome = fonte.nome,
+            iconeUrl = fonte.iconeUrl,
+            pacoteInstalado = fonte.pacote,
+            redondo = true,
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = fonte.nome,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = rotuloIdioma(fonte.idioma),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (fonte.adulta) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "18+",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onFixar) {
+            Icon(
+                imageVector = if (fixada) {
+                    MaterialSymbols.RoundedFilled.Keep
+                } else {
+                    MaterialSymbols.Rounded.Keep
+                },
+                contentDescription = if (fixada) "Desafixar" else "Fixar",
+                tint = if (fixada) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
         }
     }
 }
@@ -514,70 +814,69 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
         return
     }
 
-    val visiveis = estado.extensoes.filter { extensao ->
-        (estado.mostrarAdultas || !extensao.adulta) &&
-            (estado.filtroIdioma == "todas" || extensao.idioma == estado.filtroIdioma) &&
-            (
-                estado.busca.isBlank() ||
-                    extensao.nome.contains(estado.busca, ignoreCase = true) ||
-                    extensao.pacote.contains(estado.busca, ignoreCase = true)
-                )
+    fun combinaBusca(extensao: ExtensaoAnime): Boolean {
+        return estado.busca.isBlank() ||
+            extensao.nome.contains(estado.busca, ignoreCase = true) ||
+            extensao.pacote.contains(estado.busca, ignoreCase = true)
     }
+    val instaladasVisiveis = estado.extensoes.filter { extensao ->
+        extensao.pacote in estado.instaladas &&
+            (estado.mostrarAdultas || !extensao.adulta) &&
+            combinaBusca(extensao)
+    }
+    val demais = estado.extensoes.filter { extensao ->
+        extensao.pacote !in estado.instaladas &&
+            (estado.mostrarAdultas || !extensao.adulta) &&
+            (estado.filtroIdioma == "todas" || extensao.idioma == estado.filtroIdioma) &&
+            combinaBusca(extensao)
+    }.groupBy { it.idioma }
+        .entries
+        .sortedBy { prioridadeIdioma(it.key) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Extensões de anime",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = estado.busca,
+                onValueChange = { estado.busca = it },
+                placeholder = { Text("Pesquisar...") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Search,
+                        contentDescription = null,
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { estado.atualizar(context, escopo) }) {
-                Text(text = "Atualizar")
+            Spacer(Modifier.width(8.dp))
+            Botao18(
+                ativo = estado.mostrarAdultas,
+                onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
+            )
+            IconButton(onClick = { estado.atualizar(context, escopo) }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Refresh,
+                    contentDescription = "Atualizar",
+                )
             }
         }
-        Text(
-            text = "Extensões de terceiros dos repositórios que você cadastrar. " +
-                "Instale a que quiser; buscar e assistir dentro da fonte entra na próxima fase.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = { estado.mostrarRepositorios = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = "Repositórios cadastrados (" +
-                    estado.repositorios.size.toString() + ")",
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = estado.busca,
-            onValueChange = { estado.busca = it },
-            label = { Text("Buscar extensão") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             for ((valor, rotulo) in listOf(
                 "pt-BR" to "Português",
-                "all" to "Todos os idiomas",
+                "all" to "Múltiplos",
                 "en" to "Inglês",
                 "todas" to "Todas",
             )) {
@@ -587,52 +886,152 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                     label = { Text(rotulo) },
                 )
             }
-            FilterChip(
-                selected = estado.mostrarAdultas,
-                onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
-                label = { Text("18+") },
-            )
+            TextButton(onClick = { estado.mostrarRepositorios = true }) {
+                Text(
+                    text = "Repositórios (" + estado.repositorios.size.toString() + ")",
+                )
+            }
+        }
+        estado.erro?.let { erro ->
+            Spacer(Modifier.height(8.dp))
+            Text(text = erro, color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(8.dp))
-        estado.erro?.let { erro ->
-            Text(text = erro, color = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.height(8.dp))
-        }
-        if (estado.carregando) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+        when {
+            estado.carregando -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
             }
-        } else if (estado.repositorios.isEmpty()) {
+            estado.repositorios.isEmpty() -> {
+                Text(
+                    text = "Nenhum repositório de anime cadastrado ainda. Toque em " +
+                        "\"Repositórios\" aqui em cima e cole o endereço do índice " +
+                        "(terminando em index.min.json), igual ao cadastro dos " +
+                        "repositórios de mangá.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                    ),
+                ) {
+                    if (instaladasVisiveis.isNotEmpty()) {
+                        item(key = "secao-instalada") { TituloSecao("Instalada") }
+                        items(instaladasVisiveis, key = { it.pacote }) { extensao ->
+                            ItemExtensaoAnime(estado = estado, extensao = extensao)
+                        }
+                    }
+                    for ((idioma, doIdioma) in demais) {
+                        item(key = "secao-" + idioma) {
+                            TituloSecao(rotuloIdioma(idioma))
+                        }
+                        items(doIdioma, key = { it.pacote }) { extensao ->
+                            ItemExtensaoAnime(estado = estado, extensao = extensao)
+                        }
+                    }
+                    if (instaladasVisiveis.isEmpty() && demais.isEmpty()) {
+                        item(key = "vazio") {
+                            Text(
+                                text = "Nenhuma extensão encontrada com esse filtro. " +
+                                    "Tente \"Todas\" ou o botão 18+.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnime) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val versaoInstalada = estado.instaladas[extensao.pacote]
+    val temAtualizacao = versaoInstalada != null && versaoInstalada != extensao.versao
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconeExtensao(
+            nome = extensao.nome,
+            iconeUrl = extensao.iconeUrl,
+            pacoteInstalado = if (versaoInstalada != null) extensao.pacote else null,
+            redondo = false,
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Nenhum repositório de anime cadastrado ainda. Toque em " +
-                    "\"Repositórios cadastrados\" aqui em cima e cole o endereço " +
-                    "do índice (terminando em index.min.json), igual ao cadastro " +
-                    "dos repositórios de mangá.",
+                text = extensao.nome,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-        } else {
+            Spacer(Modifier.height(2.dp))
+            SeloRepositorio(extensao.seloRepositorio)
+            Spacer(Modifier.height(2.dp))
             Text(
-                text = visiveis.size.toString() + " extensões · " +
-                    estado.instaladas.size.toString() + " instalada(s)",
+                text = when {
+                    temAtualizacao -> rotuloIdioma(extensao.idioma) + " • instalada " +
+                        versaoInstalada + " • nova " + extensao.versao
+                    versaoInstalada != null -> rotuloIdioma(extensao.idioma) +
+                        " • " + versaoInstalada
+                    else -> rotuloIdioma(extensao.idioma) + " • " + extensao.versao
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(visiveis, key = { it.pacote }) { extensao ->
-                    CartaoExtensaoAnime(
-                        extensao = extensao,
-                        versaoInstalada = estado.instaladas[extensao.pacote],
-                        baixando = extensao.pacote in estado.baixando,
-                        mostrarBotao = true,
-                        onInstalar = { estado.instalar(context, escopo, extensao) },
+            if (extensao.adulta) {
+                Text(
+                    text = "18+",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        extensao.siteUrl?.let { site ->
+            IconButton(onClick = { abrirSite(context, site) }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Public,
+                    contentDescription = "Abrir site da fonte",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        when {
+            extensao.pacote in estado.baixando -> {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            }
+            versaoInstalada != null && !temAtualizacao -> {
+                IconButton(onClick = { estado.instalar(context, escopo, extensao) }) {
+                    Icon(
+                        imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
+                        contentDescription = "Instalada. Toque para reinstalar",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            else -> {
+                IconButton(onClick = { estado.instalar(context, escopo, extensao) }) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Download,
+                        contentDescription = if (temAtualizacao) {
+                            "Atualizar extensão"
+                        } else {
+                            "Instalar extensão"
+                        },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -645,204 +1044,350 @@ private fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding:
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     var entrada by remember { mutableStateOf("") }
+    var mostrarFormulario by remember {
+        mutableStateOf(estado.repositorios.isEmpty())
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Repositórios de anime",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            TextButton(onClick = { estado.mostrarRepositorios = false }) {
-                Text(text = "Voltar")
-            }
-        }
-        Text(
-            text = "Cole o endereço do índice do repositório (terminando em " +
-                "index.min.json), igual ao cadastro dos repositórios de mangá. " +
-                "O app lê o índice antes de salvar, pra confirmar que é de anime.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = entrada,
-            onValueChange = { entrada = it },
-            label = { Text("Endereço do repositório") },
-            placeholder = { Text("https://.../index.min.json") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = {
-                estado.adicionarRepositorio(context, escopo, entrada)
-                entrada = ""
-            },
-            enabled = entrada.isNotBlank() && !estado.adicionandoRepositorio,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                    ),
-                    shape = RoundedCornerShape(50),
-                ),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
         ) {
-            Text(
-                text = if (estado.adicionandoRepositorio) {
-                    "Lendo o índice..."
-                } else {
-                    "Adicionar repositório"
-                },
-                color = Color.White,
-            )
-        }
-        estado.mensagemRepositorio?.let { mensagem ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = mensagem,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        if (estado.repositorios.isEmpty()) {
-            Text(
-                text = "Nenhum repositório cadastrado. Adicione um aqui em cima " +
-                    "pra ver as extensões dele na aba Extensões.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(estado.repositorios, key = { it.indiceUrl }) { repositorio ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(16.dp),
-                            )
-                            .padding(16.dp),
-                    ) {
-                        Text(
-                            text = repositorio.nome,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = repositorio.indiceUrl,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        estado.contagens[repositorio.indiceUrl]?.let { quantidade ->
-                            Text(
-                                text = quantidade.toString() + " extensões",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                estado.removerRepositorio(context, escopo, repositorio)
-                            },
-                        ) {
-                            Text(text = "Remover")
-                        }
+                IconButton(onClick = { estado.mostrarRepositorios = false }) {
+                    Icon(
+                        imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                        contentDescription = "Voltar",
+                    )
+                }
+                Text(
+                    text = "Repositórios de anime",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { estado.atualizar(context, escopo) }) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Refresh,
+                        contentDescription = "Atualizar",
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (mostrarFormulario) {
+                Text(
+                    text = "Cole o endereço do índice do repositório (terminando em " +
+                        "index.min.json), igual ao cadastro dos repositórios de " +
+                        "mangá. O app lê o índice antes de salvar, pra confirmar " +
+                        "que é de anime.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = entrada,
+                    onValueChange = { entrada = it },
+                    label = { Text("Endereço do repositório") },
+                    placeholder = { Text("https://.../index.min.json") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        estado.adicionarRepositorio(context, escopo, entrada)
+                        entrada = ""
+                    },
+                    enabled = entrada.isNotBlank() && !estado.adicionandoRepositorio,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                            ),
+                            shape = RoundedCornerShape(50),
+                        ),
+                ) {
+                    Text(
+                        text = if (estado.adicionandoRepositorio) {
+                            "Lendo o índice..."
+                        } else {
+                            "Adicionar repositório"
+                        },
+                        color = Color.White,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            estado.mensagemRepositorio?.let { mensagem ->
+                Text(
+                    text = mensagem,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            if (estado.repositorios.isEmpty()) {
+                Text(
+                    text = "Nenhum repositório cadastrado. Adicione um aqui em cima " +
+                        "pra ver as extensões dele na aba Extensões.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        bottom = contentPadding.calculateBottomPadding() + 88.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(estado.repositorios, key = { it.indiceUrl }) { repositorio ->
+                        CartaoRepositorioAnime(estado = estado, repositorio = repositorio)
                     }
                 }
             }
+        }
+        Button(
+            onClick = { mostrarFormulario = !mostrarFormulario },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(
+                    end = 16.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                ),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Add,
+                contentDescription = null,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(text = "Adicionar")
         }
     }
 }
 
 @Composable
-private fun CartaoExtensaoAnime(
-    extensao: ExtensaoAnime,
-    versaoInstalada: String?,
-    baixando: Boolean,
-    mostrarBotao: Boolean,
-    onInstalar: () -> Unit,
+private fun CartaoRepositorioAnime(
+    estado: AnimeCatalogoState,
+    repositorio: RepositorioAnime,
 ) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val meta = estado.metas[repositorio.indiceUrl]
+    val nome = meta?.nome ?: repositorio.nome
+    val selo = meta?.selo ?: seloDoRepositorio(nome, null)
+    val oculto = repositorio.indiceUrl in estado.ocultos
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = selo,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = nome,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = selo,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = extensao.nome + if (extensao.adulta) "  ·  18+" else "",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = extensao.idioma + " · versão " + extensao.versao +
-                " · " + extensao.repositorio,
+            text = repositorio.indiceUrl,
             style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (versaoInstalada != null && !mostrarBotao) {
-            Spacer(Modifier.height(4.dp))
+        estado.contagens[repositorio.indiceUrl]?.let { quantidade ->
             Text(
-                text = "Instalada (" + versaoInstalada + ")",
+                text = quantidade.toString() + " extensões" +
+                    if (oculto) " • oculto do catálogo" else "",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (mostrarBotao) {
-            Spacer(Modifier.height(8.dp))
-            when {
-                baixando -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Baixando...",
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            meta?.site?.let { site ->
+                IconButton(onClick = { abrirSite(context, site) }) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Public,
+                        contentDescription = "Abrir site do repositório",
+                    )
                 }
-                versaoInstalada != null -> {
-                    OutlinedButton(onClick = onInstalar) {
-                        Text(text = "Instalada (" + versaoInstalada + ") · Reinstalar")
-                    }
-                }
-                else -> {
-                    Button(
-                        onClick = onInstalar,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent,
-                        ),
-                        modifier = Modifier.background(
-                            brush = Brush.horizontalGradient(
-                                listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                            ),
-                            shape = RoundedCornerShape(50),
-                        ),
-                    ) {
-                        Text(text = "Instalar", color = Color.White)
-                    }
-                }
+            }
+            IconButton(onClick = { copiarTexto(context, repositorio.indiceUrl) }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.ContentCopy,
+                    contentDescription = "Copiar endereço",
+                )
+            }
+            IconButton(
+                onClick = { estado.alternarOculto(context, escopo, repositorio) },
+            ) {
+                Icon(
+                    imageVector = if (oculto) {
+                        MaterialSymbols.RoundedFilled.VisibilityOff
+                    } else {
+                        MaterialSymbols.RoundedFilled.Visibility
+                    },
+                    contentDescription = if (oculto) {
+                        "Mostrar no catálogo"
+                    } else {
+                        "Ocultar do catálogo"
+                    },
+                )
+            }
+            IconButton(
+                onClick = { estado.removerRepositorio(context, escopo, repositorio) },
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Delete,
+                    contentDescription = "Remover repositório",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TituloSecao(texto: String) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+    )
+}
+
+/** Selo pill do repositório, adaptado do ExtensionPill do AniZen. */
+@Composable
+private fun SeloRepositorio(selo: String) {
+    Text(
+        text = selo,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(8.dp),
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun Botao18(ativo: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (ativo) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                Color.Transparent
+            },
+        ),
+    ) {
+        Text(
+            text = "18+",
+            fontWeight = FontWeight.Bold,
+            color = if (ativo) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
+    }
+}
+
+/**
+ * Ícone da extensão: o do app instalado quando existe, senão o
+ * ícone do repositório (icon/<pacote>.png) via Coil, senão a inicial.
+ */
+@Composable
+private fun IconeExtensao(
+    nome: String,
+    iconeUrl: String?,
+    pacoteInstalado: String?,
+    redondo: Boolean,
+) {
+    val context = LocalContext.current
+    val forma = if (redondo) CircleShape else RoundedCornerShape(12.dp)
+    val bitmap = remember(pacoteInstalado) {
+        pacoteInstalado?.let { iconeInstalado(context, it) }
+    }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(forma)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = nome.firstOrNull()?.uppercase() ?: "?",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        when {
+            bitmap != null -> {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(forma),
+                )
+            }
+            iconeUrl != null -> {
+                AsyncImage(
+                    model = iconeUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(forma),
+                )
             }
         }
     }
