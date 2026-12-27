@@ -226,6 +226,40 @@ private fun TelaPlayerInkverse(
     }
     val estadoAtual = estado
 
+    // INKVERSE (auditoria 8): se alguma biblioteca nativa do
+    // MPV/FFmpeg faltar no APK, mostra erro em portugues em
+    // vez de fechar o app ao dar play.
+    val motorDisponivel = remember {
+        runCatching {
+            System.loadLibrary("avcodec")
+            System.loadLibrary("mpv")
+            true
+        }.getOrDefault(false)
+    }
+    if (!motorDisponivel) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF090B12))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "O motor de vídeo não carregou neste " +
+                    "aparelho. Atualize o INKVERSE para a " +
+                    "versão mais recente e tente de novo.",
+                color = Color.White,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onVoltar) {
+                Text("Voltar")
+            }
+        }
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()

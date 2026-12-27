@@ -134,6 +134,11 @@ android {
 
     packaging {
         jniLibs {
+            // INKVERSE: MPV e FFmpeg trazem libc++_shared;
+            // fica uma copia so, igual ao AniZen
+            pickFirsts += listOf(
+                "**/libc++_shared.so",
+            )
             keepDebugSymbols += listOf(
                 "libandroidx.graphics.path",
                 "libarchive-jni",
@@ -141,6 +146,19 @@ android {
                 "libimagedecoder",
                 "libquickjs",
                 "libsqlite3x",
+                "libavcodec",
+                "libavdevice",
+                "libavfilter",
+                "libavformat",
+                "libavutil",
+                "libc++_shared",
+                "libffmpegkit",
+                "libffmpegkit_abidetect",
+                "libmpv",
+                "libplayer",
+                "libswresample",
+                "libswscale",
+                "libxml2",
             )
                 .map { "**/$it.so" }
         }
@@ -268,6 +286,10 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     // INKVERSE: motor MPV do player (AniZen/Aniyomi)
     implementation(libs.aniyomi.mpv)
+    // INKVERSE: bibliotecas do FFmpeg que o libmpv carrega
+    // (libavcodec, libavformat, libavutil e cia.)
+    implementation(libs.ffmpeg.kit)
+    implementation(libs.arthenica.smartexceptions)
 
     // RxJava
     implementation(libs.rxJava)

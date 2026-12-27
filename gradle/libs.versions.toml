@@ -116,6 +116,10 @@ androidx-media3-exoplayer-dash = { module = "androidx.media3:media3-exoplayer-da
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "androidx-media3" }
 # INKVERSE: motor MPV do player, igual ao AniZen/Aniyomi
 aniyomi-mpv = { module = "com.github.salmanbappi:aniyomi-mpv-lib", version = "v0.2.3" }
+# INKVERSE: FFmpeg que o libmpv precisa (libavcodec e cia.),
+# igual ao AniZen/Aniyomi; sem ele o player crasha ao dar play
+ffmpeg-kit = { module = "io.github.animiruorg:ffmpeg-kit-next", version = "1.0.0" }
+arthenica-smartexceptions = { module = "com.arthenica:smart-exception-java", version = "0.2.1" }
 androidx-lifecycle-viewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-viewmodelNavigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "androidx-lifecycle" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "androidx-navigation3" }
