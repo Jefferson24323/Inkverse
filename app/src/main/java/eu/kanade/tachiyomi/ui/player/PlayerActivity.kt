@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.delay
@@ -225,8 +227,11 @@ private fun PlayerInkverse(
     var primeiroFrame by remember { mutableStateOf(false) }
     var semImagem by remember { mutableStateOf<String?>(null) }
     var proporcaoVideo by remember { mutableFloatStateOf(16f / 9f) }
+    // Estrategia de mime: 0 = confiavel pelo link, 1 = farejar,
+    // 2 = forcar streaming. Retenta sozinho se a imagem nao vier.
+    var tentativa by remember(uri) { mutableIntStateOf(0) }
 
-    val player = remember(uri) {
+    val player = remember(uri, tentativa) {
         // Fase 2b: headers da fonte (User-Agent, Referer etc.) valem pro
         // manifesto, pros segmentos e pras legendas.
         val fabricaHttp = DefaultHttpDataSource.Factory()
@@ -238,13 +243,10 @@ private fun PlayerInkverse(
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply {
-                val tipo = mime?.takeIf { it.isNotBlank() } ?: when {
-                    uri.toString().contains(".m3u8", ignoreCase = true) ->
-                        MimeTypes.APPLICATION_M3U8
-                    uri.toString().contains(".mpd", ignoreCase = true) ->
-                        MimeTypes.APPLICATION_MPD
-                    else -> null
-                }
+                // Nao forca o mime da fonte: o AniZen toca via MPV,
+                // que fareja o conteudo; no ExoPlayer, mime errado
+                // monta a fonte de midia errada e sobra so o audio.
+                val tipo = tipoConfiavel(uri.toString(), mime, tentativa)
                 if (tipo != null) setMimeType(tipo)
                 if (legendas.isNotEmpty()) {
                     setSubtitleConfigurations(
@@ -272,6 +274,17 @@ private fun PlayerInkverse(
             .setRenderersFactory(
                 DefaultRenderersFactory(context)
                     .setEnableDecoderFallback(true),
+            )
+            .setTrackSelector(
+                DefaultTrackSelector(context).apply {
+                    setParameters(
+                        buildUponParameters()
+                            .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                            .setMaxVideoBitrate(Int.MAX_VALUE)
+                            .setPreferredAudioLanguage("pt")
+                            .build(),
+                    )
+                },
             )
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
@@ -324,17 +337,28 @@ private fun PlayerInkverse(
     // Se o audio tocar mas o primeiro frame nao chegar, avisa na
     // tela com o formato do video em vez de tela preta silenciosa.
     LaunchedEffect(player) {
-        delay(10000)
+        // So conta o prazo depois que o video comeca de fato, pra
+        // internet lenta nao disparar a retentativa.
+        while (player.playbackState != Player.STATE_READY) delay(500)
+        delay(8000)
         if (!primeiroFrame && erroPlayer == null) {
-            val formato = player.videoFormat
-            semImagem = "O vídeo está tocando, mas a imagem não chegou. " +
-                "Volte e tente outro servidor ou qualidade." +
-                if (formato != null) {
-                    " (${formato.codecs ?: formato.sampleMimeType ?: "codec?"}" +
-                        " ${formato.width}x${formato.height})"
-                } else {
-                    " (sem faixa de vídeo)"
-                }
+            if (tentativa < 2) {
+                // Sem imagem: tenta outra estrategia de mime antes
+                // de desistir, mantendo a posicao salva.
+                salvarPosicao(context, uri, player)
+                tentativa++
+            } else {
+                val formato = player.videoFormat
+                semImagem = "O vídeo está tocando, mas a imagem não chegou. " +
+                    "Volte e tente outro servidor ou qualidade." +
+                    if (formato != null) {
+                        " (${formato.codecs ?: formato.sampleMimeType ?: "codec?"}" +
+                            " ${formato.width}x${formato.height})"
+                    } else {
+                        " (sem faixa de vídeo; mime da fonte: " +
+                            "${mime ?: "nenhum"}; faixas: ${descricaoFaixas(player)})"
+                    }
+            }
         }
     }
 
@@ -481,4 +505,50 @@ private fun salvarPosicao(context: android.content.Context, uri: Uri, player: Ex
     context.getSharedPreferences("inkverse_videos", 0).edit()
         .putLong("ms:$uri", if (terminou) 0L else player.currentPosition)
         .apply()
+}
+
+private fun tipoConfiavel(url: String, mimeFonte: String?, tentativa: Int): String? {
+    val link = url.lowercase()
+    val mime = mimeFonte?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+    val ehHls = ".m3u8" in link || "playlist" in link
+    val ehDash = ".mpd" in link
+    val ehArquivo = listOf(".mp4", ".mkv", ".webm", ".mov", ".avi")
+        .any { it in link }
+    return when (tentativa) {
+        // Farejar: nenhum mime forcado, o ExoPlayer decide pelo conteudo.
+        1 -> null
+        // Forcar streaming quando o link ou a fonte sugerem HLS/DASH.
+        2 -> when {
+            ehDash || mime == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD
+            ehHls || mime == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8
+            else -> null
+        }
+        // Quem manda e o link; mime da fonte so vale se for de
+        // streaming e o link nao disser nada. Mime generico ou de
+        // arquivo forcado num streaming derruba a faixa de video.
+        else -> when {
+            ehHls -> MimeTypes.APPLICATION_M3U8
+            ehDash -> MimeTypes.APPLICATION_MPD
+            ehArquivo -> null
+            mime == MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_M3U8
+            mime == MimeTypes.APPLICATION_MPD -> MimeTypes.APPLICATION_MPD
+            else -> null
+        }
+    }
+}
+
+private fun descricaoFaixas(player: ExoPlayer): String {
+    val faixas = player.currentTracks.groups.flatMap { grupo ->
+        (0 until grupo.length).map { indice ->
+            val formato = grupo.getTrackFormat(indice)
+            val tipo = when (grupo.type) {
+                C.TRACK_TYPE_VIDEO -> "video"
+                C.TRACK_TYPE_AUDIO -> "audio"
+                C.TRACK_TYPE_TEXT -> "legenda"
+                else -> "outra"
+            }
+            "$tipo:${formato.codecs ?: formato.sampleMimeType ?: "?"}"
+        }
+    }
+    return if (faixas.isEmpty()) "nenhuma" else faixas.distinct().joinToString(", ")
 }
