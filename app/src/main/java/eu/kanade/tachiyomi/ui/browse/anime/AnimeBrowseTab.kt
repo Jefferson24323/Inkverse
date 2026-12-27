@@ -234,6 +234,22 @@ private fun prioridadeIdioma(idioma: String): Int = when (idioma) {
     else -> 3
 }
 
+/**
+ * Compara versoes por segmentos numericos (16.9 < 16.12 < 16.16).
+ * Comparar como texto ou decimal quebra: "16.9" > "16.12" no texto e
+ * 16.12 == 16.120 no decimal. Segmento nao numerico conta como 0.
+ */
+private fun compararVersoes(a: String, b: String): Int {
+    val partesA = a.split('.', '-', '_').map { it.toIntOrNull() ?: 0 }
+    val partesB = b.split('.', '-', '_').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(partesA.size, partesB.size)) {
+        val diferenca = partesA.getOrElse(i) { 0 }
+            .compareTo(partesB.getOrElse(i) { 0 })
+        if (diferenca != 0) return diferenca
+    }
+    return 0
+}
+
 private fun rotuloIdioma(idioma: String): String = when (idioma) {
     "all" -> "Múltiplos"
     "pt-BR" -> "Português (Brasil)"
@@ -475,11 +491,18 @@ class AnimeCatalogoState {
             metas = metasLidas
             contagens = contagem
             // A mesma extensão pode estar em mais de um repositório:
-            // fica só a versão de maior código.
+            // fica só a de maior versão (o código só desempata), com
+            // o selo e o APK do repositório dela. Atualizar baixa
+            // essa e resolve de uma vez.
             extensoes = todas
                 .groupBy { it.pacote }
                 .values
-                .map { versoes -> versoes.maxByOrNull { it.codigo } ?: versoes.first() }
+                .map { versoes ->
+                    versoes.maxWithOrNull { x, y ->
+                        val porVersao = compararVersoes(x.versao, y.versao)
+                        if (porVersao != 0) porVersao else x.codigo.compareTo(y.codigo)
+                    } ?: versoes.first()
+                }
                 .sortedWith(
                     compareBy<ExtensaoAnime> { prioridadeIdioma(it.idioma) }
                         .thenBy { it.nome.lowercase() },
@@ -1034,7 +1057,8 @@ private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnim
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     val versaoInstalada = estado.instaladas[extensao.pacote]
-    val temAtualizacao = versaoInstalada != null && versaoInstalada != extensao.versao
+    val temAtualizacao = versaoInstalada != null &&
+        compararVersoes(extensao.versao, versaoInstalada) > 0
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1093,10 +1117,13 @@ private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnim
                 CircularProgressIndicator(modifier = Modifier.size(24.dp))
             }
             versaoInstalada != null && !temAtualizacao -> {
-                IconButton(onClick = { estado.instalar(context, escopo, extensao) }) {
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                        contentDescription = "Instalada. Toque para reinstalar",
+                        contentDescription = "Instalada",
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
