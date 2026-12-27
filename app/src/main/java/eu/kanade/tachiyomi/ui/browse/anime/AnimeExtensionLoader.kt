@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.pm.PackageInfoCompat
 import dalvik.system.DexClassLoader
+import dalvik.system.PathClassLoader
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -109,6 +110,9 @@ object AnimeFontes {
                 ?.split(";")
                 ?.map { it.trim() }
                 ?.filter { it.isNotEmpty() }
+                // O metadata costuma vir relativo (".ExtensionGenerated");
+                // sem o pacote na frente, nenhuma classe e encontrada.
+                ?.map { if (it.startsWith(".")) pacote.packageName + it else it }
                 .orEmpty()
             val libMeta = listOf("aniyomix.extensionLib", "tachiyomix.extensionLib")
                 .firstNotNullOfOrNull { chave ->
@@ -188,11 +192,27 @@ object AnimeFontes {
     }
 
     private fun instanciar(context: Context, pacote: PacoteAnime): List<FonteAnimeCarregada> {
-        val carregador = CarregadorFilhoPrimeiro(
-            dexPath = pacote.apk,
-            librarySearchPath = pacote.bibliotecaNativa,
-            parent = AnimeFontes::class.java.classLoader,
-        )
+        val pai = AnimeFontes::class.java.classLoader
+        return try {
+            instanciarCom(
+                pacote,
+                CarregadorFilhoPrimeiro(
+                    dexPath = pacote.apk,
+                    librarySearchPath = pacote.bibliotecaNativa,
+                    parent = pai,
+                ),
+            )
+        } catch (e: LinkageError) {
+            // Como no AniZen: se o filho-primeiro quebrar a ligacao de
+            // tipos, tenta com o carregador comum (pai-primeiro).
+            instanciarCom(pacote, PathClassLoader(pacote.apk, pacote.bibliotecaNativa, pai))
+        }
+    }
+
+    private fun instanciarCom(
+        pacote: PacoteAnime,
+        carregador: ClassLoader,
+    ): List<FonteAnimeCarregada> {
         val fontes = mutableListOf<FonteAnimeCarregada>()
         for (nomeClasse in pacote.classes) {
             val classe = Class.forName(nomeClasse, false, carregador)
@@ -229,22 +249,33 @@ object AnimeFontes {
         return fontes
     }
 
-    private fun motivoLegivel(e: Throwable): String = when (e) {
-        is LinkageError, is NoSuchMethodError, is AbstractMethodError,
-        is NoClassDefFoundError, is ClassNotFoundException,
-        -> "Esta extensão não é compatível com esta versão do INKVERSE. " +
-            "Tente atualizar a extensão na aba Extensões."
-        else ->
-            "Não consegui abrir esta extensão. Tente atualizar ou reinstalar " +
-                "na aba Extensões."
+    private fun motivoLegivel(e: Throwable): String {
+        // Causa raiz: o construtor da fonte vem embrulhado em
+        // InvocationTargetException, e e ela que diz o que quebrou.
+        val raiz = generateSequence(e) { it.cause }.last()
+        val detalhe = raiz.javaClass.simpleName +
+            (raiz.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+        val base = when (raiz) {
+            is ClassNotFoundException ->
+                "Não consegui encontrar a classe da fonte desta extensão. " +
+                    "Tente atualizar a extensão na aba Extensões."
+            is LinkageError ->
+                "Esta extensão não é compatível com esta versão do INKVERSE. " +
+                    "Tente atualizar a extensão na aba Extensões."
+            else ->
+                "Não consegui abrir esta extensão. Tente atualizar ou reinstalar " +
+                    "na aba Extensões."
+        }
+        return "$base ($detalhe)"
     }
 }
 
 /**
  * Classloader filho-primeiro, como no AniZen: o código da extensão vence,
- * menos a API de anime (`animesource`), que tem que ser a do app pra os
- * tipos baterem. A API de mangá (`source`) NÃO é delegada de propósito:
- * aqui ela é outra API, e extensão de anime não deve referenciá-la.
+ * menos a API compartilhada (`animesource`, `source`, `network`, `util`,
+ * `exh.source`), que tem que ser a do app pra os tipos baterem com os
+ * das assinaturas que a fonte implementa. Se o app não tiver a classe,
+ * volta pra cópia da extensão.
  */
 private class CarregadorFilhoPrimeiro(
     dexPath: String,
@@ -259,13 +290,21 @@ private class CarregadorFilhoPrimeiro(
                 return it
             }
             val doPai = name.startsWith("eu.kanade.tachiyomi.animesource.") ||
+                name.startsWith("eu.kanade.tachiyomi.source.") ||
+                name.startsWith("eu.kanade.tachiyomi.network.") ||
+                name.startsWith("eu.kanade.tachiyomi.util.") ||
+                name.startsWith("exh.source.") ||
                 name.startsWith("java.") ||
                 name.startsWith("android.") ||
                 name.startsWith("androidx.") ||
                 name.startsWith("kotlin.") ||
                 name.startsWith("kotlinx.")
             if (doPai) {
-                return super.loadClass(name, resolve)
+                try {
+                    return super.loadClass(name, resolve)
+                } catch (e: ClassNotFoundException) {
+                    // O app nao tem essa classe: tenta a copia da extensao.
+                }
             }
             val classe = try {
                 findClass(name)
