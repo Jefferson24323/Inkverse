@@ -44,9 +44,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * INKVERSE - Player de video (fase 1).
@@ -58,6 +66,12 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val uriInicial = intent?.getStringExtra(EXTRA_URI)?.toUri()
+        // INKVERSE fase 2b: video vindo de fonte de anime traz titulo,
+        // headers exigidos pela fonte e legendas externas.
+        val tituloInicial = intent?.getStringExtra(EXTRA_TITULO)
+        val headersIniciais = lerHeaders(intent?.getStringExtra(EXTRA_HEADERS))
+        val legendasIniciais = lerLegendas(intent?.getStringExtra(EXTRA_LEGENDAS))
+        val mimeInicial = intent?.getStringExtra(EXTRA_MIME)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -67,18 +81,36 @@ class PlayerActivity : ComponentActivity() {
                     surface = Color(0xFF171B2B),
                 ),
             ) {
-                TelaPlayerInkverse(uriInicial = uriInicial, onVoltar = { finish() })
+                TelaPlayerInkverse(
+                    uriInicial = uriInicial,
+                    tituloInicial = tituloInicial,
+                    headersIniciais = headersIniciais,
+                    legendasIniciais = legendasIniciais,
+                    mimeInicial = mimeInicial,
+                    onVoltar = { finish() },
+                )
             }
         }
     }
 
     companion object {
         const val EXTRA_URI = "inkverse_player_uri"
+        const val EXTRA_TITULO = "inkverse_player_titulo"
+        const val EXTRA_HEADERS = "inkverse_player_headers"
+        const val EXTRA_LEGENDAS = "inkverse_player_legendas"
+        const val EXTRA_MIME = "inkverse_player_mime"
     }
 }
 
 @Composable
-private fun TelaPlayerInkverse(uriInicial: Uri?, onVoltar: () -> Unit) {
+private fun TelaPlayerInkverse(
+    uriInicial: Uri?,
+    tituloInicial: String? = null,
+    headersIniciais: Map<String, String> = emptyMap(),
+    legendasIniciais: List<Pair<String, String>> = emptyList(),
+    mimeInicial: String? = null,
+    onVoltar: () -> Unit,
+) {
     var uriVideo by remember { mutableStateOf(uriInicial) }
     val uriAtual = uriVideo
 
@@ -93,7 +125,14 @@ private fun TelaPlayerInkverse(uriInicial: Uri?, onVoltar: () -> Unit) {
                 onVoltar = onVoltar,
             )
         } else {
-            PlayerInkverse(uri = uriAtual, onVoltar = onVoltar)
+            PlayerInkverse(
+                uri = uriAtual,
+                titulo = tituloInicial,
+                headers = headersIniciais,
+                legendas = legendasIniciais,
+                mime = mimeInicial,
+                onVoltar = onVoltar,
+            )
         }
     }
 }
@@ -163,17 +202,80 @@ private fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Uni
 }
 
 @Composable
-private fun PlayerInkverse(uri: Uri, onVoltar: () -> Unit) {
+private fun PlayerInkverse(
+    uri: Uri,
+    titulo: String? = null,
+    headers: Map<String, String> = emptyMap(),
+    legendas: List<Pair<String, String>> = emptyList(),
+    mime: String? = null,
+    onVoltar: () -> Unit,
+) {
     val context = LocalContext.current
     var velocidade by remember { mutableFloatStateOf(1f) }
+    var erroPlayer by remember { mutableStateOf<String?>(null) }
 
     val player = remember(uri) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(uri))
-            seekTo(context.getSharedPreferences("inkverse_videos", 0).getLong("ms:$uri", 0L))
-            prepare()
-            playWhenReady = true
-        }
+        // Fase 2b: headers da fonte (User-Agent, Referer etc.) valem pro
+        // manifesto, pros segmentos e pras legendas.
+        val fabricaHttp = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(headers)
+        headers.entries
+            .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+            ?.let { fabricaHttp.setUserAgent(it.value) }
+        val item = MediaItem.Builder()
+            .setUri(uri)
+            .apply {
+                val tipo = mime?.takeIf { it.isNotBlank() } ?: when {
+                    uri.toString().contains(".m3u8", ignoreCase = true) ->
+                        MimeTypes.APPLICATION_M3U8
+                    uri.toString().contains(".mpd", ignoreCase = true) ->
+                        MimeTypes.APPLICATION_MPD
+                    else -> null
+                }
+                if (tipo != null) setMimeType(tipo)
+                if (legendas.isNotEmpty()) {
+                    setSubtitleConfigurations(
+                        legendas.map { (urlLegenda, idioma) ->
+                            MediaItem.SubtitleConfiguration.Builder(urlLegenda.toUri())
+                                .setMimeType(
+                                    when {
+                                        urlLegenda.contains(".srt", ignoreCase = true) ->
+                                            MimeTypes.APPLICATION_SUBRIP
+                                        urlLegenda.contains(".ass", ignoreCase = true) ||
+                                            urlLegenda.contains(".ssa", ignoreCase = true) ->
+                                            MimeTypes.TEXT_SSA
+                                        else -> MimeTypes.TEXT_VTT
+                                    },
+                                )
+                                .setLanguage(idioma)
+                                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                                .build()
+                        },
+                    )
+                }
+            }
+            .build()
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(fabricaHttp))
+            .build()
+            .apply {
+                addListener(
+                    object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) {
+                            erroPlayer = "Não consegui tocar este vídeo. " +
+                                "Volte e tente outro servidor ou qualidade."
+                        }
+                    },
+                )
+                setMediaItem(item)
+                seekTo(
+                    context.getSharedPreferences("inkverse_videos", 0)
+                        .getLong("ms:$uri", 0L),
+                )
+                prepare()
+                playWhenReady = true
+            }
     }
     DisposableEffect(player) {
         onDispose {
@@ -200,6 +302,25 @@ private fun PlayerInkverse(uri: Uri, onVoltar: () -> Unit) {
             },
             modifier = Modifier.fillMaxSize(),
         )
+        if (erroPlayer != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = erroPlayer.orEmpty(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onVoltar) {
+                    Text("Voltar e escolher outro servidor")
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -210,6 +331,18 @@ private fun PlayerInkverse(uri: Uri, onVoltar: () -> Unit) {
         ) {
             TextButton(onClick = onVoltar) {
                 Text(text = "‹ Voltar", color = Color.White)
+            }
+            if (!titulo.isNullOrBlank()) {
+                Text(
+                    text = titulo,
+                    color = Color.White,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             TextButton(
                 onClick = {
@@ -226,6 +359,31 @@ private fun PlayerInkverse(uri: Uri, onVoltar: () -> Unit) {
                 Text(text = "${velocidade}x", color = Color.White)
             }
         }
+    }
+}
+
+private fun lerHeaders(json: String?): Map<String, String> {
+    if (json.isNullOrBlank()) return emptyMap()
+    return try {
+        val objeto = JSONObject(json)
+        objeto.keys().asSequence().associateWith { objeto.optString(it) }
+            .filterValues { it.isNotBlank() }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+}
+
+private fun lerLegendas(json: String?): List<Pair<String, String>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice) ?: return@mapNotNull null
+            val url = item.optString("url")
+            if (url.isBlank()) null else url to item.optString("lang", "pt")
+        }
+    } catch (e: Exception) {
+        emptyList()
     }
 }
 
