@@ -602,7 +602,7 @@ private data class FaixaPlayer(
 )
 
 /**
- * Le audio e legenda de track-list/N/* (a lib nao expoe node).
+ * Le audio e legenda de track-list/N/... (a lib nao expoe node).
  * Propriedade que some no meio da leitura so pula a faixa.
  */
 private fun lerFaixas(motor: MPV): Pair<List<FaixaPlayer>, List<FaixaPlayer>> {
