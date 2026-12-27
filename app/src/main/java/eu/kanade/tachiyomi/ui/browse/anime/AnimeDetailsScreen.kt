@@ -114,39 +114,40 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     url = animeUrl
                     title = ""
                 }
-                val resultado = withContext(Dispatchers.IO) {
-                    val fonte = atual.fonte
-                    if (base.fetch_type == FetchType.Seasons) {
-                        val atualizacao = fonte.getAnimeSeasonUpdate(
-                            anime = base,
-                            seasons = emptyList(),
-                            fetchDetails = true,
-                            fetchSeasons = true,
-                        )
-                        Triple(atualizacao.anime, emptyList(), atualizacao.seasons)
-                    } else {
-                        val atualizacao = fonte.getAnimeEpisodeUpdate(
-                            anime = base,
-                            episodes = emptyList(),
-                            fetchDetails = true,
-                            fetchEpisodes = true,
-                        )
-                        // Fonte pode revelar só nos detalhes que usa seasons.
-                        if (atualizacao.anime.fetch_type == FetchType.Seasons &&
-                            atualizacao.episodes.isEmpty()
-                        ) {
-                            val comTemporadas = fonte.getAnimeSeasonUpdate(
-                                anime = atualizacao.anime,
+                val resultado: Triple<SAnime, List<SEpisode>, List<SAnime>> =
+                    withContext(Dispatchers.IO) {
+                        val fonte = atual.fonte
+                        if (base.fetch_type == FetchType.Seasons) {
+                            val atualizacao = fonte.getAnimeSeasonUpdate(
+                                anime = base,
                                 seasons = emptyList(),
-                                fetchDetails = false,
+                                fetchDetails = true,
                                 fetchSeasons = true,
                             )
-                            Triple(comTemporadas.anime, emptyList(), comTemporadas.seasons)
+                            Triple(atualizacao.anime, emptyList<SEpisode>(), atualizacao.seasons)
                         } else {
-                            Triple(atualizacao.anime, atualizacao.episodes, emptyList())
+                            val atualizacao = fonte.getAnimeEpisodeUpdate(
+                                anime = base,
+                                episodes = emptyList(),
+                                fetchDetails = true,
+                                fetchEpisodes = true,
+                            )
+                            // Fonte pode revelar só nos detalhes que usa seasons.
+                            if (atualizacao.anime.fetch_type == FetchType.Seasons &&
+                                atualizacao.episodes.isEmpty()
+                            ) {
+                                val comTemporadas = fonte.getAnimeSeasonUpdate(
+                                    anime = atualizacao.anime,
+                                    seasons = emptyList(),
+                                    fetchDetails = false,
+                                    fetchSeasons = true,
+                                )
+                                Triple(comTemporadas.anime, emptyList<SEpisode>(), comTemporadas.seasons)
+                            } else {
+                                Triple(atualizacao.anime, atualizacao.episodes, emptyList<SAnime>())
+                            }
                         }
                     }
-                }
                 anime = resultado.first
                 episodios = resultado.second
                 temporadas = resultado.third
