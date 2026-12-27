@@ -185,6 +185,9 @@ private suspend fun checkVersion(
                     context.toast(MR.strings.update_check_eol)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Sair da tela cancela a verificacao; nao e erro.
+            throw e
         } catch (e: Exception) {
             context.toast(e.message)
             logcat(LogPriority.ERROR, e)
