@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.ui.player
 
 import android.net.Uri
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.TextureView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,11 +53,15 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import eu.kanade.tachiyomi.R
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -214,6 +222,9 @@ private fun PlayerInkverse(
     val context = LocalContext.current
     var velocidade by remember { mutableFloatStateOf(1f) }
     var erroPlayer by remember { mutableStateOf<String?>(null) }
+    var primeiroFrame by remember { mutableStateOf(false) }
+    var semImagem by remember { mutableStateOf<String?>(null) }
+    var proporcaoVideo by remember { mutableFloatStateOf(16f / 9f) }
 
     val player = remember(uri) {
         // Fase 2b: headers da fonte (User-Agent, Referer etc.) valem pro
@@ -258,6 +269,10 @@ private fun PlayerInkverse(
             }
             .build()
         ExoPlayer.Builder(context)
+            .setRenderersFactory(
+                DefaultRenderersFactory(context)
+                    .setEnableDecoderFallback(true),
+            )
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
                     DefaultDataSource.Factory(context, fabricaHttp),
@@ -270,6 +285,18 @@ private fun PlayerInkverse(
                         override fun onPlayerError(error: PlaybackException) {
                             erroPlayer = "Não consegui tocar este vídeo. " +
                                 "Volte e tente outro servidor ou qualidade."
+                        }
+
+                        override fun onRenderedFirstFrame() {
+                            primeiroFrame = true
+                            semImagem = null
+                        }
+
+                        override fun onVideoSizeChanged(videoSize: VideoSize) {
+                            if (videoSize.width > 0 && videoSize.height > 0) {
+                                proporcaoVideo = videoSize.width.toFloat() /
+                                    videoSize.height.toFloat()
+                            }
                         }
                     },
                 )
@@ -294,10 +321,45 @@ private fun PlayerInkverse(
         player.pause()
     }
 
+    // Se o audio tocar mas o primeiro frame nao chegar, avisa na
+    // tela com o formato do video em vez de tela preta silenciosa.
+    LaunchedEffect(player) {
+        delay(10000)
+        if (!primeiroFrame && erroPlayer == null) {
+            val formato = player.videoFormat
+            semImagem = "O vídeo está tocando, mas a imagem não chegou. " +
+                "Volte e tente outro servidor ou qualidade." +
+                if (formato != null) {
+                    " (${formato.codecs ?: formato.sampleMimeType ?: "codec?"}" +
+                        " ${formato.width}x${formato.height})"
+                } else {
+                    " (sem faixa de vídeo)"
+                }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
+        // Imagem num TextureView: compoe como view normal dentro do
+        // Compose, sem o buraco do SurfaceView atras do fundo/overlay
+        // (era a tela preta com o tempo avancando).
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                TextureView(ctx).also { textura ->
+                    player.setVideoTextureView(textura)
+                }
+            },
+            update = { textura ->
+                player.setVideoTextureView(textura)
+            },
+            modifier = Modifier
+                .align(Alignment.Center)
+                .aspectRatio(proporcaoVideo),
+        )
+        AndroidView(
+            factory = { ctx ->
+                val visao = LayoutInflater.from(ctx)
+                    .inflate(R.layout.inkverse_player_view, null) as PlayerView
+                visao.apply {
                     this.player = player
                     useController = true
                     controllerShowTimeoutMs = 3000
@@ -305,8 +367,30 @@ private fun PlayerInkverse(
                     setShowPreviousButton(false)
                 }
             },
+            update = { visao ->
+                if (visao.player !== player) visao.player = player
+            },
             modifier = Modifier.fillMaxSize(),
         )
+        if (semImagem != null && erroPlayer == null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = semImagem.orEmpty(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onVoltar) {
+                    Text("Voltar e escolher outro servidor")
+                }
+            }
+        }
         if (erroPlayer != null) {
             Column(
                 modifier = Modifier
