@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -670,6 +672,15 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         }
     }
 
+    fun abrirFonteRecentes(fonte: FonteAnime) {
+        val id = fonte.fonteId
+        if (id != null) {
+            navigator.push(AnimeSourceRoute(id, recentes = true))
+        } else {
+            estado.atualizar(context, escopo)
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
@@ -796,6 +807,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                     contentPadding = PaddingValues(
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (fixadas.isNotEmpty()) {
                         item(key = "secao-fixadas") { TituloSecao("Fixadas") }
@@ -807,6 +819,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                                     estado.alternarFixada(context, fonte.chaveFixada)
                                 },
                                 onClick = { abrirFonte(fonte) },
+                                onRecentes = { abrirFonteRecentes(fonte) },
                             )
                         }
                     }
@@ -822,6 +835,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                                     estado.alternarFixada(context, fonte.chaveFixada)
                                 },
                                 onClick = { abrirFonte(fonte) },
+                                onRecentes = { abrirFonteRecentes(fonte) },
                             )
                         }
                     }
@@ -837,67 +851,78 @@ private fun ItemFonteAnime(
     fixada: Boolean,
     onFixar: () -> Unit,
     onClick: () -> Unit = {},
+    onRecentes: () -> Unit = {},
 ) {
-    Row(
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(onClick = onClick),
     ) {
-        IconeExtensao(
-            nome = fonte.nome,
-            iconeUrl = fonte.iconeUrl,
-            pacoteInstalado = fonte.pacote,
-            redondo = true,
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = fonte.nome,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface,
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconeExtensao(
+                nome = fonte.nome,
+                iconeUrl = fonte.iconeUrl,
+                pacoteInstalado = fonte.pacote,
+                redondo = true,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = rotuloIdioma(fonte.idioma),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = fonte.nome,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (fonte.adulta) {
-                    Spacer(Modifier.width(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "18+",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
+                        text = rotuloIdioma(fonte.idioma),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (fonte.adulta) {
+                        Spacer(Modifier.width(6.dp))
+                        SeloAdultoAnime()
+                    }
+                }
+                if (fonte.erro != null) {
+                    Text(
+                        text = fonte.erro + " Toque para tentar de novo.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
-            if (fonte.erro != null) {
-                Text(
-                    text = fonte.erro + " Toque para tentar de novo.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+            if (fonte.erro == null) {
+                TextButton(onClick = onRecentes) {
+                    Text("Recentes")
+                }
+            }
+            IconButton(onClick = onFixar) {
+                Icon(
+                    imageVector = if (fixada) {
+                        MaterialSymbols.RoundedFilled.Keep
+                    } else {
+                        MaterialSymbols.Rounded.Keep
+                    },
+                    contentDescription = if (fixada) "Desafixar" else "Fixar",
+                    tint = if (fixada) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
-        }
-        IconButton(onClick = onFixar) {
-            Icon(
-                imageVector = if (fixada) {
-                    MaterialSymbols.RoundedFilled.Keep
-                } else {
-                    MaterialSymbols.Rounded.Keep
-                },
-                contentDescription = if (fixada) "Desafixar" else "Fixar",
-                tint = if (fixada) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
         }
     }
 }
@@ -1021,6 +1046,7 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                     contentPadding = PaddingValues(
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (instaladasVisiveis.isNotEmpty()) {
                         item(key = "secao-instalada") { TituloSecao("Instalada") }
@@ -1059,86 +1085,104 @@ private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnim
     val versaoInstalada = estado.instaladas[extensao.pacote]
     val temAtualizacao = versaoInstalada != null &&
         compararVersoes(extensao.versao, versaoInstalada) > 0
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        IconeExtensao(
-            nome = extensao.nome,
-            iconeUrl = extensao.iconeUrl,
-            pacoteInstalado = if (versaoInstalada != null) extensao.pacote else null,
-            redondo = false,
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = extensao.nome,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface,
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconeExtensao(
+                nome = extensao.nome,
+                iconeUrl = extensao.iconeUrl,
+                pacoteInstalado = if (versaoInstalada != null) extensao.pacote else null,
+                redondo = false,
             )
-            Spacer(Modifier.height(2.dp))
-            SeloRepositorio(extensao.seloRepositorio)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = when {
-                    temAtualizacao -> rotuloIdioma(extensao.idioma) + " • instalada " +
-                        versaoInstalada + " • nova " + extensao.versao
-                    versaoInstalada != null -> rotuloIdioma(extensao.idioma) +
-                        " • " + versaoInstalada
-                    else -> rotuloIdioma(extensao.idioma) + " • " + extensao.versao
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (extensao.adulta) {
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "18+",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.error,
+                    text = extensao.nome,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(3.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SeloRepositorio(extensao.seloRepositorio)
+                    if (extensao.adulta) {
+                        Spacer(Modifier.width(6.dp))
+                        SeloAdultoAnime()
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = when {
+                        temAtualizacao -> rotuloIdioma(extensao.idioma) +
+                            " • instalada " + versaoInstalada +
+                            " • nova " + extensao.versao
+                        versaoInstalada != null -> rotuloIdioma(extensao.idioma) +
+                            " • " + versaoInstalada
+                        else -> rotuloIdioma(extensao.idioma) +
+                            " • " + extensao.versao
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (temAtualizacao) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
-        }
-        extensao.siteUrl?.let { site ->
-            IconButton(onClick = { abrirSite(context, site) }) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Public,
-                    contentDescription = "Abrir site da fonte",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        when {
-            extensao.pacote in estado.baixando -> {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-            }
-            versaoInstalada != null && !temAtualizacao -> {
-                Box(
-                    modifier = Modifier.size(48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+            extensao.siteUrl?.let { site ->
+                IconButton(onClick = { abrirSite(context, site) }) {
                     Icon(
-                        imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                        contentDescription = "Instalada",
-                        tint = MaterialTheme.colorScheme.primary,
+                        imageVector = MaterialSymbols.Rounded.Public,
+                        contentDescription = "Abrir site da fonte",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            else -> {
-                IconButton(onClick = { estado.instalar(context, escopo, extensao) }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Download,
-                        contentDescription = if (temAtualizacao) {
-                            "Atualizar extensão"
-                        } else {
-                            "Instalar extensão"
-                        },
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            when {
+                extensao.pacote in estado.baixando -> {
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    }
+                }
+                versaoInstalada != null && !temAtualizacao -> {
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
+                            contentDescription = "Instalada",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                else -> {
+                    IconButton(onClick = { estado.instalar(context, escopo, extensao) }) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Download,
+                            contentDescription = if (temAtualizacao) {
+                                "Atualizar extensão"
+                            } else {
+                                "Instalar extensão"
+                            },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -1400,7 +1444,7 @@ private fun TituloSecao(texto: String) {
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
     )
 }
 
@@ -1417,6 +1461,23 @@ private fun SeloRepositorio(selo: String) {
                 shape = RoundedCornerShape(8.dp),
             )
             .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** Selo 18+ em pill, no padrao dos selos da referencia. */
+@Composable
+private fun SeloAdultoAnime() {
+    Text(
+        text = "18+",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Black,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier
+            .background(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+            )
+            .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
 

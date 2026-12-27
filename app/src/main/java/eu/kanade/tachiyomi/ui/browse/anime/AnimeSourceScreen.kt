@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,21 +15,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
@@ -49,10 +58,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -67,9 +82,14 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.roundedfilled.Favorite
+import mihon.icons.materialsymbols.roundedfilled.ViewModule
 
 /**
  * INKVERSE - Tela da fonte de anime (fase 2b).
@@ -83,13 +103,20 @@ private enum class ListagemAnime { POPULARES, RECENTES, BUSCA }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnimeSourceScreen(fonteId: Long) {
+fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val escopo = rememberCoroutineScope()
 
     var carregada by remember { mutableStateOf(AnimeFontes.fonte(fonteId)) }
-    var listagem by remember { mutableStateOf(ListagemAnime.POPULARES) }
+    var listagem by remember {
+        mutableStateOf(
+            if (recentesInicial) ListagemAnime.RECENTES else ListagemAnime.POPULARES,
+        )
+    }
+    var mostrarBusca by remember { mutableStateOf(false) }
+    var modoLista by remember { mutableStateOf(false) }
+    val focoBusca = remember { FocusRequester() }
     var busca by remember { mutableStateOf("") }
     var filtros by remember { mutableStateOf<AnimeFilterList?>(null) }
     var mostrarFiltros by remember { mutableStateOf(false) }
@@ -100,6 +127,7 @@ fun AnimeSourceScreen(fonteId: Long) {
     var carregandoMais by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<String?>(null) }
     val grade = rememberLazyGridState()
+    val lista = rememberLazyListState()
 
     fun carregarPagina(proxima: Boolean) {
         val atual = carregada ?: return
@@ -163,10 +191,41 @@ fun AnimeSourceScreen(fonteId: Long) {
         }
     }
 
+    fun executarBusca() {
+        listagem = ListagemAnime.BUSCA
+        carregarPagina(proxima = false)
+    }
+
+    fun abrirFiltros() {
+        escopo.launch {
+            if (filtros == null) {
+                filtros = withContext(Dispatchers.IO) {
+                    try {
+                        carregada?.fonte?.getFilterList()
+                    } catch (e: Throwable) {
+                        AnimeFilterList()
+                    }
+                }
+            }
+            mostrarFiltros = true
+        }
+    }
+
+    LaunchedEffect(mostrarBusca) {
+        if (mostrarBusca) focoBusca.requestFocus()
+    }
+
     LaunchedEffect(fonteId) {
         if (carregada == null) {
             AnimeFontes.carregar(context)
             carregada = AnimeFontes.fonte(fonteId)
+        }
+        // "Recentes" da aba Fontes cai pra Populares se a fonte nao
+        // suportar listagem de recentes.
+        if (listagem == ListagemAnime.RECENTES &&
+            carregada?.fonte?.supportsLatest != true
+        ) {
+            listagem = ListagemAnime.POPULARES
         }
         if (carregada != null && animes.isEmpty()) carregarPagina(proxima = false)
     }
@@ -177,6 +236,16 @@ fun AnimeSourceScreen(fonteId: Long) {
             val info = grade.layoutInfo
             val ultimo = info.visibleItemsInfo.lastOrNull()?.index ?: 0
             ultimo >= info.totalItemsCount - 6 && info.totalItemsCount > 0
+        }.distinctUntilChanged().collect { pertoDoFim ->
+            if (pertoDoFim && temProxima && !carregando) carregarPagina(proxima = true)
+        }
+    }
+
+    LaunchedEffect(lista, temProxima) {
+        snapshotFlow {
+            val info = lista.layoutInfo
+            val ultimo = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            ultimo >= info.totalItemsCount - 4 && info.totalItemsCount > 0
         }.distinctUntilChanged().collect { pertoDoFim ->
             if (pertoDoFim && temProxima && !carregando) carregarPagina(proxima = true)
         }
@@ -207,6 +276,35 @@ fun AnimeSourceScreen(fonteId: Long) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = { mostrarBusca = !mostrarBusca }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Search,
+                    contentDescription = if (mostrarBusca) {
+                        "Fechar busca"
+                    } else {
+                        "Buscar nesta fonte"
+                    },
+                    tint = if (mostrarBusca || listagem == ListagemAnime.BUSCA) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+            IconButton(onClick = { modoLista = !modoLista }) {
+                Icon(
+                    imageVector = if (modoLista) {
+                        MaterialSymbols.RoundedFilled.ViewModule
+                    } else {
+                        MaterialSymbols.AutoMirroredRoundedFilled.ViewList
+                    },
+                    contentDescription = if (modoLista) {
+                        "Ver em grade"
+                    } else {
+                        "Ver em lista"
+                    },
+                )
+            }
             IconButton(onClick = { carregarPagina(proxima = false) }) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Refresh,
@@ -226,87 +324,83 @@ fun AnimeSourceScreen(fonteId: Long) {
             return@Column
         }
 
+        if (mostrarBusca) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = busca,
+                    onValueChange = { busca = it },
+                    placeholder = { Text("Buscar nesta fonte...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Search,
+                            contentDescription = null,
+                        )
+                    },
+                    trailingIcon = {
+                        if (busca.isNotEmpty()) {
+                            IconButton(onClick = { busca = "" }) {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Close,
+                                    contentDescription = "Limpar busca",
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(50),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { executarBusca() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focoBusca),
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { executarBusca() }) {
+                    Text("Buscar")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = busca,
-                onValueChange = { busca = it },
-                placeholder = { Text("Buscar nesta fonte...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Search,
-                        contentDescription = null,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = {
-                    listagem = ListagemAnime.BUSCA
-                    carregarPagina(proxima = false)
-                },
-            ) {
-                Text("Buscar")
-            }
-            IconButton(
-                onClick = {
-                    escopo.launch {
-                        if (filtros == null) {
-                            filtros = withContext(Dispatchers.IO) {
-                                try {
-                                    carregada?.fonte?.getFilterList()
-                                } catch (e: Throwable) {
-                                    AnimeFilterList()
-                                }
-                            }
-                        }
-                        mostrarFiltros = true
-                    }
-                },
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.FilterList,
-                    contentDescription = "Filtros",
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = listagem == ListagemAnime.POPULARES,
+            ChipListagemAnime(
+                rotulo = "Popular",
+                icone = MaterialSymbols.RoundedFilled.Favorite,
+                selecionado = listagem == ListagemAnime.POPULARES,
                 onClick = {
                     listagem = ListagemAnime.POPULARES
                     carregarPagina(proxima = false)
                 },
-                label = { Text("Populares") },
             )
             if (carregada?.fonte?.supportsLatest == true) {
-                FilterChip(
-                    selected = listagem == ListagemAnime.RECENTES,
+                ChipListagemAnime(
+                    rotulo = "Recentes",
+                    icone = MaterialSymbols.Rounded.Schedule,
+                    selecionado = listagem == ListagemAnime.RECENTES,
                     onClick = {
                         listagem = ListagemAnime.RECENTES
                         carregarPagina(proxima = false)
                     },
-                    label = { Text("Recentes") },
                 )
             }
-            if (listagem == ListagemAnime.BUSCA) {
-                FilterChip(
-                    selected = true,
-                    onClick = {},
-                    label = { Text("Busca") },
-                )
-            }
+            ChipListagemAnime(
+                rotulo = "Filtrar",
+                icone = MaterialSymbols.Rounded.FilterList,
+                selecionado = listagem == ListagemAnime.BUSCA,
+                onClick = { abrirFiltros() },
+            )
         }
         Spacer(Modifier.height(8.dp))
 
@@ -350,29 +444,69 @@ fun AnimeSourceScreen(fonteId: Long) {
                 }
             }
             else -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 116.dp),
-                    state = grade,
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(animes, key = { it.url }) { anime ->
-                        ItemAnimeGrade(anime = anime) {
-                            AnimeFontes.lembrarAnime(fonteId, anime)
-                            navigator.push(AnimeDetailsRoute(fonteId, anime.url))
+                if (modoLista) {
+                    LazyColumn(
+                        state = lista,
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = 24.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        animes.forEach { anime ->
+                            item(key = anime.url) {
+                                ItemAnimeLista(anime = anime) {
+                                    AnimeFontes.lembrarAnime(fonteId, anime)
+                                    navigator.push(AnimeDetailsRoute(fonteId, anime.url))
+                                }
+                            }
+                        }
+                        if (carregandoMais) {
+                            item(key = "carregando-mais") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
                         }
                     }
-                    if (carregandoMais) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator()
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 150.dp),
+                        state = grade,
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = 24.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(animes, key = { it.url }) { anime ->
+                            ItemAnimeGrade(anime = anime) {
+                                AnimeFontes.lembrarAnime(fonteId, anime)
+                                navigator.push(AnimeDetailsRoute(fonteId, anime.url))
+                            }
+                        }
+                        if (carregandoMais) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
                             }
                         }
                     }
@@ -431,41 +565,133 @@ fun AnimeSourceScreen(fonteId: Long) {
 }
 
 @Composable
+private fun ChipListagemAnime(
+    rotulo: String,
+    icone: ImageVector,
+    selecionado: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selecionado,
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = icone,
+                contentDescription = null,
+                modifier = Modifier.size(FilterChipDefaults.IconSize),
+            )
+        },
+        label = { Text(rotulo) },
+    )
+}
+
+/** Capa arredondada com o titulo por cima, sobre degrade. */
+@Composable
 private fun ItemAnimeGrade(anime: SAnime, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.clickable(onClick = onClick),
+    val degradeTitulo = Brush.verticalGradient(
+        colors = listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.85f),
+        ),
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(0.68f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
+        val capa = anime.thumbnail_url
+        if (!capa.isNullOrBlank()) {
+            AsyncImage(
+                model = capa,
+                contentDescription = anime.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = anime.title.take(1).uppercase(),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.7f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            val capa = anime.thumbnail_url
-            if (!capa.isNullOrBlank()) {
-                AsyncImage(
-                    model = capa,
-                    contentDescription = anime.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    text = anime.title.take(1).uppercase(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+                .height(88.dp)
+                .align(Alignment.BottomCenter)
+                .background(degradeTitulo),
+        )
         Text(
             text = anime.title,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
         )
+    }
+}
+
+/** Mesmo anime em lista: cartao com capa pequena e titulo ao lado. */
+@Composable
+private fun ItemAnimeLista(anime: SAnime, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 56.dp, height = 80.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                val capa = anime.thumbnail_url
+                if (!capa.isNullOrBlank()) {
+                    AsyncImage(
+                        model = capa,
+                        contentDescription = anime.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = anime.title.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = anime.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

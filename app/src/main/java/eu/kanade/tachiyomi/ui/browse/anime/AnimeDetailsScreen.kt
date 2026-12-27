@@ -1,11 +1,13 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -359,6 +363,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item(key = "cabecalho") {
                         CabecalhoAnime(
@@ -576,80 +581,126 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
 @Composable
 private fun CabecalhoAnime(anime: SAnime?, nomeFonte: String) {
     if (anime == null) return
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .width(110.dp)
-                .aspectRatio(0.7f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            val capa = anime.thumbnail_url
-            if (!capa.isNullOrBlank()) {
-                AsyncImage(
-                    model = capa,
-                    contentDescription = anime.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    text = anime.title.take(1).uppercase(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .width(124.dp)
+                        .aspectRatio(0.68f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val capa = anime.thumbnail_url
+                    if (!capa.isNullOrBlank()) {
+                        AsyncImage(
+                            model = capa,
+                            contentDescription = anime.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(
+                            text = anime.title.take(1).uppercase(),
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = anime.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val autor = listOfNotNull(
+                        anime.author?.takeIf { it.isNotBlank() },
+                        anime.artist?.takeIf { it.isNotBlank() && it != anime.author },
+                    ).joinToString(", ")
+                    if (autor.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = autor,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    val selos = listOf(
+                        rotuloStatus(anime.status),
+                        nomeFonte,
+                    ).filter { it.isNotBlank() }
+                    if (selos.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            selos.forEach { selo ->
+                                Text(
+                                    text = selo,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier
+                                        .background(
+                                            color = MaterialTheme.colorScheme
+                                                .primaryContainer,
+                                            shape = RoundedCornerShape(50),
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    val generos = anime.getGenres().orEmpty()
+                    if (generos.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            generos.forEach { genero ->
+                                Text(
+                                    text = genero,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .background(
+                                            color = MaterialTheme.colorScheme
+                                                .surfaceContainerHighest,
+                                            shape = RoundedCornerShape(50),
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = anime.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            val autor = listOfNotNull(
-                anime.author?.takeIf { it.isNotBlank() },
-                anime.artist?.takeIf { it.isNotBlank() && it != anime.author },
-            ).joinToString(", ")
-            if (autor.isNotBlank()) {
+            val descricao = anime.description?.takeIf { it.isNotBlank() }
+            if (descricao != null) {
+                var expandida by remember(anime.url) { mutableStateOf(false) }
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    text = autor,
+                    text = descricao,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = listOf(
-                    rotuloStatus(anime.status),
-                    nomeFonte,
-                ).filter { it.isNotBlank() }.joinToString(" • "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val generos = anime.getGenres().orEmpty()
-            if (generos.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = generos.joinToString(" • "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = if (expandida) Int.MAX_VALUE else 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { expandida = !expandida },
                 )
             }
         }
-    }
-    val descricao = anime.description?.takeIf { it.isNotBlank() }
-    if (descricao != null) {
-        var expandida by remember(anime.url) { mutableStateOf(false) }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = descricao,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = if (expandida) Int.MAX_VALUE else 4,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable { expandida = !expandida },
-        )
     }
 }
 
@@ -680,67 +731,99 @@ private fun CapaMiniatura(capa: String?, titulo: String) {
 
 @Composable
 private fun ItemEpisodio(episodio: SEpisode, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .clickable(onClick = onClick),
     ) {
-        val miniatura = episodio.preview_url
-        if (!miniatura.isNullOrBlank()) {
-            AsyncImage(
-                model = miniatura,
-                contentDescription = episodio.name,
-                contentScale = ContentScale.Crop,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(12.dp),
+        ) {
+            val miniatura = episodio.preview_url
+            Box(
                 modifier = Modifier
-                    .size(width = 96.dp, height = 54.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = episodio.name.ifBlank {
-                    if (episodio.episode_number > 0) {
-                        "Episódio " + formatarNumero(episodio.episode_number)
-                    } else {
-                        "Episódio"
-                    }
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val detalhes = listOfNotNull(
-                episodio.date_upload.takeIf { it > 0 }?.let { formatarData(it) },
-                episodio.scanlator?.takeIf { it.isNotBlank() },
-                if (episodio.fillermark) "filler" else null,
-            )
-            if (detalhes.isNotEmpty()) {
-                Text(
-                    text = detalhes.joinToString(" • "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                    .size(width = 104.dp, height = 60.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!miniatura.isNullOrBlank()) {
+                    AsyncImage(
+                        model = miniatura,
+                        contentDescription = episodio.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            val resumo = episodio.summary?.takeIf { it.isNotBlank() }
-            if (resumo != null) {
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = resumo,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = episodio.name.ifBlank {
+                        if (episodio.episode_number > 0) {
+                            "Episódio " + formatarNumero(episodio.episode_number)
+                        } else {
+                            "Episódio"
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val detalhes = listOfNotNull(
+                    episodio.date_upload.takeIf { it > 0 }?.let { formatarData(it) },
+                    episodio.scanlator?.takeIf { it.isNotBlank() },
+                    if (episodio.fillermark) "filler" else null,
+                )
+                if (detalhes.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = detalhes.joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val resumo = episodio.summary?.takeIf { it.isNotBlank() }
+                if (resumo != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = resumo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
+                    contentDescription = "Assistir",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-            contentDescription = "Assistir",
-            tint = MaterialTheme.colorScheme.primary,
-        )
     }
 }
 

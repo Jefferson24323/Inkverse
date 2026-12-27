@@ -97,7 +97,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     // INKVERSE fase 2b: fonte de anime aberta.
     entry<AnimeSourceRoute> { route ->
-        AnimeSourceScreen(route.sourceId)
+        AnimeSourceScreen(route.sourceId, route.recentes)
     }
     entry<AnimeDetailsRoute> { route ->
         AnimeDetailsScreen(route.sourceId, route.animeUrl)

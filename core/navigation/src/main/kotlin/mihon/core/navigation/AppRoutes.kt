@@ -49,7 +49,10 @@ data class BrowseSourceRoute(
 
 // INKVERSE fase 2b: fonte de anime aberta e detalhes do anime.
 @Serializable
-data class AnimeSourceRoute(val sourceId: Long) : NavKey
+data class AnimeSourceRoute(
+    val sourceId: Long,
+    val recentes: Boolean = false,
+) : NavKey
 
 @Serializable
 data class AnimeDetailsRoute(
