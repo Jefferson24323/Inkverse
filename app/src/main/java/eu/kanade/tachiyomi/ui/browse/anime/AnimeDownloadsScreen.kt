@@ -1,0 +1,686 @@
+package eu.kanade.tachiyomi.ui.browse.anime
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import kotlinx.coroutines.launch
+import mihon.core.navigation.LocalNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.roundedfilled.Pause
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+
+// INKVERSE: fila e episodios baixados de anime, pra assistir
+// sem internet. O motor de download mora em AnimeDownloads.kt;
+// esta tela so mostra a fila, as opcoes e abre o player offline.
+
+@Composable
+fun AnimeDownloadsScreen() {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val escopo = rememberCoroutineScope()
+    val itens by AnimeDownloads.itens.collectAsState()
+    var somenteWifi by remember { mutableStateOf(false) }
+    var apagarDepoisAssistir by remember { mutableStateOf(false) }
+    var espacoUsado by remember { mutableLongStateOf(0L) }
+    var espacoLivre by remember { mutableLongStateOf(-1L) }
+    var paraApagar by remember { mutableStateOf<DownloadAnimeItem?>(null) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        runCatching { AnimeDownloads.inicializar(context) }
+        somenteWifi = runCatching {
+            AnimeDownloads.somenteWifi(context)
+        }.getOrDefault(false)
+        apagarDepoisAssistir = runCatching {
+            AnimeDownloads.apagarDepoisAssistir(context)
+        }.getOrDefault(false)
+    }
+    LaunchedEffect(itens) {
+        espacoUsado = runCatching {
+            AnimeDownloads.espacoUsadoBytes(context)
+        }.getOrDefault(0L)
+        espacoLivre = runCatching {
+            AnimeDownloads.espacoLivreBytes(context)
+        }.getOrDefault(-1L)
+    }
+
+    fun assistir(item: DownloadAnimeItem) {
+        val arquivo = item.arquivo
+        if (arquivo.isNullOrBlank() || !File(arquivo).exists()) {
+            aviso = "O arquivo deste episódio não foi encontrado " +
+                "no aparelho. Apague o download e baixe de novo."
+            return
+        }
+        escopo.launch {
+            val posicaoMs = runCatching {
+                val salvos = AnimeBanco.episodiosSalvos(
+                    context,
+                    item.animeId,
+                )
+                salvos[item.episodioUrl]?.posicaoMs ?: 0L
+            }.getOrDefault(0L)
+            val legendasJson = JSONArray()
+            item.legendas.forEach { (url, lang) ->
+                legendasJson.put(
+                    JSONObject()
+                        .put("url", uriLegendaLocal(url))
+                        .put("lang", lang),
+                )
+            }
+            val titulo = listOf(
+                item.animeTitulo.takeIf { it.isNotBlank() },
+                item.episodioNome.takeIf { it.isNotBlank() },
+            ).filterNotNull().joinToString(" - ")
+            val intent = Intent(context, PlayerActivity::class.java).apply {
+                putExtra(
+                    PlayerActivity.EXTRA_URI,
+                    Uri.fromFile(File(arquivo)).toString(),
+                )
+                putExtra(PlayerActivity.EXTRA_TITULO, titulo)
+                putExtra(
+                    PlayerActivity.EXTRA_LEGENDAS,
+                    legendasJson.toString(),
+                )
+                if (item.animeId > 0) {
+                    putExtra(PlayerActivity.EXTRA_ANIME_ID, item.animeId)
+                }
+                if (item.episodioId > 0) {
+                    putExtra(
+                        PlayerActivity.EXTRA_EPISODIO_ID,
+                        item.episodioId,
+                    )
+                }
+                putExtra(PlayerActivity.EXTRA_POSICAO_MS, posicaoMs)
+                putExtra(PlayerActivity.EXTRA_FONTE_ID, item.fonteId)
+                putExtra(PlayerActivity.EXTRA_ANIME_URL, item.animeUrl)
+                putExtra(
+                    PlayerActivity.EXTRA_ANIME_TITULO,
+                    item.animeTitulo,
+                )
+                putExtra(PlayerActivity.EXTRA_SERVIDOR, item.servidor)
+                putExtra(
+                    PlayerActivity.EXTRA_QUALIDADE,
+                    item.qualidade ?: -1,
+                )
+            }
+            runCatching { context.startActivity(intent) }
+                .onFailure {
+                    aviso = "Não consegui abrir o player agora. " +
+                        "Tente de novo."
+                }
+        }
+    }
+
+    paraApagar?.let { item ->
+        AlertDialog(
+            onDismissRequest = { paraApagar = null },
+            title = { Text("Apagar download?") },
+            text = {
+                Text(
+                    text = "O episódio baixado de " +
+                        item.animeTitulo.ifBlank { "este anime" } +
+                        " vai ser apagado do aparelho. Pra assistir " +
+                        "de novo sem internet, vai precisar baixar " +
+                        "outra vez.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        AnimeDownloads.apagar(context, item.id)
+                        paraApagar = null
+                    },
+                ) {
+                    Text("Apagar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { paraApagar = null }) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
+    aviso?.let { texto ->
+        AlertDialog(
+            onDismissRequest = { aviso = null },
+            title = { Text("Downloads de anime") },
+            text = { Text(texto) },
+            confirmButton = {
+                TextButton(onClick = { aviso = null }) {
+                    Text("Entendi")
+                }
+            },
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 8.dp, end = 16.dp, top = 8.dp),
+        ) {
+            IconButton(onClick = { navigator.pop() }) {
+                Icon(
+                    MaterialSymbols.Rounded.KeyboardArrowLeft,
+                    contentDescription = "Voltar",
+                )
+            }
+            Text(
+                text = "Downloads de anime",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(12.dp),
+        ) {
+            Text(
+                text = "Usado pelos downloads: " +
+                    formatarBytesDownload(espacoUsado),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (espacoLivre >= 0) {
+                    "Espaço livre no aparelho: " +
+                        formatarBytesDownload(espacoLivre)
+                } else {
+                    "Espaço livre no aparelho: não consegui medir"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            LinhaOpcaoDownload(
+                titulo = "Baixar só no Wi-Fi",
+                subtitulo = "Sem Wi-Fi, o download fica aguardando",
+                marcado = somenteWifi,
+                onMudar = { valor ->
+                    somenteWifi = valor
+                    AnimeDownloads.definirSomenteWifi(context, valor)
+                },
+            )
+            LinhaOpcaoDownload(
+                titulo = "Apagar depois de assistir",
+                subtitulo = "O episódio sai do aparelho ao terminar",
+                marcado = apagarDepoisAssistir,
+                onMudar = { valor ->
+                    apagarDepoisAssistir = valor
+                    AnimeDownloads.definirApagarDepoisAssistir(
+                        context,
+                        valor,
+                    )
+                },
+            )
+        }
+        if (itens.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        MaterialSymbols.Rounded.Download,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(48.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Nenhum episódio baixado ainda.\n\n" +
+                            "Abra um anime e toque no ícone de " +
+                            "baixar do episódio que você quer " +
+                            "assistir sem internet. Ele aparece " +
+                            "aqui enquanto baixa e fica guardado " +
+                            "pra assistir offline.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            val grupos = agruparDownloads(itens)
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 4.dp,
+                    bottom = 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                grupos.forEach { (tituloGrupo, itensGrupo) ->
+                    item(key = "grupo-" + tituloGrupo) {
+                        Text(
+                            text = tituloGrupo,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(
+                                start = 4.dp,
+                                top = 6.dp,
+                            ),
+                        )
+                    }
+                    items(itensGrupo, key = { it.id }) { item ->
+                        LinhaDownloadAnime(
+                            item = item,
+                            onPausar = {
+                                AnimeDownloads.pausar(context, item.id)
+                            },
+                            onRetomar = {
+                                AnimeDownloads.retomar(context, item.id)
+                            },
+                            onCancelar = {
+                                AnimeDownloads.cancelar(context, item.id)
+                            },
+                            onTentarDeNovo = {
+                                AnimeDownloads.tentarDeNovo(
+                                    context,
+                                    item.id,
+                                )
+                            },
+                            onAssistir = { assistir(item) },
+                            onApagar = { paraApagar = item },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaOpcaoDownload(
+    titulo: String,
+    subtitulo: String,
+    marcado: Boolean,
+    onMudar: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = subtitulo,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = marcado, onCheckedChange = onMudar)
+    }
+}
+
+@Composable
+private fun LinhaDownloadAnime(
+    item: DownloadAnimeItem,
+    onPausar: () -> Unit,
+    onRetomar: () -> Unit,
+    onCancelar: () -> Unit,
+    onTentarDeNovo: () -> Unit,
+    onAssistir: () -> Unit,
+    onApagar: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(width = 52.dp, height = 76.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!item.capa.isNullOrBlank()) {
+                    AsyncImage(
+                        model = item.capa,
+                        contentDescription = item.animeTitulo,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = item.animeTitulo.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = TraducaoAutomatica.textoTraduzido(
+                        item.animeTitulo,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = rotuloEpisodioDownload(item),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val servidorQualidade = listOfNotNull(
+                    item.servidor.takeIf { it.isNotBlank() },
+                    item.qualidade?.takeIf { it > 0 }?.let { it.toString() + "p" },
+                ).joinToString(" • ")
+                if (servidorQualidade.isNotBlank()) {
+                    Text(
+                        text = servidorQualidade,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = rotuloEstadoDownload(item),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (item.estado == EstadoDownloadAnime.ERRO) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Column {
+                when (item.estado) {
+                    EstadoDownloadAnime.BAIXANDO,
+                    EstadoDownloadAnime.NA_FILA,
+                    EstadoDownloadAnime.AGUARDANDO_WIFI,
+                    -> {
+                        IconButton(onClick = onPausar) {
+                            Icon(
+                                MaterialSymbols.RoundedFilled.Pause,
+                                contentDescription = "Pausar download",
+                            )
+                        }
+                        IconButton(onClick = onCancelar) {
+                            Icon(
+                                MaterialSymbols.Rounded.Close,
+                                contentDescription = "Cancelar download",
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                    EstadoDownloadAnime.PAUSADO -> {
+                        IconButton(onClick = onRetomar) {
+                            Icon(
+                                MaterialSymbols.RoundedFilled.PlayArrow,
+                                contentDescription = "Retomar download",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(onClick = onCancelar) {
+                            Icon(
+                                MaterialSymbols.Rounded.Close,
+                                contentDescription = "Cancelar download",
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                    EstadoDownloadAnime.ERRO -> {
+                        IconButton(onClick = onTentarDeNovo) {
+                            Icon(
+                                MaterialSymbols.Rounded.Refresh,
+                                contentDescription = "Tentar de novo",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(onClick = onCancelar) {
+                            Icon(
+                                MaterialSymbols.Rounded.Close,
+                                contentDescription = "Cancelar download",
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                    EstadoDownloadAnime.CONCLUIDO -> {
+                        IconButton(onClick = onAssistir) {
+                            Icon(
+                                MaterialSymbols.RoundedFilled.PlayArrow,
+                                contentDescription = "Assistir offline",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(onClick = onApagar) {
+                            Icon(
+                                MaterialSymbols.Rounded.Delete,
+                                contentDescription = "Apagar download",
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (item.estado == EstadoDownloadAnime.BAIXANDO ||
+            item.estado == EstadoDownloadAnime.PAUSADO
+        ) {
+            Spacer(Modifier.height(8.dp))
+            if (item.progresso > 0f) {
+                LinearProgressIndicator(
+                    progress = { item.progresso.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else if (item.estado == EstadoDownloadAnime.BAIXANDO) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(
+                    progress = { 0f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        val textoBytes = textoBytesDownload(item)
+        if (textoBytes != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = textoBytes,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!item.erro.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = item.erro,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+private fun agruparDownloads(
+    itens: List<DownloadAnimeItem>,
+): List<Pair<String, List<DownloadAnimeItem>>> {
+    val ordem = listOf(
+        EstadoDownloadAnime.BAIXANDO to "Baixando agora",
+        EstadoDownloadAnime.NA_FILA to "Na fila",
+        EstadoDownloadAnime.AGUARDANDO_WIFI to "Aguardando Wi-Fi",
+        EstadoDownloadAnime.PAUSADO to "Pausados",
+        EstadoDownloadAnime.ERRO to "Com erro",
+        EstadoDownloadAnime.CONCLUIDO to "Baixados",
+    )
+    return ordem.mapNotNull { (estado, titulo) ->
+        val doGrupo = itens.filter { it.estado == estado }
+        if (doGrupo.isEmpty()) {
+            null
+        } else {
+            val ordenados = if (estado == EstadoDownloadAnime.CONCLUIDO) {
+                doGrupo.sortedByDescending { it.criadoEm }
+            } else {
+                doGrupo.sortedBy { it.criadoEm }
+            }
+            titulo to ordenados
+        }
+    }
+}
+
+private fun rotuloEpisodioDownload(item: DownloadAnimeItem): String {
+    if (item.episodioNome.isNotBlank()) return item.episodioNome
+    if (item.episodioNumero > 0) {
+        val numero = if (item.episodioNumero % 1.0 == 0.0) {
+            item.episodioNumero.toInt().toString()
+        } else {
+            item.episodioNumero.toString()
+        }
+        return "Episódio " + numero
+    }
+    return "Episódio"
+}
+
+private fun rotuloEstadoDownload(item: DownloadAnimeItem): String {
+    val base = when (item.estado) {
+        EstadoDownloadAnime.NA_FILA -> "Na fila"
+        EstadoDownloadAnime.BAIXANDO -> "Baixando"
+        EstadoDownloadAnime.PAUSADO -> "Pausado"
+        EstadoDownloadAnime.AGUARDANDO_WIFI -> "Aguardando Wi-Fi"
+        EstadoDownloadAnime.CONCLUIDO -> "Baixado"
+        EstadoDownloadAnime.ERRO -> "Erro"
+    }
+    val mostraPorcentagem = item.estado == EstadoDownloadAnime.BAIXANDO ||
+        item.estado == EstadoDownloadAnime.PAUSADO
+    return if (mostraPorcentagem && item.progresso > 0f) {
+        base + " • " +
+            (item.progresso.coerceIn(0f, 1f) * 100).toInt() + "%"
+    } else {
+        base
+    }
+}
+
+private fun textoBytesDownload(item: DownloadAnimeItem): String? {
+    val baixados = item.baixadosBytes
+    val total = item.totalBytes
+    return when {
+        total > 0 && baixados > 0 && item.estado !=
+            EstadoDownloadAnime.CONCLUIDO ->
+            formatarBytesDownload(baixados) + " de " +
+                formatarBytesDownload(total)
+        item.estado == EstadoDownloadAnime.CONCLUIDO &&
+            maxOf(baixados, total) > 0 ->
+            "Tamanho: " + formatarBytesDownload(maxOf(baixados, total))
+        baixados > 0 -> formatarBytesDownload(baixados) + " baixados"
+        total > 0 -> "Tamanho: " + formatarBytesDownload(total)
+        else -> null
+    }
+}
+
+private fun formatarBytesDownload(bytes: Long): String {
+    if (bytes <= 0) return "0 MB"
+    val kb = 1024.0
+    val mb = kb * 1024.0
+    val gb = mb * 1024.0
+    val locale = Locale("pt", "BR")
+    return when {
+        bytes >= gb -> String.format(locale, "%.2f GB", bytes / gb)
+        bytes >= mb -> String.format(locale, "%.1f MB", bytes / mb)
+        else -> String.format(locale, "%.0f KB", bytes / kb)
+    }
+}
+
+private fun uriLegendaLocal(url: String): String {
+    val limpa = url.trim()
+    return if (limpa.startsWith("http://") ||
+        limpa.startsWith("https://") ||
+        limpa.startsWith("file:") ||
+        limpa.startsWith("content:")
+    ) {
+        limpa
+    } else {
+        Uri.fromFile(File(limpa)).toString()
+    }
+}

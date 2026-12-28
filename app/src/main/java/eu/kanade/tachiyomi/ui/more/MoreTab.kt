@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.core.navigation.AboutRoute
+import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
@@ -56,6 +57,7 @@ fun MoreTab() {
         incognitoMode = viewModel.incognitoMode,
         onIncognitoModeChange = { viewModel.incognitoMode = it },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
+        onClickAnimeDownloads = { navigator.push(AnimeDownloadsRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
         onClickStats = { navigator.push(StatsRoute) },
         onClickDataAndStorage = {

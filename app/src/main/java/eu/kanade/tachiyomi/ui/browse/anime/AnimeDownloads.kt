@@ -1,0 +1,1872 @@
+package eu.kanade.tachiyomi.ui.browse.anime
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import android.os.StatFs
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import eu.kanade.tachiyomi.util.system.buildNotificationChannel
+import eu.kanade.tachiyomi.util.system.cancelNotification
+import eu.kanade.tachiyomi.util.system.notificationBuilder
+import eu.kanade.tachiyomi.util.system.notify
+import eu.kanade.tachiyomi.util.system.setForegroundSafely
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import mihon.app.di.appGraph
+import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.URI
+import java.net.UnknownHostException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+import kotlin.math.abs
+
+// INKVERSE: download offline de episódio de anime (item 1 da
+// paridade com AniZen/Aniyomi, Apache 2.0 — comportamento adaptado
+// com crédito, código próprio). Um download por vez via
+// WorkManager em primeiro plano, fila persistida em JSON e
+// arquivos na pasta externa do app (sem permissão ampla).
+// Direto (mp4/mkv/webm...) retoma com Range do arquivo .part;
+// HLS (.m3u8) baixa os segmentos e reescreve a playlist local
+// pro MPV tocar offline. DASH, torrent e servidor local da fonte
+// são recusados com aviso claro: nesses casos, assistir online.
+
+enum class EstadoDownloadAnime {
+    NA_FILA,
+    BAIXANDO,
+    PAUSADO,
+    AGUARDANDO_WIFI,
+    CONCLUIDO,
+    ERRO,
+}
+
+data class DownloadAnimeItem(
+    val id: String,
+    val fonteId: Long,
+    val animeUrl: String,
+    val animeTitulo: String,
+    val capa: String?,
+    val episodioUrl: String,
+    val episodioNome: String,
+    val episodioNumero: Double,
+    val animeId: Long,
+    val episodioId: Long,
+    val servidor: String,
+    val qualidade: Int?,
+    val estado: EstadoDownloadAnime,
+    val progresso: Float,
+    val baixadosBytes: Long,
+    val totalBytes: Long,
+    val erro: String?,
+    val arquivo: String?,
+    val legendas: List<Pair<String, String>>,
+    val criadoEm: Long,
+)
+
+// Registro interno: o item público mais o necessário pra baixar
+// (link, headers e legendas remotas), tudo persistido junto.
+private data class RegistroDownload(
+    val item: DownloadAnimeItem,
+    val videoUrl: String,
+    val headers: Map<String, String>,
+    val legendasRemotas: List<Pair<String, String>>,
+    val mimeType: String?,
+)
+
+// Parada pedida (pausar, cancelar ou aguardar Wi-Fi): não é erro.
+private class ParadaDownloadException : Exception()
+
+// Erro já com mensagem pronta em português pra mostrar na tela.
+private class ErroDownloadException(mensagem: String) : IOException(mensagem)
+
+object AnimeDownloads {
+
+    private const val PREFS = "inkverse_anime_downloads"
+    private const val ARQUIVO_FILA = "inkverse_anime_downloads.json"
+    private const val PASTA_DOWNLOADS = "anime-downloads"
+    private const val NOME_TRABALHO = "inkverse_anime_downloads"
+    private const val CANAL_ID = "anime_downloads_channel"
+    internal const val ID_NOTIFICACAO_PROGRESSO = -801
+    private const val ID_NOTIFICACAO_CONCLUIDO = -802
+    private const val ID_NOTIFICACAO_ERRO = -803
+
+    private val HEADERS_IGNORADOS = setOf(
+        "range",
+        "content-length",
+        "host",
+        "accept-encoding",
+    )
+
+    private val trava = Any()
+    private val _itens = MutableStateFlow<List<DownloadAnimeItem>>(emptyList())
+    val itens: StateFlow<List<DownloadAnimeItem>> = _itens.asStateFlow()
+
+    private var registros: List<RegistroDownload> = emptyList()
+    private var carregado = false
+    private var limpezaPendente = false
+
+    @Volatile
+    private var workerAtivo = false
+
+    @Volatile
+    private var idBaixando: String? = null
+
+    @Volatile
+    private var chamadaAtual: Call? = null
+
+    @Volatile
+    private var clienteDownload: OkHttpClient? = null
+
+    private val cancelados = mutableSetOf<String>()
+    private var ultimoAvisoMs = 0L
+    private var ultimoSalvamentoMs = 0L
+
+    // Carrega a fila uma vez, devolve BAIXANDO pra fila (o app pode
+    // ter fechado no meio) e agenda o worker se houver pendentes.
+    fun inicializar(context: Context) {
+        val app = context.applicationContext
+        var agendarDepois = false
+        synchronized(trava) {
+            if (carregado) return
+            carregado = true
+            val arquivo = File(app.filesDir, ARQUIVO_FILA)
+            if (arquivo.exists()) {
+                try {
+                    registros = lerFila(arquivo.readText()).map { registro ->
+                        if (registro.item.estado == EstadoDownloadAnime.BAIXANDO) {
+                            registro.copy(
+                                item = registro.item.copy(
+                                    estado = EstadoDownloadAnime.NA_FILA,
+                                ),
+                            )
+                        } else {
+                            registro
+                        }
+                    }
+                    limpezaPendente = true
+                } catch (e: Exception) {
+                    // Fila ilegível: começa vazia sem apagar arquivos.
+                    registros = emptyList()
+                }
+            }
+            publicarLocked()
+            agendarDepois = registros.any { pendente(it.item) }
+        }
+        criarCanal(app)
+        if (agendarDepois) agendar(app)
+    }
+
+    // Devolve null se entrou na fila, senão o erro em português.
+    // Duplicado: já baixado ou já na fila devolve erro; pausado ou
+    // com erro é reativado com os dados novos do servidor.
+    fun enfileirar(
+        context: Context,
+        fonteId: Long,
+        animeUrl: String,
+        animeTitulo: String,
+        capa: String?,
+        episodioUrl: String,
+        episodioNome: String,
+        episodioNumero: Double,
+        animeId: Long,
+        episodioId: Long,
+        escolhivel: VideoEscolhivel,
+    ): String? {
+        val app = context.applicationContext
+        inicializar(app)
+        val video = escolhivel.video
+        val url = video.videoUrl.trim()
+        when {
+            url.isBlank() || url == "null" ->
+                return "Este servidor não devolveu um link de vídeo para baixar."
+            usaTorrent(escolhivel) ->
+                return "Download de torrent não é suportado. " +
+                    "Assista online ou escolha outro servidor."
+            usaServidorLocal(url) ->
+                return "Este servidor usa um servidor local da fonte e " +
+                    "não dá para baixar. Assista online ou escolha outro servidor."
+            ehDash(url, video.mimeType) ->
+                return "Download em DASH (.mpd) ainda não é suportado. " +
+                    "Assista online ou escolha outro servidor."
+            !url.startsWith("http://", ignoreCase = true) &&
+                !url.startsWith("https://", ignoreCase = true) ->
+                return "Este link não é de download direto. " +
+                    "Assista online ou escolha outro servidor."
+        }
+        val legendasRemotas = video.subtitleTracks
+            .filter { it.url.isNotBlank() && !usaServidorLocal(it.url) }
+            .map { it.url.trim() to it.lang }
+        val estadoInicial = estadoAoEnfileirar(app)
+        val numeroSeguro = episodioNumero.takeIf { it.isFinite() } ?: 0.0
+        var reativar: RegistroDownload? = null
+        synchronized(trava) {
+            val existente = registros.firstOrNull {
+                it.item.fonteId == fonteId &&
+                    it.item.animeUrl == animeUrl &&
+                    it.item.episodioUrl == episodioUrl
+            }
+            if (existente != null) {
+                val item = existente.item
+                val arquivoExiste = item.arquivo
+                    ?.let { File(it).exists() } == true
+                when (item.estado) {
+                    EstadoDownloadAnime.CONCLUIDO -> {
+                        if (arquivoExiste) {
+                            return "Este episódio já está baixado."
+                        }
+                        reativar = existente
+                    }
+                    EstadoDownloadAnime.NA_FILA,
+                    EstadoDownloadAnime.BAIXANDO,
+                    EstadoDownloadAnime.AGUARDANDO_WIFI,
+                    -> return "Este episódio já está na fila de downloads."
+                    EstadoDownloadAnime.PAUSADO,
+                    EstadoDownloadAnime.ERRO,
+                    -> reativar = existente
+                }
+            }
+            val anterior = reativar
+            if (anterior != null) {
+                // Link novo invalida o parcial antigo: recomeça limpo.
+                val mesmoLink = anterior.videoUrl == url
+                if (!mesmoLink) {
+                    pastaItem(app, anterior.item.id).deleteRecursively()
+                }
+                val item = anterior.item.copy(
+                    animeTitulo = animeTitulo,
+                    capa = capa ?: anterior.item.capa,
+                    episodioNome = episodioNome,
+                    episodioNumero = numeroSeguro,
+                    animeId = animeId,
+                    episodioId = episodioId,
+                    servidor = escolhivel.servidor,
+                    qualidade = qualidadeDoVideo(video),
+                    estado = estadoInicial,
+                    progresso = if (mesmoLink) anterior.item.progresso else 0f,
+                    baixadosBytes = if (mesmoLink) {
+                        anterior.item.baixadosBytes
+                    } else {
+                        0L
+                    },
+                    totalBytes = if (mesmoLink) anterior.item.totalBytes else 0L,
+                    erro = null,
+                    arquivo = if (mesmoLink) anterior.item.arquivo else null,
+                    legendas = if (mesmoLink) {
+                        anterior.item.legendas
+                    } else {
+                        emptyList()
+                    },
+                )
+                registros = registros.map {
+                    if (it.item.id == item.id) {
+                        RegistroDownload(item, url, escolhivel.headers, legendasRemotas, video.mimeType)
+                    } else {
+                        it
+                    }
+                }
+            } else {
+                val item = DownloadAnimeItem(
+                    id = UUID.randomUUID().toString(),
+                    fonteId = fonteId,
+                    animeUrl = animeUrl,
+                    animeTitulo = animeTitulo,
+                    capa = capa,
+                    episodioUrl = episodioUrl,
+                    episodioNome = episodioNome,
+                    episodioNumero = numeroSeguro,
+                    animeId = animeId,
+                    episodioId = episodioId,
+                    servidor = escolhivel.servidor,
+                    qualidade = qualidadeDoVideo(video),
+                    estado = estadoInicial,
+                    progresso = 0f,
+                    baixadosBytes = 0L,
+                    totalBytes = 0L,
+                    erro = null,
+                    arquivo = null,
+                    legendas = emptyList(),
+                    criadoEm = System.currentTimeMillis(),
+                )
+                registros = registros + RegistroDownload(
+                    item,
+                    url,
+                    escolhivel.headers,
+                    legendasRemotas,
+                    video.mimeType,
+                )
+            }
+            publicarLocked()
+            salvarLocked(app)
+        }
+        agendar(app)
+        return null
+    }
+
+    fun pausar(context: Context, id: String) {
+        val app = context.applicationContext
+        inicializar(app)
+        synchronized(trava) {
+            val registro = registros.firstOrNull { it.item.id == id } ?: return
+            when (registro.item.estado) {
+                EstadoDownloadAnime.BAIXANDO,
+                EstadoDownloadAnime.NA_FILA,
+                EstadoDownloadAnime.AGUARDANDO_WIFI,
+                -> atualizarLocked(app, id, salvar = true) {
+                    it.copy(estado = EstadoDownloadAnime.PAUSADO)
+                }
+                else -> return
+            }
+        }
+        if (idBaixando == id) chamadaAtual?.cancel()
+    }
+
+    fun retomar(context: Context, id: String) {
+        val app = context.applicationContext
+        inicializar(app)
+        synchronized(trava) {
+            val registro = registros.firstOrNull { it.item.id == id } ?: return
+            when (registro.item.estado) {
+                EstadoDownloadAnime.PAUSADO,
+                EstadoDownloadAnime.ERRO,
+                EstadoDownloadAnime.AGUARDANDO_WIFI,
+                -> atualizarLocked(app, id, salvar = true) {
+                    it.copy(estado = estadoAoEnfileirar(app), erro = null)
+                }
+                else -> return
+            }
+        }
+        agendar(app)
+    }
+
+    // Remove da fila e apaga parcial/arquivo. Se é o que está
+    // baixando, o worker apaga a pasta ao interromper a chamada.
+    fun cancelar(context: Context, id: String) {
+        remover(context.applicationContext, id)
+    }
+
+    fun tentarDeNovo(context: Context, id: String) {
+        val app = context.applicationContext
+        inicializar(app)
+        val estado = synchronized(trava) {
+            registros.firstOrNull { it.item.id == id }?.item?.estado
+        }
+        if (estado == EstadoDownloadAnime.ERRO) retomar(app, id)
+    }
+
+    // Apaga o episódio baixado (e o registro dele na fila).
+    fun apagar(context: Context, id: String) {
+        remover(context.applicationContext, id)
+    }
+
+    fun itemDe(
+        context: Context,
+        fonteId: Long,
+        animeUrl: String,
+        episodioUrl: String,
+    ): DownloadAnimeItem? {
+        inicializar(context.applicationContext)
+        return synchronized(trava) {
+            registros.firstOrNull {
+                it.item.fonteId == fonteId &&
+                    it.item.animeUrl == animeUrl &&
+                    it.item.episodioUrl == episodioUrl
+            }?.item
+        }
+    }
+
+    // Só devolve se estiver concluído e o arquivo ainda existir.
+    fun baixado(
+        context: Context,
+        fonteId: Long,
+        animeUrl: String,
+        episodioUrl: String,
+    ): DownloadAnimeItem? {
+        val item = itemDe(context, fonteId, animeUrl, episodioUrl) ?: return null
+        if (item.estado != EstadoDownloadAnime.CONCLUIDO) return null
+        val arquivo = item.arquivo ?: return null
+        return item.takeIf { File(arquivo).let { f -> f.exists() && f.length() > 0 } }
+    }
+
+    fun somenteWifi(context: Context): Boolean {
+        return prefs(context).getBoolean("somente_wifi", true)
+    }
+
+    fun definirSomenteWifi(context: Context, valor: Boolean) {
+        val app = context.applicationContext
+        inicializar(app)
+        prefs(app).edit().putBoolean("somente_wifi", valor).apply()
+        val semWifi = !emWifiOuCabo(app)
+        var interromperAtual = false
+        synchronized(trava) {
+            registros = registros.map { registro ->
+                val item = registro.item
+                val novoEstado = when {
+                    valor && semWifi &&
+                        item.estado == EstadoDownloadAnime.NA_FILA ->
+                        EstadoDownloadAnime.AGUARDANDO_WIFI
+                    valor && semWifi &&
+                        item.estado == EstadoDownloadAnime.BAIXANDO -> {
+                        interromperAtual = item.id == idBaixando
+                        EstadoDownloadAnime.AGUARDANDO_WIFI
+                    }
+                    !valor &&
+                        item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI ->
+                        EstadoDownloadAnime.NA_FILA
+                    else -> item.estado
+                }
+                if (novoEstado == item.estado) {
+                    registro
+                } else {
+                    registro.copy(item = item.copy(estado = novoEstado))
+                }
+            }
+            publicarLocked()
+            salvarLocked(app)
+        }
+        if (interromperAtual) chamadaAtual?.cancel()
+        agendar(app)
+    }
+
+    fun apagarDepoisAssistir(context: Context): Boolean {
+        return prefs(context).getBoolean("apagar_depois_assistir", false)
+    }
+
+    fun definirApagarDepoisAssistir(context: Context, valor: Boolean) {
+        prefs(context).edit().putBoolean("apagar_depois_assistir", valor).apply()
+    }
+
+    // Chamado quando o episódio é marcado assistido: só apaga se a
+    // preferência estiver ligada e houver download concluído dele.
+    fun apagarSeAssistido(context: Context, episodioId: Long) {
+        val app = context.applicationContext
+        if (episodioId <= 0 || !apagarDepoisAssistir(app)) return
+        inicializar(app)
+        val ids = synchronized(trava) {
+            registros.filter {
+                it.item.episodioId == episodioId &&
+                    it.item.estado == EstadoDownloadAnime.CONCLUIDO
+            }.map { it.item.id }
+        }
+        ids.forEach { apagar(app, it) }
+    }
+
+    fun espacoLivreBytes(context: Context): Long {
+        return try {
+            StatFs(pastaBase(context.applicationContext).absolutePath)
+                .availableBytes
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    fun espacoUsadoBytes(context: Context): Long {
+        val base = pastaBase(context.applicationContext)
+        if (!base.exists()) return 0L
+        return base.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    // ---- Worker ----
+
+    internal fun notificacaoProgresso(context: Context): Notification {
+        val app = context.applicationContext
+        criarCanal(app)
+        val atual = synchronized(trava) {
+            registros.firstOrNull { it.item.id == idBaixando }?.item
+                ?: registros.firstOrNull {
+                    it.item.estado == EstadoDownloadAnime.BAIXANDO
+                }?.item
+        }
+        return app.notificationBuilder(CANAL_ID) {
+            setSmallIcon(android.R.drawable.stat_sys_download)
+            setContentTitle(atual?.animeTitulo ?: "Downloads de anime")
+            setContentText(
+                atual?.let { textoProgresso(it) } ?: "Preparando download...",
+            )
+            val progresso = atual?.progresso ?: 0f
+            setProgress(100, (progresso * 100).toInt(), progresso <= 0f)
+            setOngoing(true)
+            setOnlyAlertOnce(true)
+            intencaoAbrirApp(app)?.let { setContentIntent(it) }
+        }.build()
+    }
+
+    // Processa a fila um por vez até acabar ou aguardar Wi-Fi.
+    internal suspend fun processarFila(context: Context) {
+        val app = context.applicationContext
+        inicializar(app)
+        workerAtivo = true
+        try {
+            withContext(Dispatchers.IO) {
+                limparOrfaos(app)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val proximo = synchronized(trava) {
+                        registros
+                            .filter { pendente(it.item) }
+                            .minByOrNull { it.item.criadoEm }
+                    } ?: break
+                    if (somenteWifi(app) && !emWifiOuCabo(app)) {
+                        synchronized(trava) {
+                            registros = registros.map { registro ->
+                                if (pendente(registro.item)) {
+                                    registro.copy(
+                                        item = registro.item.copy(
+                                            estado =
+                                            EstadoDownloadAnime.AGUARDANDO_WIFI,
+                                        ),
+                                    )
+                                } else {
+                                    registro
+                                }
+                            }
+                            publicarLocked()
+                            salvarLocked(app)
+                        }
+                        break
+                    }
+                    baixarUm(app, proximo)
+                }
+            }
+        } finally {
+            workerAtivo = false
+            idBaixando = null
+            chamadaAtual = null
+            val restantes = synchronized(trava) {
+                registros.filter { pendente(it.item) }
+            }
+            val baixandoOuNaFila = restantes.any {
+                it.item.estado != EstadoDownloadAnime.AGUARDANDO_WIFI
+            }
+            if (!baixandoOuNaFila) {
+                app.cancelNotification(ID_NOTIFICACAO_PROGRESSO)
+            }
+            // Reagenda: cobre aguardando Wi-Fi (com constraint
+            // UNMETERED) e item enfileirado bem no fim do worker.
+            if (restantes.isNotEmpty()) agendar(app)
+        }
+    }
+
+    private suspend fun baixarUm(context: Context, registro: RegistroDownload) {
+        val id = registro.item.id
+        idBaixando = id
+        synchronized(trava) {
+            atualizarLocked(context, id, salvar = true) {
+                it.copy(estado = EstadoDownloadAnime.BAIXANDO, erro = null)
+            }
+        }
+        avisarProgresso(context, forcar = true)
+        try {
+            val arquivo = if (ehHls(registro.videoUrl, registro.mimeType)) {
+                baixarHls(context, registro)
+            } else {
+                baixarDireto(context, registro)
+            }
+            verificarParada(context, id)
+            val legendas = baixarLegendas(context, registro)
+            verificarParada(context, id)
+            val tamanho = tamanhoBaixado(context, registro, arquivo)
+            var concluiu = false
+            synchronized(trava) {
+                val atual = registros.firstOrNull { it.item.id == id }
+                if (atual != null &&
+                    atual.item.estado == EstadoDownloadAnime.BAIXANDO
+                ) {
+                    atualizarLocked(context, id, salvar = true) {
+                        it.copy(
+                            estado = EstadoDownloadAnime.CONCLUIDO,
+                            progresso = 1f,
+                            baixadosBytes = tamanho,
+                            totalBytes = tamanho,
+                            erro = null,
+                            arquivo = arquivo.absolutePath,
+                            legendas = legendas,
+                        )
+                    }
+                    concluiu = true
+                }
+            }
+            if (concluiu) {
+                avisarConcluido(context, registro.item)
+            } else {
+                throw ParadaDownloadException()
+            }
+        } catch (e: ParadaDownloadException) {
+            // Pausado, cancelado ou aguardando Wi-Fi: estado já
+            // foi ajustado por quem pediu a parada.
+        } catch (e: CancellationException) {
+            synchronized(trava) {
+                val atual = registros.firstOrNull { it.item.id == id }
+                if (atual?.item?.estado == EstadoDownloadAnime.BAIXANDO) {
+                    atualizarLocked(context, id, salvar = true) {
+                        it.copy(estado = EstadoDownloadAnime.NA_FILA)
+                    }
+                }
+            }
+            throw e
+        } catch (e: Exception) {
+            val estadoAtual = synchronized(trava) {
+                registros.firstOrNull { it.item.id == id }?.item?.estado
+            }
+            if (estadoAtual == EstadoDownloadAnime.BAIXANDO) {
+                val mensagem = mensagemErro(e)
+                synchronized(trava) {
+                    atualizarLocked(context, id, salvar = true) {
+                        it.copy(
+                            estado = EstadoDownloadAnime.ERRO,
+                            erro = mensagem,
+                        )
+                    }
+                }
+                avisarErro(context, registro.item, mensagem)
+            }
+        } finally {
+            if (idBaixando == id) idBaixando = null
+            chamadaAtual = null
+            val foiCancelado = synchronized(trava) { cancelados.remove(id) }
+            if (foiCancelado) {
+                pastaItem(context, id).deleteRecursively()
+            }
+        }
+    }
+
+    // ---- Download direto ----
+
+    private suspend fun baixarDireto(
+        context: Context,
+        registro: RegistroDownload,
+    ): File {
+        val id = registro.item.id
+        val pasta = pastaItem(context, id).apply { mkdirs() }
+        val extensao = extensaoVideo(registro.videoUrl, registro.mimeType)
+        val destino = File(pasta, "video.$extensao")
+        if (destino.exists() && destino.length() > 0) return destino
+        val parcial = File(pasta, "video.$extensao.part")
+        var inicio = if (parcial.exists()) parcial.length() else 0L
+        val requisicao = montarRequisicao(
+            registro.videoUrl,
+            registro.headers,
+            if (inicio > 0) "bytes=$inicio-" else null,
+        )
+        var reiniciar = false
+        val resultado = executar(context, requisicao) { resposta ->
+            when {
+                resposta.code == 416 && inicio > 0 -> {
+                    // Parcial já tem tudo: promove pra arquivo final.
+                    // Se o tamanho não bate, o arquivo mudou no
+                    // servidor: apaga o parcial e recomeça do zero.
+                    val totalServidor = resposta.header("Content-Range")
+                        ?.substringAfterLast('/')
+                        ?.toLongOrNull()
+                    if (totalServidor != null && totalServidor != inicio) {
+                        parcial.delete()
+                        reiniciar = true
+                    } else {
+                        promover(parcial, destino)
+                    }
+                    return@executar destino
+                }
+                !resposta.isSuccessful -> throw ErroDownloadException(
+                    mensagemHttp(resposta.code),
+                )
+            }
+            val corpo = resposta.body
+            val parcialAceito = resposta.code == 206 && inicio > 0
+            if (!parcialAceito) inicio = 0L
+            val restante = corpo.contentLength()
+            val total = when {
+                restante < 0 -> 0L
+                parcialAceito -> inicio + restante
+                else -> restante
+            }
+            if (total > 0) {
+                val falta = total - inicio
+                if (falta > espacoLivreBytes(context)) {
+                    throw ErroDownloadException(
+                        "Espaço livre insuficiente para baixar este " +
+                            "episódio. Libere espaço e tente de novo.",
+                    )
+                }
+            }
+            var baixados = inicio
+            var ultimaChecagem = 0L
+            corpo.byteStream().use { entrada ->
+                FileOutputStream(parcial, parcialAceito).use { saida ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val lidos = entrada.read(buffer)
+                        if (lidos < 0) break
+                        saida.write(buffer, 0, lidos)
+                        baixados += lidos
+                        val agora = System.currentTimeMillis()
+                        if (agora - ultimaChecagem >= 1000) {
+                            ultimaChecagem = agora
+                            verificarParada(context, id)
+                            verificarEspaco(context)
+                            atualizarProgresso(
+                                context,
+                                id,
+                                if (total > 0) {
+                                    (baixados.toFloat() / total).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                },
+                                baixados,
+                                total,
+                            )
+                        }
+                    }
+                }
+            }
+            verificarParada(context, id)
+            if (total > 0 && baixados < total) {
+                throw ErroDownloadException(
+                    "O download foi interrompido antes do fim. " +
+                        "Tente de novo para continuar de onde parou.",
+                )
+            }
+            atualizarProgresso(
+                context,
+                id,
+                1f,
+                baixados,
+                if (total > 0) total else baixados,
+            )
+            promover(parcial, destino)
+            destino
+        }
+        if (reiniciar) return baixarDireto(context, registro)
+        return resultado
+    }
+
+    // ---- Download HLS ----
+
+    private data class VarianteHls(
+        val uri: String,
+        val altura: Int?,
+        val banda: Long,
+        val grupoAudio: String?,
+    )
+
+    private data class MidiaHls(
+        val tipo: String,
+        val grupo: String?,
+        val uri: String?,
+        val padrao: Boolean,
+    )
+
+    // Baixa a playlist de mídia (e a de áudio separada, se houver)
+    // e devolve a playlist local que o MPV toca offline.
+    private suspend fun baixarHls(
+        context: Context,
+        registro: RegistroDownload,
+    ): File {
+        val pasta = pastaItem(context, registro.item.id).apply { mkdirs() }
+        var urlAtual = registro.videoUrl
+        var texto = buscarTexto(context, registro, urlAtual)
+        var profundidade = 0
+        while (texto.contains("#EXT-X-STREAM-INF") && profundidade < 3) {
+            profundidade++
+            val variantes = analisarVariantes(texto, urlAtual)
+            if (variantes.isEmpty()) {
+                throw ErroDownloadException(
+                    "A playlist deste servidor veio vazia. " +
+                        "Assista online ou escolha outro servidor.",
+                )
+            }
+            val escolhida = escolherVariante(variantes, registro.item.qualidade)
+            val audio = analisarMidias(texto, urlAtual).firstOrNull {
+                it.tipo == "AUDIO" && it.uri != null &&
+                    escolhida.grupoAudio != null && it.grupo == escolhida.grupoAudio
+            }
+            val textoVideo = buscarTexto(context, registro, escolhida.uri)
+            if (textoVideo.contains("#EXT-X-STREAM-INF")) {
+                urlAtual = escolhida.uri
+                texto = textoVideo
+                continue
+            }
+            val (playlistVideo, bytesVideo) = baixarPlaylistMidia(
+                context,
+                registro,
+                escolhida.uri,
+                textoVideo,
+                pasta,
+                "video.m3u8",
+                progressoAte = if (audio?.uri != null) 0.9f else 1f,
+            )
+            if (audio?.uri == null) return playlistVideo
+            val pastaAudio = File(pasta, "audio").apply { mkdirs() }
+            var urlAudio = audio.uri
+            var textoAudio = buscarTexto(context, registro, urlAudio)
+            var voltasAudio = 0
+            while (textoAudio.contains("#EXT-X-STREAM-INF") &&
+                voltasAudio < 3
+            ) {
+                voltasAudio++
+                val varianteAudio = analisarVariantes(textoAudio, urlAudio)
+                    .maxByOrNull { it.banda } ?: break
+                urlAudio = varianteAudio.uri
+                textoAudio = buscarTexto(context, registro, urlAudio)
+            }
+            baixarPlaylistMidia(
+                context,
+                registro,
+                urlAudio,
+                textoAudio,
+                pastaAudio,
+                "audio.m3u8",
+                progressoDe = 0.9f,
+                bytesBase = bytesVideo,
+            )
+            // Playlist mestra local só com vídeo e áudio escolhidos.
+            val mestra = File(pasta, "playlist.m3u8")
+            val linhas = mutableListOf(
+                "#EXTM3U",
+                "#EXT-X-VERSION:6",
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\"," +
+                    "NAME=\"Audio\",DEFAULT=YES,URI=\"audio/audio.m3u8\"",
+            )
+            val banda = if (escolhida.banda > 0) escolhida.banda else 1_000_000L
+            linhas += "#EXT-X-STREAM-INF:BANDWIDTH=$banda," +
+                "AUDIO=\"audio\""
+            linhas += "video.m3u8"
+            escreverAtomico(mestra, linhas.joinToString("\n") + "\n")
+            return mestra
+        }
+        return baixarPlaylistMidia(
+            context,
+            registro,
+            urlAtual,
+            texto,
+            pasta,
+            "video.m3u8",
+        ).first
+    }
+
+    private fun escolherVariante(
+        variantes: List<VarianteHls>,
+        qualidadePedida: Int?,
+    ): VarianteHls {
+        val comAltura = variantes.filter { it.altura != null }
+        return when {
+            qualidadePedida != null && comAltura.isNotEmpty() ->
+                comAltura.sortedWith(
+                    compareBy<VarianteHls> { abs(it.altura!! - qualidadePedida) }
+                        .thenByDescending { it.altura },
+                ).first()
+            comAltura.isNotEmpty() ->
+                comAltura.sortedWith(
+                    compareByDescending<VarianteHls> { it.altura }
+                        .thenByDescending { it.banda },
+                ).first()
+            else -> variantes.maxByOrNull { it.banda } ?: variantes.first()
+        }
+    }
+
+    private fun analisarVariantes(texto: String, urlBase: String): List<VarianteHls> {
+        val linhas = texto.lines().map { it.trim() }
+        val variantes = mutableListOf<VarianteHls>()
+        var atributos: Map<String, String>? = null
+        for (linha in linhas) {
+            when {
+                linha.startsWith("#EXT-X-STREAM-INF") ->
+                    atributos = analisarAtributos(linha.substringAfter(':'))
+                linha.isNotBlank() && !linha.startsWith("#") &&
+                    atributos != null -> {
+                    val attrs = atributos
+                    val altura = attrs["RESOLUTION"]
+                        ?.substringAfter('x', "")
+                        ?.toIntOrNull()
+                    variantes += VarianteHls(
+                        uri = resolverUrl(urlBase, linha),
+                        altura = altura,
+                        banda = attrs["BANDWIDTH"]?.toLongOrNull() ?: 0L,
+                        grupoAudio = attrs["AUDIO"],
+                    )
+                    atributos = null
+                }
+            }
+        }
+        return variantes
+    }
+
+    private fun analisarMidias(texto: String, urlBase: String): List<MidiaHls> {
+        return texto.lines().map { it.trim() }
+            .filter { it.startsWith("#EXT-X-MEDIA:") }
+            .map { linha ->
+                val attrs = analisarAtributos(linha.substringAfter(':'))
+                MidiaHls(
+                    tipo = attrs["TYPE"] ?: "",
+                    grupo = attrs["GROUP-ID"],
+                    uri = attrs["URI"]?.let { resolverUrl(urlBase, it) },
+                    padrao = attrs["DEFAULT"] == "YES",
+                )
+            }
+            .sortedByDescending { it.padrao }
+    }
+
+    private fun analisarAtributos(texto: String): Map<String, String> {
+        val resultado = mutableMapOf<String, String>()
+        val padrao = Regex("""([A-Z0-9-]+)=("[^"]*"|[^,]*)""")
+        padrao.findAll(texto).forEach { achado ->
+            resultado[achado.groupValues[1]] =
+                achado.groupValues[2].trim().removeSurrounding("\"")
+        }
+        return resultado
+    }
+
+    // Baixa segmentos, mapa de inicialização e chaves de uma
+    // playlist de mídia, pulando o que já está no aparelho, e
+    // reescreve a playlist apontando pros arquivos locais.
+    private suspend fun baixarPlaylistMidia(
+        context: Context,
+        registro: RegistroDownload,
+        urlPlaylist: String,
+        texto: String,
+        pasta: File,
+        nomePlaylist: String,
+        progressoDe: Float = 0f,
+        progressoAte: Float = 1f,
+        bytesBase: Long = 0L,
+    ): Pair<File, Long> {
+        val id = registro.item.id
+        val linhas = texto.lines()
+        val totalSegmentos = linhas.count {
+            val limpa = it.trim()
+            limpa.isNotBlank() && !limpa.startsWith("#")
+        }
+        if (totalSegmentos == 0) {
+            throw ErroDownloadException(
+                "A playlist deste servidor veio sem trechos de vídeo. " +
+                    "Assista online ou escolha outro servidor.",
+            )
+        }
+        val locaisPorUrl = mutableMapOf<String, String>()
+        val saida = mutableListOf<String>()
+        var indiceSegmento = 0
+        var indiceExtra = 0
+        var bytesBaixados = 0L
+        var faixaBytes: Pair<Long, Long>? = null
+        val proximoDeslocamento = mutableMapOf<String, Long>()
+
+        suspend fun baixarExtra(url: String, prefixo: String): String {
+            locaisPorUrl[url]?.let { return it }
+            val nome = "$prefixo-${indiceExtra++}.${extensaoDaUrl(url, "bin")}"
+            val destino = File(pasta, nome)
+            if (!destino.exists() || destino.length() == 0L) {
+                verificarParada(context, id)
+                baixarParaArquivo(context, registro, url, destino, null)
+            }
+            bytesBaixados += destino.length()
+            locaisPorUrl[url] = nome
+            return nome
+        }
+
+        for (linhaBruta in linhas) {
+            val linha = linhaBruta.trim()
+            when {
+                linha.isBlank() -> Unit
+                linha.startsWith("#EXT-X-MAP") -> {
+                    val uri = analisarAtributos(linha.substringAfter(':'))["URI"]
+                    if (uri == null) {
+                        saida += linha
+                    } else {
+                        val local = baixarExtra(
+                            resolverUrl(urlPlaylist, uri),
+                            "init",
+                        )
+                        saida += substituirUri(linha, local)
+                    }
+                }
+                linha.startsWith("#EXT-X-KEY") -> {
+                    val attrs = analisarAtributos(linha.substringAfter(':'))
+                    val uri = attrs["URI"]
+                    if (uri == null || attrs["METHOD"] == "NONE") {
+                        saida += linha
+                    } else {
+                        val local = baixarExtra(
+                            resolverUrl(urlPlaylist, uri),
+                            "chave",
+                        )
+                        saida += substituirUri(linha, local)
+                    }
+                }
+                linha.startsWith("#EXT-X-BYTERANGE") -> {
+                    val valor = linha.substringAfter(':').trim()
+                    val tamanho = valor.substringBefore('@').toLongOrNull()
+                    val deslocamento = valor.substringAfter('@', "")
+                        .toLongOrNull()
+                    faixaBytes = if (tamanho != null) {
+                        tamanho to (deslocamento ?: -1L)
+                    } else {
+                        null
+                    }
+                    // Linha removida: cada trecho vira arquivo próprio.
+                }
+                linha.startsWith("#EXT-X-MEDIA") -> {
+                    // Rendição solta na playlist de mídia apontaria
+                    // pra fora do aparelho: fora da cópia local.
+                }
+                linha.startsWith("#EXT-X-PART") ||
+                    linha.startsWith("#EXT-X-PRELOAD-HINT") ||
+                    linha.startsWith("#EXT-X-SERVER-CONTROL") ||
+                    linha.startsWith("#EXT-X-RENDITION-REPORT") -> {
+                    // Baixa latência: os trechos completos bastam.
+                }
+                linha.startsWith("#") -> saida += linha
+                else -> {
+                    val urlSegmento = resolverUrl(urlPlaylist, linha)
+                    val nome = "seg-%05d.%s".format(
+                        indiceSegmento,
+                        extensaoDaUrl(urlSegmento, "ts"),
+                    )
+                    val destino = File(pasta, nome)
+                    val faixa = faixaBytes
+                    faixaBytes = null
+                    val faixaResolvida = faixa?.let { (tamanho, desloc) ->
+                        val inicio = if (desloc >= 0) {
+                            desloc
+                        } else {
+                            proximoDeslocamento[urlSegmento] ?: 0L
+                        }
+                        proximoDeslocamento[urlSegmento] = inicio + tamanho
+                        inicio to tamanho
+                    }
+                    val jaBaixado = destino.exists() &&
+                        destino.length() > 0 &&
+                        (
+                            faixaResolvida == null ||
+                                destino.length() == faixaResolvida.second
+                            )
+                    if (!jaBaixado) {
+                        verificarParada(context, id)
+                        verificarEspaco(context)
+                        baixarParaArquivo(
+                            context,
+                            registro,
+                            urlSegmento,
+                            destino,
+                            faixaResolvida?.let {
+                                "bytes=${it.first}-${it.first + it.second - 1}"
+                            },
+                        )
+                    }
+                    bytesBaixados += destino.length()
+                    indiceSegmento++
+                    atualizarProgresso(
+                        context,
+                        id,
+                        progressoDe + (progressoAte - progressoDe) *
+                            indiceSegmento / totalSegmentos,
+                        bytesBase + bytesBaixados,
+                        0L,
+                    )
+                    saida += nome
+                }
+            }
+        }
+        if (saida.none { it.startsWith("#EXT-X-ENDLIST") }) {
+            saida += "#EXT-X-ENDLIST"
+        }
+        val playlist = File(pasta, nomePlaylist)
+        escreverAtomico(playlist, saida.joinToString("\n") + "\n")
+        return playlist to (bytesBase + bytesBaixados)
+    }
+
+    private fun substituirUri(linha: String, local: String): String {
+        return Regex("""URI="[^"]*"""").replace(linha, "URI=\"$local\"")
+    }
+
+    // Baixa um arquivo inteiro pro destino (via .part + renomear).
+    private suspend fun baixarParaArquivo(
+        context: Context,
+        registro: RegistroDownload,
+        url: String,
+        destino: File,
+        faixa: String?,
+    ) {
+        val parcial = File(destino.parentFile, destino.name + ".part")
+        val requisicao = montarRequisicao(url, registro.headers, faixa)
+        executar(context, requisicao) { resposta ->
+            if (!resposta.isSuccessful) {
+                throw ErroDownloadException(mensagemHttp(resposta.code))
+            }
+            if (faixa != null && resposta.code != 206) {
+                throw ErroDownloadException(
+                    "Este servidor não aceita baixar o episódio em " +
+                        "partes. Assista online ou escolha outro servidor.",
+                )
+            }
+            val esperado = resposta.body.contentLength()
+            var recebidos = 0L
+            resposta.body.byteStream().use { entrada ->
+                FileOutputStream(parcial).use { saida ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val lidos = entrada.read(buffer)
+                        if (lidos < 0) break
+                        saida.write(buffer, 0, lidos)
+                        recebidos += lidos
+                        if (recebidos % (4L * 1024 * 1024) < buffer.size) {
+                            verificarEspaco(context)
+                        }
+                    }
+                }
+            }
+            if (esperado > 0 && recebidos < esperado) {
+                throw ErroDownloadException(
+                    "O download foi interrompido antes do fim. " +
+                        "Tente de novo para continuar de onde parou.",
+                )
+            }
+        }
+        promover(parcial, destino)
+    }
+
+    private suspend fun buscarTexto(
+        context: Context,
+        registro: RegistroDownload,
+        url: String,
+    ): String {
+        val requisicao = montarRequisicao(url, registro.headers, null)
+        return executar(context, requisicao) { resposta ->
+            if (!resposta.isSuccessful) {
+                throw ErroDownloadException(mensagemHttp(resposta.code))
+            }
+            resposta.body.string()
+        }
+    }
+
+    // Legendas junto do episódio; uma que falhar não derruba o
+    // download inteiro, as outras continuam valendo.
+    private suspend fun baixarLegendas(
+        context: Context,
+        registro: RegistroDownload,
+    ): List<Pair<String, String>> {
+        val pasta = pastaItem(context, registro.item.id).apply { mkdirs() }
+        val resultado = mutableListOf<Pair<String, String>>()
+        registro.legendasRemotas.forEachIndexed { indice, (url, idioma) ->
+            verificarParada(context, registro.item.id)
+            val extensao = extensaoDaUrl(url, "vtt")
+                .takeIf { it in setOf("vtt", "srt", "ass", "ssa", "ttml") }
+                ?: "vtt"
+            val destino = File(pasta, "legenda-$indice.$extensao")
+            val ok = if (destino.exists() && destino.length() > 0) {
+                true
+            } else {
+                try {
+                    baixarParaArquivo(context, registro, url, destino, null)
+                    destino.exists() && destino.length() > 0
+                } catch (e: ParadaDownloadException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (ok) resultado += destino.absolutePath to idioma
+        }
+        return resultado
+    }
+
+    // ---- HTTP ----
+
+    // Cliente do app sem o limite de chamada de 2 minutos, que
+    // derrubaria episódio longo; mantém cookies, User-Agent e
+    // Cloudflare do cliente normal.
+    private fun cliente(context: Context): OkHttpClient {
+        clienteDownload?.let { return it }
+        return synchronized(trava) {
+            clienteDownload ?: context.applicationContext.appGraph
+                .networkHelper.client.newBuilder()
+                .callTimeout(0, TimeUnit.MILLISECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .cache(null)
+                .build()
+                .also { clienteDownload = it }
+        }
+    }
+
+    private fun montarRequisicao(
+        url: String,
+        headers: Map<String, String>,
+        faixa: String?,
+    ): Request {
+        val construtor = try {
+            Request.Builder().url(url)
+        } catch (e: IllegalArgumentException) {
+            throw ErroDownloadException(
+                "O link deste servidor é inválido para download. " +
+                    "Assista online ou escolha outro servidor.",
+            )
+        }
+        headers.forEach { (nome, valor) ->
+            if (nome.lowercase() !in HEADERS_IGNORADOS) {
+                try {
+                    construtor.header(nome, valor)
+                } catch (e: IllegalArgumentException) {
+                    // Header inválido da fonte: segue sem ele.
+                }
+            }
+        }
+        faixa?.let { construtor.header("Range", it) }
+        return construtor.build()
+    }
+
+    private suspend fun <T> executar(
+        context: Context,
+        requisicao: Request,
+        bloco: suspend (Response) -> T,
+    ): T {
+        val chamada = cliente(context).newCall(requisicao)
+        chamadaAtual = chamada
+        try {
+            return chamada.execute().use { resposta -> bloco(resposta) }
+        } finally {
+            if (chamadaAtual === chamada) chamadaAtual = null
+        }
+    }
+
+    // ---- Parada, espaço e progresso ----
+
+    private fun verificarParada(context: Context, id: String) {
+        val estado = synchronized(trava) {
+            registros.firstOrNull { it.item.id == id }?.item?.estado
+        }
+        if (estado != EstadoDownloadAnime.BAIXANDO) {
+            throw ParadaDownloadException()
+        }
+        if (somenteWifi(context) && !emWifiOuCabo(context)) {
+            synchronized(trava) {
+                atualizarLocked(context, id, salvar = true) {
+                    it.copy(estado = EstadoDownloadAnime.AGUARDANDO_WIFI)
+                }
+            }
+            throw ParadaDownloadException()
+        }
+    }
+
+    private fun verificarEspaco(context: Context) {
+        val livre = try {
+            StatFs(pastaBase(context).absolutePath).availableBytes
+        } catch (e: Exception) {
+            return
+        }
+        if (livre < 2L * 1024 * 1024) {
+            throw ErroDownloadException(
+                "O espaço livre acabou durante o download. " +
+                    "Libere espaço e tente de novo para continuar.",
+            )
+        }
+    }
+
+    private fun atualizarProgresso(
+        context: Context,
+        id: String,
+        progresso: Float,
+        baixados: Long,
+        total: Long,
+    ) {
+        val agora = System.currentTimeMillis()
+        val salvar = agora - ultimoSalvamentoMs >= 5000
+        if (salvar) ultimoSalvamentoMs = agora
+        synchronized(trava) {
+            atualizarLocked(context, id, salvar = salvar) {
+                it.copy(
+                    progresso = progresso.coerceIn(0f, 1f),
+                    baixadosBytes = baixados,
+                    totalBytes = total,
+                )
+            }
+        }
+        avisarProgresso(context, forcar = progresso >= 1f)
+    }
+
+    // ---- Notificações ----
+
+    private fun criarCanal(context: Context) {
+        try {
+            NotificationManagerCompat.from(context)
+                .createNotificationChannelCompat(
+                    buildNotificationChannel(
+                        CANAL_ID,
+                        NotificationManagerCompat.IMPORTANCE_LOW,
+                    ) {
+                        setName("Downloads de anime")
+                        setShowBadge(false)
+                    },
+                )
+        } catch (e: Exception) {
+            // Sem canal a notificação só não aparece; download segue.
+        }
+    }
+
+    private fun avisarProgresso(context: Context, forcar: Boolean) {
+        val agora = System.currentTimeMillis()
+        if (!forcar && agora - ultimoAvisoMs < 1000) return
+        ultimoAvisoMs = agora
+        context.notify(
+            ID_NOTIFICACAO_PROGRESSO,
+            notificacaoProgresso(context),
+        )
+    }
+
+    private fun avisarConcluido(context: Context, item: DownloadAnimeItem) {
+        criarCanal(context)
+        val notificacao = context.notificationBuilder(CANAL_ID) {
+            setSmallIcon(android.R.drawable.stat_sys_download_done)
+            setContentTitle("Download concluído")
+            setContentText("${item.animeTitulo} - ${item.episodioNome}")
+            setAutoCancel(true)
+            intencaoAbrirApp(context)?.let { setContentIntent(it) }
+        }.build()
+        context.notify(ID_NOTIFICACAO_CONCLUIDO, notificacao)
+    }
+
+    private fun avisarErro(
+        context: Context,
+        item: DownloadAnimeItem,
+        mensagem: String,
+    ) {
+        criarCanal(context)
+        val notificacao = context.notificationBuilder(CANAL_ID) {
+            setSmallIcon(android.R.drawable.stat_sys_warning)
+            setContentTitle("Erro no download de anime")
+            setContentText("${item.animeTitulo}: $mensagem")
+            setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText("${item.animeTitulo}: $mensagem"),
+            )
+            setAutoCancel(true)
+            intencaoAbrirApp(context)?.let { setContentIntent(it) }
+        }.build()
+        context.notify(ID_NOTIFICACAO_ERRO, notificacao)
+    }
+
+    private fun intencaoAbrirApp(context: Context): PendingIntent? {
+        val intent = context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                )
+            } ?: return null
+        return PendingIntent.getActivity(
+            context,
+            ID_NOTIFICACAO_PROGRESSO,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun textoProgresso(item: DownloadAnimeItem): String {
+        val percentual = (item.progresso * 100).toInt()
+        return if (percentual > 0) {
+            "${item.episodioNome} • $percentual%"
+        } else {
+            item.episodioNome
+        }
+    }
+
+    // ---- Agendamento e remoção ----
+
+    private fun agendar(context: Context) {
+        val app = context.applicationContext
+        val temPendente = synchronized(trava) {
+            registros.any { pendente(it.item) }
+        }
+        if (!temPendente) return
+        val restricoes = Constraints.Builder()
+            .setRequiredNetworkType(
+                if (somenteWifi(app)) {
+                    NetworkType.UNMETERED
+                } else {
+                    NetworkType.CONNECTED
+                },
+            )
+            .build()
+        val pedido = OneTimeWorkRequestBuilder<AnimeDownloadWorker>()
+            .setConstraints(restricoes)
+            .addTag(NOME_TRABALHO)
+            .build()
+        // Rodando: mantém (a fila é relida a cada item). Parado ou
+        // aguardando: substitui pra constraint nova valer já.
+        val politica = if (workerAtivo) {
+            ExistingWorkPolicy.KEEP
+        } else {
+            ExistingWorkPolicy.REPLACE
+        }
+        try {
+            WorkManager.getInstance(app)
+                .enqueueUniqueWork(NOME_TRABALHO, politica, pedido)
+        } catch (e: Exception) {
+            // WorkManager indisponível: a fila continua salva e o
+            // próximo abrir do app agenda de novo.
+        }
+    }
+
+    private fun remover(context: Context, id: String) {
+        val app = context.applicationContext
+        inicializar(app)
+        synchronized(trava) {
+            if (registros.none { it.item.id == id }) return
+            registros = registros.filter { it.item.id != id }
+            publicarLocked()
+            salvarLocked(app)
+        }
+        if (idBaixando == id) {
+            synchronized(trava) { cancelados += id }
+            chamadaAtual?.cancel()
+        } else {
+            val pasta = pastaItem(app, id)
+            Thread { pasta.deleteRecursively() }.start()
+        }
+        val temPendente = synchronized(trava) {
+            registros.any { pendente(it.item) }
+        }
+        if (!temPendente && idBaixando == null) {
+            app.cancelNotification(ID_NOTIFICACAO_PROGRESSO)
+        }
+    }
+
+    // ---- Pastas e arquivos ----
+
+    private fun pastaBase(context: Context): File {
+        val externa = context.getExternalFilesDir(null)
+        val base = if (externa != null) {
+            File(externa, PASTA_DOWNLOADS)
+        } else {
+            File(context.filesDir, PASTA_DOWNLOADS)
+        }
+        if (!base.exists()) base.mkdirs()
+        return base
+    }
+
+    private fun pastaItem(context: Context, id: String): File {
+        return File(pastaBase(context), id)
+    }
+
+    // Pastas de downloads cancelados com o app fechado no meio.
+    private fun limparOrfaos(context: Context) {
+        if (!limpezaPendente) return
+        limpezaPendente = false
+        val ids = synchronized(trava) {
+            registros.map { it.item.id }.toSet()
+        }
+        pastaBase(context).listFiles()
+            ?.filter { it.isDirectory && it.name !in ids }
+            ?.forEach { it.deleteRecursively() }
+    }
+
+    private fun tamanhoBaixado(
+        context: Context,
+        registro: RegistroDownload,
+        arquivo: File,
+    ): Long {
+        if (!arquivo.name.endsWith(".m3u8")) return arquivo.length()
+        val pasta = pastaItem(context, registro.item.id)
+        return pasta.walkTopDown()
+            .filter { it.isFile && !it.name.startsWith("legenda-") }
+            .sumOf { it.length() }
+    }
+
+    private fun promover(parcial: File, destino: File) {
+        if (destino.exists()) destino.delete()
+        if (parcial.exists() && !parcial.renameTo(destino)) {
+            parcial.copyTo(destino, overwrite = true)
+            parcial.delete()
+        }
+    }
+
+    private fun escreverAtomico(arquivo: File, texto: String) {
+        val temporario = File(arquivo.parentFile, arquivo.name + ".tmp")
+        temporario.writeText(texto)
+        promover(temporario, arquivo)
+    }
+
+    // ---- Detecção de tipo e URLs ----
+
+    private fun caminhoSemQuery(url: String): String {
+        return url.substringBefore('?').substringBefore('#').lowercase()
+    }
+
+    private fun ehHls(url: String, mimeType: String?): Boolean {
+        return caminhoSemQuery(url).endsWith(".m3u8") ||
+            mimeType?.contains("mpegurl", ignoreCase = true) == true
+    }
+
+    private fun ehDash(url: String, mimeType: String?): Boolean {
+        return caminhoSemQuery(url).endsWith(".mpd") ||
+            mimeType?.contains("dash", ignoreCase = true) == true
+    }
+
+    private fun usaServidorLocal(url: String): Boolean {
+        val host = url.toHttpUrlOrNull()?.host
+        if (host != null) {
+            return host == "localhost" || host == "127.0.0.1" || host == "::1"
+        }
+        return url.contains("localhost:1") || url.contains("127.0.0.1:1")
+    }
+
+    private fun extensaoDaUrl(url: String, padrao: String): String {
+        val nome = caminhoSemQuery(url).substringAfterLast('/')
+        val extensao = nome.substringAfterLast('.', "")
+        return extensao.takeIf {
+            it.length in 1..5 && it.all { c -> c.isLetterOrDigit() }
+        } ?: padrao
+    }
+
+    private fun extensaoVideo(url: String, mimeType: String?): String {
+        val daUrl = extensaoDaUrl(url, "")
+        if (daUrl in EXTENSOES_VIDEO) return daUrl
+        return when {
+            mimeType?.contains("matroska") == true -> "mkv"
+            mimeType?.contains("webm") == true -> "webm"
+            mimeType?.contains("quicktime") == true -> "mov"
+            mimeType?.contains("mp2t") == true -> "ts"
+            else -> "mp4"
+        }
+    }
+
+    private fun resolverUrl(base: String, relativa: String): String {
+        val limpa = relativa.trim()
+        if (limpa.startsWith("http://", ignoreCase = true) ||
+            limpa.startsWith("https://", ignoreCase = true)
+        ) {
+            return limpa
+        }
+        base.toHttpUrlOrNull()?.resolve(limpa)?.let { return it.toString() }
+        return try {
+            URI(base).resolve(limpa).toString()
+        } catch (e: Exception) {
+            limpa
+        }
+    }
+
+    // ---- Mensagens de erro ----
+
+    private fun mensagemHttp(codigo: Int): String {
+        return when (codigo) {
+            401, 403 ->
+                "O servidor recusou o download (HTTP $codigo). " +
+                    "O link pode ter expirado: abra o episódio de novo " +
+                    "e tente outra vez."
+            404 ->
+                "O servidor não encontrou este episódio (HTTP 404). " +
+                    "Tente outro servidor."
+            429 ->
+                "O servidor pediu para aguardar (HTTP 429). " +
+                    "Espere um pouco e tente de novo."
+            in 500..599 ->
+                "O servidor está com problema (HTTP $codigo). " +
+                    "Tente de novo mais tarde ou escolha outro servidor."
+            else ->
+                "O servidor respondeu com erro (HTTP $codigo) " +
+                    "ao baixar o episódio."
+        }
+    }
+
+    private fun mensagemErro(erro: Exception): String {
+        return when (erro) {
+            is ErroDownloadException ->
+                erro.message ?: "Não foi possível baixar este episódio."
+            is UnknownHostException ->
+                "Sem conexão com o servidor. Confira a internet " +
+                    "e tente de novo."
+            is SocketTimeoutException ->
+                "A conexão demorou demais e caiu. Tente de novo " +
+                    "para continuar de onde parou."
+            is SSLException ->
+                "A conexão segura com o servidor falhou. " +
+                    "Tente outro servidor."
+            is IllegalArgumentException ->
+                "O link deste servidor é inválido para download. " +
+                    "Assista online ou escolha outro servidor."
+            else ->
+                "Não foi possível baixar este episódio. Confira a " +
+                    "conexão e tente de novo para continuar de " +
+                    "onde parou."
+        }
+    }
+
+    // ---- Rede e preferências ----
+
+    private fun emWifiOuCabo(context: Context): Boolean {
+        return try {
+            val gerenciador = context.applicationContext
+                .getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager ?: return false
+            val rede = gerenciador.activeNetwork ?: return false
+            val capacidades = gerenciador.getNetworkCapabilities(rede)
+                ?: return false
+            capacidades.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                capacidades.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun prefs(context: Context): SharedPreferences {
+        return context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
+
+    private fun estadoAoEnfileirar(context: Context): EstadoDownloadAnime {
+        return if (somenteWifi(context) && !emWifiOuCabo(context)) {
+            EstadoDownloadAnime.AGUARDANDO_WIFI
+        } else {
+            EstadoDownloadAnime.NA_FILA
+        }
+    }
+
+    private fun pendente(item: DownloadAnimeItem): Boolean {
+        return item.estado == EstadoDownloadAnime.NA_FILA ||
+            item.estado == EstadoDownloadAnime.BAIXANDO ||
+            item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI
+    }
+
+    // ---- Persistência da fila ----
+
+    private fun publicarLocked() {
+        _itens.value = registros.map { it.item }
+    }
+
+    private fun atualizarLocked(
+        context: Context,
+        id: String,
+        salvar: Boolean,
+        transformar: (DownloadAnimeItem) -> DownloadAnimeItem,
+    ) {
+        registros = registros.map { registro ->
+            if (registro.item.id == id) {
+                registro.copy(item = transformar(registro.item))
+            } else {
+                registro
+            }
+        }
+        publicarLocked()
+        if (salvar) salvarLocked(context)
+    }
+
+    // Chamado sempre com a trava segurada.
+    private fun salvarLocked(context: Context) {
+        try {
+            val raiz = JSONObject()
+            val lista = JSONArray()
+            registros.forEach { lista.put(registroJson(it)) }
+            raiz.put("itens", lista)
+            val destino = File(context.filesDir, ARQUIVO_FILA)
+            val temporario = File(context.filesDir, "$ARQUIVO_FILA.tmp")
+            temporario.writeText(raiz.toString())
+            if (!temporario.renameTo(destino)) {
+                temporario.copyTo(destino, overwrite = true)
+                temporario.delete()
+            }
+        } catch (e: Exception) {
+            // A fila em memória segue valendo; o próximo
+            // salvamento tenta gravar de novo.
+        }
+    }
+
+    private fun registroJson(registro: RegistroDownload): JSONObject {
+        val item = registro.item
+        val objeto = JSONObject()
+        objeto.put("id", item.id)
+        objeto.put("fonteId", item.fonteId)
+        objeto.put("animeUrl", item.animeUrl)
+        objeto.put("animeTitulo", item.animeTitulo)
+        objeto.put("capa", item.capa ?: JSONObject.NULL)
+        objeto.put("episodioUrl", item.episodioUrl)
+        objeto.put("episodioNome", item.episodioNome)
+        objeto.put(
+            "episodioNumero",
+            item.episodioNumero.takeIf { it.isFinite() } ?: 0.0,
+        )
+        objeto.put("animeId", item.animeId)
+        objeto.put("episodioId", item.episodioId)
+        objeto.put("servidor", item.servidor)
+        objeto.put("qualidade", item.qualidade ?: JSONObject.NULL)
+        objeto.put("estado", item.estado.name)
+        objeto.put(
+            "progresso",
+            (item.progresso.takeIf { it.isFinite() } ?: 0f).toDouble(),
+        )
+        objeto.put("baixadosBytes", item.baixadosBytes)
+        objeto.put("totalBytes", item.totalBytes)
+        objeto.put("erro", item.erro ?: JSONObject.NULL)
+        objeto.put("arquivo", item.arquivo ?: JSONObject.NULL)
+        objeto.put("criadoEm", item.criadoEm)
+        objeto.put("videoUrl", registro.videoUrl)
+        objeto.put("mimeType", registro.mimeType ?: JSONObject.NULL)
+        val headers = JSONObject()
+        registro.headers.forEach { (nome, valor) -> headers.put(nome, valor) }
+        objeto.put("headers", headers)
+        objeto.put("legendas", paresJson(item.legendas))
+        objeto.put("legendasRemotas", paresJson(registro.legendasRemotas))
+        return objeto
+    }
+
+    private fun paresJson(pares: List<Pair<String, String>>): JSONArray {
+        val lista = JSONArray()
+        pares.forEach { (url, idioma) ->
+            lista.put(JSONObject().put("url", url).put("idioma", idioma))
+        }
+        return lista
+    }
+
+    private fun lerFila(texto: String): List<RegistroDownload> {
+        val lista = JSONObject(texto).optJSONArray("itens") ?: return emptyList()
+        val resultado = mutableListOf<RegistroDownload>()
+        for (indice in 0 until lista.length()) {
+            val objeto = lista.optJSONObject(indice) ?: continue
+            try {
+                resultado += lerRegistro(objeto)
+            } catch (e: Exception) {
+                // Item ilegível é pulado, o resto da fila vale.
+            }
+        }
+        return resultado
+    }
+
+    private fun lerRegistro(objeto: JSONObject): RegistroDownload {
+        val estado = try {
+            EstadoDownloadAnime.valueOf(objeto.optString("estado"))
+        } catch (e: IllegalArgumentException) {
+            EstadoDownloadAnime.NA_FILA
+        }
+        val item = DownloadAnimeItem(
+            id = objeto.getString("id"),
+            fonteId = objeto.optLong("fonteId"),
+            animeUrl = objeto.optString("animeUrl"),
+            animeTitulo = objeto.optString("animeTitulo"),
+            capa = objeto.textoOuNulo("capa"),
+            episodioUrl = objeto.optString("episodioUrl"),
+            episodioNome = objeto.optString("episodioNome"),
+            episodioNumero = objeto.optDouble("episodioNumero"),
+            animeId = objeto.optLong("animeId"),
+            episodioId = objeto.optLong("episodioId"),
+            servidor = objeto.optString("servidor"),
+            qualidade = if (objeto.isNull("qualidade")) {
+                null
+            } else {
+                objeto.optInt("qualidade")
+            },
+            estado = estado,
+            progresso = objeto.optDouble("progresso").toFloat()
+                .coerceIn(0f, 1f),
+            baixadosBytes = objeto.optLong("baixadosBytes"),
+            totalBytes = objeto.optLong("totalBytes"),
+            erro = objeto.textoOuNulo("erro"),
+            arquivo = objeto.textoOuNulo("arquivo"),
+            legendas = lerPares(objeto.optJSONArray("legendas")),
+            criadoEm = objeto.optLong("criadoEm"),
+        )
+        val headersObjeto = objeto.optJSONObject("headers")
+        val headers = mutableMapOf<String, String>()
+        headersObjeto?.keys()?.forEach { nome ->
+            headers[nome] = headersObjeto.optString(nome)
+        }
+        return RegistroDownload(
+            item = item,
+            videoUrl = objeto.optString("videoUrl"),
+            headers = headers,
+            legendasRemotas = lerPares(objeto.optJSONArray("legendasRemotas")),
+            mimeType = objeto.textoOuNulo("mimeType"),
+        )
+    }
+
+    private fun lerPares(lista: JSONArray?): List<Pair<String, String>> {
+        if (lista == null) return emptyList()
+        val resultado = mutableListOf<Pair<String, String>>()
+        for (indice in 0 until lista.length()) {
+            val objeto = lista.optJSONObject(indice) ?: continue
+            val url = objeto.optString("url")
+            if (url.isNotBlank()) {
+                resultado += url to objeto.optString("idioma")
+            }
+        }
+        return resultado
+    }
+
+    private fun JSONObject.textoOuNulo(chave: String): String? {
+        if (isNull(chave)) return null
+        return optString(chave).takeIf { it.isNotEmpty() }
+    }
+
+    private val EXTENSOES_VIDEO = setOf(
+        "mp4",
+        "mkv",
+        "webm",
+        "avi",
+        "mov",
+        "m4v",
+        "ts",
+        "flv",
+        "wmv",
+        "mpg",
+        "mpeg",
+        "3gp",
+    )
+}
+
+// Worker em primeiro plano que processa a fila de downloads de
+// anime, um episódio por vez, com notificação de progresso.
+class AnimeDownloadWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        return ForegroundInfo(
+            AnimeDownloads.ID_NOTIFICACAO_PROGRESSO,
+            AnimeDownloads.notificacaoProgresso(applicationContext),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            } else {
+                0
+            },
+        )
+    }
+
+    override suspend fun doWork(): Result {
+        AnimeDownloads.inicializar(applicationContext)
+        setForegroundSafely()
+        AnimeDownloads.processarFila(applicationContext)
+        return Result.success()
+    }
+}

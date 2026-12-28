@@ -36,6 +36,7 @@ fun MoreScreen(
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickDownloadQueue: () -> Unit,
+    onClickAnimeDownloads: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
     onClickDataAndStorage: () -> Unit,
@@ -100,6 +101,14 @@ fun MoreScreen(
                     },
                     icon = MaterialSymbols.Rounded.Download,
                     onPreferenceClick = onClickDownloadQueue,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = "Downloads de anime",
+                    subtitle = "Episódios baixados pra assistir offline",
+                    icon = MaterialSymbols.Rounded.Download,
+                    onPreferenceClick = onClickAnimeDownloads,
                 )
             }
             item {

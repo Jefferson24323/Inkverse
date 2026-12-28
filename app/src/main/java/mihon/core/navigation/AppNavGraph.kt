@@ -25,6 +25,7 @@ import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloadsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.AnimeSourcePreferencesScreen
@@ -103,6 +104,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<AnimeDetailsRoute> { route ->
         AnimeDetailsScreen(route.sourceId, route.animeUrl)
+    }
+    entry<AnimeDownloadsRoute> {
+        AnimeDownloadsScreen()
     }
     entry<AnimeSourcePreferencesRoute> { route ->
         AnimeSourcePreferencesScreen(route.sourceId)

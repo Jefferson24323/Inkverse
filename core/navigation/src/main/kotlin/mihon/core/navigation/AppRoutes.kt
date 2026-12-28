@@ -60,6 +60,10 @@ data class AnimeDetailsRoute(
     val animeUrl: String,
 ) : NavKey
 
+// INKVERSE: fila e episodios baixados de anime (offline).
+@Serializable
+data object AnimeDownloadsRoute : NavKey
+
 // INKVERSE: configurações de uma fonte de anime (engrenagem em Fontes).
 @Serializable
 data class AnimeSourcePreferencesRoute(val sourceId: Long) : NavKey
