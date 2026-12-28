@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,8 +81,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -109,12 +115,15 @@ import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
+import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Check
-import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
-import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 import mihon.icons.materialsymbols.rounded.MobileRotate
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.SkipNext
+import mihon.icons.materialsymbols.rounded.TabClose
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import mihon.icons.materialsymbols.roundedfilled.Warning
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1067,17 +1076,16 @@ private fun PlayerInkverse(
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xCC000000), Color.Transparent),
+                                listOf(Color(0x99000000), Color.Transparent),
                             ),
                         )
                         .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(Color(0x66000000), CircleShape)
+                            .size(48.dp)
                             .clickable { onVoltar() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1085,7 +1093,7 @@ private fun PlayerInkverse(
                             imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                             contentDescription = "Voltar",
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                     Column(
@@ -1123,14 +1131,17 @@ private fun PlayerInkverse(
                             )
                         }
                     }
-                    PilulaPlayer(texto = "Legendas") { abrirMenuFaixas() }
-                    Spacer(Modifier.size(8.dp))
-                    PilulaPlayer(texto = "PiP") { entrarPip() }
-                    Spacer(Modifier.size(8.dp))
+                    AcaoPlayer(
+                        texto = "Legendas",
+                        icone = MaterialSymbols.Rounded.Schedule,
+                    ) { abrirMenuFaixas() }
+                    AcaoPlayer(
+                        texto = "PiP",
+                        icone = MaterialSymbols.Rounded.TabClose,
+                    ) { entrarPip() }
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(Color(0x66000000), CircleShape)
+                            .size(48.dp)
                             .clickable {
                                 rotacaoLivre = !rotacaoLivre
                                 activity?.requestedOrientation = if (rotacaoLivre) {
@@ -1151,7 +1162,7 @@ private fun PlayerInkverse(
                             imageVector = MaterialSymbols.Rounded.MobileRotate,
                             contentDescription = "Girar tela",
                             tint = if (rotacaoLivre) Color(0xFF06B6D4) else Color.White,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                 }
@@ -1162,10 +1173,10 @@ private fun PlayerInkverse(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BotaoPularDez(segundos = -10) { pular(-10) }
-                    Spacer(Modifier.size(36.dp))
+                    Spacer(Modifier.size(56.dp))
                     Box(
                         modifier = Modifier
-                            .size(96.dp)
+                            .size(88.dp)
                             .clickable { alternarPausa() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1177,10 +1188,10 @@ private fun PlayerInkverse(
                             },
                             contentDescription = if (pausado) "Tocar" else "Pausar",
                             tint = Color.White,
-                            modifier = Modifier.size(84.dp),
+                            modifier = Modifier.size(72.dp),
                         )
                     }
-                    Spacer(Modifier.size(36.dp))
+                    Spacer(Modifier.size(56.dp))
                     BotaoPularDez(segundos = 10) { pular(10) }
                 }
                 Spacer(Modifier.weight(1f))
@@ -1189,53 +1200,38 @@ private fun PlayerInkverse(
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xD9000000)),
+                                listOf(Color.Transparent, Color(0xB3000000)),
                             ),
                         )
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        PilulaPlayer(texto = "Pular abertura") { pular(85) }
+                        Box(
+                            modifier = Modifier
+                                .border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp))
+                                .background(Color(0x66000000), RoundedCornerShape(4.dp))
+                                .clickable { pular(85) }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = "Pular abertura",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                     val posicaoExibida = if (arrastandoBarra) {
                         (posicaoArrasto * duracaoMs).toLong()
                     } else {
                         posicaoMs
                     }
-                    BarraProgressoStreaming(
-                        fracao = if (arrastandoBarra) {
-                            posicaoArrasto
-                        } else if (duracaoMs > 0) {
-                            (posicaoMs.toFloat() / duracaoMs).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        },
-                        arrastando = arrastandoBarra,
-                        textoPrevia = formatarTempo(posicaoExibida),
-                        onArrastar = { valor ->
-                            arrastandoBarra = true
-                            posicaoArrasto = valor
-                            mostrarControles()
-                        },
-                        onSoltar = {
-                            if (duracaoMs > 0 && !destruido) {
-                                runCatching {
-                                    motor.setPropertyDouble(
-                                        "time-pos",
-                                        posicaoArrasto * duracaoMs / 1000.0,
-                                    )
-                                }
-                            }
-                            arrastandoBarra = false
-                            mostrarControles()
-                        },
-                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = formatarTempo(posicaoExibida),
@@ -1243,6 +1239,36 @@ private fun PlayerInkverse(
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                         )
+                        Box(modifier = Modifier.weight(1f)) {
+                            BarraProgressoStreaming(
+                                fracao = if (arrastandoBarra) {
+                                    posicaoArrasto
+                                } else if (duracaoMs > 0) {
+                                    (posicaoMs.toFloat() / duracaoMs).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                },
+                                arrastando = arrastandoBarra,
+                                textoPrevia = formatarTempo(posicaoExibida),
+                                onArrastar = { valor ->
+                                    arrastandoBarra = true
+                                    posicaoArrasto = valor
+                                    mostrarControles()
+                                },
+                                onSoltar = {
+                                    if (duracaoMs > 0 && !destruido) {
+                                        runCatching {
+                                            motor.setPropertyDouble(
+                                                "time-pos",
+                                                posicaoArrasto * duracaoMs / 1000.0,
+                                            )
+                                        }
+                                    }
+                                    arrastandoBarra = false
+                                    mostrarControles()
+                                },
+                            )
+                        }
                         Text(
                             text = "-" + formatarTempo(
                                 (duracaoMs - posicaoExibida).coerceAtLeast(0L),
@@ -1256,12 +1282,13 @@ private fun PlayerInkverse(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.Center,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PilulaPlayer(
+                        AcaoPlayer(
                             texto = "Velocidade " +
                                 (if (velocidade == 1f) "1x" else "${velocidade}x"),
+                            icone = MaterialSymbols.Rounded.Schedule,
                         ) {
                             velocidade = when (velocidade) {
                                 1f -> 1.25f
@@ -1273,15 +1300,16 @@ private fun PlayerInkverse(
                             motor.setPropertyDouble("speed", velocidade.toDouble())
                             mostrarControles()
                         }
-                        Spacer(Modifier.size(10.dp))
-                        PilulaPlayer(texto = "Bloquear") {
+                        AcaoPlayer(
+                            texto = "Bloquear",
+                            icone = MaterialSymbols.Rounded.Block,
+                        ) {
                             controlesTravados = true
                             mostrarDesbloquear = false
                             controlesVisiveis = false
                         }
                         if (episodiosLista.isNotEmpty()) {
-                            Spacer(Modifier.size(10.dp))
-                            PilulaPlayer(
+                            AcaoPlayer(
                                 texto = "Episódios",
                                 icone = MaterialSymbols.AutoMirroredRounded.FormatListBulleted,
                             ) {
@@ -1289,21 +1317,25 @@ private fun PlayerInkverse(
                                 mostrarControles()
                             }
                         }
-                        Spacer(Modifier.size(10.dp))
-                        PilulaPlayer(texto = "Áudio e legendas") { abrirMenuFaixas() }
+                        AcaoPlayer(
+                            texto = "Áudio e legendas",
+                            icone = MaterialSymbols.Rounded.Schedule,
+                        ) { abrirMenuFaixas() }
                         if (proximoEpisodio != null) {
-                            Spacer(Modifier.size(10.dp))
-                            PilulaPlayer(texto = "Próximo ep.") {
+                            AcaoPlayer(
+                                texto = "Próximo ep.",
+                                icone = MaterialSymbols.Rounded.SkipNext,
+                            ) {
                                 trocarEpisodio(1)
                             }
                         }
-                        Spacer(Modifier.size(10.dp))
-                        PilulaPlayer(
+                        AcaoPlayer(
                             texto = if (videoDesligado) {
                                 "Ligar vídeo"
                             } else {
                                 "Vídeo desligado"
                             },
+                            icone = MaterialSymbols.RoundedFilled.VisibilityOff,
                         ) {
                             videoDesligado = !videoDesligado
                             if (!destruido) {
@@ -1331,7 +1363,7 @@ private fun PlayerInkverse(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 36.dp),
             ) {
-                PilulaPlayer(texto = "Desbloquear") {
+                AcaoPlayer(texto = "Desbloquear", icone = MaterialSymbols.Rounded.Block) {
                     controlesTravados = false
                     mostrarDesbloquear = false
                     mostrarControles()
@@ -1397,7 +1429,7 @@ private fun PlayerInkverse(
                         )
                     }
                     Spacer(Modifier.size(10.dp))
-                    PilulaPlayer(texto = "Cancelar") {
+                    AcaoPlayer(texto = "Cancelar", icone = MaterialSymbols.Rounded.Block) {
                         contagemProximo = null
                         avancoCancelado = true
                         mostrarControles()
@@ -1601,68 +1633,110 @@ private fun PlayerInkverse(
     }
 }
 
-// INKVERSE streaming (auditoria 11): pecas visuais do player
-// estilo Netflix, com a identidade roxo/ciano do INKVERSE.
+// INKVERSE player Netflix (auditoria 17): pecas visuais sem
+// pilula nem circulo de fundo, branco sobre o video; roxo/ciano
+// so nos acentos (bolinha da barra, selecao).
 
+// Acao da fileira de baixo e do topo: icone branco com texto
+// pequeno embaixo, sem fundo, igual a Netflix.
 @Composable
-private fun PilulaPlayer(
+private fun AcaoPlayer(
     texto: String,
-    icone: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    icone: ImageVector,
     onClick: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
-            .background(Color(0x66000000), RoundedCornerShape(50))
-            .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (icone != null) {
-            Icon(
-                imageVector = icone,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.size(6.dp))
-        }
+        Icon(
+            imageVector = icone,
+            contentDescription = texto,
+            tint = Color.White,
+            modifier = Modifier.size(26.dp),
+        )
+        Spacer(Modifier.height(3.dp))
         Text(
             text = texto,
             color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
         )
     }
 }
 
+// Botao de voltar/avancar 10s: seta circular desenhada com o
+// "10" dentro, sem circulo de fundo, igual a Netflix. A colecao
+// de icones do projeto nao tem replay/forward 10, entao a seta
+// e desenhada aqui.
 @Composable
 private fun BotaoPularDez(segundos: Int, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(76.dp)
-            .border(3.dp, Color.White, CircleShape)
+            .size(72.dp)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = if (segundos < 0) {
-                    MaterialSymbols.Rounded.KeyboardArrowLeft
-                } else {
-                    MaterialSymbols.Rounded.KeyboardArrowRight
-                },
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(22.dp),
-            )
-            Text(
-                text = "10",
+        Canvas(modifier = Modifier.size(52.dp)) {
+            val traco = 3.5.dp.toPx()
+            val margem = traco
+            val arco = Size(size.width - margem * 2, size.height - margem * 2)
+            // Arco quase fechado; a abertura fica em cima, onde
+            // entra a ponta da seta.
+            drawArc(
                 color = Color.White,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge,
+                startAngle = if (segundos < 0) -55f else -125f,
+                sweepAngle = if (segundos < 0) -290f else 290f,
+                useCenter = false,
+                topLeft = Offset(margem, margem),
+                size = arco,
+                style = Stroke(width = traco, cap = StrokeCap.Round),
             )
+            // Ponta da seta no fim do arco, apontando pra fora.
+            val cx = size.width / 2f
+            val topo = margem
+            val ponta = 9.dp.toPx()
+            if (segundos < 0) {
+                drawLine(
+                    color = Color.White,
+                    start = Offset(cx - ponta, topo + ponta * 0.4f),
+                    end = Offset(cx + ponta * 0.2f, topo - ponta * 0.2f),
+                    strokeWidth = traco,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(cx - ponta, topo + ponta * 0.4f),
+                    end = Offset(cx - ponta * 0.7f, topo + ponta * 1.3f),
+                    strokeWidth = traco,
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                drawLine(
+                    color = Color.White,
+                    start = Offset(cx + ponta, topo + ponta * 0.4f),
+                    end = Offset(cx - ponta * 0.2f, topo - ponta * 0.2f),
+                    strokeWidth = traco,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(cx + ponta, topo + ponta * 0.4f),
+                    end = Offset(cx + ponta * 0.7f, topo + ponta * 1.3f),
+                    strokeWidth = traco,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
+        Text(
+            text = "10",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
