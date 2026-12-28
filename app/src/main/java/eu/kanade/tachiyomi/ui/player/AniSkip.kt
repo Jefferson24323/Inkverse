@@ -57,12 +57,19 @@ object AniSkip {
         numeroEpisodio: Int,
         duracaoSeg: Double,
     ): List<IntervaloAniSkip> {
-        if (numeroEpisodio !in 1..1500 || duracaoSeg <= 0) {
-            return emptyList()
-        }
-        val tituloLimpo = limparTitulo(tituloAnime) ?: return emptyList()
-        val malId = resolverMalId(context, tituloLimpo) ?: return emptyList()
-        return buscarIntervalos(malId, numeroEpisodio, duracaoSeg)
+        // INKVERSE (auditoria 44): padrao invalido ou
+        // qualquer falha vira lista vazia, nunca fecha
+        // o app (crash real: regex de chaves no ICU).
+        return runCatching {
+            if (numeroEpisodio !in 1..1500 || duracaoSeg <= 0) {
+                return@runCatching emptyList()
+            }
+            val tituloLimpo = limparTitulo(tituloAnime)
+                ?: return@runCatching emptyList()
+            val malId = resolverMalId(context, tituloLimpo)
+                ?: return@runCatching emptyList()
+            buscarIntervalos(malId, numeroEpisodio, duracaoSeg)
+        }.getOrDefault(emptyList())
     }
 
     // Destino do pulo: fim do intervalo atual, ou do proximo
@@ -131,7 +138,7 @@ object AniSkip {
         var texto = titulo?.trim().orEmpty()
         if (texto.isEmpty()) return null
         texto = texto.replace(Regex("""\[[^\]]*]"""), " ")
-        texto = texto.replace(Regex("""\{[^}]*}"""), " ")
+        texto = texto.replace(Regex("""\{[^}]*\}"""), " ")
         texto = texto.replace(Regex("""\(([^)]*)\)""")) { achado ->
             val dentro = removerAcentos(
                 achado.groupValues[1].lowercase(),

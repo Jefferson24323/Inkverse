@@ -308,6 +308,7 @@ private fun TelaPlayerInkverse(
         runCatching {
             System.loadLibrary("avcodec")
             System.loadLibrary("mpv")
+            System.loadLibrary("player")
             true
         }.getOrDefault(false)
     }
@@ -466,41 +467,71 @@ private fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Uni
     }
 }
 
+// INKVERSE (auditoria 44): marca de queda carregando.
+// Gravada com commit antes do loadfile; se o processo
+// morrer no carregamento (crash nativo do decoder),
+// a proxima abertura le a marca e usa software.
+private fun limparMarcaQueda(context: Context) {
+    runCatching {
+        context.getSharedPreferences("inkverse_player", 0)
+            .edit().putBoolean("caiu_carregando", false)
+            .commit()
+    }
+}
+
 /** Superficie do MPV com as opcoes que o AniZen usa. */
 private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
     fun iniciar(motor: MPV) {
         mpv = motor
-        setVo("gpu")
+        // INKVERSE (auditoria 44): nenhuma opcao derruba
+        // a abertura do player; opcao invalida so nao
+        // vale, igual as do mpv.conf ja faziam.
+        fun opcao(chave: String, valor: String) {
+            runCatching { motor.setOptionString(chave, valor) }
+        }
+        runCatching { setVo("gpu") }
         val config = PlayerPreferencias.ler(context)
-        motor.setOptionString("profile", "fast")
+        opcao("profile", "fast")
         // INKVERSE (auditoria 38): decodificador manual pelo
         // hwdec do MPV, igual ao AniZen/Aniyomi. Automatico e
         // o auto-copy de antes; hardware direto nao copia a
         // imagem e pode falhar em alguns videos; software
         // (no) decodifica na CPU e gasta mais bateria. Vale
         // na abertura, por isso fica em Configuracoes.
-        motor.setOptionString(
+        // INKVERSE (auditoria 44): se a abertura anterior
+        // fechou o app carregando (crash nativo do
+        // decoder), esta abertura vai de software pra nao
+        // repetir o fechamento em loop.
+        val caiuCarregando = runCatching {
+            context.getSharedPreferences("inkverse_player", 0)
+                .getBoolean("caiu_carregando", false)
+        }.getOrDefault(false)
+        opcao(
             "hwdec",
-            when (config.decodificador) {
-                "hardware" -> "mediacodec-copy"
-                "hardware_direto" -> "mediacodec"
-                "software" -> "no"
-                else -> "auto-copy"
+            if (caiuCarregando) {
+                "no"
+            } else {
+                when (config.decodificador) {
+                    "hardware" -> "mediacodec-copy"
+                    "hardware_direto" -> "mediacodec"
+                    "software" -> "no"
+                    else -> "auto-copy"
+                }
             },
         )
-        motor.setOptionString("idle", "yes")
-        motor.setOptionString("ytdl", "no")
-        motor.setOptionString("keep-open", "yes")
-        motor.setOptionString("demuxer-max-bytes", "${64 * 1024 * 1024}")
-        motor.setOptionString("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
-        motor.setOptionString("alang", config.idiomaAudio)
-        motor.setOptionString("slang", config.idiomaLegenda)
-        motor.setOptionString("speed", config.velocidadePadrao.toString())
-        motor.setOptionString(
+        opcao("idle", "yes")
+        opcao("ytdl", "no")
+        opcao("keep-open", "yes")
+        opcao("demuxer-max-bytes", "${64 * 1024 * 1024}")
+        opcao("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
+        opcao("alang", config.idiomaAudio)
+        opcao("slang", config.idiomaLegenda)
+        opcao("speed", config.velocidadePadrao.toString())
+        opcao(
             "sub-scale",
             (config.tamanhoLegendaPercento / 100.0).toString(),
         )
-        motor.setOptionString(
+        opcao(
             "sub-delay",
             (config.atrasoLegendaMs / 1000.0).toString(),
         )
@@ -511,35 +542,35 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         // comportamento fica o de antes. Legenda estilizada
         // (ASS) pode manter o estilo proprio dela.
         when (config.corLegenda) {
-            "branco" -> motor.setOptionString("sub-color", "#FFFFFFFF")
-            "amarelo" -> motor.setOptionString("sub-color", "#FFFFFF00")
-            "ciano" -> motor.setOptionString("sub-color", "#FF00E5FF")
-            "verde" -> motor.setOptionString("sub-color", "#FF69F0AE")
-            "rosa" -> motor.setOptionString("sub-color", "#FFFF80AB")
+            "branco" -> opcao("sub-color", "#FFFFFFFF")
+            "amarelo" -> opcao("sub-color", "#FFFFFF00")
+            "ciano" -> opcao("sub-color", "#FF00E5FF")
+            "verde" -> opcao("sub-color", "#FF69F0AE")
+            "rosa" -> opcao("sub-color", "#FFFF80AB")
         }
         when (config.bordaLegenda) {
-            "sem" -> motor.setOptionString("sub-border-size", "0")
-            "fina" -> motor.setOptionString("sub-border-size", "1.5")
-            "normal" -> motor.setOptionString("sub-border-size", "3")
-            "grossa" -> motor.setOptionString("sub-border-size", "5")
+            "sem" -> opcao("sub-border-size", "0")
+            "fina" -> opcao("sub-border-size", "1.5")
+            "normal" -> opcao("sub-border-size", "3")
+            "grossa" -> opcao("sub-border-size", "5")
             else -> Unit
         }
         if (config.bordaLegenda != "padrao") {
-            motor.setOptionString("sub-border-color", "#FF000000")
+            opcao("sub-border-color", "#FF000000")
         }
         when (config.fundoLegenda) {
-            "sem" -> motor.setOptionString("sub-back-color", "#00000000")
-            "fundo" -> motor.setOptionString("sub-back-color", "#99000000")
+            "sem" -> opcao("sub-back-color", "#00000000")
+            "fundo" -> opcao("sub-back-color", "#99000000")
             else -> Unit
         }
         when (config.fonteLegenda) {
-            "sans" -> motor.setOptionString("sub-font", "sans-serif")
-            "serif" -> motor.setOptionString("sub-font", "serif")
-            "mono" -> motor.setOptionString("sub-font", "monospace")
+            "sans" -> opcao("sub-font", "sans-serif")
+            "serif" -> opcao("sub-font", "serif")
+            "mono" -> opcao("sub-font", "monospace")
             else -> Unit
         }
         if (config.posicaoLegenda != 100) {
-            motor.setOptionString(
+            opcao(
                 "sub-pos",
                 config.posicaoLegenda.toString(),
             )
@@ -547,16 +578,16 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         // Proporcao lembrada: panscan/keepaspect do MPV.
         when (config.proporcaoTela) {
             "preencher" -> {
-                motor.setOptionString("keepaspect", "yes")
-                motor.setOptionString("panscan", "1")
+                opcao("keepaspect", "yes")
+                opcao("panscan", "1")
             }
             "esticar" -> {
-                motor.setOptionString("keepaspect", "no")
-                motor.setOptionString("panscan", "0")
+                opcao("keepaspect", "no")
+                opcao("panscan", "0")
             }
             else -> {
-                motor.setOptionString("keepaspect", "yes")
-                motor.setOptionString("panscan", "0")
+                opcao("keepaspect", "yes")
+                opcao("panscan", "0")
             }
         }
         // INKVERSE (auditoria 38): filtros de imagem do MPV
@@ -564,28 +595,28 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         // igual ao AniZen/Aniyomi. Zero nao manda nada e a
         // imagem fica a original do video.
         if (config.brilhoImagem != 0) {
-            motor.setOptionString(
+            opcao(
                 "brightness",
                 config.brilhoImagem.toString(),
             )
         }
         if (config.contrasteImagem != 0) {
-            motor.setOptionString(
+            opcao(
                 "contrast",
                 config.contrasteImagem.toString(),
             )
         }
         if (config.saturacaoImagem != 0) {
-            motor.setOptionString(
+            opcao(
                 "saturation",
                 config.saturacaoImagem.toString(),
             )
         }
         if (config.gamaImagem != 0) {
-            motor.setOptionString("gamma", config.gamaImagem.toString())
+            opcao("gamma", config.gamaImagem.toString())
         }
-        motor.setOptionString("sub-auto", "fuzzy")
-        motor.setOptionString("vd-lavc-film-grain", "cpu")
+        opcao("sub-auto", "fuzzy")
+        opcao("vd-lavc-film-grain", "cpu")
         val certificado = File(context.filesDir, "mpv/cacert.pem")
         if (!certificado.exists()) {
             runCatching {
@@ -596,8 +627,8 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
             }
         }
         if (certificado.exists()) {
-            motor.setOptionString("tls-verify", "yes")
-            motor.setOptionString("tls-ca-file", certificado.path)
+            opcao("tls-verify", "yes")
+            opcao("tls-ca-file", certificado.path)
         }
         // INKVERSE (auditoria 42): opcoes do editor mpv.conf
         // por ultimo, depois dos padroes do app, pra poder
@@ -605,10 +636,8 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         // MPV nao conhece ou com valor invalido nao derruba
         // o player, so nao vale. O texto ja vem validado de
         // PlayerPreferencias.ler (invalido vira vazio).
-        for (opcao in MpvConf.analisar(config.mpvConf).opcoes) {
-            runCatching {
-                motor.setOptionString(opcao.chave, opcao.valor)
-            }
+        for (itemConf in MpvConf.analisar(config.mpvConf).opcoes) {
+            opcao(itemConf.chave, itemConf.valor)
         }
     }
 }
@@ -661,7 +690,25 @@ private fun PlayerInkverse(
         mutableFloatStateOf(configPlayer.velocidadePadrao)
     }
     var controlesVisiveis by remember { mutableStateOf(true) }
-    var aviso by remember { mutableStateOf<String?>(null) }
+    // INKVERSE (auditoria 44): se a abertura anterior
+    // fechou o app carregando, avisa que esta vai de
+    // software pra nao repetir o fechamento.
+    var aviso by remember {
+        mutableStateOf<String?>(
+            if (runCatching {
+                    context.getSharedPreferences(
+                        "inkverse_player",
+                        0,
+                    ).getBoolean("caiu_carregando", false)
+                }.getOrDefault(false)
+            ) {
+                "O vídeo anterior fechou o app; tocando "
+                +"com decodificação por software"
+            } else {
+                null
+            },
+        )
+    }
     var erroPlayer by remember { mutableStateOf<String?>(null) }
     var arrastandoBarra by remember { mutableStateOf(false) }
     var posicaoArrasto by remember { mutableFloatStateOf(0f) }
@@ -808,13 +855,21 @@ private fun PlayerInkverse(
             AniSkip.duracaoArredondada(duracaoAniSkipSeg)
         if (!buscasAniSkip.add(chave)) return@LaunchedEffect
         intervalosAniSkip = emptyList()
-        intervalosAniSkip = withContext(Dispatchers.IO) {
-            AniSkip.buscar(
-                context = context,
-                tituloAnime = animeTitulo,
-                numeroEpisodio = numero,
-                duracaoSeg = duracaoAniSkipSeg,
-            )
+        // INKVERSE (auditoria 44): falha da busca vira
+        // lista vazia, nunca fecha o app.
+        intervalosAniSkip = try {
+            withContext(Dispatchers.IO) {
+                AniSkip.buscar(
+                    context = context,
+                    tituloAnime = animeTitulo,
+                    numeroEpisodio = numero,
+                    duracaoSeg = duracaoAniSkipSeg,
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            emptyList()
         }
     }
 
@@ -1026,16 +1081,41 @@ private fun PlayerInkverse(
         legendasEfetivas.forEach { (urlLegenda, _) ->
             opcoes += "sub-files-append" to urlLegenda
         }
-        motor.command("loadfile", caminho, "replace", "0", formatarOpcoes(opcoes))
+        // INKVERSE (auditoria 44): marca a abertura antes
+        // de tocar, gravando na hora (commit). Se o
+        // processo morrer carregando, a proxima abertura
+        // usa software. A marca sai quando a duracao
+        // chega, no erro de 30s e ao sair normal.
+        runCatching {
+            context.getSharedPreferences("inkverse_player", 0)
+                .edit().putBoolean("caiu_carregando", true)
+                .commit()
+        }
+        val abriu = runCatching {
+            motor.command(
+                "loadfile",
+                caminho,
+                "replace",
+                "0",
+                formatarOpcoes(opcoes),
+            )
+            motor.setPropertyBoolean("pause", false)
+        }.isSuccess
+        if (!abriu) {
+            limparMarcaQueda(context)
+            erroPlayer = "Não consegui tocar este vídeo. " +
+                "Volte e tente outro servidor ou qualidade."
+            return@LaunchedEffect
+        }
         runCatching {
             motor.setPropertyDouble("speed", velocidade.toDouble())
         }
-        motor.setPropertyBoolean("pause", false)
     }
 
     DisposableEffect(motor) {
         onDispose {
             salvar()
+            limparMarcaQueda(context)
             PlayerActivity.tocandoAgora = false
             // Depois daqui ninguem le o MPV: polling, gestos e
             // foco de audio checam esta flag antes de tocar nele.
@@ -1137,6 +1217,7 @@ private fun PlayerInkverse(
         // Comeca no limite pra ler os capitulos ja no
         // primeiro ciclo com duracao (auditoria 38).
         var ciclosCapitulos = 10
+        var marcaQuedaLimpa = false
         while (!destruido) {
             delay(500)
             if (destruido) break
@@ -1151,6 +1232,10 @@ private fun PlayerInkverse(
                 modoAnonimo = modoAnonimoAtivo(context)
                 if (duracaoMs > 0) {
                     ciclosSemDuracao = 0
+                    if (!marcaQuedaLimpa) {
+                        marcaQuedaLimpa = true
+                        limparMarcaQueda(context)
+                    }
                     if (preparando != null) preparando = null
                     // Demorou, mas abriu: o erro dos 30s sai da tela.
                     if (erroPlayer != null) erroPlayer = null
@@ -1159,6 +1244,7 @@ private fun PlayerInkverse(
                 ) {
                     erroPlayer = "Não consegui tocar este vídeo. " +
                         "Volte e tente outro servidor ou qualidade."
+                    limparMarcaQueda(context)
                 }
                 // Capitulos (auditoria 38): le quando a lista
                 // esta vazia, tentando de novo a cada 5s se o
@@ -1673,17 +1759,26 @@ private fun PlayerInkverse(
                             }
                         },
                         onLongPress = {
-                            if (!controlesTravados && configPlayer.segurarAcelera) {
-                                motor.setPropertyDouble(
-                                    "speed",
-                                    configPlayer.velocidadeSegurar.toDouble(),
-                                )
+                            if (!controlesTravados && configPlayer.segurarAcelera && !destruido) {
+                                runCatching {
+                                    motor.setPropertyDouble(
+                                        "speed",
+                                        configPlayer.velocidadeSegurar.toDouble(),
+                                    )
+                                }
                                 aviso = textoSegurar
                             }
                         },
                         onPress = {
                             tryAwaitRelease()
-                            motor.setPropertyDouble("speed", velocidade.toDouble())
+                            if (!destruido) {
+                                runCatching {
+                                    motor.setPropertyDouble(
+                                        "speed",
+                                        velocidade.toDouble(),
+                                    )
+                                }
+                            }
                         },
                     )
                 },
@@ -2013,7 +2108,14 @@ private fun PlayerInkverse(
                                 2f -> 0.5f
                                 else -> 1f
                             }
-                            motor.setPropertyDouble("speed", velocidade.toDouble())
+                            if (!destruido) {
+                                runCatching {
+                                    motor.setPropertyDouble(
+                                        "speed",
+                                        velocidade.toDouble(),
+                                    )
+                                }
+                            }
                             mostrarControles()
                         }
                         AcaoPlayer(
