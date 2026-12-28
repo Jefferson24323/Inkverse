@@ -1,0 +1,940 @@
+#!/usr/bin/env python3
+# INKVERSE - auditoria 20: configuracoes da Biblioteca de mangas
+# tambem na aba de animes (pedido do Jefferson, 2026-12-27 23:43,
+# prints do AniZen). Biblioteca -> Animes ganha busca, folha
+# Filtrar/Ordenar/Visualizar/Grupo e menu com item aleatorio, so
+# com opcoes de acao real. Offline/baixados, categorias de anime
+# e monitorador/tracking nao existem ainda e ficam de fora.
+# Atualizar biblioteca de animes segue no roteiro. Lado Mangas
+# intocado. Idempotente e de estado parcialmente aplicado.
+# Aplicar depois do pacote 19, um de cada vez.
+import pathlib
+import sys
+
+RAIZ = pathlib.Path.cwd()
+ANIME = RAIZ / "app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime"
+BIBLIOTECA = ANIME / "AnimeBiblioteca.kt"
+BANCO = ANIME / "AnimeBanco.kt"
+SQ = RAIZ / "data/src/main/sqldelight/tachiyomi/data/anime.sq"
+
+BIBLIOTECA_KT = '''package eu.kanade.tachiyomi.ui.browse.anime
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.ui.library.LibraryTab
+import mihon.core.navigation.AnimeDetailsRoute
+import mihon.core.navigation.LocalNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Search
+import kotlin.random.Random
+
+// INKVERSE auditoria 20: Biblioteca de animes com as mesmas
+// configuracoes da Biblioteca de mangas, no padrao AniZen:
+// busca, folha Filtrar/Ordenar/Visualizar/Grupo e menu com item
+// aleatorio. So opcoes com acao real: offline/baixados,
+// categorias e monitorador ainda nao existem no lado anime.
+
+private const val PREFS_BIBLIOTECA = "inkverse_anime"
+
+@Composable
+fun BibliotecaComAnimes() {
+    var midia by remember { mutableIntStateOf(0) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        DivisaoMangasAnimes(midia = midia, onMudar = { midia = it })
+        Box(modifier = Modifier.weight(1f)) {
+            if (midia == 0) {
+                LibraryTab()
+            } else {
+                BibliotecaAnimesContent()
+            }
+        }
+    }
+}
+
+private data class ConfigBibliotecaAnimes(
+    val naoVisto: Boolean = false,
+    val iniciados: Boolean = false,
+    val continuar: Boolean = false,
+    val concluidos: Boolean = false,
+    val emAndamento: Boolean = false,
+    val fonteId: Long = -1L,
+    val ordem: Int = 0,
+    val crescente: Boolean = true,
+    val modo: Int = 0,
+    val colunas: Int = 0,
+    val seloNaoVistos: Boolean = true,
+    val grupo: Int = 0,
+)
+
+private fun lerConfig(context: Context): ConfigBibliotecaAnimes {
+    val prefs = context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
+    return ConfigBibliotecaAnimes(
+        naoVisto = prefs.getBoolean("bib_nao_visto", false),
+        iniciados = prefs.getBoolean("bib_iniciados", false),
+        continuar = prefs.getBoolean("bib_continuar", false),
+        concluidos = prefs.getBoolean("bib_concluidos", false),
+        emAndamento = prefs.getBoolean("bib_em_andamento", false),
+        fonteId = prefs.getLong("bib_fonte", -1L),
+        ordem = prefs.getInt("bib_ordem", 0),
+        crescente = prefs.getBoolean("bib_crescente", true),
+        modo = prefs.getInt("bib_modo", 0),
+        colunas = prefs.getInt("bib_colunas", 0),
+        seloNaoVistos = prefs.getBoolean("bib_selo", true),
+        grupo = prefs.getInt("bib_grupo", 0),
+    )
+}
+
+private fun salvarConfig(context: Context, config: ConfigBibliotecaAnimes) {
+    context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean("bib_nao_visto", config.naoVisto)
+        .putBoolean("bib_iniciados", config.iniciados)
+        .putBoolean("bib_continuar", config.continuar)
+        .putBoolean("bib_concluidos", config.concluidos)
+        .putBoolean("bib_em_andamento", config.emAndamento)
+        .putLong("bib_fonte", config.fonteId)
+        .putInt("bib_ordem", config.ordem)
+        .putBoolean("bib_crescente", config.crescente)
+        .putInt("bib_modo", config.modo)
+        .putInt("bib_colunas", config.colunas)
+        .putBoolean("bib_selo", config.seloNaoVistos)
+        .putInt("bib_grupo", config.grupo)
+        .apply()
+}
+
+private fun rotuloEstado(status: Long): String = when (status) {
+    1L -> "Em andamento"
+    2L, 4L -> "Concluído"
+    5L -> "Cancelado"
+    6L -> "Em hiato"
+    7L -> "Em breve"
+    else -> "Desconhecido"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BibliotecaAnimesContent() {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    var animes by remember { mutableStateOf<List<AnimeSalvo>>(emptyList()) }
+    var carregou by remember { mutableStateOf(false) }
+    var recarregar by remember { mutableIntStateOf(0) }
+    var config by remember { mutableStateOf(lerConfig(context)) }
+    var buscaAberta by remember { mutableStateOf(false) }
+    var busca by remember { mutableStateOf("") }
+    var mostrarFolha by remember { mutableStateOf(false) }
+    var menuAberto by remember { mutableStateOf(false) }
+    var sementeAleatoria by remember { mutableLongStateOf(System.nanoTime()) }
+    var nomesFontes by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+
+    fun atualizar(nova: ConfigBibliotecaAnimes) {
+        config = nova
+        salvarConfig(context, nova)
+    }
+
+    fun abrir(anime: AnimeSalvo) {
+        AnimeFontes.lembrarAnime(
+            anime.fonteId,
+            SAnime.create().apply {
+                url = anime.url
+                title = anime.titulo
+                thumbnail_url = anime.capa
+            },
+        )
+        navigator.push(AnimeDetailsRoute(anime.fonteId, anime.url))
+    }
+
+    LaunchedEffect(recarregar) {
+        animes = runCatching { AnimeBanco.biblioteca(context) }
+            .getOrDefault(emptyList())
+        carregou = true
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        recarregar++
+    }
+    // Nome das fontes so quando agrupar/filtrar por fonte.
+    LaunchedEffect(config.grupo, mostrarFolha) {
+        if ((config.grupo == 1 || mostrarFolha) && nomesFontes.isEmpty()) {
+            runCatching { AnimeFontes.carregar(context) }
+            nomesFontes = AnimeFontes.fontes.associate { it.id to it.nome }
+        }
+    }
+
+    val filtrados = remember(animes, config, busca, sementeAleatoria) {
+        var lista = animes
+        if (busca.isNotBlank()) {
+            lista = lista.filter { it.titulo.contains(busca, ignoreCase = true) }
+        }
+        if (config.naoVisto) lista = lista.filter { it.naoAssistidos > 0 }
+        if (config.iniciados) {
+            lista = lista.filter { it.assistidos > 0 || it.emProgresso }
+        }
+        if (config.continuar) lista = lista.filter { it.emProgresso }
+        if (config.concluidos) lista = lista.filter { it.status == 2L || it.status == 4L }
+        if (config.emAndamento) lista = lista.filter { it.status == 1L }
+        if (config.fonteId >= 0) lista = lista.filter { it.fonteId == config.fonteId }
+        val ordenada = when (config.ordem) {
+            1 -> lista.sortedBy { it.totalEpisodios }
+            2 -> lista.sortedBy { it.vistoPorUltimo }
+            3 -> lista.sortedBy { it.naoAssistidos }
+            4 -> lista.sortedBy { it.ultimoEpisodioEm }
+            5 -> lista.sortedBy { it.incluidoEm }
+            6 -> lista.shuffled(Random(sementeAleatoria))
+            else -> lista.sortedBy { it.titulo.lowercase() }
+        }
+        if (config.ordem != 6 && !config.crescente) ordenada.reversed() else ordenada
+    }
+    val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
+        config.concluidos || config.emAndamento || config.fonteId >= 0
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp),
+        ) {
+            Text(
+                text = "Biblioteca",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = filtrados.size.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { buscaAberta = !buscaAberta }) {
+                Icon(MaterialSymbols.Rounded.Search, contentDescription = "Buscar")
+            }
+            IconButton(onClick = { mostrarFolha = true }) {
+                Icon(
+                    MaterialSymbols.Rounded.FilterList,
+                    contentDescription = "Filtrar, ordenar e visualizar",
+                    tint = if (filtroAtivo) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+            Box {
+                IconButton(onClick = { menuAberto = true }) {
+                    Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = "Mais opções")
+                }
+                DropdownMenu(
+                    expanded = menuAberto,
+                    onDismissRequest = { menuAberto = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Abrir um item aleatório") },
+                        onClick = {
+                            menuAberto = false
+                            filtrados.randomOrNull()?.let { abrir(it) }
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Embaralhar ordem") },
+                        onClick = {
+                            menuAberto = false
+                            sementeAleatoria = System.nanoTime()
+                            atualizar(config.copy(ordem = 6))
+                        },
+                    )
+                }
+            }
+        }
+        if (buscaAberta) {
+            OutlinedTextField(
+                value = busca,
+                onValueChange = { busca = it },
+                placeholder = { Text("Pesquisar na biblioteca...") },
+                singleLine = true,
+                trailingIcon = {
+                    if (busca.isNotEmpty()) {
+                        IconButton(onClick = { busca = "" }) {
+                            Icon(MaterialSymbols.Rounded.Close, contentDescription = "Limpar")
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        if (carregou && filtrados.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (animes.isEmpty()) {
+                        "Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e " +
+                            "toque em \"Salvar na biblioteca\" pra ele aparecer aqui."
+                    } else {
+                        "Nenhum anime com esses filtros.\n\n" +
+                            "Limpe a busca ou ajuste o filtro no ícone acima."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else if (config.modo == 2) {
+            LazyColumn(
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val grupos = agrupar(filtrados, config.grupo, nomesFontes)
+                grupos.forEach { (rotulo, itens) ->
+                    if (rotulo != null) {
+                        item(key = "grupo-$rotulo") { TituloGrupo(rotulo) }
+                    }
+                    items(itens, key = { it.id }) { anime ->
+                        LinhaAnimeBiblioteca(anime, config.seloNaoVistos) { abrir(anime) }
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = if (config.colunas > 0) {
+                    GridCells.Fixed(config.colunas)
+                } else {
+                    GridCells.Adaptive(minSize = 110.dp)
+                },
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val grupos = agrupar(filtrados, config.grupo, nomesFontes)
+                grupos.forEach { (rotulo, itens) ->
+                    if (rotulo != null) {
+                        item(key = "grupo-$rotulo", span = { GridItemSpan(maxLineSpan) }) {
+                            TituloGrupo(rotulo)
+                        }
+                    }
+                    items(itens, key = { it.id }) { anime ->
+                        CapaAnimeBiblioteca(anime, config) { abrir(anime) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (mostrarFolha) {
+        ModalBottomSheet(onDismissRequest = { mostrarFolha = false }) {
+            FolhaConfigBiblioteca(
+                config = config,
+                fontes = animes.map { it.fonteId }.distinct()
+                    .map { id -> id to (nomesFontes[id] ?: "Fonte $id") }
+                    .sortedBy { it.second.lowercase() },
+                onMudar = { atualizar(it) },
+            )
+        }
+    }
+}
+
+private fun agrupar(
+    lista: List<AnimeSalvo>,
+    grupo: Int,
+    nomesFontes: Map<Long, String>,
+): List<Pair<String?, List<AnimeSalvo>>> = when (grupo) {
+    1 -> lista.groupBy { nomesFontes[it.fonteId] ?: "Fonte ${it.fonteId}" }
+        .entries.sortedBy { it.key.lowercase() }
+        .map { it.key to it.value }
+    2 -> lista.groupBy { rotuloEstado(it.status) }
+        .entries.sortedBy { it.key }
+        .map { it.key to it.value }
+    else -> listOf(null to lista)
+}
+
+@Composable
+private fun TituloGrupo(rotulo: String) {
+    Text(
+        text = rotulo,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun FolhaConfigBiblioteca(
+    config: ConfigBibliotecaAnimes,
+    fontes: List<Pair<Long, String>>,
+    onMudar: (ConfigBibliotecaAnimes) -> Unit,
+) {
+    var aba by remember { mutableIntStateOf(0) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Filtrar", "Ordenar", "Visualizar", "Grupo")
+                .forEachIndexed { indice, rotulo ->
+                    FilterChip(
+                        selected = aba == indice,
+                        onClick = { aba = indice },
+                        label = { Text(rotulo) },
+                    )
+                }
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+        ) {
+            when (aba) {
+                0 -> {
+                    LinhaAlternar("Não visto", config.naoVisto) {
+                        onMudar(config.copy(naoVisto = it))
+                    }
+                    LinhaAlternar("Iniciados", config.iniciados) {
+                        onMudar(config.copy(iniciados = it))
+                    }
+                    LinhaAlternar("Continuar assistindo", config.continuar) {
+                        onMudar(config.copy(continuar = it))
+                    }
+                    LinhaAlternar("Concluído", config.concluidos) {
+                        onMudar(config.copy(concluidos = it))
+                    }
+                    LinhaAlternar("Em andamento", config.emAndamento) {
+                        onMudar(config.copy(emAndamento = it))
+                    }
+                    if (fontes.size > 1) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "Fonte",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = config.fonteId < 0,
+                                onClick = { onMudar(config.copy(fonteId = -1L)) },
+                                label = { Text("Todas") },
+                            )
+                        }
+                        fontes.forEach { (id, nome) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onMudar(config.copy(fonteId = id)) }
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = config.fonteId == id,
+                                    onCheckedChange = {
+                                        onMudar(
+                                            config.copy(
+                                                fonteId = if (it) id else -1L,
+                                            ),
+                                        )
+                                    },
+                                )
+                                Text(nome, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    val ordens = listOf(
+                        "Alfabeticamente",
+                        "Total de episódios",
+                        "Visto da última vez",
+                        "Contagem de não vistos",
+                        "Último episódio",
+                        "Data de inclusão",
+                        "Aleatório",
+                    )
+                    ordens.forEachIndexed { indice, rotulo ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onMudar(
+                                        if (config.ordem == indice && indice != 6) {
+                                            config.copy(crescente = !config.crescente)
+                                        } else {
+                                            config.copy(ordem = indice)
+                                        },
+                                    )
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = when {
+                                    config.ordem != indice -> ""
+                                    indice == 6 -> "•"
+                                    config.crescente -> "↑"
+                                    else -> "↓"
+                                },
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(28.dp),
+                            )
+                            Text(rotulo, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    Text(
+                        text = "Toque de novo na ordem escolhida pra inverter.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                2 -> {
+                    Text(
+                        text = "Modo de visualização",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val modos = listOf(
+                        "Grade compacta",
+                        "Grade confortável",
+                        "Lista",
+                        "Grade somente com capas",
+                    )
+                    modos.forEachIndexed { indice, rotulo ->
+                        FilterChip(
+                            selected = config.modo == indice,
+                            onClick = { onMudar(config.copy(modo = indice)) },
+                            label = { Text(rotulo) },
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Tamanho da grade",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = config.colunas == 0,
+                            onClick = { onMudar(config.copy(colunas = 0)) },
+                            label = { Text("Padrão") },
+                        )
+                        listOf(2, 3, 4, 5).forEach { colunas ->
+                            FilterChip(
+                                selected = config.colunas == colunas,
+                                onClick = { onMudar(config.copy(colunas = colunas)) },
+                                label = { Text(colunas.toString()) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinhaAlternar("Selo de não vistos", config.seloNaoVistos) {
+                        onMudar(config.copy(seloNaoVistos = it))
+                    }
+                }
+                else -> {
+                    val grupos = listOf("Nenhum", "Fontes", "Estado")
+                    grupos.forEachIndexed { indice, rotulo ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onMudar(config.copy(grupo = indice)) }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = if (config.grupo == indice) "•" else "",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(28.dp),
+                            )
+                            Text(rotulo, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaAlternar(rotulo: String, marcado: Boolean, onAlternar: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onAlternar(!marcado) }
+            .padding(vertical = 4.dp),
+    ) {
+        Checkbox(checked = marcado, onCheckedChange = onAlternar)
+        Text(rotulo, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun CapaAnimeBiblioteca(
+    anime: AnimeSalvo,
+    config: ConfigBibliotecaAnimes,
+    onClick: () -> Unit,
+) {
+    Column(modifier = Modifier.clickable(onClick = onClick)) {
+        Box(
+            modifier = Modifier
+                .aspectRatio(0.68f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            if (!anime.capa.isNullOrBlank()) {
+                AsyncImage(
+                    model = anime.capa,
+                    contentDescription = anime.titulo,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = anime.titulo.take(1).uppercase(),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            if (config.seloNaoVistos && anime.totalEpisodios > 0 && anime.naoAssistidos > 0) {
+                Text(
+                    text = anime.naoAssistidos.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            if (config.modo == 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                            ),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = anime.titulo,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (config.modo == 1) {
+            Text(
+                text = anime.titulo,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinhaAnimeBiblioteca(
+    anime: AnimeSalvo,
+    seloNaoVistos: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 52.dp, height = 76.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!anime.capa.isNullOrBlank()) {
+                AsyncImage(
+                    model = anime.capa,
+                    contentDescription = anime.titulo,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = anime.titulo.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = anime.titulo,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = rotuloEstado(anime.status) +
+                    if (anime.totalEpisodios > 0) {
+                        " • ${anime.totalEpisodios} episódios"
+                    } else {
+                        ""
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (seloNaoVistos && anime.totalEpisodios > 0 && anime.naoAssistidos > 0) {
+            Text(
+                text = anime.naoAssistidos.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .background(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(50),
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+'''
+
+QUERY_ANTIGA = """getAnimeLibrary:
+SELECT
+    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id) AS total_episodes,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 0)
+        AS unseen_episodes
+FROM anime a
+WHERE a.favorite = 1
+ORDER BY a.title COLLATE NOCASE;"""
+
+QUERY_NOVA = """getAnimeLibrary:
+SELECT
+    a.id, a.source_id, a.url, a.title, a.thumbnail_url, a.status,
+    a.favorite_at, a.last_update,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id) AS total_episodes,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 0)
+        AS unseen_episodes,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 1)
+        AS seen_episodes,
+    EXISTS (
+        SELECT 1 FROM anime_episode e
+        WHERE e.anime_id = a.id AND e.last_position_ms > 0
+    ) AS in_progress,
+    (SELECT max(e.last_seen_at) FROM anime_episode e WHERE e.anime_id = a.id)
+        AS last_seen_at,
+    (SELECT max(e.date_upload) FROM anime_episode e WHERE e.anime_id = a.id)
+        AS latest_episode_at
+FROM anime a
+WHERE a.favorite = 1
+ORDER BY a.title COLLATE NOCASE;"""
+
+SALVO_ANTIGO = """data class AnimeSalvo(
+    val id: Long,
+    val fonteId: Long,
+    val url: String,
+    val titulo: String,
+    val capa: String?,
+    val totalEpisodios: Long,
+    val naoAssistidos: Long,
+)"""
+
+SALVO_NOVO = """data class AnimeSalvo(
+    val id: Long,
+    val fonteId: Long,
+    val url: String,
+    val titulo: String,
+    val capa: String?,
+    val totalEpisodios: Long,
+    val naoAssistidos: Long,
+    val status: Long = 0,
+    val incluidoEm: Long = 0,
+    val assistidos: Long = 0,
+    val emProgresso: Boolean = false,
+    val vistoPorUltimo: Long = 0,
+    val ultimoEpisodioEm: Long = 0,
+)"""
+
+MAPA_ANTIGO = """        return banco(context).animeQueries.getAnimeLibrary { id, fonteId, url, titulo, capa, total, naoAssistidos ->
+            AnimeSalvo(
+                id = id,
+                fonteId = fonteId,
+                url = url,
+                titulo = titulo,
+                capa = capa,
+                totalEpisodios = total,
+                naoAssistidos = naoAssistidos,
+            )
+        }.awaitAsList()"""
+
+MAPA_NOVO = """        return banco(context).animeQueries.getAnimeLibrary {
+                id,
+                fonteId,
+                url,
+                titulo,
+                capa,
+                status,
+                incluidoEm,
+                atualizadoEm,
+                total,
+                naoAssistidos,
+                assistidos,
+                emProgresso,
+                vistoPorUltimo,
+                ultimoEpisodioEm,
+            ->
+            AnimeSalvo(
+                id = id,
+                fonteId = fonteId,
+                url = url,
+                titulo = titulo,
+                capa = capa,
+                totalEpisodios = total,
+                naoAssistidos = naoAssistidos,
+                status = status,
+                incluidoEm = incluidoEm ?: atualizadoEm,
+                assistidos = assistidos,
+                emProgresso = emProgresso == 1L,
+                vistoPorUltimo = vistoPorUltimo ?: 0L,
+                ultimoEpisodioEm = ultimoEpisodioEm ?: 0L,
+            )
+        }.awaitAsList()"""
+
+
+def trocar(caminho, antigo, novo, rotulo):
+    texto = caminho.read_text()
+    if novo in texto:
+        print(f"ja aplicado: {rotulo}")
+        return
+    if antigo not in texto:
+        print(f"AVISO: nao achei {rotulo} em {caminho.name}")
+        return
+    caminho.write_text(texto.replace(antigo, novo, 1))
+    print(f"aplicado: {rotulo}")
+
+
+def main():
+    for caminho in (BIBLIOTECA, BANCO, SQ):
+        if not caminho.exists():
+            print(f"ERRO: nao existe {caminho}")
+            sys.exit(1)
+    atual = BIBLIOTECA.read_text()
+    if "auditoria 20" in atual and "FolhaConfigBiblioteca" in atual:
+        print("ja aplicado: AnimeBiblioteca.kt")
+    else:
+        BIBLIOTECA.write_text(BIBLIOTECA_KT)
+        print("aplicado: AnimeBiblioteca.kt (reescrito)")
+    trocar(SQ, QUERY_ANTIGA, QUERY_NOVA, "getAnimeLibrary ampliada")
+    trocar(BANCO, SALVO_ANTIGO, SALVO_NOVO, "AnimeSalvo ampliado")
+    trocar(BANCO, MAPA_ANTIGO, MAPA_NOVO, "mapeamento da biblioteca")
+    print("pacote 20 ok")
+
+
+if __name__ == "__main__":
+    main()
