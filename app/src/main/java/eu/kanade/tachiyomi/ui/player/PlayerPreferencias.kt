@@ -55,6 +55,9 @@ data class ConfigPlayer(
     val contrasteImagem: Int,
     val saturacaoImagem: Int,
     val gamaImagem: Int,
+    // INKVERSE (auditoria 42): texto do editor mpv.conf.
+    // Vazio = nenhuma opcao do usuario, comportamento atual.
+    val mpvConf: String,
 )
 
 object PlayerPreferencias {
@@ -120,6 +123,11 @@ object PlayerPreferencias {
                 .takeIf { it in FILTROS_IMAGEM } ?: 0,
             gamaImagem = guardado.getInt("gama_imagem", 0)
                 .takeIf { it in FILTROS_IMAGEM } ?: 0,
+            // Texto guardado que nao valida mais (ex.: veio de
+            // backup antigo) volta pra vazio, nunca quebra a
+            // abertura do player.
+            mpvConf = (guardado.getString("mpv_conf", "") ?: "")
+                .takeIf { MpvConf.validar(it) == null } ?: "",
         )
     }
 
@@ -245,6 +253,24 @@ object PlayerPreferencias {
 
     fun prefGamaImagem(context: Context): Preference<Int> {
         return prefInteiro(context, "gama_imagem", 0)
+    }
+
+    fun prefMpvConf(context: Context): Preference<String> {
+        return prefTexto(context, "mpv_conf", "")
+    }
+
+    // Salva o texto do editor mpv.conf validando antes:
+    // devolve o erro em portugues pra tela mostrar sem
+    // fechar o dialogo, ou null quando gravou. Texto vazio
+    // apaga as opcoes do usuario e volta ao padrao do app.
+    fun salvarMpvConf(context: Context, texto: String): String? {
+        val limpo = texto.trim()
+        val erro = MpvConf.validar(limpo)
+        if (erro != null) {
+            return erro
+        }
+        prefs(context).edit().putString("mpv_conf", limpo).apply()
+        return null
     }
 
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

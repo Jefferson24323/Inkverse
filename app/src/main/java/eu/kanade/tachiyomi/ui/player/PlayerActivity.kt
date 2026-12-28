@@ -599,6 +599,17 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
             motor.setOptionString("tls-verify", "yes")
             motor.setOptionString("tls-ca-file", certificado.path)
         }
+        // INKVERSE (auditoria 42): opcoes do editor mpv.conf
+        // por ultimo, depois dos padroes do app, pra poder
+        // sobrescrever. Cada uma em runCatching: opcao que o
+        // MPV nao conhece ou com valor invalido nao derruba
+        // o player, so nao vale. O texto ja vem validado de
+        // PlayerPreferencias.ler (invalido vira vazio).
+        for (opcao in MpvConf.analisar(config.mpvConf).opcoes) {
+            runCatching {
+                motor.setOptionString(opcao.chave, opcao.valor)
+            }
+        }
     }
 }
 

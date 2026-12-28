@@ -1,10 +1,27 @@
 
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.tachiyomi.ui.player.MpvConf
 import eu.kanade.tachiyomi.ui.player.PlayerPreferencias
 import kotlinx.serialization.Serializable
 import tachiyomi.i18n.MR
@@ -337,6 +354,125 @@ data object SettingsPlayerScreen : SearchableSettings {
                     ),
                 ),
             ),
+            // INKVERSE (auditoria 42): editor mpv.conf no fim,
+            // igual ao AniZen/Aniyomi. So opcao com acao real:
+            // salvar grava e o player aplica na abertura.
+            Preference.PreferenceGroup(
+                title = "Avançado (mpv.conf)",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(
+                        "Pra quem sabe o que está fazendo: opções " +
+                            "do motor MPV, uma por linha, tipo " +
+                            "cache=yes. Opção errada pode deixar o " +
+                            "vídeo preto ou sem som. Vale na próxima " +
+                            "abertura do episódio, e apagar tudo e " +
+                            "salvar volta ao padrão do app. Perfis " +
+                            "[nome] e opções que carregam código ou " +
+                            "arquivo não são aceitos.",
+                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Editar mpv.conf",
+                    ) {
+                        EditorMpvConf()
+                    },
+                ),
+            ),
+        )
+    }
+}
+
+// INKVERSE (auditoria 42): editor multilinha do mpv.conf.
+// Salvar valida com a mesma regra do player (MpvConf) e
+// mostra o erro sem fechar o dialogo; Limpar esvazia o
+// campo e salvar vazio volta ao padrao do app.
+@Composable
+private fun EditorMpvConf() {
+    val context = LocalContext.current
+    var atual by remember {
+        mutableStateOf(PlayerPreferencias.ler(context).mpvConf)
+    }
+    var aberto by remember { mutableStateOf(false) }
+    var texto by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf<String?>(null) }
+    val quantidade = MpvConf.analisar(atual).opcoes.size
+    TextPreferenceWidget(
+        title = "Editar mpv.conf",
+        subtitle = when (quantidade) {
+            0 -> "Vazio: vale o padrão do app"
+            1 -> "1 opção sua valendo na abertura do episódio"
+            else -> "$quantidade opções suas valendo na abertura"
+        },
+        onPreferenceClick = {
+            texto = atual
+            erro = null
+            aberto = true
+        },
+    )
+    if (aberto) {
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            title = { Text(text = "mpv.conf") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = texto,
+                        onValueChange = {
+                            texto = it
+                            erro = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 180.dp, max = 320.dp),
+                        placeholder = {
+                            Text(text = "cache=yes\nvolume=80")
+                        },
+                        isError = erro != null,
+                        supportingText = erro?.let { mensagem ->
+                            { Text(text = mensagem) }
+                        },
+                    )
+                    Text(
+                        text = "Uma opção por linha. Linha com # " +
+                            "é comentário. Máximo de " +
+                            "${MpvConf.MAX_LINHAS} linhas.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            texto = ""
+                            erro = null
+                        },
+                    ) {
+                        Text(text = "Limpar")
+                    }
+                    TextButton(
+                        onClick = {
+                            val problema =
+                                PlayerPreferencias.salvarMpvConf(
+                                    context,
+                                    texto,
+                                )
+                            if (problema == null) {
+                                atual = texto.trim()
+                                aberto = false
+                            } else {
+                                erro = problema
+                            }
+                        },
+                    ) {
+                        Text(text = "Salvar")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { aberto = false }) {
+                    Text(text = "Cancelar")
+                }
+            },
         )
     }
 }
