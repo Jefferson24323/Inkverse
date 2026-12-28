@@ -11,9 +11,11 @@ import tachiyomi.i18n.MR
 
 // INKVERSE (auditoria 27) - Configuracoes -> Player, no padrao
 // AniZen/Aniyomi. So preferencia com acao real no player atual;
-// o que o player ainda nao tem (capitulos, qualidade HLS,
-// fonte/cor da legenda) fica de fora em vez de virar botao
-// morto. Os padroes sao o comportamento de antes do pacote.
+// o que o player ainda nao tem (capitulos, qualidade HLS)
+// fica de fora em vez de virar botao morto. Os padroes sao o
+// comportamento de antes do pacote. Auditoria 37 soma
+// cor/borda/fundo/fonte/posicao da legenda e proporcao da
+// tela, no mesmo padrao.
 @Serializable
 data object SettingsPlayerScreen : SearchableSettings {
 
@@ -110,6 +112,64 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Pra legenda fora de sincronia: %s",
                     ),
                     Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefCorLegenda(context),
+                        entries = mapOf(
+                            "padrao" to "Padrão do vídeo",
+                            "branco" to "Branco",
+                            "amarelo" to "Amarelo",
+                            "ciano" to "Ciano",
+                            "verde" to "Verde",
+                            "rosa" to "Rosa",
+                        ),
+                        title = "Cor da legenda",
+                        subtitle = "Cor do texto da legenda: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefBordaLegenda(context),
+                        entries = mapOf(
+                            "padrao" to "Padrão do vídeo",
+                            "sem" to "Sem borda",
+                            "fina" to "Borda fina",
+                            "normal" to "Borda normal",
+                            "grossa" to "Borda grossa",
+                        ),
+                        title = "Borda da legenda",
+                        subtitle = "Contorno em volta das letras: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefFundoLegenda(context),
+                        entries = mapOf(
+                            "padrao" to "Padrão do vídeo",
+                            "sem" to "Sem fundo",
+                            "fundo" to "Fundo escuro atrás do texto",
+                        ),
+                        title = "Fundo da legenda",
+                        subtitle = "Caixa escura atrás da legenda: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefFonteLegenda(context),
+                        entries = mapOf(
+                            "padrao" to "Padrão do vídeo",
+                            "sans" to "Sem serifa (limpa)",
+                            "serif" to "Com serifa (clássica)",
+                            "mono" to "Monoespaçada",
+                        ),
+                        title = "Fonte da legenda",
+                        subtitle = "Letra da legenda: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefPosicaoLegenda(context),
+                        entries = mapOf(
+                            100 to "Embaixo (padrão)",
+                            95 to "Um pouco acima",
+                            90 to "Acima",
+                            85 to "Bem acima",
+                            80 to "Perto do meio",
+                        ),
+                        title = "Posição da legenda",
+                        subtitle = "Altura da legenda na tela: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefIdiomaLegenda(context),
                         entries = idiomas,
                         title = "Idioma preferido da legenda",
@@ -175,6 +235,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                             "retrato" to "Retrato",
                         ),
                         title = "Orientação preferida",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefProporcaoTela(context),
+                        entries = mapOf(
+                            "ajustar" to "Ajustar (padrão, sem cortar)",
+                            "preencher" to "Preencher (corta as bordas)",
+                            "esticar" to "Esticar (deforma a imagem)",
+                        ),
+                        title = "Proporção da tela",
+                        subtitle = "Também muda no botão Tela do player: %s",
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefPipAutomatico(context),

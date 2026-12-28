@@ -34,6 +34,15 @@ data class ConfigPlayer(
     val manterTelaLigada: Boolean,
     val orientacao: String,
     val pipAutomatico: Boolean,
+    // INKVERSE (auditoria 37): aparencia da legenda e
+    // proporcao da tela. "padrao"/100 = comportamento atual,
+    // sem mandar propriedade nenhuma pro MPV.
+    val corLegenda: String,
+    val bordaLegenda: String,
+    val fundoLegenda: String,
+    val fonteLegenda: String,
+    val posicaoLegenda: Int,
+    val proporcaoTela: String,
 )
 
 object PlayerPreferencias {
@@ -76,6 +85,18 @@ object PlayerPreferencias {
             orientacao = guardado.getString("orientacao", "paisagem")
                 ?.takeIf { it in ORIENTACOES } ?: "paisagem",
             pipAutomatico = guardado.getBoolean("pip_automatico", false),
+            corLegenda = guardado.getString("cor_legenda", "padrao")
+                ?.takeIf { it in CORES_LEGENDA } ?: "padrao",
+            bordaLegenda = guardado.getString("borda_legenda", "padrao")
+                ?.takeIf { it in BORDAS_LEGENDA } ?: "padrao",
+            fundoLegenda = guardado.getString("fundo_legenda", "padrao")
+                ?.takeIf { it in FUNDOS_LEGENDA } ?: "padrao",
+            fonteLegenda = guardado.getString("fonte_legenda", "padrao")
+                ?.takeIf { it in FONTES_LEGENDA } ?: "padrao",
+            posicaoLegenda = guardado.getInt("posicao_legenda", 100)
+                .takeIf { it in POSICOES_LEGENDA } ?: 100,
+            proporcaoTela = guardado.getString("proporcao_tela", "ajustar")
+                ?.takeIf { it in PROPORCOES_TELA } ?: "ajustar",
         )
     }
 
@@ -147,6 +168,38 @@ object PlayerPreferencias {
         return prefInterruptor(context, "pip_automatico", false)
     }
 
+    fun prefCorLegenda(context: Context): Preference<String> {
+        return prefTexto(context, "cor_legenda", "padrao")
+    }
+
+    fun prefBordaLegenda(context: Context): Preference<String> {
+        return prefTexto(context, "borda_legenda", "padrao")
+    }
+
+    fun prefFundoLegenda(context: Context): Preference<String> {
+        return prefTexto(context, "fundo_legenda", "padrao")
+    }
+
+    fun prefFonteLegenda(context: Context): Preference<String> {
+        return prefTexto(context, "fonte_legenda", "padrao")
+    }
+
+    fun prefPosicaoLegenda(context: Context): Preference<Int> {
+        return prefInteiro(context, "posicao_legenda", 100)
+    }
+
+    fun prefProporcaoTela(context: Context): Preference<String> {
+        return prefTexto(context, "proporcao_tela", "ajustar")
+    }
+
+    // Botao de proporcao no player grava direto, pra lembrar
+    // na proxima abertura (auditoria 37).
+    fun salvarProporcaoTela(context: Context, valor: String) {
+        if (valor in PROPORCOES_TELA) {
+            prefs(context).edit().putString("proporcao_tela", valor).apply()
+        }
+    }
+
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
@@ -155,6 +208,14 @@ object PlayerPreferencias {
     private val ATRASOS_LEGENDA = setOf(-2000, -1000, -500, 0, 500, 1000, 2000)
     private val DOIS_TOQUES = setOf(5, 10, 15, 30)
     private val ORIENTACOES = setOf("paisagem", "livre", "retrato")
+    private val CORES_LEGENDA =
+        setOf("padrao", "branco", "amarelo", "ciano", "verde", "rosa")
+    private val BORDAS_LEGENDA =
+        setOf("padrao", "sem", "fina", "normal", "grossa")
+    private val FUNDOS_LEGENDA = setOf("padrao", "sem", "fundo")
+    private val FONTES_LEGENDA = setOf("padrao", "sans", "serif", "mono")
+    private val POSICOES_LEGENDA = setOf(100, 95, 90, 85, 80)
+    private val PROPORCOES_TELA = setOf("ajustar", "preencher", "esticar")
 
     private fun prefTexto(
         context: Context,

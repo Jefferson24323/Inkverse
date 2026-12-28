@@ -5,18 +5,23 @@ package eu.kanade.tachiyomi.ui.player
 
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -94,6 +99,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -124,7 +130,9 @@ import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
 import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.MobileRotate
+import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.rounded.TabClose
@@ -481,6 +489,61 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
             "sub-delay",
             (config.atrasoLegendaMs / 1000.0).toString(),
         )
+        // INKVERSE (auditoria 37): aparencia da legenda pelas
+        // propriedades do MPV (sub-color, sub-border-size,
+        // sub-back-color, sub-font, sub-pos), igual ao
+        // AniZen/Aniyomi. "padrao"/100 nao manda nada e o
+        // comportamento fica o de antes. Legenda estilizada
+        // (ASS) pode manter o estilo proprio dela.
+        when (config.corLegenda) {
+            "branco" -> motor.setOptionString("sub-color", "#FFFFFFFF")
+            "amarelo" -> motor.setOptionString("sub-color", "#FFFFFF00")
+            "ciano" -> motor.setOptionString("sub-color", "#FF00E5FF")
+            "verde" -> motor.setOptionString("sub-color", "#FF69F0AE")
+            "rosa" -> motor.setOptionString("sub-color", "#FFFF80AB")
+        }
+        when (config.bordaLegenda) {
+            "sem" -> motor.setOptionString("sub-border-size", "0")
+            "fina" -> motor.setOptionString("sub-border-size", "1.5")
+            "normal" -> motor.setOptionString("sub-border-size", "3")
+            "grossa" -> motor.setOptionString("sub-border-size", "5")
+            else -> Unit
+        }
+        if (config.bordaLegenda != "padrao") {
+            motor.setOptionString("sub-border-color", "#FF000000")
+        }
+        when (config.fundoLegenda) {
+            "sem" -> motor.setOptionString("sub-back-color", "#00000000")
+            "fundo" -> motor.setOptionString("sub-back-color", "#99000000")
+            else -> Unit
+        }
+        when (config.fonteLegenda) {
+            "sans" -> motor.setOptionString("sub-font", "sans-serif")
+            "serif" -> motor.setOptionString("sub-font", "serif")
+            "mono" -> motor.setOptionString("sub-font", "monospace")
+            else -> Unit
+        }
+        if (config.posicaoLegenda != 100) {
+            motor.setOptionString(
+                "sub-pos",
+                config.posicaoLegenda.toString(),
+            )
+        }
+        // Proporcao lembrada: panscan/keepaspect do MPV.
+        when (config.proporcaoTela) {
+            "preencher" -> {
+                motor.setOptionString("keepaspect", "yes")
+                motor.setOptionString("panscan", "1")
+            }
+            "esticar" -> {
+                motor.setOptionString("keepaspect", "no")
+                motor.setOptionString("panscan", "0")
+            }
+            else -> {
+                motor.setOptionString("keepaspect", "yes")
+                motor.setOptionString("panscan", "0")
+            }
+        }
         motor.setOptionString("sub-auto", "fuzzy")
         motor.setOptionString("vd-lavc-film-grain", "cpu")
         val certificado = File(context.filesDir, "mpv/cacert.pem")
@@ -555,6 +618,15 @@ private fun PlayerInkverse(
     var destruido by remember { mutableStateOf(false) }
     var menuFaixasAberto by remember { mutableStateOf(false) }
     var menuEpisodiosAberto by remember { mutableStateOf(false) }
+    // INKVERSE (auditoria 37): folha Mais opcoes, proporcao
+    // atual e temporizador pra dormir.
+    var menuMaisAberto by remember { mutableStateOf(false) }
+    var proporcaoTela by remember {
+        mutableStateOf(configPlayer.proporcaoTela)
+    }
+    var dormirAteMs by remember { mutableStateOf<Long?>(null) }
+    var dormirFimEpisodio by remember { mutableStateOf(false) }
+    var dormirRestanteSeg by remember { mutableLongStateOf(0L) }
     var rotacaoLivre by remember {
         mutableStateOf(configPlayer.orientacao == "livre")
     }
@@ -976,8 +1048,20 @@ private fun PlayerInkverse(
                 ) {
                     avancoCancelado = false
                 }
+                // Temporizador no fim do episodio: pausa aqui
+                // e nao avanca pro proximo (auditoria 37).
+                if (dormirFimEpisodio && terminouAgora) {
+                    dormirFimEpisodio = false
+                    avancoCancelado = true
+                    runCatching {
+                        motor.setPropertyBoolean("pause", true)
+                    }
+                    aviso = "Temporizador pra dormir: pausado " +
+                        "no fim do episódio"
+                    salvar()
+                }
                 if (terminouAgora && configPlayer.avancoAutomatico &&
-                    !avancoCancelado &&
+                    !avancoCancelado && !dormirFimEpisodio &&
                     contagemProximo == null && !trocandoEpisodio &&
                     erroTroca == null
                 ) {
@@ -995,7 +1079,7 @@ private fun PlayerInkverse(
                     if (!pausado) salvar()
                 }
                 if (controlesVisiveis && !pausado && !menuFaixasAberto &&
-                    !menuEpisodiosAberto && !emPip &&
+                    !menuEpisodiosAberto && !menuMaisAberto && !emPip &&
                     System.currentTimeMillis() - ultimaInteracao > 3500
                 ) {
                     controlesVisiveis = false
@@ -1005,9 +1089,11 @@ private fun PlayerInkverse(
     }
 
     LaunchedEffect(aviso) {
-        if (aviso != null) {
-            delay(900)
-            aviso = null
+        val texto = aviso
+        if (texto != null) {
+            // Aviso longo (captura, player externo) fica mais.
+            delay(if (texto.length > 30) 2800 else 900)
+            if (aviso == texto) aviso = null
         }
     }
 
@@ -1090,6 +1176,194 @@ private fun PlayerInkverse(
                     .setAspectRatio(Rational(16, 9))
                     .build(),
             )
+        }
+    }
+
+    // INKVERSE (auditoria 37): proporcao alterna no botao e
+    // fica lembrada; temporizador pausa sem avancar; captura
+    // salva o frame na galeria; player externo abre o mesmo
+    // video em outro app (VLC, MX etc.).
+    fun alternarProporcao() {
+        if (destruido) return
+        proporcaoTela = when (proporcaoTela) {
+            "ajustar" -> "preencher"
+            "preencher" -> "esticar"
+            else -> "ajustar"
+        }
+        aplicarProporcao(motor, proporcaoTela)
+        PlayerPreferencias.salvarProporcaoTela(context, proporcaoTela)
+        aviso = "Tela: " + rotuloProporcao(proporcaoTela)
+        mostrarControles()
+    }
+
+    fun definirDormir(minutos: Int?, fimDoEpisodio: Boolean) {
+        menuMaisAberto = false
+        dormirFimEpisodio = fimDoEpisodio
+        dormirAteMs = if (minutos != null) {
+            dormirRestanteSeg = minutos * 60L
+            System.currentTimeMillis() + minutos * 60_000L
+        } else {
+            dormirRestanteSeg = 0L
+            null
+        }
+        aviso = when {
+            fimDoEpisodio -> "Vai pausar no fim do episódio"
+            minutos != null -> "Vai pausar em " + minutos + " min"
+            else -> "Temporizador pra dormir desligado"
+        }
+        mostrarControles()
+    }
+
+    fun capturarTela() {
+        menuMaisAberto = false
+        if (destruido) return
+        if (videoDesligado) {
+            aviso = "Ligue o vídeo pra capturar a tela"
+            mostrarControles()
+            return
+        }
+        val pasta = File(context.cacheDir, "capturas")
+        pasta.mkdirs()
+        val arquivo = File(
+            pasta,
+            "inkverse-" + System.currentTimeMillis() + ".png",
+        )
+        val mandou = runCatching {
+            motor.command(
+                "screenshot-to-file",
+                arquivo.absolutePath,
+                "subtitles",
+            )
+        }.isSuccess
+        if (!mandou) {
+            aviso = "Não consegui capturar a tela agora"
+            mostrarControles()
+            return
+        }
+        escopoTroca.launch {
+            val salvou = withContext(Dispatchers.IO) {
+                var tentativas = 0
+                while (tentativas < 40 &&
+                    (!arquivo.exists() || arquivo.length() == 0L)
+                ) {
+                    Thread.sleep(100)
+                    tentativas++
+                }
+                arquivo.exists() && arquivo.length() > 0 &&
+                    salvarCapturaNaGaleria(context, arquivo)
+            }
+            aviso = if (salvou) {
+                "Captura salva na galeria (Pictures/INKVERSE)"
+            } else {
+                "Não consegui salvar a captura na galeria"
+            }
+            mostrarControles()
+        }
+    }
+
+    fun abrirPlayerExterno() {
+        menuMaisAberto = false
+        val textoUri = uri.toString()
+        val ehTorrent = textoUri.startsWith("magnet:", ignoreCase = true) ||
+            textoUri.substringBefore("?")
+                .endsWith(".torrent", ignoreCase = true)
+        if (ehTorrent || usaPlaceholderLocal(textoUri)) {
+            aviso = "Torrent e servidor local não abrem em " +
+                "player externo; continue assistindo aqui"
+            mostrarControles()
+            return
+        }
+        val intentExterno = Intent(Intent.ACTION_VIEW)
+        when (uri.scheme?.lowercase()) {
+            "http", "https" -> {
+                intentExterno.setDataAndType(uri, "video/*")
+                if (headers.isNotEmpty()) {
+                    // Formato que o MX Player aceita; nem todo
+                    // player le cabecalho, limite honesto.
+                    val pares = mutableListOf<String>()
+                    headers.forEach { (chave, valor) ->
+                        pares.add(chave)
+                        pares.add(valor)
+                    }
+                    intentExterno.putExtra(
+                        "headers",
+                        pares.toTypedArray(),
+                    )
+                }
+            }
+            "file" -> {
+                val caminhoArquivo = uri.path
+                if (caminhoArquivo.isNullOrBlank()) {
+                    aviso = "Não achei o arquivo deste vídeo"
+                    mostrarControles()
+                    return
+                }
+                val uriArquivo = runCatching {
+                    FileProvider.getUriForFile(
+                        context,
+                        context.packageName + ".provider",
+                        File(caminhoArquivo),
+                    )
+                }.getOrNull()
+                if (uriArquivo == null) {
+                    aviso = "Não consegui compartilhar o arquivo " +
+                        "com outro player"
+                    mostrarControles()
+                    return
+                }
+                intentExterno.setDataAndType(uriArquivo, "video/*")
+                intentExterno.addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            "content" -> {
+                intentExterno.setDataAndType(uri, "video/*")
+                intentExterno.addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            else -> {
+                aviso = "Este vídeo não abre em player externo"
+                mostrarControles()
+                return
+            }
+        }
+        titulo?.takeIf { it.isNotBlank() }?.let { nome ->
+            intentExterno.putExtra(Intent.EXTRA_TITLE, nome)
+        }
+        salvar()
+        if (!destruido) {
+            runCatching { motor.setPropertyBoolean("pause", true) }
+        }
+        try {
+            context.startActivity(intentExterno)
+        } catch (e: Exception) {
+            aviso = "Nenhum player externo aceitou o vídeo. " +
+                "Instale o VLC ou o MX Player e tente de novo"
+            mostrarControles()
+        }
+    }
+
+    // Contagem do temporizador: ao acabar pausa, salva a
+    // posicao e nao avanca pro proximo episodio.
+    LaunchedEffect(dormirAteMs) {
+        val ate = dormirAteMs ?: return@LaunchedEffect
+        while (!destruido) {
+            val restante = ((ate - System.currentTimeMillis()) / 1000)
+                .coerceAtLeast(0L)
+            dormirRestanteSeg = restante
+            if (restante <= 0L) {
+                dormirAteMs = null
+                avancoCancelado = true
+                runCatching {
+                    motor.setPropertyBoolean("pause", true)
+                }
+                aviso = "Temporizador pra dormir: pausado"
+                salvar()
+                mostrarControles()
+                break
+            }
+            delay(1000)
         }
     }
 
@@ -1537,6 +1811,18 @@ private fun PlayerInkverse(
                             }
                         }
                         AcaoPlayer(
+                            texto = "Tela: " +
+                                rotuloProporcao(proporcaoTela),
+                            icone = MaterialSymbols.Rounded.Crop,
+                        ) { alternarProporcao() }
+                        AcaoPlayer(
+                            texto = "Mais opções",
+                            icone = MaterialSymbols.Rounded.MoreVert,
+                        ) {
+                            menuMaisAberto = true
+                            mostrarControles()
+                        }
+                        AcaoPlayer(
                             texto = if (videoDesligado) {
                                 "Ligar vídeo"
                             } else {
@@ -1740,6 +2026,98 @@ private fun PlayerInkverse(
                             onClick = { escolherFaixa("sid", faixa.id) },
                         )
                     }
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+        }
+
+        // Indicador discreto do temporizador (auditoria 37).
+        if ((dormirAteMs != null || dormirFimEpisodio) && !emPip) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 20.dp, bottom = 120.dp)
+                    .background(Color(0xAA000000), RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = if (dormirFimEpisodio) {
+                        "Dormir no fim do episódio"
+                    } else {
+                        "Dormir em " +
+                            ((dormirRestanteSeg + 59) / 60) + " min"
+                    },
+                    color = Color(0xFFB9BED6),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+
+        if (menuMaisAberto) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    menuMaisAberto = false
+                    mostrarControles()
+                },
+                containerColor = Color(0xFF171B2B),
+                contentColor = Color.White,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "Mais opções",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Temporizador pra dormir",
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LinhaFaixa(
+                        rotulo = "Desligado",
+                        selecionada = dormirAteMs == null &&
+                            !dormirFimEpisodio,
+                        onClick = { definirDormir(null, false) },
+                    )
+                    listOf(15, 30, 45, 60).forEach { minutos ->
+                        LinhaFaixa(
+                            rotulo = minutos.toString() + " minutos",
+                            selecionada = dormirAteMs != null &&
+                                dormirRestanteSeg in
+                                ((minutos - 1) * 60 + 1)..(minutos * 60L),
+                            onClick = { definirDormir(minutos, false) },
+                        )
+                    }
+                    LinhaFaixa(
+                        rotulo = "No fim do episódio",
+                        selecionada = dormirFimEpisodio,
+                        onClick = { definirDormir(null, true) },
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Tela e vídeo",
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LinhaFaixa(
+                        rotulo = "Captura de tela (salva na galeria)",
+                        selecionada = false,
+                        onClick = { capturarTela() },
+                    )
+                    LinhaFaixa(
+                        rotulo = "Abrir em player externo (VLC, MX...)",
+                        selecionada = false,
+                        onClick = { abrirPlayerExterno() },
+                    )
                     Spacer(Modifier.height(20.dp))
                 }
             }
@@ -2111,6 +2489,73 @@ private fun Context.encontrarActivity(): Activity? {
         atual = atual.baseContext
     }
     return atual as? Activity
+}
+
+// INKVERSE (auditoria 37): proporcao pelas propriedades do
+// MPV. Ajustar mantem a proporcao com tarjas; preencher usa
+// panscan pra cortar as bordas; esticar desliga o keepaspect
+// e deforma ate encher a tela.
+private fun aplicarProporcao(motor: MPV, modo: String) {
+    runCatching {
+        when (modo) {
+            "preencher" -> {
+                motor.setPropertyString("keepaspect", "yes")
+                motor.setPropertyDouble("panscan", 1.0)
+            }
+            "esticar" -> {
+                motor.setPropertyString("keepaspect", "no")
+                motor.setPropertyDouble("panscan", 0.0)
+            }
+            else -> {
+                motor.setPropertyString("keepaspect", "yes")
+                motor.setPropertyDouble("panscan", 0.0)
+            }
+        }
+    }
+}
+
+private fun rotuloProporcao(modo: String): String {
+    return when (modo) {
+        "preencher" -> "Preencher"
+        "esticar" -> "Esticar"
+        else -> "Ajustar"
+    }
+}
+
+// Captura vai pra Pictures/INKVERSE pelo MediaStore, sem
+// permissao ampla no Android atual; aparelho antigo guarda
+// na pasta do app (auditoria 37).
+private fun salvarCapturaNaGaleria(context: Context, arquivo: File): Boolean {
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val valores = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, arquivo.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(
+                    MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/INKVERSE",
+                )
+            }
+            val destino = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                valores,
+            ) ?: return@runCatching false
+            context.contentResolver.openOutputStream(destino)?.use { saida ->
+                arquivo.inputStream().use { entrada ->
+                    entrada.copyTo(saida)
+                }
+            } ?: return@runCatching false
+            true
+        } else {
+            val pasta = File(
+                context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+                "INKVERSE",
+            )
+            pasta.mkdirs()
+            arquivo.copyTo(File(pasta, arquivo.name), overwrite = true)
+            true
+        }
+    }.getOrDefault(false)
 }
 
 /** Faixa de audio ou legenda do MPV, ja com rotulo pronto. */
