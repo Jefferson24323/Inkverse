@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import mihon.app.di.appGraph
 import tachiyomi.data.Database
+import java.text.Normalizer
+import kotlin.math.roundToLong
 
 /**
  * INKVERSE fase 3a: biblioteca, episódios e histórico de anime.
@@ -78,6 +80,38 @@ data class AtualizacaoAnimeSalva(
     val episodioNome: String,
     val episodioNumero: Double,
     val encontradoEm: Long,
+)
+
+// INKVERSE pacote 32: migracao de anime entre fontes, no
+// mesmo espirito da migracao de manga (MigrateMangaUseCase):
+// o destino entra na biblioteca com categorias e progresso
+// casados por numero do episodio, e o antigo so sai da
+// biblioteca no final, sem ser apagado do banco.
+
+/** Episodios de um destino: o proprio anime ou uma temporada. */
+data class GrupoEpisodiosMigracao(
+    val anime: SAnime,
+    val episodios: List<SEpisode>,
+)
+
+/** O que a tela de confirmacao mostra antes de migrar. */
+data class PreviaMigracaoAnime(
+    val episodiosDestino: Int,
+    val progressoCasado: Int,
+    val progressoSemPar: Int,
+    val categorias: Int,
+    val destinoJaNaBiblioteca: Boolean,
+    val temHistorico: Boolean,
+    val historicoCasado: Boolean,
+)
+
+/** Resumo devolvido depois que a migracao conclui. */
+data class ResultadoMigracaoAnime(
+    val destinoId: Long,
+    val progressoCasado: Int,
+    val progressoSemPar: Int,
+    val categorias: Int,
+    val destinoJaEstavaNaBiblioteca: Boolean,
 )
 
 object AnimeBanco {
@@ -551,5 +585,351 @@ object AnimeBanco {
             atribuirCategorias(context, listOf(id), categoriaIds)
         }
         return !jaEstava
+    }
+
+    // INKVERSE pacote 32: migracao entre fontes. Sem tabela
+    // nem consulta nova: reusa as consultas que ja existem
+    // (upsert, favorito, categorias, progresso, historico e
+    // atualizacoes), entao nao precisa de migracao de banco.
+
+    // Numero que vale pra casar: o da fonte, ou o que aparece
+    // no nome ("Episodio 12", "Ep. 12.5", "12 - titulo")
+    // quando a fonte nao preenche o numero.
+    private fun numeroEfetivo(numero: Double, nome: String): Double? {
+        if (numero > 0) return numero
+        val padroes = listOf(
+            Regex("(?i)\\b(?:episodio|ep)\\.?\\s*(\\d+(?:[.,]\\d+)?)"),
+            Regex("^\\s*(\\d+(?:[.,]\\d+)?)\\b"),
+        )
+        val semAcento = Normalizer.normalize(nome, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        for (padrao in padroes) {
+            val achado = padrao.find(semAcento)?.groupValues?.getOrNull(1)
+            val valor = achado?.replace(',', '.')?.toDoubleOrNull()
+            if (valor != null && valor > 0) return valor
+        }
+        return null
+    }
+
+    // Chave de casamento do episodio: numero arredondado em
+    // centesimos (12.5 casa com 12.50) ou, sem numero, o nome
+    // normalizado (especial/OVA com o mesmo nome dos dois
+    // lados). Sem chave, o episodio nao casa com nada.
+    private fun chaveEpisodio(numero: Double, nome: String): String? {
+        val efetivo = numeroEfetivo(numero, nome)
+        if (efetivo != null) {
+            return "n:" + (efetivo * 100).roundToLong()
+        }
+        val normalizado = Normalizer.normalize(nome, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+        return normalizado.takeIf { it.isNotBlank() }?.let { "t:$it" }
+    }
+
+    // Chaves dos episodios do destino, grupo a grupo. Quando
+    // o destino e por temporadas e a numeracao recomeca a
+    // cada temporada (1..12, 1..12), as seguintes contam
+    // seguidas (13..24), igual a lista corrida da fonte
+    // antiga. Se a numeracao ja vem seguida, nada muda.
+    private fun chavesDestino(
+        grupos: List<GrupoEpisodiosMigracao>,
+    ): List<List<String?>> {
+        var deslocamento = 0.0
+        var maiorAnterior = 0.0
+        return grupos.mapIndexed { indice, grupo ->
+            val numeros = grupo.episodios.mapNotNull {
+                numeroEfetivo(it.episode_number.toDouble(), it.name)
+            }
+            val menor = numeros.minOrNull()
+            if (indice > 0 && menor != null && menor <= maiorAnterior) {
+                deslocamento = maiorAnterior - menor + 1.0
+            }
+            val maior = numeros.maxOrNull()
+            if (maior != null) {
+                maiorAnterior = maxOf(maiorAnterior, maior + deslocamento)
+            }
+            grupo.episodios.map { episodio ->
+                val numero = numeroEfetivo(
+                    episodio.episode_number.toDouble(),
+                    episodio.name,
+                )
+                if (numero != null) {
+                    chaveEpisodio(numero + deslocamento, episodio.name)
+                } else {
+                    chaveEpisodio(0.0, episodio.name)
+                }
+            }
+        }
+    }
+
+    private fun casou(chave: String?, chaves: Set<String>): Boolean =
+        chave != null && chave in chaves
+
+    // Melhor episodio da origem pra cada chave: assistido
+    // ganha de nao assistido, depois a maior posicao. Fonte
+    // com o mesmo numero repetido (versoes) nao perde nada.
+    private fun melhorOrigemPorChave(
+        origem: Collection<EpisodioSalvo>,
+    ): Map<String, EpisodioSalvo> {
+        val melhor = mutableMapOf<String, EpisodioSalvo>()
+        origem.forEach { episodio ->
+            val chave = chaveEpisodio(episodio.numero, episodio.nome)
+                ?: return@forEach
+            val atual = melhor[chave]
+            val ganha = atual == null ||
+                (episodio.assistido && !atual.assistido) ||
+                (
+                    episodio.assistido == atual.assistido &&
+                        episodio.posicaoMs > atual.posicaoMs
+                    )
+            if (ganha) melhor[chave] = episodio
+        }
+        return melhor
+    }
+
+    /**
+     * Previa da migracao, sem gravar nada: quantos episodios
+     * assistidos/com posicao casam no destino, quantos ficam
+     * sem par, categorias e se o destino ja esta na
+     * biblioteca (nesse caso a migracao mescla, sem duplicar).
+     */
+    suspend fun previaMigracao(
+        context: Context,
+        origemId: Long,
+        destinoFonteId: Long,
+        destino: SAnime,
+        grupos: List<GrupoEpisodiosMigracao>,
+    ): PreviaMigracaoAnime {
+        val origem = episodiosSalvos(context, origemId).values
+        val chaves = chavesDestino(grupos).flatten().filterNotNull().toSet()
+        val comProgresso = origem.filter { it.assistido || it.posicaoMs > 0 }
+        val casado = comProgresso.count {
+            casou(chaveEpisodio(it.numero, it.nome), chaves)
+        }
+        val historicoOrigem = historico(context)
+            .firstOrNull { it.animeId == origemId }
+        val historicoCasado = historicoOrigem?.let {
+            casou(
+                chaveEpisodio(it.episodioNumero, it.episodioNome),
+                chaves,
+            )
+        } ?: false
+        return PreviaMigracaoAnime(
+            episodiosDestino = grupos.sumOf { it.episodios.size },
+            progressoCasado = casado,
+            progressoSemPar = comProgresso.size - casado,
+            categorias = categoriasDoAnime(context, origemId).size,
+            destinoJaNaBiblioteca = naBiblioteca(
+                context,
+                destinoFonteId,
+                destino.url,
+            ),
+            temHistorico = historicoOrigem != null,
+            historicoCasado = historicoCasado,
+        )
+    }
+
+    /**
+     * Migra o anime da origem pro destino ja buscado na outra
+     * fonte. Ordem pensada pra nao perder nada: grava o
+     * destino inteiro primeiro (biblioteca, categorias
+     * somadas as que ele ja tiver, assistidos/posicoes
+     * casados por numero, historico e marcadores de
+     * atualizacao) e so no fim tira o antigo da biblioteca,
+     * sem apagar a linha dele nem os episodios. Se der erro
+     * no meio, o antigo continua na biblioteca e repetir a
+     * migracao mescla de novo sem duplicar. Downloads
+     * offline nao sao tocados: continuam apontando pro
+     * anime antigo, acessiveis na tela de downloads.
+     */
+    suspend fun migrarAnime(
+        context: Context,
+        origemId: Long,
+        destinoFonteId: Long,
+        destino: SAnime,
+        grupos: List<GrupoEpisodiosMigracao>,
+    ): ResultadoMigracaoAnime {
+        if (origemId < 0) {
+            throw IllegalStateException(
+                "Este anime ainda não está salvo na biblioteca.",
+            )
+        }
+        if (grupos.isEmpty() || grupos.all { it.episodios.isEmpty() }) {
+            throw IllegalStateException(
+                "A fonte de destino não devolveu episódios.",
+            )
+        }
+        val queries = banco(context).animeQueries
+        val origem = episodiosSalvos(context, origemId).values
+        val categoriasOrigem = categoriasDoAnime(context, origemId)
+        val historicoTodos = historico(context)
+        val historicoOrigem = historicoTodos
+            .firstOrNull { it.animeId == origemId }
+        val atualizacoesOrigem = atualizações(context)
+            .filter { it.animeId == origemId }
+
+        // Destino principal: favorito e categorias moram nele.
+        // Com temporadas, os episodios moram em cada temporada.
+        val grupoUnico = grupos.size == 1 &&
+            grupos.first().anime.url == destino.url
+        val destinoId = sincronizar(
+            context,
+            destinoFonteId,
+            destino,
+            if (grupoUnico) grupos.first().episodios else emptyList(),
+        )
+        if (destinoId < 0) {
+            throw IllegalStateException(
+                "Não deu pra salvar o anime na fonte de destino.",
+            )
+        }
+        if (destinoId == origemId) {
+            throw IllegalStateException(
+                "O destino é o mesmo anime da fonte atual.",
+            )
+        }
+        val grupoIds = grupos.map { grupo ->
+            if (grupoUnico) {
+                destinoId
+            } else {
+                sincronizar(
+                    context,
+                    destinoFonteId,
+                    grupo.anime,
+                    grupo.episodios,
+                )
+            }
+        }
+        if (grupoIds.any { it < 0 }) {
+            throw IllegalStateException(
+                "Não deu pra salvar os episódios na fonte de destino.",
+            )
+        }
+        val destinoJaEstava = naBiblioteca(
+            context,
+            destinoFonteId,
+            destino.url,
+        )
+
+        // Categorias somam: as do antigo entram sem tirar as
+        // que o destino ja tiver.
+        if (categoriasOrigem.isNotEmpty()) {
+            atribuirCategorias(context, listOf(destinoId), categoriasOrigem)
+        }
+
+        val melhorOrigem = melhorOrigemPorChave(origem)
+        val chavesPorGrupo = chavesDestino(grupos)
+        val agora = System.currentTimeMillis()
+        // Pra historico e atualizacoes: chave -> destino salvo.
+        val destinoPorChave = mutableMapOf<String, Pair<Long, EpisodioSalvo>>()
+        grupos.forEachIndexed { indice, grupo ->
+            val salvos = episodiosSalvos(context, grupoIds[indice])
+            grupo.episodios.forEachIndexed { posicao, episodio ->
+                val chave = chavesPorGrupo[indice][posicao]
+                    ?: return@forEachIndexed
+                val salvoDestino = salvos[episodio.url]
+                    ?: return@forEachIndexed
+                if (chave !in destinoPorChave) {
+                    destinoPorChave[chave] = grupoIds[indice] to salvoDestino
+                }
+                val salvoOrigem = melhorOrigem[chave]
+                    ?: return@forEachIndexed
+                if (!salvoOrigem.assistido && salvoOrigem.posicaoMs <= 0) {
+                    return@forEachIndexed
+                }
+                queries.updateAnimeEpisodeProgress(
+                    positionMs = maxOf(
+                        salvoOrigem.posicaoMs,
+                        salvoDestino.posicaoMs,
+                    ),
+                    durationMs = maxOf(
+                        salvoOrigem.duracaoMs,
+                        salvoDestino.duracaoMs,
+                    ),
+                    seen = if (salvoOrigem.assistido) 1L else 0L,
+                    watchedAt = agora,
+                    id = salvoDestino.id,
+                )
+            }
+        }
+
+        // Marcadores de episodio novo vao junto pro episodio
+        // correspondente; os do antigo saem no fim.
+        val origemPorId = origem.associateBy { it.id }
+        atualizacoesOrigem.forEach { atualizacao ->
+            val episodioOrigem = origemPorId[atualizacao.episodioId]
+                ?: return@forEach
+            val chave = chaveEpisodio(
+                episodioOrigem.numero,
+                episodioOrigem.nome,
+            ) ?: return@forEach
+            val alvo = destinoPorChave[chave] ?: return@forEach
+            queries.insertAnimeEpisodeUpdate(
+                episodeId = alvo.second.id,
+                foundAt = atualizacao.encontradoEm,
+            )
+        }
+
+        // Historico: vai pro episodio correspondente, com a
+        // data original, sem cobrir um historico mais novo
+        // que o destino ja tenha.
+        if (historicoOrigem != null) {
+            val chave = chaveEpisodio(
+                historicoOrigem.episodioNumero,
+                historicoOrigem.episodioNome,
+            )
+            val alvo = chave?.let { destinoPorChave[it] }
+            val idsDestino = grupoIds.toSet() + destinoId
+            val historicoDestino = historicoTodos
+                .filter { it.animeId in idsDestino }
+                .maxByOrNull { it.assistidoEm }
+            if (alvo != null &&
+                (
+                    historicoDestino == null ||
+                        historicoOrigem.assistidoEm >=
+                        historicoDestino.assistidoEm
+                    )
+            ) {
+                queries.upsertAnimeHistory(
+                    animeId = alvo.first,
+                    episodeId = alvo.second.id,
+                    positionMs = historicoOrigem.posicaoMs,
+                    durationMs = historicoOrigem.duracaoMs,
+                    watchedAt = historicoOrigem.assistidoEm,
+                )
+            }
+        }
+
+        // Destino entra na biblioteca (se ja estava, a data
+        // dele fica). So depois o antigo sai, sem ser apagado.
+        if (!destinoJaEstava) {
+            queries.setAnimeFavorite(
+                favorite = 1L,
+                favoriteAt = agora,
+                id = destinoId,
+            )
+        }
+        atualizacoesOrigem.forEach { atualizacao ->
+            queries.deleteAnimeEpisodeUpdate(atualizacao.episodioId)
+        }
+        queries.setAnimeFavorite(
+            favorite = 0L,
+            favoriteAt = null,
+            id = origemId,
+        )
+
+        val comProgresso = origem.filter { it.assistido || it.posicaoMs > 0 }
+        val casado = comProgresso.count {
+            casou(chaveEpisodio(it.numero, it.nome), destinoPorChave.keys)
+        }
+        return ResultadoMigracaoAnime(
+            destinoId = destinoId,
+            progressoCasado = casado,
+            progressoSemPar = comProgresso.size - casado,
+            categorias = categoriasOrigem.size,
+            destinoJaEstavaNaBiblioteca = destinoJaEstava,
+        )
     }
 }

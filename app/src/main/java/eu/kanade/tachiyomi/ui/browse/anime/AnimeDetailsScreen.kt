@@ -102,6 +102,7 @@ import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Share
+import mihon.icons.materialsymbols.rounded.SwapCalls
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -149,6 +150,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var animeIdSalvo by remember { mutableStateOf<Long?>(null) }
     var naBiblioteca by remember { mutableStateOf(false) }
     var mostrarCategorias by remember { mutableStateOf(false) }
+    var mostrarMigracao by remember { mutableStateOf(false) }
     var categoriasIniciais by remember {
         mutableStateOf<Set<Long>>(emptySet())
     }
@@ -801,6 +803,20 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 abrirCategorias()
                             },
                         )
+                        DropdownMenuItem(
+                            text = { Text("Migrar pra outra fonte") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols
+                                        .Rounded.SwapCalls,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuDetalhesAberto = false
+                                mostrarMigracao = true
+                            },
+                        )
                     }
                     if (carregada?.fonte is ConfigurableAnimeSource) {
                         DropdownMenuItem(
@@ -871,6 +887,26 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 },
                 onFechar = { mostrarCategorias = false },
             )
+        }
+
+        if (mostrarMigracao) {
+            val atualMigracao = anime
+            if (atualMigracao != null) {
+                DialogoMigracaoAnime(
+                    fonteAtualId = fonteId,
+                    fonteAtualNome = carregada?.nome ?: "fonte atual",
+                    animeAtual = atualMigracao,
+                    animeAtualId = animeIdSalvo ?: -1L,
+                    onFechar = { mostrarMigracao = false },
+                    onConcluido = { _, _ -> naBiblioteca = false },
+                    onAbrirDestino = { fonteDestinoId, urlDestino ->
+                        mostrarMigracao = false
+                        navigator.push(
+                            AnimeDetailsRoute(fonteDestinoId, urlDestino),
+                        )
+                    },
+                )
+            }
         }
 
         when {
