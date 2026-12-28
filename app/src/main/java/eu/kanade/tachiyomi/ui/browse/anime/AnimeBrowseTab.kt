@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,10 +98,13 @@ import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.i18n.MR
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
 
 /**
  * INKVERSE - Fontes de anime na aba Navegar (fase 2a, refinamento visual).
@@ -114,10 +118,22 @@ import java.net.URLDecoder
  * terceiros; o INKVERSE não hospeda nem distribui nenhum conteúdo.
  */
 data class RepositorioAnime(val nome: String, val indiceUrl: String) {
-    val baseUrl: String get() = indiceUrl.removeSuffix("index.min.json")
+    val baseUrl: String
+        get() = indiceUrl
+            .removeSuffix("index.min.json")
+            .removeSuffix("index.pb")
+            .removeSuffix("repo.json")
 }
 
-data class MetaRepositorio(val nome: String, val selo: String, val site: String?)
+data class MetaRepositorio(
+    val nome: String,
+    val selo: String,
+    val site: String?,
+    // Impressao digital da chave que assina as extensoes da loja
+    // (repo.json ou cabecalho do index.pb). E ela que diz se uma
+    // atualizacao pode entrar por cima da instalada.
+    val assinatura: String? = null,
+)
 
 private const val PREFS_ANIME = "inkverse_anime"
 private const val CHAVE_REPOSITORIOS = "repositorios_anime"
@@ -172,9 +188,11 @@ private fun salvarFixadas(context: Context, fixadas: Set<String>) {
 }
 
 /**
- * Aceita o endereço completo do índice (.../index.min.json), o
- * endereço da pasta do repositório e até um link de adicionar
- * repositório colado inteiro (tachiyomi://add-repo?url=...).
+ * Aceita o endereço completo do índice (.../index.pb ou
+ * .../index.min.json, os dois formatos das lojas de anime), o
+ * repo.json da loja, o endereço da pasta do repositório e até um
+ * link de adicionar repositório colado inteiro
+ * (tachiyomi://add-repo?url=...).
  */
 private fun normalizarUrlIndice(entrada: String): String {
     var url = entrada.trim()
@@ -189,7 +207,9 @@ private fun normalizarUrlIndice(entrada: String): String {
     }
     url = url.removeSuffix("/")
     return when {
+        url.endsWith("index.pb") -> url
         url.endsWith("index.min.json") -> url
+        url.endsWith("repo.json") -> url
         url.endsWith("index.json") -> url.removeSuffix("index.json") + "index.min.json"
         else -> url + "/index.min.json"
     }
@@ -242,6 +262,13 @@ data class ExtensaoAnime(
     val apkUrl: String,
     val iconeUrl: String,
     val siteUrl: String?,
+    // Assinatura da loja de onde esta versao vem, quando a loja
+    // informa. Atualizar por cima so funciona com a mesma
+    // assinatura da extensao instalada.
+    val assinaturaRepositorio: String? = null,
+    // Versao maior existe, mas em loja com assinatura diferente
+    // da instalada: o Android recusaria a atualizacao.
+    val conflitoAssinatura: Boolean = false,
 )
 
 private fun prioridadeIdioma(idioma: String): Int = when (idioma) {
@@ -299,7 +326,7 @@ private fun baixarTexto(url: String): String {
     return conexao.inputStream.bufferedReader().use { it.readText() }
 }
 
-/** Nome bonito, selo e site do repositório, do repo.json ao lado do índice. */
+/** Nome bonito, selo, site e assinatura da loja, do repo.json dela. */
 private fun lerMetaRepositorio(repositorio: RepositorioAnime): MetaRepositorio {
     return try {
         val meta = JSONObject(baixarTexto(repositorio.baseUrl + "repo.json"))
@@ -309,6 +336,8 @@ private fun lerMetaRepositorio(repositorio: RepositorioAnime): MetaRepositorio {
             nome = nome,
             selo = seloDoRepositorio(nome, meta?.optString("shortName")),
             site = meta?.optString("website")?.ifBlank { null },
+            assinatura = meta?.optString("signingKeyFingerprint")
+                ?.ifBlank { null },
         )
     } catch (e: Exception) {
         MetaRepositorio(
@@ -319,11 +348,211 @@ private fun lerMetaRepositorio(repositorio: RepositorioAnime): MetaRepositorio {
     }
 }
 
-private fun lerIndice(
+/** Baixa bytes com as mesmas travas do baixarTexto (https e HTTP ok). */
+private fun baixarBytes(url: String): ByteArray {
+    require(url.startsWith("https://")) {
+        "Endereço sem https recusado por segurança: " + url
+    }
+    val conexao = URL(url).openConnection() as HttpURLConnection
+    conexao.connectTimeout = 15000
+    conexao.readTimeout = 30000
+    conexao.instanceFollowRedirects = true
+    conexao.setRequestProperty("User-Agent", "INKVERSE")
+    val codigo = conexao.responseCode
+    if (codigo !in 200..299) {
+        throw java.io.IOException(
+            if (codigo == 404) {
+                "endereço não encontrado (HTTP 404)"
+            } else {
+                "a loja respondeu HTTP " + codigo
+            },
+        )
+    }
+    if (conexao.url.protocol != "https") {
+        throw java.io.IOException("A leitura saiu do https e foi cancelada por segurança.")
+    }
+    val bytes = conexao.inputStream.use { it.readBytes() }
+    // O index.pb vem gzipado; o index.min.json, nao.
+    val gzipado = bytes.size > 2 &&
+        bytes[0] == 0x1f.toByte() &&
+        bytes[1] == 0x8b.toByte()
+    return if (gzipado) {
+        GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
+    } else {
+        bytes
+    }
+}
+
+/** Motivo curto e em português pra falha de leitura de uma loja. */
+private fun motivoErroLeitura(e: Exception): String = when (e) {
+    is java.net.UnknownHostException -> "sem internet ou endereço não existe"
+    is java.net.SocketTimeoutException -> "demorou demais pra responder"
+    is java.io.IOException -> e.message?.ifBlank { null } ?: "falha de leitura"
+    else -> "formato do índice não reconhecido"
+}
+
+// Leitor minimo de protobuf, so pro indice das lojas de anime
+// (index.pb, o formato do AniZen/Aniyomi). Campo desconhecido e
+// pulado, entao loja com campo novo nao quebra a leitura.
+private class LeitorProto(private val dados: ByteArray) {
+    private var posicao = 0
+
+    fun campos(): List<Pair<Int, Any>> {
+        val lista = mutableListOf<Pair<Int, Any>>()
+        while (posicao < dados.size) {
+            val tag = varint()
+            val numero = (tag shr 3).toInt()
+            when ((tag and 7).toInt()) {
+                0 -> lista += numero to varint()
+                2 -> {
+                    val tamanho = varint().toInt()
+                    if (tamanho < 0 || posicao + tamanho > dados.size) {
+                        throw java.io.IOException("formato do índice não reconhecido")
+                    }
+                    lista += numero to dados.copyOfRange(posicao, posicao + tamanho)
+                    posicao += tamanho
+                }
+                5 -> {
+                    pular(4)
+                    lista += numero to ByteArray(0)
+                }
+                1 -> {
+                    pular(8)
+                    lista += numero to ByteArray(0)
+                }
+                else -> throw java.io.IOException("formato do índice não reconhecido")
+            }
+        }
+        return lista
+    }
+
+    private fun pular(quantidade: Int) {
+        if (posicao + quantidade > dados.size) {
+            throw java.io.IOException("formato do índice não reconhecido")
+        }
+        posicao += quantidade
+    }
+
+    private fun varint(): Long {
+        var resultado = 0L
+        var deslocamento = 0
+        while (true) {
+            if (posicao >= dados.size || deslocamento > 63) {
+                throw java.io.IOException("formato do índice não reconhecido")
+            }
+            val byte = dados[posicao].toInt() and 0xff
+            posicao++
+            resultado = resultado or ((byte and 0x7f).toLong() shl deslocamento)
+            if (byte and 0x80 == 0) return resultado
+            deslocamento += 7
+        }
+    }
+}
+
+private fun List<Pair<Int, Any>>.textoProto(campo: Int): String? {
+    val valor = firstOrNull { it.first == campo }?.second as? ByteArray
+    return valor?.toString(Charsets.UTF_8)?.ifBlank { null }
+}
+
+private fun List<Pair<Int, Any>>.numeroProto(campo: Int): Long? {
+    return firstOrNull { it.first == campo }?.second as? Long
+}
+
+private fun List<Pair<Int, Any>>.listaProto(campo: Int): List<ByteArray> {
+    return filter { it.first == campo }.mapNotNull { it.second as? ByteArray }
+}
+
+/** Indice lido: extensoes e a meta que veio junto, quando veio. */
+private data class ResultadoIndice(
+    val extensoes: List<ExtensaoAnime>,
+    val meta: MetaRepositorio?,
+)
+
+private fun extensaoDoProto(
+    bytes: ByteArray,
+    repositorio: RepositorioAnime,
+    meta: MetaRepositorio,
+): ExtensaoAnime? {
+    val campos = LeitorProto(bytes).campos()
+    val pacote = campos.textoProto(2) ?: return null
+    val recursos = campos.listaProto(3).firstOrNull()
+        ?.let { LeitorProto(it).campos() }
+    val apkUrl = recursos?.textoProto(1) ?: return null
+    val fontes = campos.listaProto(9).map { LeitorProto(it).campos() }
+    val idiomas = fontes.mapNotNull { it.textoProto(3) }.toSet()
+    val aviso = campos.numeroProto(7)?.toInt() ?: 0
+    return ExtensaoAnime(
+        nome = campos.textoProto(1)?.removePrefix("Aniyomi: ")
+            ?.ifBlank { null } ?: pacote,
+        pacote = pacote,
+        apk = apkUrl.substringAfterLast('/'),
+        idioma = if (idiomas.size == 1) {
+            idiomas.first()
+        } else if (idiomas.isEmpty()) {
+            idiomaDoPacote(pacote)
+        } else {
+            "all"
+        },
+        codigo = (campos.numeroProto(5) ?: 0L).toInt(),
+        versao = campos.textoProto(6).orEmpty(),
+        // Aviso de conteudo: 2 = MIXED, 3 = 18+. No index.min.json
+        // os dois viram nsfw=1, entao aqui vale o mesmo.
+        adulta = aviso >= 2,
+        repositorio = meta.nome,
+        seloRepositorio = meta.selo,
+        apkUrl = apkUrl,
+        iconeUrl = recursos?.textoProto(2)
+            ?: (repositorio.baseUrl + "icon/" + pacote + ".png"),
+        siteUrl = fontes.firstOrNull()?.textoProto(4),
+        assinaturaRepositorio = meta.assinatura,
+    )
+}
+
+private fun lerIndiceProto(
+    bytes: ByteArray,
+    repositorio: RepositorioAnime,
+    metaBase: MetaRepositorio,
+): ResultadoIndice {
+    val campos = LeitorProto(bytes).campos()
+    val nome = campos.textoProto(1)
+    val contato = campos.listaProto(4).firstOrNull()
+        ?.let { LeitorProto(it).campos() }
+    val meta = if (nome != null) {
+        MetaRepositorio(
+            nome = nome,
+            selo = seloDoRepositorio(nome, campos.textoProto(2)),
+            site = contato?.textoProto(1) ?: metaBase.site,
+            assinatura = campos.textoProto(3) ?: metaBase.assinatura,
+        )
+    } else {
+        metaBase
+    }
+    val listaBytes = campos.listaProto(101).firstOrNull()
+    val extensoes = if (listaBytes != null) {
+        LeitorProto(listaBytes).campos().listaProto(1)
+            .mapNotNull { extensaoDoProto(it, repositorio, meta) }
+    } else {
+        // Loja que aponta a lista pra outro endereco (campo 102).
+        val listaUrl = campos.textoProto(102)
+            ?: throw java.io.IOException("formato do índice não reconhecido")
+        val lista = baixarBytes(listaUrl)
+        val primeiro = lista.firstOrNull { it > 32 }?.toInt()?.toChar()
+        if (primeiro == '[') {
+            lerIndiceJson(lista.toString(Charsets.UTF_8), repositorio, meta)
+        } else {
+            LeitorProto(lista).campos().listaProto(1)
+                .mapNotNull { extensaoDoProto(it, repositorio, meta) }
+        }
+    }
+    return ResultadoIndice(extensoes, meta)
+}
+
+private fun lerIndiceJson(
+    texto: String,
     repositorio: RepositorioAnime,
     meta: MetaRepositorio,
 ): List<ExtensaoAnime> {
-    val raiz = JSONArray(baixarTexto(repositorio.indiceUrl))
+    val raiz = JSONArray(texto)
     val extensoes = mutableListOf<ExtensaoAnime>()
     for (i in 0 until raiz.length()) {
         val item = raiz.optJSONObject(i) ?: continue
@@ -337,19 +566,96 @@ private fun lerIndice(
         extensoes += ExtensaoAnime(
             nome = item.optString("name").removePrefix("Aniyomi: ").ifBlank { pacote },
             pacote = pacote,
-            apk = apk,
+            apk = apk.substringAfterLast('/'),
             idioma = item.optString("lang", "all"),
             codigo = item.optInt("code", 0),
             versao = item.optString("version"),
             adulta = item.optInt("nsfw", 0) == 1,
             repositorio = meta.nome,
             seloRepositorio = meta.selo,
-            apkUrl = repositorio.baseUrl + "apk/" + apk,
+            apkUrl = if (apk.startsWith("https://")) {
+                apk
+            } else {
+                repositorio.baseUrl + "apk/" + apk
+            },
             iconeUrl = repositorio.baseUrl + "icon/" + pacote + ".png",
             siteUrl = site,
+            assinaturaRepositorio = meta.assinatura,
         )
     }
     return extensoes
+}
+
+private fun lerIndiceUrl(
+    url: String,
+    repositorio: RepositorioAnime,
+    metaBase: MetaRepositorio,
+    profundidade: Int = 0,
+): ResultadoIndice {
+    val bytes = baixarBytes(url)
+    val primeiro = bytes.firstOrNull { it > 32 }?.toInt()?.toChar()
+    return try {
+        when (primeiro) {
+            '[' -> ResultadoIndice(
+                lerIndiceJson(bytes.toString(Charsets.UTF_8), repositorio, metaBase),
+                metaBase,
+            )
+            '{' -> {
+                // repo.json: meta da loja e o endereco do indice novo.
+                val raiz = JSONObject(bytes.toString(Charsets.UTF_8))
+                val metaJson = raiz.optJSONObject("meta")
+                val nome = metaJson?.optString("name")?.ifBlank { null }
+                    ?: metaBase.nome
+                val meta = MetaRepositorio(
+                    nome = nome,
+                    selo = seloDoRepositorio(nome, metaJson?.optString("shortName")),
+                    site = metaJson?.optString("website")?.ifBlank { null }
+                        ?: metaBase.site,
+                    assinatura = metaJson?.optString("signingKeyFingerprint")
+                        ?.ifBlank { null } ?: metaBase.assinatura,
+                )
+                val indiceNovo = raiz.optString("index_v2").ifBlank { null }
+                if (indiceNovo != null && profundidade < 2) {
+                    lerIndiceUrl(indiceNovo, repositorio, meta, profundidade + 1)
+                } else {
+                    throw java.io.IOException("formato do índice não reconhecido")
+                }
+            }
+            else -> lerIndiceProto(bytes, repositorio, metaBase)
+        }
+    } catch (e: java.io.IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw java.io.IOException("formato do índice não reconhecido")
+    }
+}
+
+/**
+ * Le o indice da loja no formato que ela tiver: tenta o endereco
+ * cadastrado e, se ele falhar, o formato irmao ao lado
+ * (index.pb <-> index.min.json). Loja cadastrada pelo backup do
+ * AniZen vem com index.pb; cadastrada a mao, com index.min.json.
+ */
+private fun lerIndiceRepositorio(repositorio: RepositorioAnime): ResultadoIndice {
+    val metaBase = lerMetaRepositorio(repositorio)
+    val candidatos = mutableListOf(repositorio.indiceUrl)
+    when {
+        repositorio.indiceUrl.endsWith("index.pb") ->
+            candidatos += repositorio.baseUrl + "index.min.json"
+        repositorio.indiceUrl.endsWith("index.min.json") ->
+            candidatos += repositorio.baseUrl + "index.pb"
+    }
+    val motivos = mutableListOf<String>()
+    for (candidato in candidatos.distinct()) {
+        try {
+            val resultado = lerIndiceUrl(candidato, repositorio, metaBase)
+            if (resultado.extensoes.isNotEmpty()) return resultado
+            motivos += "índice vazio"
+        } catch (e: Exception) {
+            motivos += motivoErroLeitura(e)
+        }
+    }
+    throw java.io.IOException(motivos.distinct().joinToString("; "))
 }
 
 private fun extensoesInstaladas(context: Context): Map<String, String> {
@@ -364,6 +670,55 @@ private fun extensoesInstaladas(context: Context): Map<String, String> {
         }
     }
     return instaladas
+}
+
+/**
+ * Assinaturas (SHA-256 do certificado) de cada extensao de anime
+ * instalada, do mesmo jeito que o mangá calcula. E o que decide
+ * de qual loja a atualizacao pode vir sem o Android recusar.
+ */
+private fun lerAssinaturasInstaladas(context: Context): Map<String, List<String>> {
+    val resultado = mutableMapOf<String, List<String>>()
+    val pm = context.packageManager
+
+    @Suppress("DEPRECATION")
+    val pacotes = pm.getInstalledPackages(PackageManager.GET_CONFIGURATIONS)
+    for (pacote in pacotes) {
+        val ehAnime = pacote.reqFeatures.orEmpty()
+            .any { it.name == "tachiyomi.animeextension" }
+        if (!ehAnime) continue
+        try {
+            @Suppress("DEPRECATION")
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageInfo(
+                    pacote.packageName,
+                    PackageManager.GET_SIGNING_CERTIFICATES,
+                )
+            } else {
+                pm.getPackageInfo(pacote.packageName, PackageManager.GET_SIGNATURES)
+            }
+            val assinaturas = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val signingInfo = info.signingInfo
+                when {
+                    signingInfo == null -> null
+                    signingInfo.hasMultipleSigners() ->
+                        signingInfo.apkContentsSigners
+                    else -> signingInfo.signingCertificateHistory
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures
+            }
+            resultado[pacote.packageName] = assinaturas.orEmpty().map { assinatura ->
+                MessageDigest.getInstance("SHA-256")
+                    .digest(assinatura.toByteArray())
+                    .joinToString("") { byte -> "%02x".format(byte) }
+            }
+        } catch (e: Exception) {
+            resultado[pacote.packageName] = emptyList()
+        }
+    }
+    return resultado
 }
 
 /** Nome bonito da extensão instalada, pelo rótulo do app no Android. */
@@ -483,6 +838,7 @@ class AnimeCatalogoState {
     var erro by mutableStateOf<String?>(null)
     var extensoes by mutableStateOf<List<ExtensaoAnime>>(emptyList())
     var instaladas by mutableStateOf<Map<String, String>>(emptyMap())
+    var assinaturasPorPacote by mutableStateOf<Map<String, List<String>>>(emptyMap())
     var busca by mutableStateOf("")
     var buscaFontes by mutableStateOf("")
     var filtroIdioma by mutableStateOf("todas")
@@ -538,15 +894,22 @@ class AnimeCatalogoState {
             val todas = withContext(Dispatchers.IO) {
                 val lista = mutableListOf<ExtensaoAnime>()
                 for (repositorio in cadastrados) {
-                    val meta = lerMetaRepositorio(repositorio)
-                    metasLidas[repositorio.indiceUrl] = meta
-                    if (repositorio.indiceUrl in escondidos) continue
+                    if (repositorio.indiceUrl in escondidos) {
+                        metasLidas[repositorio.indiceUrl] =
+                            lerMetaRepositorio(repositorio)
+                        continue
+                    }
                     try {
-                        val doRepositorio = lerIndice(repositorio, meta)
-                        contagem[repositorio.indiceUrl] = doRepositorio.size
-                        lista += doRepositorio
+                        val resultado = lerIndiceRepositorio(repositorio)
+                        val meta = resultado.meta
+                            ?: lerMetaRepositorio(repositorio)
+                        metasLidas[repositorio.indiceUrl] = meta
+                        contagem[repositorio.indiceUrl] = resultado.extensoes.size
+                        lista += resultado.extensoes
                     } catch (e: Exception) {
-                        falhas += meta.nome
+                        val meta = lerMetaRepositorio(repositorio)
+                        metasLidas[repositorio.indiceUrl] = meta
+                        falhas += meta.nome + " (" + motivoErroLeitura(e) + ")"
                     }
                 }
                 lista
@@ -557,10 +920,16 @@ class AnimeCatalogoState {
                 extensoesInstaladas(context)
             }
             instaladas = instaladasLidas
-            // A mesma extensão pode estar em mais de um repositório:
-            // fica só a de maior versão (o código só desempata), com
-            // o selo e o APK do repositório dela. Atualizar baixa
-            // essa e resolve de uma vez.
+            val assinaturasLidas = withContext(Dispatchers.IO) {
+                lerAssinaturasInstaladas(context)
+            }
+            assinaturasPorPacote = assinaturasLidas
+            // A mesma extensão pode estar em mais de um repositório.
+            // Se ela ja esta instalada, a versao oferecida e a da
+            // loja com a MESMA assinatura da instalada (senao o
+            // Android recusa a atualizacao por conflito de pacote);
+            // versao maior so em outra loja vira aviso, nao download
+            // quebrado. Sem instalada, fica a de maior versao.
             fun maiorVersao(versoes: List<ExtensaoAnime>): ExtensaoAnime {
                 return versoes.maxWithOrNull { x, y ->
                     val porVersao = compararVersoes(x.versao, y.versao)
@@ -570,7 +939,23 @@ class AnimeCatalogoState {
             extensoes = todas
                 .groupBy { it.pacote }
                 .values
-                .map { maiorVersao(it) }
+                .map { versoes ->
+                    val pacote = versoes.first().pacote
+                    val assinaturas = assinaturasLidas[pacote].orEmpty()
+                    val mesmaAssinatura = versoes.filter {
+                        it.assinaturaRepositorio != null &&
+                            it.assinaturaRepositorio in assinaturas
+                    }
+                    val escolhida = if (mesmaAssinatura.isNotEmpty()) {
+                        maiorVersao(mesmaAssinatura)
+                    } else {
+                        maiorVersao(versoes)
+                    }
+                    val conflito = pacote in instaladasLidas &&
+                        escolhida.assinaturaRepositorio != null &&
+                        escolhida.assinaturaRepositorio !in assinaturas
+                    escolhida.copy(conflitoAssinatura = conflito)
+                }
                 // Repositorios diferentes as vezes publicam a MESMA
                 // extensao com pacotes diferentes (ex.: 4KHDHub no SB
                 // e no Yu): na lista ela aparece uma vez so, a de
@@ -594,7 +979,7 @@ class AnimeCatalogoState {
                         .thenBy { it.nome.lowercase() },
                 )
             if (falhas.isNotEmpty()) {
-                erro = "Não consegui ler: " + falhas.joinToString(", ") +
+                erro = "Não consegui ler: " + falhas.joinToString("; ") +
                     ". Confira a internet e toque em Atualizar."
             }
             carregando = false
@@ -602,6 +987,13 @@ class AnimeCatalogoState {
     }
 
     fun instalar(context: Context, escopo: CoroutineScope, extensao: ExtensaoAnime) {
+        if (extensao.conflitoAssinatura) {
+            erro = extensao.nome + ": a versão nova está em outra loja, com " +
+                "assinatura diferente da instalada. O Android não aceita " +
+                "atualizar por cima; desinstale a extensão antes e instale " +
+                "de novo pela loja."
+            return
+        }
         baixando = baixando + extensao.pacote
         escopo.launch {
             try {
@@ -667,8 +1059,9 @@ class AnimeCatalogoState {
         val indiceUrl = normalizarUrlIndice(entrada)
         if (!indiceUrl.startsWith("https://")) {
             mensagemRepositorio = "Endereço inválido. Use o endereço https do " +
-                "índice do repositório, terminando em index.min.json. " +
-                "Repositório sem https não é aceito por segurança."
+                "índice do repositório, terminando em index.pb ou " +
+                "index.min.json. Repositório sem https não é aceito por " +
+                "segurança."
             return
         }
         if (repositorios.any { it.indiceUrl == indiceUrl }) {
@@ -684,8 +1077,9 @@ class AnimeCatalogoState {
                         nome = nomeDoRepositorio(indiceUrl),
                         indiceUrl = indiceUrl,
                     )
-                    val meta = lerMetaRepositorio(candidato)
-                    val lidas = lerIndice(candidato, meta)
+                    val resultado = lerIndiceRepositorio(candidato)
+                    val meta = resultado.meta ?: lerMetaRepositorio(candidato)
+                    val lidas = resultado.extensoes
                     val deAnime = lidas.count { it.pacote.contains("animeextension") }
                     when {
                         lidas.isEmpty() -> Result.failure(
@@ -706,8 +1100,10 @@ class AnimeCatalogoState {
                 } catch (e: Exception) {
                     Result.failure(
                         IllegalStateException(
-                            "Não consegui ler esse endereço. Confira se ele termina " +
-                                "em index.min.json e se a internet está funcionando.",
+                            "Não consegui ler esse endereço (" +
+                                motivoErroLeitura(e) + "). Confira se ele " +
+                                "termina em index.pb ou index.min.json e se " +
+                                "a internet está funcionando.",
                         ),
                     )
                 }
@@ -815,6 +1211,8 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         estado.fontesCarregadas,
         estado.errosFontes,
         estado.extensoes,
+        estado.instaladas,
+        estado.carregandoFontes,
     ) {
         val carregadas = estado.fontesCarregadas.map { carregada ->
             val doCatalogo = estado.extensoes.firstOrNull { it.pacote == carregada.pacote }
@@ -852,7 +1250,38 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 suportaRecentes = false,
             )
         }
-        (carregadas + comErro).sortedBy { it.nome.lowercase() }
+        // Nenhuma instalada some: se ela nao esta entre as
+        // carregadas nem entre as com erro (loja que nao leu,
+        // carregamento que falhou no meio), ela aparece com o
+        // aviso em vez de sumir da lista, que era o erro do AniZen.
+        val representados = (
+            carregadas.map { it.pacote } +
+                comErro.map { it.pacote }
+            ).toSet()
+        val naoCarregadas = if (estado.carregandoFontes) {
+            emptyList()
+        } else {
+            estado.instaladas.keys
+                .filter { it !in representados }
+                .map { pacote ->
+                    val aviso = avisoDoPacote(context, pacote)
+                    FonteAnime(
+                        pacote = pacote,
+                        nome = nomeInstalado(context, pacote),
+                        idioma = idiomaDoPacote(pacote),
+                        adulta = aviso == 2,
+                        iconeUrl = null,
+                        erro = "Instalada, mas não carregou.",
+                        aviso = when (aviso) {
+                            2 -> "18+"
+                            1 -> "MIXED"
+                            else -> null
+                        },
+                        suportaRecentes = false,
+                    )
+                }
+        }
+        (carregadas + comErro + naoCarregadas).sortedBy { it.nome.lowercase() }
     }
     val visiveis = fontes.filter { fonte ->
         fonte.chaveFixada !in estado.fontesDesativadas &&
@@ -932,6 +1361,19 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         estado.erro?.let { erro ->
             Spacer(Modifier.height(8.dp))
             Text(text = erro, color = MaterialTheme.colorScheme.error)
+        }
+        val ocultasPeloFiltro = fontes.count {
+            it.chaveFixada in estado.fontesDesativadas
+        }
+        if (ocultasPeloFiltro > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = ocultasPeloFiltro.toString() +
+                    " fonte(s) oculta(s) pelo filtro de fontes. " +
+                    "Toque no funil aqui em cima para mostrar.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(Modifier.height(8.dp))
         when {
@@ -1130,11 +1572,35 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
             extensao.nome.contains(estado.busca, ignoreCase = true) ||
             extensao.pacote.contains(estado.busca, ignoreCase = true)
     }
-    val instaladasVisiveis = estado.extensoes.filter { extensao ->
-        extensao.pacote in estado.instaladas &&
-            (estado.mostrarAdultas || !extensao.adulta) &&
+    // Instalada cuja loja nao leu (ou que saiu do catalogo) nao
+    // some da secao Instalada: entra com nome, idioma e versao do
+    // proprio aparelho.
+    val instaladasForaDoCatalogo = estado.instaladas
+        .filterKeys { pacote -> estado.extensoes.none { it.pacote == pacote } }
+        .map { (pacote, versao) ->
+            ExtensaoAnime(
+                nome = nomeInstalado(context, pacote),
+                pacote = pacote,
+                apk = "",
+                idioma = idiomaDoPacote(pacote),
+                codigo = 0,
+                versao = versao,
+                adulta = avisoDoPacote(context, pacote) == 2,
+                repositorio = "Instalada neste aparelho",
+                seloRepositorio = "Instalada",
+                apkUrl = "",
+                iconeUrl = "",
+                siteUrl = null,
+            )
+        }
+    val instaladasVisiveis = (
+        estado.extensoes.filter { extensao ->
+            extensao.pacote in estado.instaladas
+        } + instaladasForaDoCatalogo
+        ).filter { extensao ->
+        (estado.mostrarAdultas || !extensao.adulta) &&
             combinaBusca(extensao)
-    }
+    }.sortedBy { it.nome.lowercase() }
     val demais = estado.extensoes.filter { extensao ->
         extensao.pacote !in estado.instaladas &&
             (estado.mostrarAdultas || !extensao.adulta) &&
@@ -1286,8 +1752,8 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                 Text(
                     text = "Nenhuma loja de extensões de anime cadastrada ainda. Toque em " +
                         "\"Lojas de extensões\" no menu e cole o endereço do índice " +
-                        "(terminando em index.min.json), igual ao cadastro dos " +
-                        "repositórios de mangá.",
+                        "(terminando em index.pb ou index.min.json), igual ao " +
+                        "cadastro dos repositórios de mangá.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1361,6 +1827,51 @@ private fun ItemExtensaoAnime(
     val versaoInstalada = estado.instaladas[extensao.pacote]
     val temAtualizacao = versaoInstalada != null &&
         compararVersoes(extensao.versao, versaoInstalada) > 0
+    var mostrarConflito by remember { mutableStateOf(false) }
+    if (mostrarConflito) {
+        AlertDialog(
+            onDismissRequest = { mostrarConflito = false },
+            title = { Text("Atualização de outra loja") },
+            text = {
+                Text(
+                    text = "A versão " + extensao.versao + " de " +
+                        extensao.nome + " está na loja " +
+                        extensao.repositorio + ", com assinatura " +
+                        "diferente da instalada (" + versaoInstalada +
+                        "). O Android não aceita atualizar por cima " +
+                        "nesse caso. Para usar essa versão, desinstale " +
+                        "a extensão antes e instale de novo pela loja. " +
+                        "Sua biblioteca e seu histórico no INKVERSE não " +
+                        "são apagados.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarConflito = false
+                        try {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_DELETE,
+                                    Uri.parse("package:" + extensao.pacote),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } catch (e: Exception) {
+                            // Sem tela de desinstalar: a pessoa faz
+                            // pelas configuracoes do Android.
+                        }
+                    },
+                ) {
+                    Text("Desinstalar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarConflito = false }) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
     Surface(
         shape = forma,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1404,6 +1915,10 @@ private fun ItemExtensaoAnime(
                 }
                 Text(
                     text = when {
+                        temAtualizacao && extensao.conflitoAssinatura ->
+                            "instalada " + versaoInstalada +
+                                " \u2022 nova " + extensao.versao +
+                                " em outra loja"
                         temAtualizacao ->
                             "instalada " + versaoInstalada +
                                 " \u2022 nova " + extensao.versao
@@ -1478,7 +1993,15 @@ private fun ItemExtensaoAnime(
                     }
                 }
                 else -> {
-                    IconButton(onClick = { estado.instalar(context, escopo, extensao) }) {
+                    IconButton(
+                        onClick = {
+                            if (temAtualizacao && extensao.conflitoAssinatura) {
+                                mostrarConflito = true
+                            } else {
+                                estado.instalar(context, escopo, extensao)
+                            }
+                        },
+                    ) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Download,
                             contentDescription = if (temAtualizacao) {
@@ -1537,9 +2060,9 @@ private fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding:
             if (mostrarFormulario) {
                 Text(
                     text = "Cole o endereço do índice do repositório (terminando em " +
-                        "index.min.json), igual ao cadastro dos repositórios de " +
-                        "mangá. O app lê o índice antes de salvar, pra confirmar " +
-                        "que é de anime.",
+                        "index.pb ou index.min.json), igual ao cadastro dos " +
+                        "repositórios de mangá. O app lê o índice antes de " +
+                        "salvar, pra confirmar que é de anime.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1548,7 +2071,7 @@ private fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding:
                     value = entrada,
                     onValueChange = { entrada = it },
                     label = { Text("Endereço do repositório") },
-                    placeholder = { Text("https://.../index.min.json") },
+                    placeholder = { Text("https://.../index.pb") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1994,7 +2517,7 @@ private fun IconeExtensao(
                         .clip(forma),
                 )
             }
-            iconeUrl != null -> {
+            !iconeUrl.isNullOrBlank() -> {
                 AsyncImage(
                     model = iconeUrl,
                     contentDescription = null,
