@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -861,11 +864,14 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 mostrarFiltros = false
             },
         ) {
+            // Folha igual a do AniZen: Redefinir/salvar/Filtrar
+            // fixos no topo e os filtros rolando embaixo, pra lista
+            // de opcoes aberta nao esconder o rodape.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .fillMaxHeight(0.9f)
+                    .padding(horizontal = 16.dp),
             ) {
                 val lista = filtros
                 var versaoFiltros by remember { mutableStateOf(0) }
@@ -884,22 +890,6 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         )
                     }
                 }
-                if (lista.isNullOrEmpty()) {
-                    Text(
-                        text = "Esta fonte não oferece filtros.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    // key() remonta as linhas ao redefinir, pra os
-                    // campos mostrarem o estado limpo.
-                    androidx.compose.runtime.key(versaoFiltros) {
-                        lista.forEach { filtro -> LinhaFiltro(filtro, traducoesFiltro) }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                // Rodape do print: Redefinir a esquerda, salvar e
-                // Filtrar em pilula a direita.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -938,7 +928,31 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         Text("Filtrar")
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 8.dp),
+                ) {
+                    if (lista.isNullOrEmpty()) {
+                        Text(
+                            text = "Esta fonte não oferece filtros.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        // key() remonta as linhas ao redefinir, pra os
+                        // campos mostrarem o estado limpo.
+                        androidx.compose.runtime.key(versaoFiltros) {
+                            lista.forEach { filtro ->
+                                LinhaFiltro(filtro, traducoesFiltro)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }
@@ -1187,6 +1201,97 @@ private fun textosDosFiltros(filtros: List<AnimeFilter<*>>): List<String> {
     return textos
 }
 
+/**
+ * Campo Select/Sort da folha de filtros: tocar abre as opcoes
+ * expandidas dentro da propria folha, igual ao AniZen, com a
+ * opcao atual marcada; tocar numa opcao escolhe e fecha. Antes
+ * era um menu flutuante aberto por clickable num campo somente
+ * leitura, que consome o toque: a lista nem sempre abria e,
+ * quando abria, cobria os outros campos.
+ */
+@Composable
+private fun CampoFiltroComOpcoes(
+    rotulo: String,
+    valorAtual: String,
+    aberto: Boolean,
+    onAlternar: () -> Unit,
+    opcoes: List<String>,
+    indiceSelecionado: Int,
+    onEscolher: (Int) -> Unit,
+) {
+    Box(modifier = Modifier.padding(vertical = 4.dp)) {
+        OutlinedTextField(
+            value = valorAtual,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(rotulo) },
+            trailingIcon = {
+                Icon(
+                    imageVector = if (aberto) {
+                        MaterialSymbols.Rounded.KeyboardArrowUp
+                    } else {
+                        MaterialSymbols.Rounded.KeyboardArrowDown
+                    },
+                    contentDescription = null,
+                )
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // O campo somente leitura consome o toque (foco/selecao);
+        // esta camada transparente por cima e quem recebe o clique.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { onAlternar() },
+        )
+    }
+    if (aberto) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 8.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                opcoes.forEachIndexed { indice, opcao ->
+                    val atual = indice == indiceSelecionado
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEscolher(indice) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        RadioButton(selected = atual, onClick = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = opcao,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (atual) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = if (atual) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Um filtro da fonte, nos 8 tipos que a API define. */
 @Composable
 private fun LinhaFiltro(
@@ -1281,110 +1386,64 @@ private fun LinhaFiltro(
         is AnimeFilter.Select<*> -> {
             var selecionado by remember(filtro) { mutableStateOf(filtro.state) }
             var aberto by remember(filtro) { mutableStateOf(false) }
-            Box(modifier = Modifier.padding(vertical = 4.dp)) {
-                OutlinedTextField(
-                    value = t(
-                        filtro.values.getOrNull(selecionado)?.toString() ?: "",
-                    ),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(t(filtro.name)) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = if (aberto) {
-                                MaterialSymbols.Rounded.KeyboardArrowUp
-                            } else {
-                                MaterialSymbols.Rounded.KeyboardArrowDown
-                            },
-                            contentDescription = null,
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { aberto = true },
-                )
-                DropdownMenu(
-                    expanded = aberto,
-                    onDismissRequest = { aberto = false },
-                ) {
-                    filtro.values.forEachIndexed { indice, valor ->
-                        DropdownMenuItem(
-                            text = { Text(t(valor.toString())) },
-                            onClick = {
-                                selecionado = indice
-                                filtro.state = indice
-                                aberto = false
-                            },
-                        )
-                    }
-                }
-            }
+            CampoFiltroComOpcoes(
+                rotulo = t(filtro.name),
+                valorAtual = t(
+                    filtro.values.getOrNull(selecionado)?.toString() ?: "",
+                ),
+                aberto = aberto,
+                onAlternar = { aberto = !aberto },
+                opcoes = filtro.values.map { t(it.toString()) },
+                indiceSelecionado = selecionado,
+                onEscolher = { indice ->
+                    selecionado = indice
+                    filtro.state = indice
+                    aberto = false
+                },
+            )
         }
         is AnimeFilter.Sort -> {
             var selecao by remember(filtro) { mutableStateOf(filtro.state) }
             var aberto by remember(filtro) { mutableStateOf(false) }
-            Box(modifier = Modifier.padding(vertical = 4.dp)) {
-                OutlinedTextField(
-                    value = selecao?.let { atual ->
-                        filtro.values.getOrNull(atual.index)
-                            ?.let {
-                                t(it) + if (atual.ascending) " \u2191" else " \u2193"
-                            }
-                    } ?: "Padrão da fonte",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(t(filtro.name)) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = if (aberto) {
-                                MaterialSymbols.Rounded.KeyboardArrowUp
-                            } else {
-                                MaterialSymbols.Rounded.KeyboardArrowDown
-                            },
-                            contentDescription = null,
-                        )
+            CampoFiltroComOpcoes(
+                rotulo = t(filtro.name),
+                valorAtual = selecao?.let { atual ->
+                    filtro.values.getOrNull(atual.index)
+                        ?.let {
+                            t(it) + if (atual.ascending) " \u2191" else " \u2193"
+                        }
+                } ?: "Padrão da fonte",
+                aberto = aberto,
+                onAlternar = { aberto = !aberto },
+                opcoes = listOf("Padrão da fonte") +
+                    filtro.values.mapIndexed { indice, valor ->
+                        t(valor) + when {
+                            selecao?.index != indice -> ""
+                            selecao?.ascending == true -> " \u2191"
+                            else -> " \u2193"
+                        }
                     },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { aberto = true },
-                )
-                DropdownMenu(
-                    expanded = aberto,
-                    onDismissRequest = { aberto = false },
-                ) {
-                    filtro.values.forEachIndexed { indice, valor ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    t(valor) + when {
-                                        selecao?.index != indice -> ""
-                                        selecao?.ascending == true -> " \u2191"
-                                        else -> " \u2193"
-                                    },
-                                )
-                            },
-                            onClick = {
-                                // Tocar de novo na mesma opcao inverte
-                                // a direcao, como antes.
-                                val atual = selecao
-                                val nova = if (atual?.index == indice) {
-                                    AnimeFilter.Sort.Selection(
-                                        indice,
-                                        !atual.ascending,
-                                    )
-                                } else {
-                                    AnimeFilter.Sort.Selection(indice, true)
-                                }
-                                selecao = nova
-                                filtro.state = nova
-                                aberto = false
-                            },
-                        )
+                indiceSelecionado = (selecao?.index ?: -1) + 1,
+                onEscolher = { indice ->
+                    if (indice == 0) {
+                        selecao = null
+                        filtro.state = null
+                    } else {
+                        // Tocar de novo na mesma opcao inverte a
+                        // direcao, como antes.
+                        val real = indice - 1
+                        val atual = selecao
+                        val nova = if (atual?.index == real) {
+                            AnimeFilter.Sort.Selection(real, !atual.ascending)
+                        } else {
+                            AnimeFilter.Sort.Selection(real, true)
+                        }
+                        selecao = nova
+                        filtro.state = nova
                     }
-                }
-            }
+                    aberto = false
+                },
+            )
         }
         is AnimeFilter.Group<*> -> {
             var expandido by remember(filtro) { mutableStateOf(true) }
