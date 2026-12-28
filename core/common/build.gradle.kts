@@ -60,4 +60,7 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     implementation(libs.metro.runtime)
+
+    // INKVERSE (auditoria 22): motor TorrServer (torrent)
+    implementation(libs.torrentserver)
 }

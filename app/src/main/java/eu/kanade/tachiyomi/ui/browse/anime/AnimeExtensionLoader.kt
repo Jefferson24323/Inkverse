@@ -9,6 +9,8 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
+import eu.kanade.tachiyomi.torrentutils.model.DeadTorrentException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -78,6 +80,9 @@ object AnimeFontes {
     fun animeVisto(fonteId: Long, url: String): SAnime? = animesVistos["$fonteId|$url"]
 
     suspend fun carregar(context: Context, forcar: Boolean = false) {
+        // INKVERSE (auditoria 22): o motor de torrent precisa
+        // do contexto antes de a extensao pedir TorrentUtils.
+        TorrentServerApi.registrarContexto(context)
         mutex.withLock {
             try {
                 val pacotes = withContext(Dispatchers.IO) { pacotesDeAnime(context) }
@@ -355,6 +360,11 @@ private class CarregadorFilhoPrimeiro(
  * e tecnico); ele vai separado, como detalhe tecnico.
  */
 fun mensagemErroFonte(e: Throwable): String {
+    if (e is DeadTorrentException) {
+        return "Este torrent está sem fontes (peers) no momento, " +
+            "então não dá pra tocar agora. Tente de novo mais " +
+            "tarde ou escolha outro servidor."
+    }
     val principal = when (e) {
         is LinkageError, is NoSuchMethodError, is AbstractMethodError,
         is NoClassDefFoundError,

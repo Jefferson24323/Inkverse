@@ -98,3 +98,9 @@
 # sem este keep o R8 remove os metodos e o app fecha ao dar
 # play. Igual ao AniZen, que usa a mesma lib.
 -keep class is.xyz.mpv.** { *; }
+
+# INKVERSE (auditoria 22): motor TorrServer (Go/JNI). O AAR ja
+# traz estas regras de consumidor; ficam explicitas aqui tambem
+# pra release nao renomear o que o codigo nativo chama pelo nome.
+-keep class go.** { *; }
+-keep class torrServer.** { *; }

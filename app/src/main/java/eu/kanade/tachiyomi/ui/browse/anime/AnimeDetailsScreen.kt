@@ -245,11 +245,6 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 erroVideos = "Este servidor não devolveu um link de vídeo."
                 return
             }
-            url.startsWith("magnet:") || url.endsWith(".torrent", ignoreCase = true) -> {
-                erroVideos = "Este vídeo é torrent, e o player do INKVERSE ainda " +
-                    "não toca torrent. Escolha outro servidor."
-                return
-            }
         }
         val headersJson = JSONObject()
         escolhivel.headers.forEach { (nome, valor) ->

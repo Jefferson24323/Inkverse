@@ -102,6 +102,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
@@ -482,6 +483,9 @@ private fun PlayerInkverse(
     val servidorLocalHolder = remember {
         arrayOfNulls<HttpServer>(1)
     }
+    // INKVERSE (auditoria 22): hash do torrent em exibicao, pra
+    // remover do motor ao sair do player.
+    val hashTorrentHolder = remember { arrayOfNulls<String>(1) }
     var posicaoMs by remember { mutableLongStateOf(0L) }
     var duracaoMs by remember { mutableLongStateOf(0L) }
     var velocidade by remember { mutableFloatStateOf(1f) }
@@ -705,6 +709,40 @@ private fun PlayerInkverse(
             }
             preparando = null
         }
+        // INKVERSE (auditoria 22): magnet/.torrent toca em
+        // streaming pelo motor TorrServer embutido, igual ao
+        // AniZen: ele baixa os pedacos e serve por HTTP local
+        // pro MPV, sem baixar o arquivo inteiro antes.
+        val urlEfetivaTexto = uriEfetiva.toString()
+        val ehTorrent = urlEfetivaTexto.startsWith(
+            "magnet:",
+            ignoreCase = true,
+        ) || urlEfetivaTexto.substringBefore("?")
+            .endsWith(".torrent", ignoreCase = true)
+        if (ehTorrent) {
+            preparando = "Conectando ao torrent... procurando " +
+                "fontes (peers), pode demorar um pouco."
+            try {
+                val stream = withContext(Dispatchers.IO) {
+                    TorrentServerApi.registrarContexto(context)
+                    TorrentServerApi.prepararStream(
+                        urlEfetivaTexto,
+                        titulo.orEmpty(),
+                    )
+                }
+                hashTorrentHolder[0] = stream.hash
+                uriEfetiva = stream.url.toUri()
+                preparando = "Torrent conectado. Carregando o vídeo..."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                preparando = null
+                erroPlayer = "Não consegui conectar neste torrent. " +
+                    "Ele pode estar sem fontes (peers) agora. " +
+                    "Tente de novo mais tarde ou escolha outro servidor."
+                return@LaunchedEffect
+            }
+        }
         val caminho = resolverCaminho(context, uriEfetiva)
         if (caminho == null) {
             erroPlayer = "Não consegui abrir este vídeo. " +
@@ -747,6 +785,15 @@ private fun PlayerInkverse(
             // da fonte junto com o player.
             runCatching { servidorLocalHolder[0]?.stop() }
             servidorLocalHolder[0] = null
+            // INKVERSE (auditoria 22): tira o torrent do motor
+            // ao sair, pra nao continuar baixando em segundo plano.
+            val hashTorrent = hashTorrentHolder[0]
+            hashTorrentHolder[0] = null
+            if (!hashTorrent.isNullOrBlank()) {
+                Thread {
+                    TorrentServerApi.removerTorrent(hashTorrent)
+                }.apply { isDaemon = true }.start()
+            }
             runCatching { motor.command("stop") }
             runCatching { motor.nativeDestroy() }
             runCatching { motor.destroySession() }
@@ -840,6 +887,7 @@ private fun PlayerInkverse(
                 emPip = activity?.isInPictureInPictureMode == true
                 if (duracaoMs > 0) {
                     ciclosSemDuracao = 0
+                    if (preparando != null) preparando = null
                     // Demorou, mas abriu: o erro dos 30s sai da tela.
                     if (erroPlayer != null) erroPlayer = null
                 } else if (preparando == null &&
@@ -2048,7 +2096,7 @@ private fun validarLinkVideo(link: String): Uri? {
     val uri = runCatching { texto.toUri() }.getOrNull() ?: return null
     return when (uri.scheme?.lowercase()) {
         "http", "https" -> uri.takeIf { !it.host.isNullOrBlank() }
-        "content", "file" -> uri
+        "content", "file", "magnet" -> uri
         else -> null
     }
 }

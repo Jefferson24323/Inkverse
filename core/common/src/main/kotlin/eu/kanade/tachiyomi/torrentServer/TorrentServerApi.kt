@@ -1,0 +1,298 @@
+// Adaptado do AniZen (https://github.com/salmanbappi/AniZen),
+// Apache 2.0. Motor TorrServer embutido, igual ao AniZen/Aniyomi:
+// baixa os pedacos do torrent e serve o arquivo por HTTP local
+// pro player, sem baixar o arquivo inteiro antes de tocar.
+package eu.kanade.tachiyomi.torrentServer
+
+import android.content.Context
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+@Serializable
+data class ArquivoTorrent(
+    val id: Int? = null,
+    val path: String = "",
+    val length: Long = 0,
+)
+
+@Serializable
+data class TorrentResposta(
+    val title: String = "",
+    val hash: String? = null,
+    @SerialName("torrent_size")
+    val torrentSize: Long? = null,
+    @SerialName("file_stats")
+    val fileStats: List<ArquivoTorrent>? = null,
+    val trackers: List<String>? = null,
+)
+
+@Serializable
+private data class PedidoTorrent(
+    val action: String,
+    val hash: String = "",
+    val link: String = "",
+    val title: String = "",
+    val poster: String = "",
+    val data: String = "",
+    @SerialName("save_to_db")
+    val saveToDb: Boolean = false,
+)
+
+/** Link de stream pronto pro MPV, com o hash pra limpar ao sair. */
+data class StreamTorrent(
+    val url: String,
+    val hash: String,
+    val nomeArquivo: String,
+)
+
+object TorrentServerApi {
+    const val HOST_URL = "http://127.0.0.1:8090"
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    // Echo precisa falhar rapido (polling de subida do motor).
+    private val clienteRapido = OkHttpClient.Builder()
+        .connectTimeout(2, TimeUnit.SECONDS)
+        .readTimeout(2, TimeUnit.SECONDS)
+        .callTimeout(3, TimeUnit.SECONDS)
+        .build()
+
+    // Metadados do torrent podem levar minutos pra chegar da
+    // rede de peers; timeout curto abortaria antes da hora.
+    private val clienteLongo = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.MINUTES)
+        .callTimeout(6, TimeUnit.MINUTES)
+        .build()
+
+    @Volatile
+    private var contextoApp: Context? = null
+
+    /** O app registra o contexto pra o motor saber onde guardar. */
+    fun registrarContexto(context: Context) {
+        contextoApp = context.applicationContext
+    }
+
+    private fun echo(): String {
+        return try {
+            val pedido = Request.Builder().url("$HOST_URL/echo").build()
+            clienteRapido.newCall(pedido).execute().use { resposta ->
+                if (resposta.isSuccessful) {
+                    resposta.body?.string().orEmpty()
+                } else {
+                    ""
+                }
+            }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /**
+     * Sobe o motor TorrServer se ainda nao estiver no ar e espera
+     * ele responder. Devolve false se nao conseguir (sem contexto
+     * registrado ou biblioteca nativa indisponivel).
+     */
+    @Synchronized
+    fun garantirMotor(): Boolean {
+        if (echo().isNotBlank()) return true
+        val contexto = contextoApp ?: return false
+        val pasta = File(contexto.filesDir, "torrserver")
+        runCatching { pasta.mkdirs() }
+        val fio = Thread {
+            runCatching {
+                torrServer.TorrServer.startTorrentServer(pasta.absolutePath)
+            }
+        }
+        fio.isDaemon = true
+        fio.start()
+        repeat(150) {
+            if (echo().isNotBlank()) {
+                runCatching {
+                    torrServer.TorrServer.addTrackers(TRACKERS_PADRAO)
+                }
+                return true
+            }
+            Thread.sleep(100)
+        }
+        return echo().isNotBlank()
+    }
+
+    private fun postTorrents(pedido: PedidoTorrent): String {
+        val corpo = json.encodeToString(PedidoTorrent.serializer(), pedido)
+            .toRequestBody("application/json".toMediaType())
+        val requisicao = Request.Builder()
+            .url("$HOST_URL/torrents")
+            .post(corpo)
+            .build()
+        return clienteLongo.newCall(requisicao).execute().use { resposta ->
+            val texto = resposta.body?.string().orEmpty()
+            if (!resposta.isSuccessful || texto.isBlank()) {
+                throw IllegalStateException("torrent sem resposta")
+            }
+            texto
+        }
+    }
+
+    private fun decodificar(texto: String): TorrentResposta {
+        return json.decodeFromString(TorrentResposta.serializer(), texto)
+    }
+
+    /**
+     * Adiciona o torrent (magnet ou link .torrent) e espera os
+     * metadados com a lista de arquivos. Lanca excecao se o
+     * torrent estiver morto ou sem peers.
+     */
+    fun obterTorrent(link: String, titulo: String): TorrentResposta {
+        if (!garantirMotor()) {
+            throw IllegalStateException("motor de torrent indisponivel")
+        }
+        val limpo = link.trim()
+        var torrent = if (
+            limpo.startsWith("http", ignoreCase = true) &&
+            limpo.substringBefore("?").endsWith(".torrent", ignoreCase = true)
+        ) {
+            val pedido = Request.Builder().url(limpo).build()
+            val bytes = clienteLongo.newCall(pedido).execute().use { resposta ->
+                if (!resposta.isSuccessful) {
+                    throw IllegalStateException("arquivo torrent nao baixou")
+                }
+                resposta.body?.bytes()
+                    ?: throw IllegalStateException("arquivo torrent vazio")
+            }
+            enviarTorrent(bytes, titulo)
+        } else {
+            decodificar(
+                postTorrents(
+                    PedidoTorrent(action = "add", link = limpo, title = titulo),
+                ),
+            )
+        }
+        val hash = torrent.hash
+        if (hash.isNullOrBlank()) {
+            throw IllegalStateException("torrent sem hash")
+        }
+        // Metadados podem demorar: espera a lista de arquivos.
+        var tentativas = 0
+        while (torrent.fileStats.isNullOrEmpty() && tentativas < 40) {
+            Thread.sleep(3000)
+            tentativas++
+            torrent = runCatching {
+                decodificar(
+                    postTorrents(PedidoTorrent(action = "get", hash = hash)),
+                )
+            }.getOrDefault(torrent)
+        }
+        if (torrent.fileStats.isNullOrEmpty()) {
+            throw IllegalStateException("torrent sem arquivos")
+        }
+        return torrent
+    }
+
+    private fun enviarTorrent(bytes: ByteArray, titulo: String): TorrentResposta {
+        val corpo = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("title", titulo)
+            .addFormDataPart("poster", "")
+            .addFormDataPart("data", "")
+            .addFormDataPart("save", "false")
+            .addFormDataPart(
+                "file1",
+                "filename",
+                bytes.toRequestBody("application/x-bittorrent".toMediaType()),
+            )
+            .build()
+        val requisicao = Request.Builder()
+            .url("$HOST_URL/torrent/upload")
+            .post(corpo)
+            .build()
+        val texto = clienteLongo.newCall(requisicao).execute().use { resposta ->
+            val corpoResposta = resposta.body?.string().orEmpty()
+            if (!resposta.isSuccessful || corpoResposta.isBlank()) {
+                throw IllegalStateException("torrent sem resposta")
+            }
+            corpoResposta
+        }
+        return decodificar(texto)
+    }
+
+    /**
+     * Prepara o stream: adiciona o torrent, escolhe o arquivo
+     * (index= do magnet, senao o maior arquivo de video) e
+     * devolve o link HTTP local que o MPV toca em streaming.
+     */
+    fun prepararStream(link: String, titulo: String): StreamTorrent {
+        val torrent = obterTorrent(link, titulo)
+        val hash = torrent.hash.orEmpty()
+        val arquivos = torrent.fileStats.orEmpty()
+        val indicePedido = Regex("[?&]index=(\\d+)")
+            .find(link)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+        val extensoesVideo = listOf(
+            ".mkv",
+            ".mp4",
+            ".avi",
+            ".webm",
+            ".mov",
+            ".m4v",
+            ".ts",
+        )
+        val escolhido = arquivos.firstOrNull { it.id == indicePedido }
+            ?: arquivos
+                .filter { arquivo ->
+                    extensoesVideo.any { extensao ->
+                        arquivo.path.endsWith(extensao, ignoreCase = true)
+                    }
+                }
+                .maxByOrNull { it.length }
+            ?: arquivos.maxByOrNull { it.length }
+            ?: throw IllegalStateException("torrent sem arquivos")
+        val indice = escolhido.id ?: arquivos.indexOf(escolhido)
+        val nome = File(escolhido.path).name.ifBlank { torrent.title }
+        val nomeCodificado = URLEncoder.encode(nome, "UTF-8")
+            .replace("+", "%20")
+        return StreamTorrent(
+            url = "$HOST_URL/stream/$nomeCodificado" +
+                "?link=$hash&index=$indice&play",
+            hash = hash,
+            nomeArquivo = nome,
+        )
+    }
+
+    /** Remove o torrent do motor ao sair do player. */
+    fun removerTorrent(hash: String) {
+        if (hash.isBlank()) return
+        runCatching {
+            postTorrents(PedidoTorrent(action = "rem", hash = hash))
+        }
+    }
+
+    // Trackers publicos padrao, os mesmos do AniZen.
+    private val TRACKERS_PADRAO = listOf(
+        "http://nyaa.tracker.wf:7777/announce",
+        "http://anidex.moe:6969/announce",
+        "udp://tracker.uw0.xyz:6969/announce",
+        "http://t.nyaatracker.com:80/announce",
+        "udp://exodus.desync.com:6969/announce",
+        "udp://explodie.org:6969/announce",
+        "udp://open.stealth.si:80/announce",
+        "udp://opentracker.i2p.rocks:6969/announce",
+        "udp://tracker.cyberia.is:6969/announce",
+        "udp://tracker.dler.org:6969/announce",
+        "udp://tracker.internetwarriors.net:1337",
+        "udp://tracker.openbittorrent.com:6969/announce",
+        "udp://tracker.opentrackr.org:1337/announce",
+        "udp://tracker.torrent.eu.org:451/announce",
+    ).joinToString(",\n")
+}

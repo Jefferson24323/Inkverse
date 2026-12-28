@@ -105,12 +105,17 @@ fun qualidadeDoVideo(video: Video): Int? {
         ?.toIntOrNull()
 }
 
-/** URL que o player consegue tentar tocar (torrent nao toca). */
+/** URL que o player consegue tentar tocar (torrent incluso). */
 fun urlTocavel(url: String): Boolean {
     val limpa = url.trim()
-    return limpa.isNotBlank() && limpa != "null" &&
-        !limpa.startsWith("magnet:") &&
-        !limpa.endsWith(".torrent", ignoreCase = true)
+    return limpa.isNotBlank() && limpa != "null"
+}
+
+/** Video de torrent (magnet ou arquivo .torrent). */
+fun usaTorrent(escolhivel: VideoEscolhivel): Boolean {
+    val url = escolhivel.video.videoUrl.trim()
+    return url.startsWith("magnet:", ignoreCase = true) ||
+        url.substringBefore("?").endsWith(".torrent", ignoreCase = true)
 }
 
 private fun usaServidorLocal(escolhivel: VideoEscolhivel): Boolean {
@@ -138,6 +143,8 @@ fun escolherVideoAutomatico(
                 it.servidor.equals(servidorPreferido, ignoreCase = true)
         }.thenBy {
             if (evitarLocal && usaServidorLocal(it)) 1 else 0
+        }.thenBy {
+            if (usaTorrent(it)) 1 else 0
         }.thenBy {
             val qualidade = qualidadeDoVideo(it.video)
             when {
