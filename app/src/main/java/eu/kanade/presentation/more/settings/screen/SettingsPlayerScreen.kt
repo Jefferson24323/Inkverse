@@ -1,0 +1,189 @@
+
+package eu.kanade.presentation.more.settings.screen
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalContext
+import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.ui.player.PlayerPreferencias
+import kotlinx.serialization.Serializable
+import tachiyomi.i18n.MR
+
+// INKVERSE (auditoria 27) - Configuracoes -> Player, no padrao
+// AniZen/Aniyomi. So preferencia com acao real no player atual;
+// o que o player ainda nao tem (capitulos, qualidade HLS,
+// fonte/cor da legenda) fica de fora em vez de virar botao
+// morto. Os padroes sao o comportamento de antes do pacote.
+@Serializable
+data object SettingsPlayerScreen : SearchableSettings {
+
+    @ReadOnlyComposable
+    @Composable
+    override fun getTitleRes() = MR.strings.pref_category_player
+
+    @Composable
+    override fun getPreferences(): List<Preference> {
+        val context = LocalContext.current
+        val idiomas = mapOf(
+            "pt,por,pob,en" to "Português primeiro (padrão)",
+            "en,eng,pt,por,pob" to "Inglês primeiro",
+            "ja,jpn,pt,por,pob,en" to "Japonês primeiro",
+            "es,spa,pt,por,pob,en" to "Espanhol primeiro",
+        )
+        return listOf(
+            Preference.PreferenceItem.InfoPreference(
+                "As mudanças valem na próxima vez que abrir um episódio.",
+            ),
+            Preference.PreferenceGroup(
+                title = "Reprodução",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefVelocidadePadrao(context),
+                        entries = mapOf(
+                            "0.5" to "0,5x",
+                            "0.75" to "0,75x",
+                            "1" to "1x (padrão)",
+                            "1.25" to "1,25x",
+                            "1.5" to "1,5x",
+                            "2" to "2x",
+                        ),
+                        title = "Velocidade padrão",
+                        subtitle = "Velocidade ao abrir o episódio: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefPularAbertura(context),
+                        entries = mapOf(
+                            30 to "30 segundos",
+                            60 to "60 segundos",
+                            85 to "85 segundos (padrão)",
+                            90 to "90 segundos",
+                            120 to "120 segundos",
+                        ),
+                        title = "Pular abertura",
+                        subtitle = "Quanto o botão \"Pular abertura\" avança: %s",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefAvancoAutomatico(context),
+                        title = "Próximo episódio automático",
+                        subtitle = "Ao terminar, conta e abre o próximo episódio sozinho",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefContagemProximo(context),
+                        entries = mapOf(
+                            3 to "3 segundos",
+                            5 to "5 segundos (padrão)",
+                            10 to "10 segundos",
+                            15 to "15 segundos",
+                        ),
+                        title = "Tempo da contagem",
+                        subtitle = "Espera antes do próximo episódio: %s",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Legendas e áudio",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefTamanhoLegenda(context),
+                        entries = mapOf(
+                            70 to "Menor (70%)",
+                            85 to "85%",
+                            100 to "Normal (padrão)",
+                            115 to "115%",
+                            130 to "130%",
+                            150 to "Maior (150%)",
+                        ),
+                        title = "Tamanho da legenda",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefAtrasoLegenda(context),
+                        entries = mapOf(
+                            -2000 to "2 segundos antes",
+                            -1000 to "1 segundo antes",
+                            -500 to "Meio segundo antes",
+                            0 to "Sem atraso (padrão)",
+                            500 to "Meio segundo depois",
+                            1000 to "1 segundo depois",
+                            2000 to "2 segundos depois",
+                        ),
+                        title = "Atraso padrão da legenda",
+                        subtitle = "Pra legenda fora de sincronia: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefIdiomaLegenda(context),
+                        entries = idiomas,
+                        title = "Idioma preferido da legenda",
+                        subtitle = "Quando o episódio tem várias legendas: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefIdiomaAudio(context),
+                        entries = idiomas,
+                        title = "Idioma preferido do áudio",
+                        subtitle = "Quando o episódio tem vários áudios: %s",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Gestos",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefDoisToques(context),
+                        entries = mapOf(
+                            5 to "5 segundos",
+                            10 to "10 segundos (padrão)",
+                            15 to "15 segundos",
+                            30 to "30 segundos",
+                        ),
+                        title = "Dois toques pra pular",
+                        subtitle = "Também muda os botões do centro: %s",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefSegurarAcelera(context),
+                        title = "Segurar pra acelerar",
+                        subtitle = "Segurar o dedo na tela acelera enquanto segura",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefVelocidadeSegurar(context),
+                        entries = mapOf(
+                            "1.5" to "1,5x",
+                            "2" to "2x (padrão)",
+                            "2.5" to "2,5x",
+                            "3" to "3x",
+                        ),
+                        title = "Velocidade ao segurar",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefArrastarBrilhoVolume(context),
+                        title = "Arrastar pra brilho e volume",
+                        subtitle = "Lado esquerdo ajusta o brilho, direito o volume",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Tela",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefManterTelaLigada(context),
+                        title = "Manter a tela ligada",
+                        subtitle = "A tela não apaga enquanto o episódio toca",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefOrientacao(context),
+                        entries = mapOf(
+                            "paisagem" to "Paisagem (padrão)",
+                            "livre" to "Livre, gira com o aparelho",
+                            "retrato" to "Retrato",
+                        ),
+                        title = "Orientação preferida",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefPipAutomatico(context),
+                        title = "PiP automático ao sair",
+                        subtitle = "Sair do app com o episódio tocando abre a " +
+                            "janelinha flutuante (PiP)",
+                    ),
+                ),
+            ),
+        )
+    }
+}

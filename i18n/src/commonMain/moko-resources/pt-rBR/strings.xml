@@ -58,6 +58,7 @@
     <string name="app_not_available">Aplicativo indisponível</string>
     <string name="pref_category_general">Geral</string>
     <string name="pref_category_reader">Leitor</string>
+    <string name="pref_category_player">Player</string>
     <string name="pref_category_downloads">Downloads</string>
     <string name="pref_category_tracking">Monitoramento</string>
     <string name="pref_category_advanced">Avançado</string>
@@ -578,6 +579,7 @@
     <string name="pref_appearance_summary">Tema, formato de data e hora</string>
     <string name="pref_library_summary">Categorias, atualização global, ações do capítulo</string>
     <string name="pref_reader_summary">Modo de leitura, exibição, navegação</string>
+    <string name="pref_player_summary">Velocidade, legendas, gestos e tela</string>
     <string name="pref_downloads_summary">Download automático, download a frente</string>
     <string name="pref_tracking_summary">Sincronização de progresso unidirecional, sincronização aprimorada</string>
     <string name="pref_browse_summary">Fontes, extensões, pesquisa global</string>

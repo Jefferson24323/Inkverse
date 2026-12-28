@@ -144,7 +144,11 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (PlayerPreferencias.manterTelaLigada(this)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         val uriInicial = intent?.getStringExtra(EXTRA_URI)?.toUri()
         val tituloInicial = intent?.getStringExtra(EXTRA_TITULO)
         val headersIniciais = lerHeaders(intent?.getStringExtra(EXTRA_HEADERS))
@@ -190,7 +194,37 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    // INKVERSE (auditoria 27): PiP automatico ao sair do app
+    // com o episodio tocando, igual ao Aniyomi. Pausado ou com
+    // a preferencia desligada, sair do app nao abre janelinha.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!PlayerPreferencias.pipAutomatico(this) || !tocandoAgora ||
+            isInPictureInPictureMode
+        ) {
+            return
+        }
+        val suporta = runCatching {
+            packageManager.hasSystemFeature(
+                PackageManager.FEATURE_PICTURE_IN_PICTURE,
+            )
+        }.getOrDefault(false)
+        if (!suporta) return
+        runCatching {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build(),
+            )
+        }
+    }
+
     companion object {
+        // Atualizado pelo player a cada meio segundo; o PiP
+        // automatico so entra com o episodio tocando.
+        @Volatile
+        var tocandoAgora: Boolean = false
+
         const val EXTRA_URI = "inkverse_player_uri"
         const val EXTRA_TITULO = "inkverse_player_titulo"
         const val EXTRA_HEADERS = "inkverse_player_headers"
@@ -433,8 +467,18 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         motor.setOptionString("keep-open", "yes")
         motor.setOptionString("demuxer-max-bytes", "${64 * 1024 * 1024}")
         motor.setOptionString("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
-        motor.setOptionString("alang", "pt,por,pob,en")
-        motor.setOptionString("slang", "pt,por,pob,en")
+        val config = PlayerPreferencias.ler(context)
+        motor.setOptionString("alang", config.idiomaAudio)
+        motor.setOptionString("slang", config.idiomaLegenda)
+        motor.setOptionString("speed", config.velocidadePadrao.toString())
+        motor.setOptionString(
+            "sub-scale",
+            (config.tamanhoLegendaPercento / 100.0).toString(),
+        )
+        motor.setOptionString(
+            "sub-delay",
+            (config.atrasoLegendaMs / 1000.0).toString(),
+        )
         motor.setOptionString("sub-auto", "fuzzy")
         motor.setOptionString("vd-lavc-film-grain", "cpu")
         val certificado = File(context.filesDir, "mpv/cacert.pem")
@@ -474,6 +518,15 @@ private fun PlayerInkverse(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.encontrarActivity() }
+    val configPlayer = remember { PlayerPreferencias.ler(context) }
+    val textoSegurar = remember(configPlayer) {
+        val valor = configPlayer.velocidadeSegurar
+        if (valor % 1f == 0f) {
+            valor.toInt().toString() + "x"
+        } else {
+            valor.toString().replace(".", ",") + "x"
+        }
+    }
 
     var pausado by remember { mutableStateOf(true) }
     var carregando by remember { mutableStateOf(true) }
@@ -488,7 +541,9 @@ private fun PlayerInkverse(
     val hashTorrentHolder = remember { arrayOfNulls<String>(1) }
     var posicaoMs by remember { mutableLongStateOf(0L) }
     var duracaoMs by remember { mutableLongStateOf(0L) }
-    var velocidade by remember { mutableFloatStateOf(1f) }
+    var velocidade by remember {
+        mutableFloatStateOf(configPlayer.velocidadePadrao)
+    }
     var controlesVisiveis by remember { mutableStateOf(true) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var erroPlayer by remember { mutableStateOf<String?>(null) }
@@ -498,7 +553,9 @@ private fun PlayerInkverse(
     var destruido by remember { mutableStateOf(false) }
     var menuFaixasAberto by remember { mutableStateOf(false) }
     var menuEpisodiosAberto by remember { mutableStateOf(false) }
-    var rotacaoLivre by remember { mutableStateOf(false) }
+    var rotacaoLivre by remember {
+        mutableStateOf(configPlayer.orientacao == "livre")
+    }
     var videoDesligado by remember { mutableStateOf(false) }
     var controlesTravados by remember { mutableStateOf(false) }
     var mostrarDesbloquear by remember { mutableStateOf(false) }
@@ -642,7 +699,11 @@ private fun PlayerInkverse(
     // Paisagem + tela cheia, igual aos outros apps de anime.
     DisposableEffect(activity) {
         val orientacaoAnterior = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.requestedOrientation = when (configPlayer.orientacao) {
+            "livre" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+            "retrato" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         activity?.window?.let { janela ->
             WindowCompat.setDecorFitsSystemWindows(janela, false)
             WindowInsetsControllerCompat(janela, janela.decorView).apply {
@@ -772,12 +833,16 @@ private fun PlayerInkverse(
             opcoes += "sub-files-append" to urlLegenda
         }
         motor.command("loadfile", caminho, "replace", "0", formatarOpcoes(opcoes))
+        runCatching {
+            motor.setPropertyDouble("speed", velocidade.toDouble())
+        }
         motor.setPropertyBoolean("pause", false)
     }
 
     DisposableEffect(motor) {
         onDispose {
             salvar()
+            PlayerActivity.tocandoAgora = false
             // Depois daqui ninguem le o MPV: polling, gestos e
             // foco de audio checam esta flag antes de tocar nele.
             destruido = true
@@ -884,6 +949,7 @@ private fun PlayerInkverse(
                 duracaoMs = (duracao * 1000).toLong()
                 if (!arrastandoBarra) posicaoMs = (posicao * 1000).toLong()
                 pausado = motor.getPropertyBoolean("pause") ?: true
+                PlayerActivity.tocandoAgora = !pausado
                 emPip = activity?.isInPictureInPictureMode == true
                 if (duracaoMs > 0) {
                     ciclosSemDuracao = 0
@@ -905,7 +971,8 @@ private fun PlayerInkverse(
                 ) {
                     avancoCancelado = false
                 }
-                if (terminouAgora && !avancoCancelado &&
+                if (terminouAgora && configPlayer.avancoAutomatico &&
+                    !avancoCancelado &&
                     contagemProximo == null && !trocandoEpisodio &&
                     erroTroca == null
                 ) {
@@ -914,7 +981,7 @@ private fun PlayerInkverse(
                     }
                     if (indice >= 0 && indice < episodiosLista.lastIndex) {
                         salvar()
-                        contagemProximo = 5
+                        contagemProximo = configPlayer.contagemProximoSegundos
                         mostrarControles()
                     }
                 }
@@ -960,6 +1027,7 @@ private fun PlayerInkverse(
             estado
         }.getOrNull() ?: return
         pausado = novo
+        PlayerActivity.tocandoAgora = !novo
         mostrarControles()
     }
 
@@ -1062,9 +1130,9 @@ private fun PlayerInkverse(
             }
         }
 
-        // Gestos: toque mostra/esconde, dois toques pulam 10s,
-        // segurar acelera pra 2x, arrastar nas laterais ajusta
-        // brilho (esquerda) e volume (direita).
+        // Gestos: toque mostra/esconde, dois toques pulam o
+        // tempo configurado, segurar acelera (se ligado) e
+        // arrastar nas laterais ajusta brilho/volume (se ligado).
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1082,16 +1150,19 @@ private fun PlayerInkverse(
                         onDoubleTap = { toque ->
                             if (!controlesTravados) {
                                 if (toque.x < size.width / 2) {
-                                    pular(-10)
+                                    pular(-configPlayer.doisToquesSegundos)
                                 } else {
-                                    pular(10)
+                                    pular(configPlayer.doisToquesSegundos)
                                 }
                             }
                         },
                         onLongPress = {
-                            if (!controlesTravados) {
-                                motor.setPropertyDouble("speed", 2.0)
-                                aviso = "2x"
+                            if (!controlesTravados && configPlayer.segurarAcelera) {
+                                motor.setPropertyDouble(
+                                    "speed",
+                                    configPlayer.velocidadeSegurar.toDouble(),
+                                )
+                                aviso = textoSegurar
                             }
                         },
                         onPress = {
@@ -1108,6 +1179,9 @@ private fun PlayerInkverse(
                     .fillMaxHeight()
                     .pointerInput(Unit) {
                         detectVerticalDragGestures { _, arrasto ->
+                            if (!configPlayer.arrastarBrilhoVolume) {
+                                return@detectVerticalDragGestures
+                            }
                             val janela = activity?.window ?: return@detectVerticalDragGestures
                             val atual = janela.attributes.screenBrightness
                                 .takeIf { it >= 0f } ?: 0.5f
@@ -1127,6 +1201,9 @@ private fun PlayerInkverse(
                     .fillMaxHeight()
                     .pointerInput(Unit) {
                         detectVerticalDragGestures { _, arrasto ->
+                            if (!configPlayer.arrastarBrilhoVolume) {
+                                return@detectVerticalDragGestures
+                            }
                             val audio = context.getSystemService(Context.AUDIO_SERVICE)
                                 as AudioManager
                             val maximo = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -1282,7 +1359,9 @@ private fun PlayerInkverse(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BotaoPularDez(segundos = -10) { pular(-10) }
+                    BotaoPularDez(segundos = -configPlayer.doisToquesSegundos) {
+                        pular(-configPlayer.doisToquesSegundos)
+                    }
                     Spacer(Modifier.size(56.dp))
                     Box(
                         modifier = Modifier
@@ -1302,7 +1381,9 @@ private fun PlayerInkverse(
                         )
                     }
                     Spacer(Modifier.size(56.dp))
-                    BotaoPularDez(segundos = 10) { pular(10) }
+                    BotaoPularDez(segundos = configPlayer.doisToquesSegundos) {
+                        pular(configPlayer.doisToquesSegundos)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Column(
@@ -1323,7 +1404,9 @@ private fun PlayerInkverse(
                             modifier = Modifier
                                 .border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp))
                                 .background(Color(0x66000000), RoundedCornerShape(4.dp))
-                                .clickable { pular(85) }
+                                .clickable {
+                                    pular(configPlayer.pularAberturaSegundos)
+                                }
                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
                             Text(
@@ -1777,8 +1860,8 @@ private fun AcaoPlayer(
     }
 }
 
-// Botao de voltar/avancar 10s: seta circular desenhada com o
-// "10" dentro, sem circulo de fundo, igual a Netflix. A colecao
+// Botao de voltar/avancar: seta circular desenhada com os
+// segundos dentro, sem circulo de fundo, igual a Netflix. A colecao
 // de icones do projeto nao tem replay/forward 10, entao a seta
 // e desenhada aqui.
 @Composable
@@ -1841,7 +1924,7 @@ private fun BotaoPularDez(segundos: Int, onClick: () -> Unit) {
             }
         }
         Text(
-            text = "10",
+            text = (if (segundos < 0) -segundos else segundos).toString(),
             color = Color.White,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.bodyMedium,

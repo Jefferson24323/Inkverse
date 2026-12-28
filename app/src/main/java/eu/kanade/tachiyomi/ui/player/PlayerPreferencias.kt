@@ -1,0 +1,237 @@
+
+package eu.kanade.tachiyomi.ui.player
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import tachiyomi.core.common.preference.Preference
+
+// INKVERSE (auditoria 27) - configuracoes do player de anime,
+// no padrao AniZen/Aniyomi: so entra preferencia com acao real
+// no player atual (MPV, gestos, tela e PiP). Os padroes sao
+// exatamente o comportamento de antes deste pacote: velocidade
+// 1x, pular abertura 85s, proximo episodio automatico com
+// contagem de 5s, legenda no tamanho normal sem atraso,
+// portugues primeiro no audio e na legenda, dois toques de
+// 10s, segurar acelera pra 2x, arrastar nas laterais ajusta
+// brilho/volume, tela sempre ligada, paisagem e PiP so manual.
+data class ConfigPlayer(
+    val velocidadePadrao: Float,
+    val pularAberturaSegundos: Int,
+    val avancoAutomatico: Boolean,
+    val contagemProximoSegundos: Int,
+    val tamanhoLegendaPercento: Int,
+    val atrasoLegendaMs: Int,
+    val idiomaLegenda: String,
+    val idiomaAudio: String,
+    val doisToquesSegundos: Int,
+    val segurarAcelera: Boolean,
+    val velocidadeSegurar: Float,
+    val arrastarBrilhoVolume: Boolean,
+    val manterTelaLigada: Boolean,
+    val orientacao: String,
+    val pipAutomatico: Boolean,
+)
+
+object PlayerPreferencias {
+
+    private const val PREFS = "inkverse_player"
+    private const val IDIOMAS_PADRAO = "pt,por,pob,en"
+
+    private fun prefs(context: Context): SharedPreferences {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
+
+    // Le tudo de uma vez, ja validando: valor fora das opcoes
+    // da tela de configuracoes volta pro padrao, nunca quebra
+    // a abertura do player.
+    fun ler(context: Context): ConfigPlayer {
+        val guardado = prefs(context)
+        return ConfigPlayer(
+            velocidadePadrao = guardado.getString("velocidade_padrao", "1")
+                ?.toFloatOrNull()?.takeIf { it in VELOCIDADES } ?: 1f,
+            pularAberturaSegundos = guardado.getInt("pular_abertura", 85)
+                .takeIf { it in PULOS_ABERTURA } ?: 85,
+            avancoAutomatico = guardado.getBoolean("avanco_automatico", true),
+            contagemProximoSegundos = guardado.getInt("contagem_proximo", 5)
+                .takeIf { it in CONTAGENS } ?: 5,
+            tamanhoLegendaPercento = guardado.getInt("tamanho_legenda", 100)
+                .takeIf { it in TAMANHOS_LEGENDA } ?: 100,
+            atrasoLegendaMs = guardado.getInt("atraso_legenda", 0)
+                .takeIf { it in ATRASOS_LEGENDA } ?: 0,
+            idiomaLegenda = guardado.getString("idioma_legenda", IDIOMAS_PADRAO)
+                ?.takeIf { it.isNotBlank() } ?: IDIOMAS_PADRAO,
+            idiomaAudio = guardado.getString("idioma_audio", IDIOMAS_PADRAO)
+                ?.takeIf { it.isNotBlank() } ?: IDIOMAS_PADRAO,
+            doisToquesSegundos = guardado.getInt("dois_toques", 10)
+                .takeIf { it in DOIS_TOQUES } ?: 10,
+            segurarAcelera = guardado.getBoolean("segurar_acelera", true),
+            velocidadeSegurar = guardado.getString("velocidade_segurar", "2")
+                ?.toFloatOrNull()?.takeIf { it in VELOCIDADES_SEGURAR } ?: 2f,
+            arrastarBrilhoVolume = guardado.getBoolean("arrastar_brilho_volume", true),
+            manterTelaLigada = guardado.getBoolean("manter_tela_ligada", true),
+            orientacao = guardado.getString("orientacao", "paisagem")
+                ?.takeIf { it in ORIENTACOES } ?: "paisagem",
+            pipAutomatico = guardado.getBoolean("pip_automatico", false),
+        )
+    }
+
+    fun manterTelaLigada(context: Context): Boolean {
+        return prefs(context).getBoolean("manter_tela_ligada", true)
+    }
+
+    fun pipAutomatico(context: Context): Boolean {
+        return prefs(context).getBoolean("pip_automatico", false)
+    }
+
+    fun prefVelocidadePadrao(context: Context): Preference<String> {
+        return prefTexto(context, "velocidade_padrao", "1")
+    }
+
+    fun prefPularAbertura(context: Context): Preference<Int> {
+        return prefInteiro(context, "pular_abertura", 85)
+    }
+
+    fun prefAvancoAutomatico(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "avanco_automatico", true)
+    }
+
+    fun prefContagemProximo(context: Context): Preference<Int> {
+        return prefInteiro(context, "contagem_proximo", 5)
+    }
+
+    fun prefTamanhoLegenda(context: Context): Preference<Int> {
+        return prefInteiro(context, "tamanho_legenda", 100)
+    }
+
+    fun prefAtrasoLegenda(context: Context): Preference<Int> {
+        return prefInteiro(context, "atraso_legenda", 0)
+    }
+
+    fun prefIdiomaLegenda(context: Context): Preference<String> {
+        return prefTexto(context, "idioma_legenda", IDIOMAS_PADRAO)
+    }
+
+    fun prefIdiomaAudio(context: Context): Preference<String> {
+        return prefTexto(context, "idioma_audio", IDIOMAS_PADRAO)
+    }
+
+    fun prefDoisToques(context: Context): Preference<Int> {
+        return prefInteiro(context, "dois_toques", 10)
+    }
+
+    fun prefSegurarAcelera(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "segurar_acelera", true)
+    }
+
+    fun prefVelocidadeSegurar(context: Context): Preference<String> {
+        return prefTexto(context, "velocidade_segurar", "2")
+    }
+
+    fun prefArrastarBrilhoVolume(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "arrastar_brilho_volume", true)
+    }
+
+    fun prefManterTelaLigada(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "manter_tela_ligada", true)
+    }
+
+    fun prefOrientacao(context: Context): Preference<String> {
+        return prefTexto(context, "orientacao", "paisagem")
+    }
+
+    fun prefPipAutomatico(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "pip_automatico", false)
+    }
+
+    private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+    private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
+    private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
+    private val CONTAGENS = setOf(3, 5, 10, 15)
+    private val TAMANHOS_LEGENDA = setOf(70, 85, 100, 115, 130, 150)
+    private val ATRASOS_LEGENDA = setOf(-2000, -1000, -500, 0, 500, 1000, 2000)
+    private val DOIS_TOQUES = setOf(5, 10, 15, 30)
+    private val ORIENTACOES = setOf("paisagem", "livre", "retrato")
+
+    private fun prefTexto(
+        context: Context,
+        chave: String,
+        padrao: String,
+    ): Preference<String> {
+        return PreferenciaLocal(
+            prefs = prefs(context),
+            chave = chave,
+            padrao = padrao,
+            ler = { p, k, d -> p.getString(k, d) ?: d },
+            gravar = { editor, k, valor -> editor.putString(k, valor) },
+        )
+    }
+
+    private fun prefInteiro(
+        context: Context,
+        chave: String,
+        padrao: Int,
+    ): Preference<Int> {
+        return PreferenciaLocal(
+            prefs = prefs(context),
+            chave = chave,
+            padrao = padrao,
+            ler = { p, k, d -> p.getInt(k, d) },
+            gravar = { editor, k, valor -> editor.putInt(k, valor) },
+        )
+    }
+
+    private fun prefInterruptor(
+        context: Context,
+        chave: String,
+        padrao: Boolean,
+    ): Preference<Boolean> {
+        return PreferenciaLocal(
+            prefs = prefs(context),
+            chave = chave,
+            padrao = padrao,
+            ler = { p, k, d -> p.getBoolean(k, d) },
+            gravar = { editor, k, valor -> editor.putBoolean(k, valor) },
+        )
+    }
+
+    // Preferencia simples sobre o SharedPreferences proprio, no
+    // formato que a tela de configuracoes do app espera (mesmo
+    // padrao da traducao automatica, pacote 24).
+    private class PreferenciaLocal<T>(
+        private val prefs: SharedPreferences,
+        private val chave: String,
+        private val padrao: T,
+        private val ler: (SharedPreferences, String, T) -> T,
+        private val gravar: (SharedPreferences.Editor, String, T) -> Unit,
+    ) : Preference<T> {
+        private val fluxo = MutableStateFlow(get())
+
+        override fun key(): String = chave
+
+        override fun get(): T = ler(prefs, chave, padrao)
+
+        override fun set(value: T) {
+            val editor = prefs.edit()
+            gravar(editor, chave, value)
+            editor.apply()
+            fluxo.value = value
+        }
+
+        override fun isSet(): Boolean = prefs.contains(chave)
+
+        override fun delete() {
+            prefs.edit().remove(chave).apply()
+            fluxo.value = padrao
+        }
+
+        override fun defaultValue(): T = padrao
+
+        override fun changes(): Flow<T> = fluxo
+
+        override fun stateIn(scope: CoroutineScope): StateFlow<T> = fluxo
+    }
+}
