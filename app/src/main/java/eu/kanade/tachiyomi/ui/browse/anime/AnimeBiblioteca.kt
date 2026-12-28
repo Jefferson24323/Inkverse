@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -686,7 +687,7 @@ private fun CapaAnimeBiblioteca(
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = anime.titulo,
+                        text = TraducaoAutomatica.textoTraduzido(anime.titulo),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -698,7 +699,7 @@ private fun CapaAnimeBiblioteca(
         }
         if (config.modo == 1) {
             Text(
-                text = anime.titulo,
+                text = TraducaoAutomatica.textoTraduzido(anime.titulo),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
@@ -750,7 +751,7 @@ private fun LinhaAnimeBiblioteca(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = anime.titulo,
+                text = TraducaoAutomatica.textoTraduzido(anime.titulo),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,

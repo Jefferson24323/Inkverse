@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
@@ -119,6 +120,28 @@ data object SettingsBrowseScreen : SearchableSettings {
                         },
                     ),
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.content_warnings_info)),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Tradução automática (INKVERSE)",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = TraducaoAutomatica.preferenciaAtiva(context),
+                        title = "Traduzir títulos e filtros",
+                        subtitle = "Títulos da biblioteca e textos das fontes " +
+                            "traduzidos automaticamente. Só o título/rótulo " +
+                            "é enviado ao serviço de tradução; desligado, " +
+                            "nada sai do aparelho.",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = TraducaoAutomatica.preferenciaIdioma(context),
+                        entries = mapOf(
+                            "pt" to "Português",
+                            "en" to "English",
+                            "es" to "Español",
+                        ),
+                        title = "Idioma da tradução",
+                    ),
                 ),
             ),
         )

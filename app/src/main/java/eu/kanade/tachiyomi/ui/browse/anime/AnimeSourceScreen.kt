@@ -80,6 +80,7 @@ import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -824,6 +825,21 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
             ) {
                 val lista = filtros
                 var versaoFiltros by remember { mutableStateOf(0) }
+                // Rotulos e opcoes da fonte traduzidos em lote
+                // (Sort/Category/Tag em chines/ingles viram
+                // portugues); enquanto nao chega, fica o original.
+                val contextoFiltro = LocalContext.current
+                var traducoesFiltro by remember {
+                    mutableStateOf<Map<String, String>>(emptyMap())
+                }
+                LaunchedEffect(lista) {
+                    if (!lista.isNullOrEmpty()) {
+                        traducoesFiltro = TraducaoAutomatica.traduzirVarios(
+                            contextoFiltro,
+                            textosDosFiltros(lista),
+                        )
+                    }
+                }
                 if (lista.isNullOrEmpty()) {
                     Text(
                         text = "Esta fonte não oferece filtros.",
@@ -834,7 +850,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     // key() remonta as linhas ao redefinir, pra os
                     // campos mostrarem o estado limpo.
                     androidx.compose.runtime.key(versaoFiltros) {
-                        lista.forEach { filtro -> LinhaFiltro(filtro) }
+                        lista.forEach { filtro -> LinhaFiltro(filtro, traducoesFiltro) }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -963,7 +979,7 @@ private fun ItemAnimeGrade(
                 .background(degradeTitulo),
         )
         Text(
-            text = anime.title,
+            text = TraducaoAutomatica.textoTraduzido(anime.title),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -1041,7 +1057,7 @@ private fun ItemAnimeLista(
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                text = anime.title,
+                text = TraducaoAutomatica.textoTraduzido(anime.title),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 3,
@@ -1106,14 +1122,40 @@ private fun restaurarFiltros(foto: List<Pair<AnimeFilter<*>, Any?>>) {
     }
 }
 
+// Todos os textos visiveis dos filtros, pra traduzir em lote.
+private fun textosDosFiltros(filtros: List<AnimeFilter<*>>): List<String> {
+    val textos = mutableListOf<String>()
+    for (filtro in filtros) {
+        textos += filtro.name
+        when (filtro) {
+            is AnimeFilter.Select<*> ->
+                textos += filtro.values.map { it.toString() }
+            is AnimeFilter.Sort -> textos += filtro.values.toList()
+            is AnimeFilter.Group<*> -> {
+                @Suppress("UNCHECKED_CAST")
+                (filtro.state as? List<AnimeFilter<*>>)?.let {
+                    textos += textosDosFiltros(it)
+                }
+            }
+            else -> Unit
+        }
+    }
+    return textos
+}
+
 /** Um filtro da fonte, nos 8 tipos que a API define. */
 @Composable
-private fun LinhaFiltro(filtro: AnimeFilter<*>) {
+private fun LinhaFiltro(
+    filtro: AnimeFilter<*>,
+    traducoes: Map<String, String> = emptyMap(),
+) {
+    // Rotulo/opcao traduzido quando houver; senao o original.
+    fun t(texto: String): String = traducoes[texto] ?: texto
     when (filtro) {
         is AnimeFilter.Header -> {
             Spacer(Modifier.height(12.dp))
             Text(
-                text = filtro.name,
+                text = t(filtro.name),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -1131,7 +1173,7 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                     texto = it
                     filtro.state = it
                 },
-                label = { Text(filtro.name) },
+                label = { Text(t(filtro.name)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1152,7 +1194,7 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
             ) {
                 Checkbox(checked = marcado, onCheckedChange = null)
                 Spacer(Modifier.width(8.dp))
-                Text(filtro.name, style = MaterialTheme.typography.bodyMedium)
+                Text(t(filtro.name), style = MaterialTheme.typography.bodyMedium)
             }
         }
         is AnimeFilter.TriState -> {
@@ -1183,7 +1225,7 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = filtro.name + when (estado) {
+                    text = t(filtro.name) + when (estado) {
                         AnimeFilter.TriState.STATE_INCLUDE -> " (incluir)"
                         AnimeFilter.TriState.STATE_EXCLUDE -> " (excluir)"
                         else -> ""
@@ -1197,11 +1239,12 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
             var aberto by remember(filtro) { mutableStateOf(false) }
             Box(modifier = Modifier.padding(vertical = 4.dp)) {
                 OutlinedTextField(
-                    value = filtro.values.getOrNull(selecionado)?.toString()
-                        ?: "",
+                    value = t(
+                        filtro.values.getOrNull(selecionado)?.toString() ?: "",
+                    ),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(filtro.name) },
+                    label = { Text(t(filtro.name)) },
                     trailingIcon = {
                         Icon(
                             imageVector = if (aberto) {
@@ -1223,7 +1266,7 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                 ) {
                     filtro.values.forEachIndexed { indice, valor ->
                         DropdownMenuItem(
-                            text = { Text(valor.toString()) },
+                            text = { Text(t(valor.toString())) },
                             onClick = {
                                 selecionado = indice
                                 filtro.state = indice
@@ -1241,11 +1284,13 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                 OutlinedTextField(
                     value = selecao?.let { atual ->
                         filtro.values.getOrNull(atual.index)
-                            ?.let { it + if (atual.ascending) " \u2191" else " \u2193" }
+                            ?.let {
+                                t(it) + if (atual.ascending) " \u2191" else " \u2193"
+                            }
                     } ?: "Padrão da fonte",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(filtro.name) },
+                    label = { Text(t(filtro.name)) },
                     trailingIcon = {
                         Icon(
                             imageVector = if (aberto) {
@@ -1269,7 +1314,7 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    valor + when {
+                                    t(valor) + when {
                                         selecao?.index != indice -> ""
                                         selecao?.ascending == true -> " \u2191"
                                         else -> " \u2193"
@@ -1307,7 +1352,7 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                     .padding(vertical = 12.dp),
             ) {
                 Text(
-                    text = filtro.name,
+                    text = t(filtro.name),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
@@ -1319,22 +1364,22 @@ private fun LinhaFiltro(filtro: AnimeFilter<*>) {
                         MaterialSymbols.Rounded.KeyboardArrowDown
                     },
                     contentDescription = if (expandido) {
-                        "Recolher " + filtro.name
+                        "Recolher " + t(filtro.name)
                     } else {
-                        "Expandir " + filtro.name
+                        "Expandir " + t(filtro.name)
                     },
                 )
             }
             if (expandido) {
                 @Suppress("UNCHECKED_CAST")
                 (filtro.state as? List<AnimeFilter<*>>)?.forEach { filho ->
-                    LinhaFiltro(filho)
+                    LinhaFiltro(filho, traducoes)
                 }
             }
         }
         else -> {
             Text(
-                text = filtro.name,
+                text = t(filtro.name),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(vertical = 4.dp),
             )

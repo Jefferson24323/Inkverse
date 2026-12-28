@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
@@ -275,7 +276,7 @@ private fun GridItemTitle(
 ) {
     Text(
         modifier = modifier,
-        text = title,
+        text = TraducaoAutomatica.textoTraduzido(title),
         fontSize = 12.sp,
         lineHeight = 18.sp,
         minLines = minLines,
@@ -357,7 +358,7 @@ fun MangaListItem(
             data = coverData,
         )
         Text(
-            text = title,
+            text = TraducaoAutomatica.textoTraduzido(title),
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .weight(1f),
