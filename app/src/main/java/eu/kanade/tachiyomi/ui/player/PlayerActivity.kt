@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -757,6 +756,12 @@ private fun PlayerInkverse(
     var trocandoEpisodio by remember { mutableStateOf(false) }
     var erroTroca by remember { mutableStateOf<String?>(null) }
     var contagemProximo by remember { mutableStateOf<Int?>(null) }
+    // INKVERSE (auditoria 45): pulo pedido enquanto o
+    // episodio ainda carrega (toque duplo no inicio).
+    // O seek do MPV antes da duracao conhecida se perde,
+    // entao o pulo fica guardado e vale assim que a
+    // duracao chega, no ciclo de estado abaixo.
+    var puloPendenteSeg by remember { mutableStateOf(0) }
     var avancoCancelado by remember { mutableStateOf(false) }
     // Pacote 35: indicador do modo anonimo no topo do player.
     var modoAnonimo by remember { mutableStateOf(modoAnonimoAtivo(context)) }
@@ -789,17 +794,22 @@ private fun PlayerInkverse(
     // (link ou arquivo avulso) a lista fica vazia e nao ha botao
     // nem avanco automatico.
     LaunchedEffect(animeId, fonteId) {
-        episodiosLista = if (animeId >= 0 && fonteId >= 0) {
-            val salvos: List<EpisodioSalvo> = runCatching {
-                AnimeBanco.episodiosSalvos(context, animeId).values.toList()
-            }.getOrDefault(emptyList())
-            val ordenados: List<EpisodioSalvo> = salvos.sortedWith(
-                compareBy<EpisodioSalvo> { it.numero }
-                    .thenBy { it.nome.lowercase() },
-            )
-            if (ordemCrescente) ordenados else ordenados.reversed()
-        } else {
-            emptyList()
+        // INKVERSE (auditoria 45): banco e ordenacao fora da
+        // thread principal, pra abertura nao travar os toques.
+        episodiosLista = withContext(Dispatchers.IO) {
+            if (animeId >= 0 && fonteId >= 0) {
+                val salvos: List<EpisodioSalvo> = runCatching {
+                    AnimeBanco.episodiosSalvos(context, animeId)
+                        .values.toList()
+                }.getOrDefault(emptyList())
+                val ordenados: List<EpisodioSalvo> = salvos.sortedWith(
+                    compareBy<EpisodioSalvo> { it.numero }
+                        .thenBy { it.nome.lowercase() },
+                )
+                if (ordemCrescente) ordenados else ordenados.reversed()
+            } else {
+                emptyList()
+            }
         }
     }
     val indiceAtual = episodiosLista.indexOfFirst { it.id == episodioId }
@@ -822,14 +832,22 @@ private fun PlayerInkverse(
     val episodioAtualAniSkip = episodiosLista.firstOrNull {
         it.id == episodioId
     }
-    val numeroAniSkip: Int? = when {
-        episodioAtualAniSkip == null ->
-            AniSkip.numeroDoTitulo(titulo)
-        episodioAtualAniSkip.numero > 0 &&
-            episodioAtualAniSkip.numero % 1.0 == 0.0 ->
-            episodioAtualAniSkip.numero.toInt()
-        episodioAtualAniSkip.numero > 0 -> null
-        else -> AniSkip.numeroDoTitulo(titulo)
+    val numeroAniSkip: Int? = remember(
+        episodiosLista,
+        episodioId,
+        titulo,
+    ) {
+        // INKVERSE (auditoria 45): numero lembrado, sem
+        // compilar regex a cada recomposicao do player.
+        when {
+            episodioAtualAniSkip == null ->
+                AniSkip.numeroDoTitulo(titulo)
+            episodioAtualAniSkip.numero > 0 &&
+                episodioAtualAniSkip.numero % 1.0 == 0.0 ->
+                episodioAtualAniSkip.numero.toInt()
+            episodioAtualAniSkip.numero > 0 -> null
+            else -> AniSkip.numeroDoTitulo(titulo)
+        }
     }
     val duracaoAniSkipSeg = duracaoMs / 1000.0
     LaunchedEffect(
@@ -1053,62 +1071,76 @@ private fun PlayerInkverse(
                 return@LaunchedEffect
             }
         }
-        val caminho = resolverCaminho(context, uriEfetiva)
-        if (caminho == null) {
+        // INKVERSE (auditoria 45): resolver o caminho,
+        // gravar a marca de queda (commit em disco) e mandar
+        // o loadfile fora da thread principal. Antes isso
+        // rodava na thread da tela e travava os toques e os
+        // gestos bem no inicio da reproducao (lag relatado).
+        // Resultado: 0 tocando, 1 sem caminho, 2 nao abriu.
+        val resultadoAbertura = withContext(Dispatchers.IO) {
+            val caminho = resolverCaminho(context, uriEfetiva)
+                ?: return@withContext 1
+            val posicaoSalva = if (posicaoInicialMs >= 0) {
+                posicaoInicialMs
+            } else {
+                context.getSharedPreferences("inkverse_videos", 0)
+                    .getLong("ms:$uri", 0L)
+            }
+            val opcoes = mutableListOf<Pair<String, String>>()
+            if (headers.isNotEmpty() && caminho.startsWith("http")) {
+                val campos = headers.entries.joinToString(",") { (chave, valor) ->
+                    "$chave: ${valor.replace(",", "\\,")}"
+                }
+                opcoes += "http-header-fields" to campos
+            }
+            if (caminho.contains(".mpd", ignoreCase = true)) {
+                opcoes += "demuxer-lavf-format" to "dash"
+            }
+            if (posicaoSalva > 0) {
+                opcoes += "start" to (posicaoSalva / 1000.0).toString()
+            }
+            legendasEfetivas.forEach { (urlLegenda, _) ->
+                opcoes += "sub-files-append" to urlLegenda
+            }
+            // INKVERSE (auditoria 44): marca a abertura antes
+            // de tocar, gravando na hora (commit). Se o
+            // processo morrer carregando, a proxima abertura
+            // usa software. A marca sai quando a duracao
+            // chega, no erro de 30s e ao sair normal.
+            runCatching {
+                context.getSharedPreferences("inkverse_player", 0)
+                    .edit().putBoolean("caiu_carregando", true)
+                    .commit()
+            }
+            if (destruido) return@withContext 0
+            val abriu = runCatching {
+                motor.command(
+                    "loadfile",
+                    caminho,
+                    "replace",
+                    "0",
+                    formatarOpcoes(opcoes),
+                )
+                motor.setPropertyBoolean("pause", false)
+            }.isSuccess
+            if (!abriu) {
+                limparMarcaQueda(context)
+                return@withContext 2
+            }
+            runCatching {
+                motor.setPropertyDouble("speed", velocidade.toDouble())
+            }
+            0
+        }
+        if (resultadoAbertura == 1) {
             erroPlayer = "Não consegui abrir este vídeo. " +
                 "Volte e tente outro servidor ou qualidade."
             return@LaunchedEffect
         }
-        val posicaoSalva = if (posicaoInicialMs >= 0) {
-            posicaoInicialMs
-        } else {
-            context.getSharedPreferences("inkverse_videos", 0)
-                .getLong("ms:$uri", 0L)
-        }
-        val opcoes = mutableListOf<Pair<String, String>>()
-        if (headers.isNotEmpty() && caminho.startsWith("http")) {
-            val campos = headers.entries.joinToString(",") { (chave, valor) ->
-                "$chave: ${valor.replace(",", "\\,")}"
-            }
-            opcoes += "http-header-fields" to campos
-        }
-        if (caminho.contains(".mpd", ignoreCase = true)) {
-            opcoes += "demuxer-lavf-format" to "dash"
-        }
-        if (posicaoSalva > 0) {
-            opcoes += "start" to (posicaoSalva / 1000.0).toString()
-        }
-        legendasEfetivas.forEach { (urlLegenda, _) ->
-            opcoes += "sub-files-append" to urlLegenda
-        }
-        // INKVERSE (auditoria 44): marca a abertura antes
-        // de tocar, gravando na hora (commit). Se o
-        // processo morrer carregando, a proxima abertura
-        // usa software. A marca sai quando a duracao
-        // chega, no erro de 30s e ao sair normal.
-        runCatching {
-            context.getSharedPreferences("inkverse_player", 0)
-                .edit().putBoolean("caiu_carregando", true)
-                .commit()
-        }
-        val abriu = runCatching {
-            motor.command(
-                "loadfile",
-                caminho,
-                "replace",
-                "0",
-                formatarOpcoes(opcoes),
-            )
-            motor.setPropertyBoolean("pause", false)
-        }.isSuccess
-        if (!abriu) {
-            limparMarcaQueda(context)
+        if (resultadoAbertura == 2) {
             erroPlayer = "Não consegui tocar este vídeo. " +
                 "Volte e tente outro servidor ou qualidade."
             return@LaunchedEffect
-        }
-        runCatching {
-            motor.setPropertyDouble("speed", velocidade.toDouble())
         }
     }
 
@@ -1211,6 +1243,13 @@ private fun PlayerInkverse(
     // Estado do motor + salvamento periodico (historico/continuar).
     // Protegido: para na flag de destruido e nenhuma leitura do
     // MPV derruba a tela se o motor ja tiver sido encerrado.
+    // INKVERSE (auditoria 45): a leitura das propriedades do
+    // MPV (duracao, posicao, pausa, cache, fim e capitulos)
+    // roda fora da thread principal. getProperty pode esperar
+    // o nucleo do MPV bem na abertura do stream, e na thread
+    // da tela isso virava lag e toque sem resposta no inicio.
+    // So o resultado volta pra thread principal e atualiza a
+    // tela, com a mesma logica de antes.
     LaunchedEffect(motor) {
         var ciclosSalvando = 0
         var ciclosSemDuracao = 0
@@ -1221,12 +1260,42 @@ private fun PlayerInkverse(
         while (!destruido) {
             delay(500)
             if (destruido) break
+            val leitura = withContext(Dispatchers.IO) {
+                if (destruido) {
+                    null
+                } else {
+                    runCatching {
+                        val duracaoLida =
+                            motor.getPropertyDouble("duration") ?: 0.0
+                        val precisaCapitulos = capitulos.isEmpty() &&
+                            duracaoLida > 0 && ciclosCapitulos + 1 >= 10
+                        LeituraMotorPlayer(
+                            duracaoSeg = duracaoLida,
+                            posicaoSeg = motor.getPropertyDouble("time-pos")
+                                ?: 0.0,
+                            pausado = motor.getPropertyBoolean("pause")
+                                ?: true,
+                            pausadoCache = motor.getPropertyBoolean(
+                                "paused-for-cache",
+                            ) ?: false,
+                            terminou = motor.getPropertyBoolean(
+                                "eof-reached",
+                            ) == true,
+                            capitulosLidos = if (precisaCapitulos) {
+                                lerCapitulos(motor)
+                            } else {
+                                null
+                            },
+                        )
+                    }.getOrNull()
+                }
+            } ?: continue
             runCatching {
-                val duracao = (motor.getPropertyDouble("duration") ?: 0.0)
-                val posicao = (motor.getPropertyDouble("time-pos") ?: 0.0)
-                duracaoMs = (duracao * 1000).toLong()
-                if (!arrastandoBarra) posicaoMs = (posicao * 1000).toLong()
-                pausado = motor.getPropertyBoolean("pause") ?: true
+                duracaoMs = (leitura.duracaoSeg * 1000).toLong()
+                if (!arrastandoBarra) {
+                    posicaoMs = (leitura.posicaoSeg * 1000).toLong()
+                }
+                pausado = leitura.pausado
                 PlayerActivity.tocandoAgora = !pausado
                 emPip = activity?.isInPictureInPictureMode == true
                 modoAnonimo = modoAnonimoAtivo(context)
@@ -1239,6 +1308,20 @@ private fun PlayerInkverse(
                     if (preparando != null) preparando = null
                     // Demorou, mas abriu: o erro dos 30s sai da tela.
                     if (erroPlayer != null) erroPlayer = null
+                    // INKVERSE (auditoria 45): pulo pedido
+                    // enquanto carregava vale agora que a
+                    // duracao chegou (toque duplo no inicio).
+                    if (puloPendenteSeg != 0) {
+                        val pulo = puloPendenteSeg
+                        puloPendenteSeg = 0
+                        runCatching {
+                            motor.command(
+                                "seek",
+                                pulo.toString(),
+                                "relative",
+                            )
+                        }
+                    }
                 } else if (preparando == null &&
                     ++ciclosSemDuracao > 60 && erroPlayer == null
                 ) {
@@ -1250,17 +1333,17 @@ private fun PlayerInkverse(
                 // esta vazia, tentando de novo a cada 5s se o
                 // video demorar a entregar os capitulos. Com
                 // capitulos lidos nao rele aqui; abrir Mais
-                // opcoes ou a folha rele na hora.
+                // opcoes ou a folha rele na hora. A leitura em
+                // si ja veio pronta do IO acima (auditoria 45).
                 if (capitulos.isEmpty() && duracaoMs > 0 &&
                     ++ciclosCapitulos >= 10
                 ) {
                     ciclosCapitulos = 0
-                    capitulos = lerCapitulos(motor)
+                    leitura.capitulosLidos?.let { capitulos = it }
                 }
-                carregando = (motor.getPropertyBoolean("paused-for-cache") ?: false) ||
+                carregando = leitura.pausadoCache ||
                     (duracaoMs <= 0 && erroPlayer == null)
-                val terminouAgora = duracaoMs > 0 &&
-                    motor.getPropertyBoolean("eof-reached") == true
+                val terminouAgora = duracaoMs > 0 && leitura.terminou
                 if (!terminouAgora && duracaoMs > 0 &&
                     posicaoMs < duracaoMs - 15_000
                 ) {
@@ -1343,6 +1426,18 @@ private fun PlayerInkverse(
 
     fun pular(segundos: Int) {
         if (destruido) return
+        // INKVERSE (auditoria 45): enquanto o episodio ainda
+        // carrega, o seek relativo do MPV se perde e o toque
+        // duplo parecia nao ativar nada no inicio. O pulo fica
+        // guardado (soma se tocar de novo) e o ciclo de estado
+        // aplica assim que a duracao chega. O aviso aparece
+        // na hora, igual ao pulo normal.
+        if (duracaoMs <= 0) {
+            puloPendenteSeg += segundos
+            aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
+            mostrarControles()
+            return
+        }
         runCatching { motor.command("seek", segundos.toString(), "relative") }
         aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
         mostrarControles()
@@ -1690,10 +1785,122 @@ private fun PlayerInkverse(
         }
     }
 
+    // INKVERSE (auditoria 45): gestos na raiz da tela, e nao
+    // em camadas por baixo dos controles. Antes o toque e o
+    // arrastar das laterais ficavam em caixas embaixo da
+    // camada de controles (visivel na abertura) e do aviso de
+    // carregando, competindo com botoes e rolagem; no inicio
+    // da reproducao o toque duplo e os outros gestos nao
+    // ativavam. Na raiz, o gesto recebe o toque nas areas
+    // livres mesmo com controles e carregando na tela, e os
+    // botoes/barra continuam ganhando no lugar deles porque
+    // consomem o toque antes. Toque mostra/esconde, dois
+    // toques pulam o tempo configurado, segurar acelera (se
+    // ligado) e arrastar nas laterais ajusta brilho/volume
+    // (se ligado), igual a antes.
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .pointerInput(motor) {
+                detectTapGestures(
+                    onTap = {
+                        if (controlesTravados) {
+                            mostrarDesbloquear = !mostrarDesbloquear
+                        } else if (controlesVisiveis) {
+                            controlesVisiveis = false
+                        } else {
+                            mostrarControles()
+                        }
+                    },
+                    onDoubleTap = { toque ->
+                        if (!controlesTravados) {
+                            if (toque.x < size.width / 2) {
+                                pular(-configPlayer.doisToquesSegundos)
+                            } else {
+                                pular(configPlayer.doisToquesSegundos)
+                            }
+                        }
+                    },
+                    onLongPress = {
+                        if (!controlesTravados &&
+                            configPlayer.segurarAcelera && !destruido
+                        ) {
+                            runCatching {
+                                motor.setPropertyDouble(
+                                    "speed",
+                                    configPlayer.velocidadeSegurar.toDouble(),
+                                )
+                            }
+                            aviso = textoSegurar
+                        }
+                    },
+                    onPress = {
+                        tryAwaitRelease()
+                        if (!destruido) {
+                            runCatching {
+                                motor.setPropertyDouble(
+                                    "speed",
+                                    velocidade.toDouble(),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+            .pointerInput(motor) {
+                // Zona do arrastar lateral: -1 brilho (esquerda),
+                // 1 volume (direita), 0 meio (ignora).
+                var zonaLateral = 0
+                detectVerticalDragGestures(
+                    onDragStart = { inicio ->
+                        zonaLateral = when {
+                            inicio.x < size.width / 4 -> -1
+                            inicio.x > size.width * 3 / 4 -> 1
+                            else -> 0
+                        }
+                    },
+                    onDragEnd = { zonaLateral = 0 },
+                    onDragCancel = { zonaLateral = 0 },
+                ) { _, arrasto ->
+                    if (!configPlayer.arrastarBrilhoVolume ||
+                        zonaLateral == 0
+                    ) {
+                        return@detectVerticalDragGestures
+                    }
+                    if (zonaLateral < 0) {
+                        val janela = activity?.window
+                            ?: return@detectVerticalDragGestures
+                        val atual = janela.attributes.screenBrightness
+                            .takeIf { it >= 0f } ?: 0.5f
+                        val novo = (atual - arrasto / size.height)
+                            .coerceIn(0.01f, 1f)
+                        janela.attributes = janela.attributes.apply {
+                            screenBrightness = novo
+                        }
+                        aviso = "Brilho ${(novo * 100).toInt()}%"
+                    } else {
+                        val audio = context.getSystemService(
+                            Context.AUDIO_SERVICE,
+                        ) as AudioManager
+                        val maximo = audio.getStreamMaxVolume(
+                            AudioManager.STREAM_MUSIC,
+                        )
+                        val atual = audio.getStreamVolume(
+                            AudioManager.STREAM_MUSIC,
+                        )
+                        val passo = if (arrasto < 0) 1 else -1
+                        val novo = (atual + passo).coerceIn(0, maximo)
+                        audio.setStreamVolume(
+                            AudioManager.STREAM_MUSIC,
+                            novo,
+                            0,
+                        )
+                        aviso = "Volume " +
+                            "${(novo * 100 / maximo.coerceAtLeast(1))}%"
+                    }
+                }
+            },
     ) {
         AndroidView(factory = { visaoMpv }, modifier = Modifier.fillMaxSize())
 
@@ -1732,102 +1939,9 @@ private fun PlayerInkverse(
             }
         }
 
-        // Gestos: toque mostra/esconde, dois toques pulam o
-        // tempo configurado, segurar acelera (se ligado) e
-        // arrastar nas laterais ajusta brilho/volume (se ligado).
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            if (controlesTravados) {
-                                mostrarDesbloquear = !mostrarDesbloquear
-                            } else if (controlesVisiveis) {
-                                controlesVisiveis = false
-                            } else {
-                                mostrarControles()
-                            }
-                        },
-                        onDoubleTap = { toque ->
-                            if (!controlesTravados) {
-                                if (toque.x < size.width / 2) {
-                                    pular(-configPlayer.doisToquesSegundos)
-                                } else {
-                                    pular(configPlayer.doisToquesSegundos)
-                                }
-                            }
-                        },
-                        onLongPress = {
-                            if (!controlesTravados && configPlayer.segurarAcelera && !destruido) {
-                                runCatching {
-                                    motor.setPropertyDouble(
-                                        "speed",
-                                        configPlayer.velocidadeSegurar.toDouble(),
-                                    )
-                                }
-                                aviso = textoSegurar
-                            }
-                        },
-                        onPress = {
-                            tryAwaitRelease()
-                            if (!destruido) {
-                                runCatching {
-                                    motor.setPropertyDouble(
-                                        "speed",
-                                        velocidade.toDouble(),
-                                    )
-                                }
-                            }
-                        },
-                    )
-                },
-        )
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures { _, arrasto ->
-                            if (!configPlayer.arrastarBrilhoVolume) {
-                                return@detectVerticalDragGestures
-                            }
-                            val janela = activity?.window ?: return@detectVerticalDragGestures
-                            val atual = janela.attributes.screenBrightness
-                                .takeIf { it >= 0f } ?: 0.5f
-                            val novo = (atual - arrasto / size.height)
-                                .coerceIn(0.01f, 1f)
-                            janela.attributes = janela.attributes.apply {
-                                screenBrightness = novo
-                            }
-                            aviso = "Brilho ${(novo * 100).toInt()}%"
-                        }
-                    },
-            )
-            Spacer(Modifier.weight(2f))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures { _, arrasto ->
-                            if (!configPlayer.arrastarBrilhoVolume) {
-                                return@detectVerticalDragGestures
-                            }
-                            val audio = context.getSystemService(Context.AUDIO_SERVICE)
-                                as AudioManager
-                            val maximo = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                            val atual = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                            val passo = if (arrasto < 0) 1 else -1
-                            val novo = (atual + passo).coerceIn(0, maximo)
-                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, novo, 0)
-                            aviso = "Volume ${(novo * 100 / maximo.coerceAtLeast(1))}%"
-                        }
-                    },
-            )
-        }
-
+        // INKVERSE (auditoria 45): sem camada de gesto aqui;
+        // toque, toque duplo, segurar e arrastar lateral
+        // moram na raiz da tela, acima do AndroidView.
         if (carregando && erroPlayer == null) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -2959,6 +3073,19 @@ private fun salvarCapturaNaGaleria(context: Context, arquivo: File): Boolean {
     }.getOrDefault(false)
 }
 
+// INKVERSE (auditoria 45): leitura do estado do motor de
+// uma vez so, feita fora da thread principal no ciclo de
+// estado do player. capitulosLidos so vem quando era hora
+// de ler os capitulos; null = nao leu neste ciclo.
+private data class LeituraMotorPlayer(
+    val duracaoSeg: Double,
+    val posicaoSeg: Double,
+    val pausado: Boolean,
+    val pausadoCache: Boolean,
+    val terminou: Boolean,
+    val capitulosLidos: List<CapituloPlayer>?,
+)
+
 // INKVERSE (auditoria 38): capitulo do MPV, ja com o tipo
 // reconhecido pelo titulo ("abertura", "encerramento" ou
 // null quando o titulo nao indica nenhum dos dois).
@@ -3002,6 +3129,12 @@ private fun lerCapitulos(motor: MPV): List<CapituloPlayer> {
     return capitulos.sortedBy { it.tempoSeg }
 }
 
+// INKVERSE (auditoria 45): padroes do titulo de capitulo
+// compilados uma vez so, e nao a cada capitulo lido.
+private val regexSeparadorCapitulo = Regex("[^a-z0-9]+")
+private val regexAberturaCapitulo = Regex("op[0-9]*")
+private val regexEncerramentoCapitulo = Regex("ed[0-9]*")
+
 // Reconhece abertura/encerramento pelo titulo, por palavra
 // inteira: OP, opening, intro e abertura; ED, ending e
 // encerramento (com numero colado, tipo OP1/ED2). Palavra
@@ -3010,16 +3143,16 @@ private fun lerCapitulos(motor: MPV): List<CapituloPlayer> {
 private fun tipoCapitulo(titulo: String): String? {
     if (titulo.isBlank()) return null
     val palavras = titulo.lowercase()
-        .split(Regex("[^a-z0-9]+"))
+        .split(regexSeparadorCapitulo)
         .filter { it.isNotEmpty() }
     val abertura = palavras.any { palavra ->
         palavra in setOf("opening", "intro", "abertura") ||
-            palavra.matches(Regex("op[0-9]*"))
+            palavra.matches(regexAberturaCapitulo)
     }
     if (abertura) return "abertura"
     val encerramento = palavras.any { palavra ->
         palavra in setOf("ending", "encerramento") ||
-            palavra.matches(Regex("ed[0-9]*"))
+            palavra.matches(regexEncerramentoCapitulo)
     }
     return if (encerramento) "encerramento" else null
 }
