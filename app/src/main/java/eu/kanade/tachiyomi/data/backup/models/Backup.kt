@@ -16,4 +16,9 @@ data class Backup(
     @ProtoNumber(107) var backupAnime: List<BackupAnime> = emptyList(),
     @ProtoNumber(108) var backupAnimeRepositories: List<BackupAnimeRepository> = emptyList(),
     @ProtoNumber(109) var backupAnimePinnedSources: List<String> = emptyList(),
+    // INKVERSE: backup do AniZen/Aniyomi (so leitura; nunca escrevemos
+    // nestes campos). Backup proprio nao os tem e restaura como antes.
+    @ProtoNumber(501) var backupAniZenAnime: List<BackupAniZenAnime> = emptyList(),
+    @ProtoNumber(503) var backupAniZenSources: List<BackupAniZenSource> = emptyList(),
+    @ProtoNumber(505) var backupAniZenStores: List<BackupAniZenStore> = emptyList(),
 )

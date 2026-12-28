@@ -12,6 +12,8 @@ import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.toBackupAnime
+import eu.kanade.tachiyomi.data.backup.models.toBackupAnimeRepository
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
@@ -123,7 +125,7 @@ class BackupRestorer(
             restoreAmount += 1
         }
         if (options.anime) {
-            restoreAmount += backup.backupAnime.size
+            restoreAmount += backup.backupAnime.size + backup.backupAniZenAnime.size
         }
 
         coroutineScope {
@@ -132,14 +134,14 @@ class BackupRestorer(
             } else {
                 null
             }
-            if (options.appSettings) {
+            if (options.appSettings && backup.backupAniZenAnime.isEmpty()) {
                 restoreAppPreferences(
                     backup.backupPreferences,
                     backup.backupCategories.takeIf { options.categories },
                     restoreCategoriesJob,
                 )
             }
-            if (options.sourceSettings) {
+            if (options.sourceSettings && backup.backupAniZenAnime.isEmpty()) {
                 restoreSourcePreferences(backup.backupSourcePreferences)
             }
             if (options.libraryEntries) {
@@ -296,8 +298,9 @@ class BackupRestorer(
         ensureActive()
         try {
             animeRestorer(
-                backup.backupAnime,
-                backup.backupAnimeRepositories,
+                backup.backupAnime + backup.backupAniZenAnime.map { it.toBackupAnime() },
+                backup.backupAnimeRepositories +
+                    backup.backupAniZenStores.map { it.toBackupAnimeRepository() },
                 backup.backupAnimePinnedSources,
             )
         } catch (e: Exception) {
@@ -305,7 +308,7 @@ class BackupRestorer(
             logcat(LogPriority.ERROR, e)
             errors.add(Date() to "Animes: nao foi possivel restaurar (${e.message})")
         }
-        restoreProgress += backup.backupAnime.size
+        restoreProgress += backup.backupAnime.size + backup.backupAniZenAnime.size
         notifier.showRestoreProgress(
             context.stringResource(MR.strings.backup_anime),
             restoreProgress.load(),
