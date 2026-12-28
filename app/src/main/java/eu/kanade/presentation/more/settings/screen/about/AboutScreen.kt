@@ -153,6 +153,25 @@ fun AboutScreen() {
                 )
             }
 
+            // INKVERSE (auditoria 43b): credito do motor de
+            // video/anime visivel no app, nao so no README.
+            // Tocar abre a secao de creditos do repositorio.
+            item {
+                TextPreferenceWidget(
+                    title = "Créditos do player e do anime",
+                    subtitle = "MPV e FFmpeg (GPL/LGPL), " +
+                        "aniyomi-mpv-lib (MIT), TorrServer, " +
+                        "AniZen e Aniyomi (Apache 2.0) e " +
+                        "AniSkip (dados da comunidade)",
+                    onPreferenceClick = {
+                        uriHandler.openUri(
+                            "https://github.com/Jefferson24323/" +
+                                "Inkverse#créditos-e-licença",
+                        )
+                    },
+                )
+            }
+
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.privacy_policy),
