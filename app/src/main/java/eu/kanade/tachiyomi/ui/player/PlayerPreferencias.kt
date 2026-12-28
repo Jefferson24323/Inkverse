@@ -43,6 +43,14 @@ data class ConfigPlayer(
     val fonteLegenda: String,
     val posicaoLegenda: Int,
     val proporcaoTela: String,
+    // INKVERSE (auditoria 38): decodificador manual e
+    // filtros de imagem. "automatico"/0 = comportamento
+    // atual (hwdec auto-copy, sem mandar filtro nenhum).
+    val decodificador: String,
+    val brilhoImagem: Int,
+    val contrasteImagem: Int,
+    val saturacaoImagem: Int,
+    val gamaImagem: Int,
 )
 
 object PlayerPreferencias {
@@ -97,6 +105,16 @@ object PlayerPreferencias {
                 .takeIf { it in POSICOES_LEGENDA } ?: 100,
             proporcaoTela = guardado.getString("proporcao_tela", "ajustar")
                 ?.takeIf { it in PROPORCOES_TELA } ?: "ajustar",
+            decodificador = guardado.getString("decodificador", "automatico")
+                ?.takeIf { it in DECODIFICADORES } ?: "automatico",
+            brilhoImagem = guardado.getInt("brilho_imagem", 0)
+                .takeIf { it in FILTROS_IMAGEM } ?: 0,
+            contrasteImagem = guardado.getInt("contraste_imagem", 0)
+                .takeIf { it in FILTROS_IMAGEM } ?: 0,
+            saturacaoImagem = guardado.getInt("saturacao_imagem", 0)
+                .takeIf { it in FILTROS_IMAGEM } ?: 0,
+            gamaImagem = guardado.getInt("gama_imagem", 0)
+                .takeIf { it in FILTROS_IMAGEM } ?: 0,
         )
     }
 
@@ -200,6 +218,26 @@ object PlayerPreferencias {
         }
     }
 
+    fun prefDecodificador(context: Context): Preference<String> {
+        return prefTexto(context, "decodificador", "automatico")
+    }
+
+    fun prefBrilhoImagem(context: Context): Preference<Int> {
+        return prefInteiro(context, "brilho_imagem", 0)
+    }
+
+    fun prefContrasteImagem(context: Context): Preference<Int> {
+        return prefInteiro(context, "contraste_imagem", 0)
+    }
+
+    fun prefSaturacaoImagem(context: Context): Preference<Int> {
+        return prefInteiro(context, "saturacao_imagem", 0)
+    }
+
+    fun prefGamaImagem(context: Context): Preference<Int> {
+        return prefInteiro(context, "gama_imagem", 0)
+    }
+
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
@@ -216,6 +254,13 @@ object PlayerPreferencias {
     private val FONTES_LEGENDA = setOf("padrao", "sans", "serif", "mono")
     private val POSICOES_LEGENDA = setOf(100, 95, 90, 85, 80)
     private val PROPORCOES_TELA = setOf("ajustar", "preencher", "esticar")
+    private val DECODIFICADORES = setOf(
+        "automatico",
+        "hardware",
+        "hardware_direto",
+        "software",
+    )
+    private val FILTROS_IMAGEM = setOf(-50, -25, 0, 25, 50)
 
     private fun prefTexto(
         context: Context,

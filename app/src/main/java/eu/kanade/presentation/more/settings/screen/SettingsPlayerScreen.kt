@@ -11,11 +11,11 @@ import tachiyomi.i18n.MR
 
 // INKVERSE (auditoria 27) - Configuracoes -> Player, no padrao
 // AniZen/Aniyomi. So preferencia com acao real no player atual;
-// o que o player ainda nao tem (capitulos, qualidade HLS)
-// fica de fora em vez de virar botao morto. Os padroes sao o
-// comportamento de antes do pacote. Auditoria 37 soma
-// cor/borda/fundo/fonte/posicao da legenda e proporcao da
-// tela, no mesmo padrao.
+// o que o player ainda nao tem (qualidade HLS) fica de fora
+// em vez de virar botao morto. Os padroes sao o comportamento
+// de antes do pacote. Auditoria 37 soma cor/borda/fundo/
+// fonte/posicao da legenda e proporcao da tela; auditoria 38
+// soma decodificador e filtros de imagem, no mesmo padrao.
 @Serializable
 data object SettingsPlayerScreen : SearchableSettings {
 
@@ -251,6 +251,79 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = "PiP automático ao sair",
                         subtitle = "Sair do app com o episódio tocando abre a " +
                             "janelinha flutuante (PiP)",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Imagem e decodificador",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.InfoPreference(
+                        "Decodificador e filtros valem na próxima " +
+                            "abertura do episódio. O decodificador por " +
+                            "software pode gastar mais bateria e esquentar " +
+                            "o aparelho; use só se a imagem travar ou " +
+                            "ficar preta.",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefDecodificador(context),
+                        entries = mapOf(
+                            "automatico" to "Automático (padrão)",
+                            "hardware" to "Hardware",
+                            "hardware_direto" to
+                                "Hardware direto (pode falhar em alguns vídeos)",
+                            "software" to
+                                "Software (pode gastar mais bateria)",
+                        ),
+                        title = "Decodificador de vídeo",
+                        subtitle = "Como o vídeo é decodificado: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefBrilhoImagem(context),
+                        entries = mapOf(
+                            -50 to "-50 (bem mais escuro)",
+                            -25 to "-25 (mais escuro)",
+                            0 to "Normal (padrão)",
+                            25 to "+25 (mais claro)",
+                            50 to "+50 (bem mais claro)",
+                        ),
+                        title = "Brilho da imagem",
+                        subtitle = "Brilho do vídeo: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefContrasteImagem(context),
+                        entries = mapOf(
+                            -50 to "-50 (bem menos contraste)",
+                            -25 to "-25 (menos contraste)",
+                            0 to "Normal (padrão)",
+                            25 to "+25 (mais contraste)",
+                            50 to "+50 (bem mais contraste)",
+                        ),
+                        title = "Contraste da imagem",
+                        subtitle = "Contraste do vídeo: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefSaturacaoImagem(context),
+                        entries = mapOf(
+                            -50 to "-50 (cores bem apagadas)",
+                            -25 to "-25 (cores apagadas)",
+                            0 to "Normal (padrão)",
+                            25 to "+25 (cores mais vivas)",
+                            50 to "+50 (cores bem vivas)",
+                        ),
+                        title = "Saturação da imagem",
+                        subtitle = "Força das cores do vídeo: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefGamaImagem(context),
+                        entries = mapOf(
+                            -50 to "-50 (sombras bem mais escuras)",
+                            -25 to "-25 (sombras mais escuras)",
+                            0 to "Normal (padrão)",
+                            25 to "+25 (sombras mais claras)",
+                            50 to "+50 (sombras bem mais claras)",
+                        ),
+                        title = "Gama da imagem",
+                        subtitle = "Clareia ou escurece as sombras: %s",
                     ),
                 ),
             ),

@@ -129,6 +129,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
 import mihon.icons.materialsymbols.rounded.Block
+import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.MobileRotate
@@ -470,14 +471,28 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
     fun iniciar(motor: MPV) {
         mpv = motor
         setVo("gpu")
+        val config = PlayerPreferencias.ler(context)
         motor.setOptionString("profile", "fast")
-        motor.setOptionString("hwdec", "auto-copy")
+        // INKVERSE (auditoria 38): decodificador manual pelo
+        // hwdec do MPV, igual ao AniZen/Aniyomi. Automatico e
+        // o auto-copy de antes; hardware direto nao copia a
+        // imagem e pode falhar em alguns videos; software
+        // (no) decodifica na CPU e gasta mais bateria. Vale
+        // na abertura, por isso fica em Configuracoes.
+        motor.setOptionString(
+            "hwdec",
+            when (config.decodificador) {
+                "hardware" -> "mediacodec-copy"
+                "hardware_direto" -> "mediacodec"
+                "software" -> "no"
+                else -> "auto-copy"
+            },
+        )
         motor.setOptionString("idle", "yes")
         motor.setOptionString("ytdl", "no")
         motor.setOptionString("keep-open", "yes")
         motor.setOptionString("demuxer-max-bytes", "${64 * 1024 * 1024}")
         motor.setOptionString("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
-        val config = PlayerPreferencias.ler(context)
         motor.setOptionString("alang", config.idiomaAudio)
         motor.setOptionString("slang", config.idiomaLegenda)
         motor.setOptionString("speed", config.velocidadePadrao.toString())
@@ -543,6 +558,31 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
                 motor.setOptionString("keepaspect", "yes")
                 motor.setOptionString("panscan", "0")
             }
+        }
+        // INKVERSE (auditoria 38): filtros de imagem do MPV
+        // (brightness/contrast/saturation/gamma, -100 a 100),
+        // igual ao AniZen/Aniyomi. Zero nao manda nada e a
+        // imagem fica a original do video.
+        if (config.brilhoImagem != 0) {
+            motor.setOptionString(
+                "brightness",
+                config.brilhoImagem.toString(),
+            )
+        }
+        if (config.contrasteImagem != 0) {
+            motor.setOptionString(
+                "contrast",
+                config.contrasteImagem.toString(),
+            )
+        }
+        if (config.saturacaoImagem != 0) {
+            motor.setOptionString(
+                "saturation",
+                config.saturacaoImagem.toString(),
+            )
+        }
+        if (config.gamaImagem != 0) {
+            motor.setOptionString("gamma", config.gamaImagem.toString())
         }
         motor.setOptionString("sub-auto", "fuzzy")
         motor.setOptionString("vd-lavc-film-grain", "cpu")
@@ -627,6 +667,12 @@ private fun PlayerInkverse(
     var dormirAteMs by remember { mutableStateOf<Long?>(null) }
     var dormirFimEpisodio by remember { mutableStateOf(false) }
     var dormirRestanteSeg by remember { mutableLongStateOf(0L) }
+    // INKVERSE (auditoria 38): capitulos do episodio e a
+    // folha deles. Lista vazia = sem botao de capitulos.
+    var menuCapitulosAberto by remember { mutableStateOf(false) }
+    var capitulos by remember {
+        mutableStateOf<List<CapituloPlayer>>(emptyList())
+    }
     var rotacaoLivre by remember {
         mutableStateOf(configPlayer.orientacao == "livre")
     }
@@ -1016,6 +1062,9 @@ private fun PlayerInkverse(
     LaunchedEffect(motor) {
         var ciclosSalvando = 0
         var ciclosSemDuracao = 0
+        // Comeca no limite pra ler os capitulos ja no
+        // primeiro ciclo com duracao (auditoria 38).
+        var ciclosCapitulos = 10
         while (!destruido) {
             delay(500)
             if (destruido) break
@@ -1038,6 +1087,17 @@ private fun PlayerInkverse(
                 ) {
                     erroPlayer = "Não consegui tocar este vídeo. " +
                         "Volte e tente outro servidor ou qualidade."
+                }
+                // Capitulos (auditoria 38): le quando a lista
+                // esta vazia, tentando de novo a cada 5s se o
+                // video demorar a entregar os capitulos. Com
+                // capitulos lidos nao rele aqui; abrir Mais
+                // opcoes ou a folha rele na hora.
+                if (capitulos.isEmpty() && duracaoMs > 0 &&
+                    ++ciclosCapitulos >= 10
+                ) {
+                    ciclosCapitulos = 0
+                    capitulos = lerCapitulos(motor)
                 }
                 carregando = (motor.getPropertyBoolean("paused-for-cache") ?: false) ||
                     (duracaoMs <= 0 && erroPlayer == null)
@@ -1079,7 +1139,8 @@ private fun PlayerInkverse(
                     if (!pausado) salvar()
                 }
                 if (controlesVisiveis && !pausado && !menuFaixasAberto &&
-                    !menuEpisodiosAberto && !menuMaisAberto && !emPip &&
+                    !menuEpisodiosAberto && !menuMaisAberto &&
+                    !menuCapitulosAberto && !emPip &&
                     System.currentTimeMillis() - ultimaInteracao > 3500
                 ) {
                     controlesVisiveis = false
@@ -1139,6 +1200,76 @@ private fun PlayerInkverse(
         }.getOrNull() == "no"
         menuFaixasAberto = true
         mostrarControles()
+    }
+
+    // INKVERSE (auditoria 38): capitulos do episodio. A
+    // folha lista titulo e tempo e busca pro tempo tocado;
+    // o botao Pular abertura usa o fim do capitulo de
+    // abertura/encerramento reconhecido pelo titulo e, sem
+    // capitulo reconhecido, o avanco configurado de antes.
+    fun abrirMenuCapitulos() {
+        if (destruido) return
+        capitulos = lerCapitulos(motor)
+        if (capitulos.isEmpty()) {
+            aviso = "Este episódio não tem capítulos"
+            mostrarControles()
+            return
+        }
+        menuMaisAberto = false
+        menuCapitulosAberto = true
+        mostrarControles()
+    }
+
+    fun irParaCapitulo(capitulo: CapituloPlayer) {
+        if (destruido) return
+        menuCapitulosAberto = false
+        runCatching {
+            motor.setPropertyDouble("time-pos", capitulo.tempoSeg)
+        }
+        aviso = capitulo.titulo
+        mostrarControles()
+    }
+
+    fun pularAberturaOuCapitulo() {
+        if (destruido) return
+        capitulos = lerCapitulos(motor)
+        val posicaoSeg = runCatching {
+            motor.getPropertyDouble("time-pos")
+        }.getOrNull() ?: (posicaoMs / 1000.0)
+        val duracaoSeg = runCatching {
+            motor.getPropertyDouble("duration")
+        }.getOrNull() ?: (duracaoMs / 1000.0)
+        val destino = destinoPuloCapitulo(
+            capitulos,
+            posicaoSeg,
+            duracaoSeg,
+        )
+        if (destino == null) {
+            pular(configPlayer.pularAberturaSegundos)
+            return
+        }
+        runCatching {
+            motor.setPropertyDouble("time-pos", destino.first)
+        }
+        aviso = if (destino.second == "encerramento") {
+            "Pulou o encerramento"
+        } else {
+            "Pulou a abertura"
+        }
+        mostrarControles()
+    }
+
+    fun rotuloPuloAbertura(): String {
+        val destino = destinoPuloCapitulo(
+            capitulos,
+            posicaoMs / 1000.0,
+            duracaoMs / 1000.0,
+        )
+        return if (destino?.second == "encerramento") {
+            "Pular encerramento"
+        } else {
+            "Pular abertura"
+        }
     }
 
     // propriedade e "aid" ou "sid"; id null desliga (sid=no).
@@ -1692,13 +1823,11 @@ private fun PlayerInkverse(
                             modifier = Modifier
                                 .border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp))
                                 .background(Color(0x66000000), RoundedCornerShape(4.dp))
-                                .clickable {
-                                    pular(configPlayer.pularAberturaSegundos)
-                                }
+                                .clickable { pularAberturaOuCapitulo() }
                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
                             Text(
-                                text = "Pular abertura",
+                                text = rotuloPuloAbertura(),
                                 color = Color.White,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
@@ -1798,6 +1927,12 @@ private fun PlayerInkverse(
                                 mostrarControles()
                             }
                         }
+                        if (capitulos.isNotEmpty()) {
+                            AcaoPlayer(
+                                texto = "Capítulos",
+                                icone = MaterialSymbols.Rounded.Bookmark,
+                            ) { abrirMenuCapitulos() }
+                        }
                         AcaoPlayer(
                             texto = "Áudio e legendas",
                             icone = MaterialSymbols.Rounded.Schedule,
@@ -1819,6 +1954,12 @@ private fun PlayerInkverse(
                             texto = "Mais opções",
                             icone = MaterialSymbols.Rounded.MoreVert,
                         ) {
+                            // Capitulos frescos ao abrir Mais opcoes
+                            // (auditoria 38), pra linha de capitulos
+                            // so aparecer se o episodio tiver.
+                            if (!destruido) {
+                                capitulos = lerCapitulos(motor)
+                            }
                             menuMaisAberto = true
                             mostrarControles()
                         }
@@ -2108,6 +2249,13 @@ private fun PlayerInkverse(
                         color = Color(0xFF06B6D4),
                     )
                     Spacer(Modifier.height(6.dp))
+                    if (capitulos.isNotEmpty()) {
+                        LinhaFaixa(
+                            rotulo = "Capítulos do episódio",
+                            selecionada = false,
+                            onClick = { abrirMenuCapitulos() },
+                        )
+                    }
                     LinhaFaixa(
                         rotulo = "Captura de tela (salva na galeria)",
                         selecionada = false,
@@ -2118,6 +2266,51 @@ private fun PlayerInkverse(
                         selecionada = false,
                         onClick = { abrirPlayerExterno() },
                     )
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+        }
+
+        // Folha de capitulos (auditoria 38): titulo, tempo
+        // e destaque no atual; tocar busca pra aquele tempo.
+        if (menuCapitulosAberto) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    menuCapitulosAberto = false
+                    mostrarControles()
+                },
+                containerColor = Color(0xFF171B2B),
+                contentColor = Color.White,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "Capítulos do episódio",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    val atual = capituloAtualIndice(
+                        capitulos,
+                        posicaoMs / 1000.0,
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        items(capitulos, key = { it.indice }) { capitulo ->
+                            LinhaFaixa(
+                                rotulo = capitulo.titulo + " · " +
+                                    formatarTempo(
+                                        (capitulo.tempoSeg * 1000).toLong(),
+                                    ),
+                                selecionada =
+                                capitulos.indexOf(capitulo) == atual,
+                                onClick = { irParaCapitulo(capitulo) },
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(20.dp))
                 }
             }
@@ -2556,6 +2749,115 @@ private fun salvarCapturaNaGaleria(context: Context, arquivo: File): Boolean {
             true
         }
     }.getOrDefault(false)
+}
+
+// INKVERSE (auditoria 38): capitulo do MPV, ja com o tipo
+// reconhecido pelo titulo ("abertura", "encerramento" ou
+// null quando o titulo nao indica nenhum dos dois).
+private data class CapituloPlayer(
+    val indice: Int,
+    val titulo: String,
+    val tempoSeg: Double,
+    val tipo: String?,
+)
+
+// Le os capitulos de chapter-list/N/... , mesmo padrao de
+// track-list (a lib nao expoe node). Titulo vazio vira
+// "Capitulo N"; capitulo sem tempo e pulado, sem derrubar
+// a leitura dos outros.
+private fun lerCapitulos(motor: MPV): List<CapituloPlayer> {
+    val capitulos = mutableListOf<CapituloPlayer>()
+    runCatching {
+        val total = (motor.getPropertyInt("chapter-list/count") ?: 0)
+            .coerceIn(0, 200)
+        for (indice in 0 until total) {
+            val tempo = motor.getPropertyDouble(
+                "chapter-list/$indice/time",
+            ) ?: continue
+            if (tempo < 0) continue
+            val tituloBruto = motor.getPropertyString(
+                "chapter-list/$indice/title",
+            )?.trim().orEmpty()
+            val titulo = tituloBruto.ifBlank {
+                "Capítulo " + (indice + 1)
+            }
+            capitulos.add(
+                CapituloPlayer(
+                    indice = indice,
+                    titulo = titulo,
+                    tempoSeg = tempo,
+                    tipo = tipoCapitulo(tituloBruto),
+                ),
+            )
+        }
+    }
+    return capitulos.sortedBy { it.tempoSeg }
+}
+
+// Reconhece abertura/encerramento pelo titulo, por palavra
+// inteira: OP, opening, intro e abertura; ED, ending e
+// encerramento (com numero colado, tipo OP1/ED2). Palavra
+// inteira evita falso positivo em titulo comum, tipo
+// "Episode" ou "Introducao" nao contam.
+private fun tipoCapitulo(titulo: String): String? {
+    if (titulo.isBlank()) return null
+    val palavras = titulo.lowercase()
+        .split(Regex("[^a-z0-9]+"))
+        .filter { it.isNotEmpty() }
+    val abertura = palavras.any { palavra ->
+        palavra in setOf("opening", "intro", "abertura") ||
+            palavra.matches(Regex("op[0-9]*"))
+    }
+    if (abertura) return "abertura"
+    val encerramento = palavras.any { palavra ->
+        palavra in setOf("ending", "encerramento") ||
+            palavra.matches(Regex("ed[0-9]*"))
+    }
+    return if (encerramento) "encerramento" else null
+}
+
+// Posicao do capitulo atual na lista ordenada, ou -1 se a
+// reproducao ainda esta antes do primeiro capitulo.
+private fun capituloAtualIndice(
+    capitulos: List<CapituloPlayer>,
+    posicaoSeg: Double,
+): Int {
+    var atual = -1
+    capitulos.forEachIndexed { posicao, capitulo ->
+        if (capitulo.tempoSeg <= posicaoSeg + 0.5) atual = posicao
+    }
+    return atual
+}
+
+// Destino do pulo por capitulo: fim do capitulo de
+// abertura/encerramento atual, ou do proximo se ele comeca
+// em ate 2 min (prologo antes da abertura). Encerramento como
+// ultimo capitulo pula pro fim do episodio. Sem capitulo
+// reconhecido devolve null e o botao usa o avanco
+// configurado, igual a antes do pacote.
+private fun destinoPuloCapitulo(
+    capitulos: List<CapituloPlayer>,
+    posicaoSeg: Double,
+    duracaoSeg: Double,
+): Pair<Double, String>? {
+    if (capitulos.isEmpty()) return null
+    val atual = capituloAtualIndice(capitulos, posicaoSeg)
+    for (posicao in listOf(atual, atual + 1)) {
+        val capitulo = capitulos.getOrNull(posicao) ?: continue
+        val tipo = capitulo.tipo ?: continue
+        if (posicao == atual + 1 &&
+            capitulo.tempoSeg - posicaoSeg > 120.0
+        ) {
+            continue
+        }
+        val proximo = capitulos.getOrNull(posicao + 1)
+        val destino = proximo?.tempoSeg ?: when {
+            duracaoSeg > capitulo.tempoSeg + 2 -> duracaoSeg - 1
+            else -> return null
+        }
+        if (destino > posicaoSeg + 1) return destino to tipo
+    }
+    return null
 }
 
 /** Faixa de audio ou legenda do MPV, ja com rotulo pronto. */
