@@ -1,9 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse
 
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,6 +13,7 @@ import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeCatalogoState
+import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.animeExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.anime.animeSourcesTab
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
@@ -27,7 +25,6 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.TabText
 
 @Composable
 fun BrowseTab() {
@@ -64,20 +61,7 @@ fun BrowseTab() {
         searchQuery = if (midia == 0) extensionsSearchQuery else null,
         onChangeSearchQuery = extensionsViewModel::search,
         header = {
-            PrimaryTabRow(selectedTabIndex = midia) {
-                Tab(
-                    selected = midia == 0,
-                    onClick = { midia = 0 },
-                    text = { TabText(text = "Mangás") },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                )
-                Tab(
-                    selected = midia == 1,
-                    onClick = { midia = 1 },
-                    text = { TabText(text = "Animes") },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            DivisaoMangasAnimes(midia = midia, onMudar = { midia = it })
         },
     )
 

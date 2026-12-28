@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,9 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +59,6 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
-import tachiyomi.presentation.core.components.material.TabText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,21 +76,12 @@ import java.util.Locale
 @Composable
 fun HistoricoComAnimes() {
     var midia by remember { mutableIntStateOf(0) }
-    Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = midia) {
-            Tab(
-                selected = midia == 0,
-                onClick = { midia = 0 },
-                text = { TabText(text = "Mangás") },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-            )
-            Tab(
-                selected = midia == 1,
-                onClick = { midia = 1 },
-                text = { TabText(text = "Animes") },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        DivisaoMangasAnimes(midia = midia, onMudar = { midia = it })
         Box(modifier = Modifier.weight(1f)) {
             if (midia == 0) {
                 HistoryTab()
@@ -228,6 +217,14 @@ private fun HistoricoAnimesContent() {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        item(key = "titulo") {
+            Text(
+                text = "Histórico",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            )
+        }
         erro?.let { mensagem ->
             item(key = "erro") {
                 Text(

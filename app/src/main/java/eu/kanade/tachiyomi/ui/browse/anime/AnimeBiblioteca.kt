@@ -10,13 +10,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +41,6 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
-import tachiyomi.presentation.core.components.material.TabText
 
 /**
  * INKVERSE fase 3a: biblioteca de animes.
@@ -56,21 +54,12 @@ import tachiyomi.presentation.core.components.material.TabText
 @Composable
 fun BibliotecaComAnimes() {
     var midia by remember { mutableIntStateOf(0) }
-    Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = midia) {
-            Tab(
-                selected = midia == 0,
-                onClick = { midia = 0 },
-                text = { TabText(text = "Mangás") },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-            )
-            Tab(
-                selected = midia == 1,
-                onClick = { midia = 1 },
-                text = { TabText(text = "Animes") },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        DivisaoMangasAnimes(midia = midia, onMudar = { midia = it })
         Box(modifier = Modifier.weight(1f)) {
             if (midia == 0) {
                 LibraryTab()
@@ -116,24 +105,32 @@ private fun BibliotecaAnimesContent() {
         return
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 110.dp),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(animes, key = { it.id }) { anime ->
-            CapaAnimeBiblioteca(anime) {
-                AnimeFontes.lembrarAnime(
-                    anime.fonteId,
-                    SAnime.create().apply {
-                        url = anime.url
-                        title = anime.titulo
-                        thumbnail_url = anime.capa
-                    },
-                )
-                navigator.push(AnimeDetailsRoute(anime.fonteId, anime.url))
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            text = "Biblioteca",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 110.dp),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(animes, key = { it.id }) { anime ->
+                CapaAnimeBiblioteca(anime) {
+                    AnimeFontes.lembrarAnime(
+                        anime.fonteId,
+                        SAnime.create().apply {
+                            url = anime.url
+                            title = anime.titulo
+                            thumbnail_url = anime.capa
+                        },
+                    )
+                    navigator.push(AnimeDetailsRoute(anime.fonteId, anime.url))
+                }
             }
         }
     }
