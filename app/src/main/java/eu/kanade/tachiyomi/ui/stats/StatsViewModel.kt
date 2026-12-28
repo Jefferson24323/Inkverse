@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.stats
 
+import android.content.Context
 import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.ViewModel
@@ -14,7 +15,10 @@ import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -37,6 +41,7 @@ import tachiyomi.source.local.isLocal
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class StatsViewModel(
+    private val context: Context,
     private val downloadManager: DownloadManager,
     private val getLibraryManga: GetLibraryManga,
     private val getTotalReadDuration: GetTotalReadDuration,
@@ -53,6 +58,10 @@ class StatsViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            // INKVERSE auditoria 36: estatisticas de anime
+            // contam em paralelo, agregadas no banco; a tela de
+            // manga nao espera por elas.
+            val animeAsync = async { carregarEstatisticasAnime() }
             val libraryManga = getLibraryManga.await()
 
             val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
@@ -98,6 +107,51 @@ class StatsViewModel(
                     profile = profileStatData,
                 )
             }
+            launch {
+                val anime = animeAsync.await()
+                state.update { atual ->
+                    if (atual is StatsScreenState.Success) {
+                        atual.copy(
+                            anime = anime,
+                            animeCarregando = false,
+                        )
+                    } else {
+                        atual
+                    }
+                }
+            }
+        }
+    }
+
+    // Falha na contagem de anime nao derruba a tela: devolve
+    // null e a aba Animes avisa com honestidade.
+    private suspend fun carregarEstatisticasAnime(): StatsData.Anime? {
+        return try {
+            val dados = AnimeBanco.estatisticas(context)
+            StatsData.Anime(
+                biblioteca = dados.biblioteca,
+                episodiosAssistidos = dados.episodiosAssistidos,
+                tempoAssistidoMs = dados.tempoAssistidoMs,
+                assistidosSemDuracao = dados.assistidosSemDuracao,
+                episodiosBiblioteca = dados.episodiosBiblioteca,
+                emAndamento = dados.emAndamento,
+                concluidos = dados.concluidos,
+                historico = dados.historico,
+                categorias = dados.categorias,
+                downloadsConcluidos = dados.downloadsConcluidos,
+                downloadsNaFila = dados.downloadsNaFila,
+                downloadsBytes = dados.downloadsBytes,
+                fontesMaisAssistidas = dados.fontesMaisAssistidas.map {
+                    StatsData.Anime.Fonte(
+                        nome = it.nome,
+                        assistidos = it.assistidos,
+                    )
+                },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
         }
     }
 

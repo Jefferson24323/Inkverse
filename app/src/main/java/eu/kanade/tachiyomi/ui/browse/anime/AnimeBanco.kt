@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Context
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -80,6 +81,28 @@ data class AtualizacaoAnimeSalva(
     val episodioNome: String,
     val episodioNumero: Double,
     val encontradoEm: Long,
+)
+
+// INKVERSE auditoria 36: numeros da tela de estatisticas.
+data class EstatisticasAnime(
+    val biblioteca: Long,
+    val episodiosAssistidos: Long,
+    val tempoAssistidoMs: Long,
+    val assistidosSemDuracao: Long,
+    val episodiosBiblioteca: Long,
+    val emAndamento: Long,
+    val concluidos: Long,
+    val historico: Long,
+    val categorias: Long,
+    val downloadsConcluidos: Long,
+    val downloadsNaFila: Long,
+    val downloadsBytes: Long,
+    val fontesMaisAssistidas: List<FonteMaisAssistida>,
+)
+
+data class FonteMaisAssistida(
+    val nome: String,
+    val assistidos: Long,
 )
 
 // INKVERSE pacote 32: migracao de anime entre fontes, no
@@ -933,6 +956,89 @@ object AnimeBanco {
             progressoSemPar = comProgresso.size - casado,
             categorias = categoriasOrigem.size,
             destinoJaEstavaNaBiblioteca = destinoJaEstava,
+        )
+    }
+
+    // INKVERSE auditoria 36: estatisticas de anime (item 12 da
+    // lista de paridade com AniZen/Aniyomi). Os numeros vem
+    // agregados do banco, os downloads do motor de download
+    // offline e o nome das fontes mais assistidas e resolvido
+    // aqui: fonte nao instalada junta num grupo so, sem
+    // inventar nome. Tempo assistido e estimativa declarada
+    // na tela, nao numero exato.
+    suspend fun estatisticas(context: Context): EstatisticasAnime {
+        val queries = banco(context).animeQueries
+        val base = queries.getAnimeStats {
+                biblioteca,
+                assistidos,
+                tempoAssistidosMs,
+                tempoParcialMs,
+                assistidosSemDuracao,
+                episodiosBiblioteca,
+                emAndamento,
+                concluidos,
+                historico,
+                categorias,
+            ->
+            EstatisticasAnime(
+                biblioteca = biblioteca,
+                episodiosAssistidos = assistidos,
+                tempoAssistidoMs = tempoAssistidosMs + tempoParcialMs,
+                assistidosSemDuracao = assistidosSemDuracao,
+                episodiosBiblioteca = episodiosBiblioteca,
+                emAndamento = emAndamento,
+                concluidos = concluidos,
+                historico = historico,
+                categorias = categorias,
+                downloadsConcluidos = 0L,
+                downloadsNaFila = 0L,
+                downloadsBytes = 0L,
+                fontesMaisAssistidas = emptyList(),
+            )
+        }.awaitAsOne()
+        val porFonte = queries.getAnimeTopSources { fonteId, assistidos ->
+            fonteId to assistidos
+        }.awaitAsList()
+        if (porFonte.isNotEmpty()) {
+            AnimeFontes.carregar(context)
+        }
+        var semFonteInstalada = 0L
+        val nomeadas = mutableListOf<FonteMaisAssistida>()
+        for ((fonteId, assistidos) in porFonte) {
+            val nome = AnimeFontes.fonte(fonteId)?.nome
+            if (nome.isNullOrBlank()) {
+                semFonteInstalada += assistidos
+            } else {
+                nomeadas += FonteMaisAssistida(
+                    nome = nome,
+                    assistidos = assistidos,
+                )
+            }
+        }
+        if (semFonteInstalada > 0L) {
+            nomeadas += FonteMaisAssistida(
+                nome = "Fonte não instalada",
+                assistidos = semFonteInstalada,
+            )
+        }
+        val fontes = nomeadas
+            .sortedWith(
+                compareByDescending<FonteMaisAssistida> { it.assistidos }
+                    .thenBy { it.nome.lowercase() },
+            )
+            .take(5)
+        AnimeDownloads.inicializar(context)
+        val downloads = AnimeDownloads.itens.value
+        return base.copy(
+            downloadsConcluidos = downloads.count {
+                it.estado == EstadoDownloadAnime.CONCLUIDO
+            }.toLong(),
+            downloadsNaFila = downloads.count {
+                it.estado != EstadoDownloadAnime.CONCLUIDO &&
+                    it.estado != EstadoDownloadAnime.ERRO
+            }.toLong(),
+            downloadsBytes = AnimeDownloads.espacoUsadoBytes(context),
+            fontesMaisAssistidas = fontes,
         )
     }
 }

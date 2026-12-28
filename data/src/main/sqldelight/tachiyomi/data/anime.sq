@@ -333,3 +333,76 @@ updateAnimeLastUpdate:
 UPDATE anime
 SET last_update = :lastUpdate
 WHERE id = :id;
+
+-- INKVERSE auditoria 36: estatisticas de anime em consultas
+-- agregadas (a biblioteca pode ter dezenas de milhares de
+-- animes; nada de carregar tudo em memoria pra contar).
+-- Tempo assistido e estimativa honesta: episodio assistido
+-- conta a duracao salva (sem duracao, a posicao salva, se
+-- houver) e episodio comecado e nao terminado conta a
+-- posicao salva. Assistido sem duracao nem posicao nao
+-- entra no tempo e vem contado a parte, pra tela avisar.
+-- Em andamento e concluido olham so a biblioteca e exigem
+-- episodio salvo: anime sem episodio nao conta como
+-- concluido.
+getAnimeStats:
+SELECT
+    (SELECT count(*) FROM anime WHERE favorite = 1) AS biblioteca,
+    (SELECT count(*) FROM anime_episode WHERE seen = 1)
+        AS assistidos,
+    (SELECT coalesce(sum(
+        CASE
+            WHEN duration_ms > 0 THEN duration_ms
+            ELSE last_position_ms
+        END
+    ), 0) FROM anime_episode WHERE seen = 1)
+        AS tempo_assistidos_ms,
+    (SELECT coalesce(sum(
+        CASE
+            WHEN duration_ms > 0 AND last_position_ms > duration_ms
+                THEN duration_ms
+            ELSE last_position_ms
+        END
+    ), 0) FROM anime_episode
+    WHERE seen = 0 AND last_position_ms > 0) AS tempo_parcial_ms,
+    (SELECT count(*) FROM anime_episode
+    WHERE seen = 1 AND duration_ms = 0 AND last_position_ms = 0)
+        AS assistidos_sem_duracao,
+    (SELECT count(*) FROM anime_episode e
+    JOIN anime a ON a.id = e.anime_id
+    WHERE a.favorite = 1) AS episodios_biblioteca,
+    (SELECT count(*) FROM anime a
+    WHERE a.favorite = 1
+        AND EXISTS (
+            SELECT 1 FROM anime_episode e
+            WHERE e.anime_id = a.id
+                AND (e.seen = 1 OR e.last_position_ms > 0)
+        )
+        AND EXISTS (
+            SELECT 1 FROM anime_episode u
+            WHERE u.anime_id = a.id AND u.seen = 0
+        )) AS em_andamento,
+    (SELECT count(*) FROM anime a
+    WHERE a.favorite = 1
+        AND EXISTS (
+            SELECT 1 FROM anime_episode e
+            WHERE e.anime_id = a.id
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM anime_episode u
+            WHERE u.anime_id = a.id AND u.seen = 0
+        )) AS concluidos,
+    (SELECT count(*) FROM anime_history) AS historico,
+    (SELECT count(*) FROM anime_category) AS categorias;
+
+-- Fontes mais assistidas: o nome bonito e resolvido no app
+-- (fonte nao instalada junta num grupo so); o limite e maior
+-- que o exibido pra sobrar nome depois dessa juncao.
+getAnimeTopSources:
+SELECT a.source_id, count(*) AS assistidos
+FROM anime_episode e
+JOIN anime a ON a.id = e.anime_id
+WHERE e.seen = 1
+GROUP BY a.source_id
+ORDER BY count(*) DESC, a.source_id
+LIMIT 20;

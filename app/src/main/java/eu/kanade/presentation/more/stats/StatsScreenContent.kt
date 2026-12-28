@@ -32,14 +32,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,9 +65,12 @@ import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.util.toDurationString
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
 import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
+import mihon.icons.materialsymbols.rounded.DoneAll
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.rounded.Schedule
 import tachiyomi.i18n.MR
@@ -81,6 +88,11 @@ fun StatsScreenContent(
     state: StatsScreenState.Success,
     paddingValues: PaddingValues,
 ) {
+    // INKVERSE auditoria 36: mesma barra unica Mangas | Animes
+    // da Biblioteca, do Historico e do Navegar. O perfil Seu
+    // universo fica sempre no topo; abaixo, as secoes da midia
+    // escolhida.
+    var midia by remember { mutableIntStateOf(0) }
     LazyColumn(
         contentPadding = paddingValues,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
@@ -89,16 +101,29 @@ fun StatsScreenContent(
             PerfilInkverseSection(state)
         }
         item {
-            OverviewSection(state.overview)
+            DivisaoMangasAnimes(
+                midia = midia,
+                onMudar = { midia = it },
+            )
         }
-        item {
-            TitlesStats(state.titles)
-        }
-        item {
-            ChapterStats(state.chapters)
-        }
-        item {
-            TrackerStats(state.trackers)
+        if (midia == 0) {
+            item {
+                OverviewSection(state.overview)
+            }
+            item {
+                TitlesStats(state.titles)
+            }
+            item {
+                ChapterStats(state.chapters)
+            }
+            item {
+                TrackerStats(state.trackers)
+            }
+        } else {
+            animeStatsItems(
+                data = state.anime,
+                carregando = state.animeCarregando,
+            )
         }
     }
 }
@@ -209,6 +234,292 @@ private fun LazyItemScope.TrackerStats(
                 stringResource(MR.strings.label_used),
             )
         }
+    }
+}
+
+// INKVERSE auditoria 36: secoes de anime das estatisticas,
+// nos mesmos cartoes e itens das de manga, na identidade
+// roxo/ciano. Tempo assistido e estimativa declarada na tela.
+private fun LazyListScope.animeStatsItems(
+    data: StatsData.Anime?,
+    carregando: Boolean,
+) {
+    if (carregando) {
+        item {
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Contando seus animes...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        return
+    }
+    if (data == null) {
+        item {
+            SectionCard {
+                Text(
+                    text = "Não consegui contar os animes agora. " +
+                        "Feche e abra as estatísticas de novo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        return
+    }
+    val vazio = data.biblioteca == 0L &&
+        data.episodiosAssistidos == 0L &&
+        data.historico == 0L &&
+        data.downloadsConcluidos == 0L &&
+        data.downloadsNaFila == 0L
+    if (vazio) {
+        item {
+            SectionCard {
+                Text(
+                    text = "Nenhum anime por aqui ainda",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Adicione animes em Navegar, na aba " +
+                        "Animes, e assista um episódio: a " +
+                        "biblioteca, o tempo assistido e as fontes " +
+                        "mais assistidas aparecem aqui.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        return
+    }
+    item {
+        SectionCard {
+            Text(
+                text = "Animes",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                StatsOverviewItem(
+                    title = formatarNumeroLongoInkverse(data.biblioteca),
+                    subtitle = "Na biblioteca",
+                    icon = MaterialSymbols.Rounded.CollectionsBookmark,
+                )
+                StatsOverviewItem(
+                    title = formatarTempoAnime(data.tempoAssistidoMs),
+                    subtitle = "Tempo assistido (estimado)",
+                    icon = MaterialSymbols.Rounded.Schedule,
+                )
+                StatsOverviewItem(
+                    title = formatarNumeroLongoInkverse(
+                        data.episodiosAssistidos,
+                    ),
+                    subtitle = "Episódios assistidos",
+                    icon = MaterialSymbols.Rounded.DoneAll,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = notaTempoAnime(data),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    item {
+        SectionCard {
+            Text(
+                text = "Sua coleção de animes",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row {
+                StatsItem(
+                    formatarNumeroLongoInkverse(data.emAndamento),
+                    "Em andamento",
+                )
+                StatsItem(
+                    formatarNumeroLongoInkverse(data.concluidos),
+                    "Concluídos",
+                )
+                StatsItem(
+                    formatarNumeroLongoInkverse(data.categorias),
+                    "Categorias",
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row {
+                StatsItem(
+                    formatarNumeroLongoInkverse(
+                        data.episodiosBiblioteca,
+                    ),
+                    "Episódios na biblioteca",
+                )
+                StatsItem(
+                    formatarNumeroLongoInkverse(data.historico),
+                    "Animes no histórico",
+                )
+                StatsItem(
+                    formatarNumeroLongoInkverse(
+                        data.downloadsConcluidos,
+                    ),
+                    "Episódios baixados",
+                )
+            }
+            if (data.downloadsBytes > 0L || data.downloadsNaFila > 0L) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Download,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = notaDownloadsAnime(data),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+    if (data.fontesMaisAssistidas.isNotEmpty()) {
+        item {
+            SectionCard {
+                Text(
+                    text = "Fontes mais assistidas",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(8.dp))
+                data.fontesMaisAssistidas.forEachIndexed { indice, fonte ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(InkRoxo, InkCiano),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = (indice + 1).toString(),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = fonte.nome,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = formatarNumeroLongoInkverse(
+                                fonte.assistidos,
+                            ) + " ep.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme
+                                .colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun notaTempoAnime(data: StatsData.Anime): String {
+    val base = "O tempo soma a duração salva dos episódios " +
+        "assistidos e a posição dos que você começou."
+    val semDuracao = data.assistidosSemDuracao
+    return when {
+        semDuracao == 0L -> base
+        semDuracao == 1L ->
+            base + " 1 episódio assistido sem " +
+                "duração registrada não entrou na conta."
+        else ->
+            base + " " +
+                formatarNumeroLongoInkverse(semDuracao) +
+                " episódios assistidos sem duração registrada não " +
+                "entraram na conta."
+    }
+}
+
+private fun notaDownloadsAnime(data: StatsData.Anime): String {
+    val fila = data.downloadsNaFila
+    if (data.downloadsBytes <= 0L) {
+        return if (fila == 1L) {
+            "1 download na fila"
+        } else {
+            formatarNumeroLongoInkverse(fila) + " downloads na fila"
+        }
+    }
+    val tamanho = "Downloads ocupam " +
+        formatarBytesAnime(data.downloadsBytes)
+    return when {
+        fila == 0L -> tamanho
+        fila == 1L -> tamanho + " · 1 na fila"
+        else ->
+            tamanho + " · " +
+                formatarNumeroLongoInkverse(fila) + " na fila"
+    }
+}
+
+private fun formatarNumeroLongoInkverse(numero: Long): String {
+    return java.text.NumberFormat
+        .getInstance(Locale("pt", "BR"))
+        .format(numero)
+}
+
+private fun formatarTempoAnime(ms: Long): String {
+    if (ms <= 0L) return "0min"
+    val minutosTotais = ms / 60_000L
+    val dias = minutosTotais / (24L * 60L)
+    val horas = (minutosTotais % (24L * 60L)) / 60L
+    val minutos = minutosTotais % 60L
+    return when {
+        dias > 0L -> "${dias}d ${horas}h"
+        horas > 0L -> "${horas}h ${minutos}min"
+        minutos > 0L -> "${minutos}min"
+        else -> "menos de 1min"
+    }
+}
+
+private fun formatarBytesAnime(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val kb = 1024.0
+    val mb = kb * 1024.0
+    val gb = mb * 1024.0
+    val locale = Locale("pt", "BR")
+    return when {
+        bytes >= gb -> String.format(locale, "%.2f GB", bytes / gb)
+        bytes >= mb -> String.format(locale, "%.1f MB", bytes / mb)
+        else -> String.format(locale, "%.0f KB", bytes / kb)
     }
 }
 

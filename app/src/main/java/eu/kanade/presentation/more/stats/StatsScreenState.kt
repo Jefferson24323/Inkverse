@@ -14,5 +14,10 @@ sealed interface StatsScreenState {
         val chapters: StatsData.Chapters,
         val trackers: StatsData.Trackers,
         val profile: StatsData.Profile,
+        // INKVERSE auditoria 36: anime chega depois, em
+        // paralelo; null com animeCarregando falso quer dizer
+        // que a contagem falhou (a tela avisa, sem travar).
+        val anime: StatsData.Anime? = null,
+        val animeCarregando: Boolean = true,
     ) : StatsScreenState
 }
