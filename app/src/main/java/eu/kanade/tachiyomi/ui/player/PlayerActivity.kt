@@ -544,11 +544,6 @@ private fun PlayerInkverse(
             null
         }
 
-    fun trocarEpisodio(direcao: Int) {
-        val vizinho = if (direcao > 0) proximoEpisodio else episodioAnterior
-        if (vizinho != null) trocarParaEpisodio(vizinho)
-    }
-
     // Troca pra qualquer episodio da lista (vizinho ou escolhido
     // na folha de episodios), lembrando servidor/qualidade.
     fun trocarParaEpisodio(vizinho: EpisodioSalvo) {
@@ -614,6 +609,11 @@ private fun PlayerInkverse(
                 trocandoEpisodio = false
             }
         }
+    }
+
+    fun trocarEpisodio(direcao: Int) {
+        val vizinho = if (direcao > 0) proximoEpisodio else episodioAnterior
+        if (vizinho != null) trocarParaEpisodio(vizinho)
     }
 
     // Paisagem + tela cheia, igual aos outros apps de anime.
