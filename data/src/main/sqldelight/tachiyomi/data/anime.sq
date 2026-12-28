@@ -90,10 +90,21 @@ WHERE id = :id;
 
 getAnimeLibrary:
 SELECT
-    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    a.id, a.source_id, a.url, a.title, a.thumbnail_url, a.status,
+    a.favorite_at, a.last_update,
     (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id) AS total_episodes,
     (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 0)
-        AS unseen_episodes
+        AS unseen_episodes,
+    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 1)
+        AS seen_episodes,
+    EXISTS (
+        SELECT 1 FROM anime_episode e
+        WHERE e.anime_id = a.id AND e.last_position_ms > 0
+    ) AS in_progress,
+    (SELECT max(e.last_seen_at) FROM anime_episode e WHERE e.anime_id = a.id)
+        AS last_seen_at,
+    (SELECT max(e.date_upload) FROM anime_episode e WHERE e.anime_id = a.id)
+        AS latest_episode_at
 FROM anime a
 WHERE a.favorite = 1
 ORDER BY a.title COLLATE NOCASE;

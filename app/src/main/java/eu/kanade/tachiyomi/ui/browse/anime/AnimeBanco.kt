@@ -26,6 +26,12 @@ data class AnimeSalvo(
     val capa: String?,
     val totalEpisodios: Long,
     val naoAssistidos: Long,
+    val status: Long = 0,
+    val incluidoEm: Long = 0,
+    val assistidos: Long = 0,
+    val emProgresso: Boolean = false,
+    val vistoPorUltimo: Long = 0,
+    val ultimoEpisodioEm: Long = 0,
 )
 
 data class EpisodioSalvo(
@@ -150,7 +156,22 @@ object AnimeBanco {
     }
 
     suspend fun biblioteca(context: Context): List<AnimeSalvo> {
-        return banco(context).animeQueries.getAnimeLibrary { id, fonteId, url, titulo, capa, total, naoAssistidos ->
+        return banco(context).animeQueries.getAnimeLibrary {
+                id,
+                fonteId,
+                url,
+                titulo,
+                capa,
+                status,
+                incluidoEm,
+                atualizadoEm,
+                total,
+                naoAssistidos,
+                assistidos,
+                emProgresso,
+                vistoPorUltimo,
+                ultimoEpisodioEm,
+            ->
             AnimeSalvo(
                 id = id,
                 fonteId = fonteId,
@@ -159,6 +180,12 @@ object AnimeBanco {
                 capa = capa,
                 totalEpisodios = total,
                 naoAssistidos = naoAssistidos,
+                status = status,
+                incluidoEm = incluidoEm ?: atualizadoEm,
+                assistidos = assistidos,
+                emProgresso = emProgresso == 1L,
+                vistoPorUltimo = vistoPorUltimo ?: 0L,
+                ultimoEpisodioEm = ultimoEpisodioEm ?: 0L,
             )
         }.awaitAsList()
     }
