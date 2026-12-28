@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeAtualizacaoAutomatica
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
@@ -144,6 +145,11 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         setupNotificationChannels()
+
+        // INKVERSE (auditoria 33): se a atualizacao automatica
+        // de animes estiver ligada, garante o agendamento ao
+        // abrir o app, sem reiniciar o intervalo.
+        AnimeAtualizacaoAutomatica.garantirAgendamento(this)
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 

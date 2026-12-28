@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
@@ -16,6 +17,7 @@ import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeAtualizacaoAutomatica
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
@@ -54,6 +56,7 @@ data object SettingsLibraryScreen : SearchableSettings {
         return listOf(
             getCategoriesGroup(allCategories, libraryPreferences),
             getGlobalUpdateGroup(allCategories, libraryPreferences),
+            getGrupoAtualizacaoAutomaticaAnimes(context),
             getBehaviorGroup(libraryPreferences),
         )
     }
@@ -204,6 +207,103 @@ data object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.newShowUpdatesCount,
                     title = stringResource(MR.strings.pref_library_update_show_tab_badge),
+                ),
+            ),
+        )
+    }
+
+    // INKVERSE (auditoria 33): atualizacao automatica da
+    // biblioteca de animes, ao lado da de mangas. Desligada
+    // por padrao e com teto por rodada; cada opcao reagenda
+    // o trabalho periodico na hora (postado pra preferencia
+    // nova ja estar gravada, igual as restricoes do manga).
+    private fun getGrupoAtualizacaoAutomaticaAnimes(
+        context: Context,
+    ): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = "Animes: atualização automática",
+            preferenceItems = listOf(
+                Preference.PreferenceItem.InfoPreference(
+                    "Desligada por padrão. Ligando, o INKVERSE " +
+                        "procura episódios novos sozinho no " +
+                        "intervalo escolhido e só avisa se " +
+                        "encontrar algum. O resultado fica em " +
+                        "Histórico, na aba Atualizações dos animes.",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = AnimeAtualizacaoAutomatica.prefLigada(context),
+                    title = "Atualizar animes automaticamente",
+                    subtitle = "Procura episódios novos em segundo " +
+                        "plano e avisa se achar",
+                    onValueChanged = {
+                        ContextCompat.getMainExecutor(context).execute {
+                            AnimeAtualizacaoAutomatica.reagendar(context)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = AnimeAtualizacaoAutomatica
+                        .prefIntervaloHoras(context),
+                    entries = mapOf(
+                        6 to "A cada 6 horas",
+                        12 to "A cada 12 horas (padrão)",
+                        24 to "A cada 24 horas",
+                    ),
+                    title = "Intervalo",
+                    subtitle = "De quanto em quanto tempo procurar: %s",
+                    onValueChanged = {
+                        ContextCompat.getMainExecutor(context).execute {
+                            AnimeAtualizacaoAutomatica.reagendar(context)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = AnimeAtualizacaoAutomatica
+                        .prefSomenteAssistindo(context),
+                    entries = mapOf(
+                        true to "Que estou assistindo (padrão)",
+                        false to "Biblioteca toda",
+                    ),
+                    title = "Quais animes verificar",
+                    subtitle = "Escopo de cada rodada: %s",
+                    onValueChanged = {
+                        ContextCompat.getMainExecutor(context).execute {
+                            AnimeAtualizacaoAutomatica.reagendar(context)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = AnimeAtualizacaoAutomatica.prefLimite(context),
+                    entries = mapOf(
+                        50 to "50 animes",
+                        100 to "100 animes (padrão)",
+                        200 to "200 animes",
+                        500 to "500 animes",
+                    ),
+                    title = "Limite por vez",
+                    subtitle = "Máximo verificado em cada rodada: %s",
+                    onValueChanged = {
+                        ContextCompat.getMainExecutor(context).execute {
+                            AnimeAtualizacaoAutomatica.reagendar(context)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = AnimeAtualizacaoAutomatica
+                        .prefSomenteWifi(context),
+                    title = "Só no Wi-Fi",
+                    subtitle = "Ligado por padrão, pra não gastar " +
+                        "dados móveis",
+                    onValueChanged = {
+                        ContextCompat.getMainExecutor(context).execute {
+                            AnimeAtualizacaoAutomatica.reagendar(context)
+                        }
+                        true
+                    },
                 ),
             ),
         )
