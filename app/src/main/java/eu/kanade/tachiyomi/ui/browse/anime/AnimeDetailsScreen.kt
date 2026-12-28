@@ -58,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +74,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -139,6 +142,14 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     }
     var episodios by remember { mutableStateOf<List<SEpisode>>(emptyList()) }
     var temporadas by remember { mutableStateOf<List<SAnime>>(emptyList()) }
+    // INKVERSE (auditoria 39): relacionados opcionais,
+    // buscados a parte; vazio = secao nao aparece.
+    var relacionados by remember {
+        mutableStateOf<List<Pair<String, List<SAnime>>>>(emptyList())
+    }
+    var relacionadosBuscados by remember { mutableStateOf(false) }
+    var geracaoRelacionados by remember { mutableStateOf(0) }
+    var tarefaRelacionados by remember { mutableStateOf<Job?>(null) }
     var carregando by remember { mutableStateOf(true) }
     var erro by remember { mutableStateOf<String?>(null) }
     var ordemCrescente by remember { mutableStateOf(true) }
@@ -278,6 +289,30 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 if (minhaGeracao == geracao) {
                     carregando = false
                 }
+            }
+        }
+    }
+
+    // INKVERSE (auditoria 39): relacionados em tarefa
+    // separada, depois dos detalhes, sem travar a tela.
+    // Erro/timeout/sem dados = secao some, sem aviso.
+    fun carregarRelacionados() {
+        val atual = carregada ?: return
+        val base = anime ?: return
+        relacionadosBuscados = true
+        geracaoRelacionados++
+        tarefaRelacionados?.cancel()
+        val minhaGeracao = geracaoRelacionados
+        tarefaRelacionados = escopo.launch {
+            val achados = try {
+                buscarRelacionadosDaFonte(atual.fonte, base, animeUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                emptyList()
+            }
+            if (minhaGeracao == geracaoRelacionados) {
+                relacionados = achados
             }
         }
     }
@@ -615,6 +650,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
+    // INKVERSE (auditoria 39): uma busca por abertura,
+    // so com os detalhes carregados (titulo/memo prontos
+    // pra fonte que busca relacionados pelo nome).
+    LaunchedEffect(carregando, anime?.url) {
+        if (!carregando && erro == null && anime != null &&
+            !relacionadosBuscados
+        ) {
+            carregarRelacionados()
+        }
+    }
+
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val id = animeIdSalvo ?: return@LifecycleEventEffect
         escopo.launch {
@@ -929,7 +975,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         color = MaterialTheme.colorScheme.error,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { carregar() }) {
+                    Button(
+                        onClick = {
+                            carregar()
+                            relacionadosBuscados = false
+                        },
+                    ) {
                         Text("Tentar de novo")
                     }
                 }
@@ -1039,7 +1090,16 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     if (temporadas.isNotEmpty()) {
                         item(key = "titulo-temporadas") {
                             // Temporadas como abas rolaveis, igual ao
-                            // print (Specials/Extras).
+                            // print (Specials/Extras). INKVERSE
+                            // (auditoria 39): titulo com contagem e
+                            // a temporada atual destacada; tocar
+                            // nela nao empilha a mesma tela.
+                            Text(
+                                text = "Temporadas (" + temporadas.size + ")",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(8.dp))
                             Row(
                                 modifier = Modifier.horizontalScroll(
                                     rememberScrollState(),
@@ -1047,19 +1107,22 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 temporadas.forEach { temporada ->
+                                    val atual = temporada.url == animeUrl
                                     FilterChip(
-                                        selected = false,
+                                        selected = atual,
                                         onClick = {
-                                            AnimeFontes.lembrarAnime(
-                                                fonteId,
-                                                temporada,
-                                            )
-                                            navigator.push(
-                                                AnimeDetailsRoute(
+                                            if (!atual) {
+                                                AnimeFontes.lembrarAnime(
                                                     fonteId,
-                                                    temporada.url,
-                                                ),
-                                            )
+                                                    temporada,
+                                                )
+                                                navigator.push(
+                                                    AnimeDetailsRoute(
+                                                        fonteId,
+                                                        temporada.url,
+                                                    ),
+                                                )
+                                            }
                                         },
                                         label = { Text(temporada.title) },
                                     )
@@ -1156,6 +1219,34 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 onClick = { abrirEpisodio(episodio) },
                             )
                             HorizontalDivider()
+                        }
+                    }
+                    if (relacionados.isNotEmpty()) {
+                        item(key = "relacionados") {
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = "Relacionados",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            relacionados.forEach { (nomeGrupo, itens) ->
+                                GrupoRelacionados(
+                                    nome = nomeGrupo,
+                                    itens = itens,
+                                ) { relacionado ->
+                                    AnimeFontes.lembrarAnime(
+                                        fonteId,
+                                        relacionado,
+                                    )
+                                    navigator.push(
+                                        AnimeDetailsRoute(
+                                            fonteId,
+                                            relacionado.url,
+                                        ),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
@@ -1498,6 +1589,91 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+}
+
+// INKVERSE (auditoria 39): grupo de relacionados com
+// nome da fonte (quando ela manda) e fileira rolavel de
+// capas, no mesmo padrao da busca global.
+@Composable
+private fun GrupoRelacionados(
+    nome: String,
+    itens: List<SAnime>,
+    onAbrir: (SAnime) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (nome.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = TraducaoAutomatica.textoTraduzido(nome),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            itens.forEach { relacionado ->
+                CapaRelacionado(relacionado) { onAbrir(relacionado) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CapaRelacionado(anime: SAnime, onClick: () -> Unit) {
+    val degradeTitulo = Brush.verticalGradient(
+        colors = listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.85f),
+        ),
+    )
+    Box(
+        modifier = Modifier
+            .width(104.dp)
+            .aspectRatio(0.68f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        val capa = runCatching { anime.thumbnail_url }.getOrNull()
+        if (!capa.isNullOrBlank()) {
+            AsyncImage(
+                model = capa,
+                contentDescription = anime.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = anime.title.take(1).uppercase(),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .align(Alignment.BottomCenter)
+                .background(degradeTitulo),
+        )
+        Text(
+            text = TraducaoAutomatica.textoTraduzido(anime.title),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+        )
     }
 }
 

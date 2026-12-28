@@ -470,6 +470,115 @@ fun sanitizarTemporadas(lista: List<SAnime>): List<SAnime> =
         }
     }.distinctBy { it.url }
 
+// INKVERSE (auditoria 39): relacionados sao opcionais de
+// verdade. Url/titulo vazios fora, duplicados fora (tambem
+// entre grupos), o proprio anime fora, teto de 6 grupos,
+// 30 por grupo e 60 no total. Getter de extensao que lanca
+// descarta so o item, igual ao resto da sanitizacao.
+fun sanitizarRelacionados(
+    grupos: List<Pair<String, List<SAnime>>>,
+    urlAtual: String,
+): List<Pair<String, List<SAnime>>> {
+    val vistos = mutableSetOf(urlAtual.trim().trimEnd('/'))
+    var total = 0
+    val resultado = mutableListOf<Pair<String, List<SAnime>>>()
+    for ((nomeBruto, itens) in grupos) {
+        if (resultado.size >= 6 || total >= 60) break
+        val nome = nomeBruto.trim().take(80)
+        val limpos = mutableListOf<SAnime>()
+        for (item in itens) {
+            if (limpos.size >= 30 || total >= 60) break
+            val url = runCatching { item.url }
+                .getOrNull()?.trim().orEmpty()
+            val titulo = runCatching { item.title }
+                .getOrNull()?.trim().orEmpty()
+            if (url.isBlank() || titulo.isBlank()) continue
+            if (!vistos.add(url.trimEnd('/'))) continue
+            runCatching { item.title = titulo }
+            limpos.add(item)
+            total++
+        }
+        if (limpos.isEmpty()) continue
+        val existente = resultado.indexOfFirst { it.first == nome }
+        if (existente >= 0) {
+            resultado[existente] = nome to
+                (resultado[existente].second + limpos).take(30)
+        } else {
+            resultado.add(nome to limpos)
+        }
+    }
+    return resultado
+}
+
+// INKVERSE (auditoria 39): busca os relacionados pelas
+// duas vias da API, sem nunca derrubar os detalhes.
+// Primeiro a lib 17 (getRelatedAnimeList(anime), grupos
+// com nome; padrao lista vazia, sem rede). Vindo vazio,
+// tenta a via KMK pushResults, so se a fonte declara
+// supportsRelatedAnime. Fonte Http comum declara suporte
+// mas o parse padrao lanca UnsupportedOperationException
+// (a propria via KMK ja engole, e aqui tambem): vira
+// lista vazia. Timeout unico do chamarFonte pras duas vias.
+suspend fun buscarRelacionadosDaFonte(
+    fonte: AnimeSource,
+    base: SAnime,
+    urlAtual: String,
+): List<Pair<String, List<SAnime>>> {
+    val copia = runCatching { base.copy() }.getOrElse { base }
+    return try {
+        chamarFonte {
+            withContext(Dispatchers.IO) {
+                val daLib17 = try {
+                    fonte.getRelatedAnimeList(copia).map { relacao ->
+                        val nome = runCatching { relacao.name }
+                            .getOrDefault("")
+                        val itens = runCatching { relacao.animes }
+                            .getOrDefault(emptyList())
+                        nome to itens
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    emptyList()
+                }
+                val limposLib17 = sanitizarRelacionados(
+                    daLib17,
+                    urlAtual,
+                )
+                if (limposLib17.isNotEmpty()) {
+                    limposLib17
+                } else {
+                    val suporta = runCatching {
+                        fonte.supportsRelatedAnime
+                    }.getOrDefault(false)
+                    if (!suporta) {
+                        emptyList()
+                    } else {
+                        val recebidos =
+                            mutableListOf<Pair<String, List<SAnime>>>()
+                        try {
+                            fonte.getRelatedAnimeList(
+                                copia,
+                                { },
+                                { par, _ -> recebidos.add(par) },
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            // Opcional: sem relacionados.
+                        }
+                        sanitizarRelacionados(recebidos, urlAtual)
+                    }
+                }
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        emptyList()
+    }
+}
+
 /**
  * Descarta episodio sem url (sem url nao da pra assistir nem salvar
  * posicao), preenche nome que falta e deduplica pela url, pra chave
