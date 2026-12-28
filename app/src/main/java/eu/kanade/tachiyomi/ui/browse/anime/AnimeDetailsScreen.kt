@@ -2097,6 +2097,8 @@ private fun lembrarEscolhaVideo(
     servidor: String,
     qualidade: Int?,
 ) {
+    // Pacote 35: em modo anonimo nao lembra servidor/qualidade.
+    if (modoAnonimoAtivo(context)) return
     val prefixo = if (baixar) "download" else "assistir"
     val editor = context
         .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)

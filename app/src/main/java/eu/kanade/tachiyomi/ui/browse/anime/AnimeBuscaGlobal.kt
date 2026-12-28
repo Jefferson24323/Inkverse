@@ -452,7 +452,10 @@ fun AnimeBuscaGlobalContent(
                         GrupoBuscaGlobal(
                             resultado = resultado,
                             onAbrirFonte = {
-                                estado.ultimaFonteId = resultado.fonte.id
+                                if (!modoAnonimoAtivo(context)) {
+                                    estado.ultimaFonteId =
+                                        resultado.fonte.id
+                                }
                                 AnimeFontes.registrarUltimaFonte(
                                     context,
                                     resultado.fonte.id,

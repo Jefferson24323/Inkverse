@@ -108,6 +108,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
+import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import eu.kanade.tachiyomi.ui.browse.anime.qualidadeDoVideo
 import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
 import `is`.xyz.mpv.BaseMPVView
@@ -573,6 +574,8 @@ private fun PlayerInkverse(
     var erroTroca by remember { mutableStateOf<String?>(null) }
     var contagemProximo by remember { mutableStateOf<Int?>(null) }
     var avancoCancelado by remember { mutableStateOf(false) }
+    // Pacote 35: indicador do modo anonimo no topo do player.
+    var modoAnonimo by remember { mutableStateOf(modoAnonimoAtivo(context)) }
     val escopoTroca = rememberCoroutineScope()
 
     val motor = remember(uri) {
@@ -952,6 +955,7 @@ private fun PlayerInkverse(
                 pausado = motor.getPropertyBoolean("pause") ?: true
                 PlayerActivity.tocandoAgora = !pausado
                 emPip = activity?.isInPictureInPictureMode == true
+                modoAnonimo = modoAnonimoAtivo(context)
                 if (duracaoMs > 0) {
                     ciclosSemDuracao = 0
                     if (preparando != null) preparando = null
@@ -1316,6 +1320,15 @@ private fun PlayerInkverse(
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (modoAnonimo) {
+                            Text(
+                                text = "Modo anônimo — não grava histórico",
+                                color = Color(0xFF06B6D4),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -2262,6 +2275,12 @@ private fun salvarPosicao(
     animeId: Long = -1L,
     episodioId: Long = -1L,
 ) {
+    // Pacote 35: em modo anonimo nada daqui grava — nem a
+    // posicao do inkverse_videos, nem historico/assistido/
+    // posicao no banco, nem apagar o download ao terminar.
+    // O avanco automatico nao passa por aqui pra avancar (so
+    // chama salvar antes), entao ele continua avancando.
+    if (modoAnonimoAtivo(context)) return
     val posicaoMs = (
         runCatching {
             motor.getPropertyDouble("time-pos")

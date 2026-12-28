@@ -74,6 +74,7 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
+import java.io.File
 import kotlin.random.Random
 
 // INKVERSE auditoria 20: Biblioteca de animes com as mesmas
@@ -111,6 +112,7 @@ private data class ConfigBibliotecaAnimes(
     val continuar: Boolean = false,
     val concluidos: Boolean = false,
     val emAndamento: Boolean = false,
+    val soBaixados: Boolean = false,
     val fonteId: Long = -1L,
     val ordem: Int = 0,
     val crescente: Boolean = true,
@@ -128,6 +130,7 @@ private fun lerConfig(context: Context): ConfigBibliotecaAnimes {
         continuar = prefs.getBoolean("bib_continuar", false),
         concluidos = prefs.getBoolean("bib_concluidos", false),
         emAndamento = prefs.getBoolean("bib_em_andamento", false),
+        soBaixados = prefs.getBoolean("bib_so_baixados", false),
         fonteId = prefs.getLong("bib_fonte", -1L),
         ordem = prefs.getInt("bib_ordem", 0),
         crescente = prefs.getBoolean("bib_crescente", true),
@@ -146,6 +149,7 @@ private fun salvarConfig(context: Context, config: ConfigBibliotecaAnimes) {
         .putBoolean("bib_continuar", config.continuar)
         .putBoolean("bib_concluidos", config.concluidos)
         .putBoolean("bib_em_andamento", config.emAndamento)
+        .putBoolean("bib_so_baixados", config.soBaixados)
         .putLong("bib_fonte", config.fonteId)
         .putInt("bib_ordem", config.ordem)
         .putBoolean("bib_crescente", config.crescente)
@@ -184,11 +188,17 @@ private fun BibliotecaAnimesContent() {
     var mostrarDialogoAtualizar by remember { mutableStateOf(false) }
     val estadoAtualizacao by AnimeAtualizador.estado.collectAsState()
     val downloads by AnimeDownloads.itens.collectAsState()
-    // Um conjunto por emissao do motor: capa so consulta o par
-    // fonte+url, sem varrer a lista de downloads a cada item.
+    // Um conjunto por emissao do motor: capa e filtro "So
+    // baixados" so consultam o par fonte+url, sem varrer a
+    // lista de downloads a cada anime (nada de N+1 com a
+    // biblioteca grande). So conta download concluido com o
+    // arquivo ainda no aparelho, igual ao assistir offline.
     val animesBaixados = remember(downloads) {
-        downloads.filter {
-            it.estado == EstadoDownloadAnime.CONCLUIDO
+        downloads.filter { item ->
+            val arquivo = item.arquivo
+            item.estado == EstadoDownloadAnime.CONCLUIDO &&
+                arquivo != null &&
+                File(arquivo).let { it.exists() && it.length() > 0 }
         }.map { it.fonteId to it.animeUrl }.toSet()
     }
     LaunchedEffect(Unit) {
@@ -280,6 +290,7 @@ private fun BibliotecaAnimesContent() {
         sementeAleatoria,
         categoriaSelecionada,
         atribuicoes,
+        animesBaixados,
     ) {
         var lista = animes
         val categoria = categoriaSelecionada
@@ -298,6 +309,11 @@ private fun BibliotecaAnimesContent() {
         if (config.continuar) lista = lista.filter { it.emProgresso }
         if (config.concluidos) lista = lista.filter { it.status == 2L || it.status == 4L }
         if (config.emAndamento) lista = lista.filter { it.status == 1L }
+        if (config.soBaixados) {
+            lista = lista.filter {
+                (it.fonteId to it.url) in animesBaixados
+            }
+        }
         if (config.fonteId >= 0) lista = lista.filter { it.fonteId == config.fonteId }
         val ordenada = when (config.ordem) {
             1 -> lista.sortedBy { it.totalEpisodios }
@@ -311,7 +327,8 @@ private fun BibliotecaAnimesContent() {
         if (config.ordem != 6 && !config.crescente) ordenada.reversed() else ordenada
     }
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
-        config.concluidos || config.emAndamento || config.fonteId >= 0
+        config.concluidos || config.emAndamento || config.soBaixados ||
+        config.fonteId >= 0
 
     if (mostrarAtualizacoes) {
         AtualizacoesAnimesContent(
@@ -477,6 +494,10 @@ private fun BibliotecaAnimesContent() {
                     text = if (animes.isEmpty()) {
                         "Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e " +
                             "toque em \"Salvar na biblioteca\" pra ele aparecer aqui."
+                    } else if (config.soBaixados) {
+                        "Nenhum anime com episódio baixado offline.\n\n" +
+                            "Baixe um episódio nos detalhes do anime ou " +
+                            "desligue \"Só baixados\" no filtro acima."
                     } else {
                         "Nenhum anime com esses filtros.\n\n" +
                             "Limpe a busca ou ajuste o filtro no ícone acima."
@@ -681,6 +702,9 @@ private fun FolhaConfigBiblioteca(
                     }
                     LinhaAlternar("Em andamento", config.emAndamento) {
                         onMudar(config.copy(emAndamento = it))
+                    }
+                    LinhaAlternar("Só baixados", config.soBaixados) {
+                        onMudar(config.copy(soBaixados = it))
                     }
                     if (fontes.size > 1) {
                         Spacer(Modifier.height(12.dp))

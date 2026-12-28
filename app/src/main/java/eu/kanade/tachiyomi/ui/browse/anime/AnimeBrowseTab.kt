@@ -1239,7 +1239,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
     fun abrirFonte(fonte: FonteAnime) {
         val id = fonte.fonteId
         if (id != null) {
-            estado.ultimaFonteId = id
+            if (!modoAnonimoAtivo(context)) estado.ultimaFonteId = id
             AnimeFontes.registrarUltimaFonte(context, id)
             navigator.push(AnimeSourceRoute(id))
         } else {
@@ -1250,7 +1250,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
     fun abrirFonteRecentes(fonte: FonteAnime) {
         val id = fonte.fonteId
         if (id != null) {
-            estado.ultimaFonteId = id
+            if (!modoAnonimoAtivo(context)) estado.ultimaFonteId = id
             AnimeFontes.registrarUltimaFonte(context, id)
             navigator.push(AnimeSourceRoute(id, recentes = true))
         } else {

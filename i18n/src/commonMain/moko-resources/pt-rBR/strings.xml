@@ -388,7 +388,7 @@
     <string name="action_search_settings">Pesquisar nas configurações</string>
     <string name="manga_from_library">Da biblioteca</string>
     <string name="downloaded_chapters">Capítulos disponíveis offline</string>
-    <string name="pref_incognito_mode_summary">Pausa o histórico de leitura</string>
+    <string name="pref_incognito_mode_summary">Pausa o histórico de leitura e de anime</string>
     <string name="pref_incognito_mode">Modo anônimo</string>
     <string name="pref_clear_history">Limpar o histórico</string>
     <string name="clear_history_confirmation">Você tem certeza? Todo o histórico será perdido.</string>

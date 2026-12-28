@@ -293,6 +293,9 @@ object AnimeBanco {
         duracaoMs: Long,
     ) {
         if (animeId < 0 || episodioId < 0 || posicaoMs < 0) return
+        // Pacote 35: em modo anonimo assistir nao grava
+        // historico, nao marca assistido e nao salva posicao.
+        if (modoAnonimoAtivo(context)) return
         val terminou = duracaoMs > 0 &&
             (posicaoMs >= duracaoMs - 5_000 || posicaoMs >= duracaoMs * 9 / 10)
         val posicaoSalva = if (terminou) 0L else posicaoMs
