@@ -34,7 +34,10 @@ dependencies {
     // INKVERSE fase 2b: API de anime (animesource) adaptada do AniZen.
     // NanoHTTPD e o servidor HTTP local da lib 17; kotlin-reflect e
     // usado por extensoes em runtime, como no AniZen.
-    implementation(libs.nanohttpd)
+    // api (nao implementation): HttpServer herda do
+    // NanoHTTPD e o player le listeningPort, entao quem
+    // depende do source-api precisa enxergar a superclasse.
+    api(libs.nanohttpd)
     implementation(libs.kotlin.reflect)
 
     implementation(platform(libs.androidx.compose.bom))
