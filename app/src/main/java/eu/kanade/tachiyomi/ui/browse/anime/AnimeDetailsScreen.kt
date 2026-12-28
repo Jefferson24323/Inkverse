@@ -250,11 +250,6 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     "não toca torrent. Escolha outro servidor."
                 return
             }
-            url.contains("localhost:1") || url.contains("127.0.0.1:1") -> {
-                erroVideos = "Esta fonte usa um servidor local que o INKVERSE " +
-                    "ainda não suporta. Escolha outro servidor."
-                return
-            }
         }
         val headersJson = JSONObject()
         escolhivel.headers.forEach { (nome, valor) ->

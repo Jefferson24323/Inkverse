@@ -100,7 +100,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import eu.kanade.tachiyomi.animesource.model.HttpServer
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.qualidadeDoVideo
@@ -112,6 +115,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
@@ -472,6 +476,12 @@ private fun PlayerInkverse(
 
     var pausado by remember { mutableStateOf(true) }
     var carregando by remember { mutableStateOf(true) }
+    // INKVERSE (auditoria 21): texto do que o player esta
+    // preparando antes de tocar (servidor local da fonte).
+    var preparando by remember { mutableStateOf<String?>(null) }
+    val servidorLocalHolder = remember {
+        arrayOfNulls<HttpServer>(1)
+    }
     var posicaoMs by remember { mutableLongStateOf(0L) }
     var duracaoMs by remember { mutableLongStateOf(0L) }
     var velocidade by remember { mutableFloatStateOf(1f) }
@@ -649,7 +659,53 @@ private fun PlayerInkverse(
     }
 
     LaunchedEffect(uri) {
-        val caminho = resolverCaminho(context, uri)
+        // INKVERSE (auditoria 21): fonte da lib 17 pode devolver
+        // URL com placeholder http://localhost:1, que so toca com
+        // o servidor HTTP local dela no ar. Igual ao AniZen: o
+        // player pede createHttpServer() pra fonte, sobe numa
+        // porta livre, troca o placeholder e toca; ao sair, o
+        // DisposableEffect abaixo encerra o servidor.
+        var uriEfetiva = uri
+        var legendasEfetivas = legendas
+        val precisaLocal = usaPlaceholderLocal(uri.toString()) ||
+            legendas.any { usaPlaceholderLocal(it.first) }
+        if (precisaLocal) {
+            preparando = "Abrindo o servidor local da fonte..."
+            val porta = try {
+                withContext(Dispatchers.IO) {
+                    if (AnimeFontes.fonte(fonteId) == null) {
+                        AnimeFontes.carregar(context)
+                    }
+                    val fonteHttp = AnimeFontes.fonte(fonteId)
+                        ?.fonte as? AnimeHttpSource
+                        ?: throw IllegalStateException("sem fonte")
+                    val servidor = fonteHttp.createHttpServer()
+                        ?: throw IllegalStateException("sem servidor")
+                    servidor.start()
+                    val portaReal = servidor.listeningPort
+                    if (portaReal <= 0) {
+                        runCatching { servidor.stop() }
+                        throw IllegalStateException("sem porta")
+                    }
+                    servidorLocalHolder[0] = servidor
+                    portaReal
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                preparando = null
+                erroPlayer = "Não consegui abrir o servidor local " +
+                    "desta fonte. Volte e tente outro servidor."
+                return@LaunchedEffect
+            }
+            uriEfetiva = trocarPlaceholderLocal(uri.toString(), porta)
+                .toUri()
+            legendasEfetivas = legendas.map { (urlLegenda, lang) ->
+                trocarPlaceholderLocal(urlLegenda, porta) to lang
+            }
+            preparando = null
+        }
+        val caminho = resolverCaminho(context, uriEfetiva)
         if (caminho == null) {
             erroPlayer = "Não consegui abrir este vídeo. " +
                 "Volte e tente outro servidor ou qualidade."
@@ -674,7 +730,7 @@ private fun PlayerInkverse(
         if (posicaoSalva > 0) {
             opcoes += "start" to (posicaoSalva / 1000.0).toString()
         }
-        legendas.forEach { (urlLegenda, _) ->
+        legendasEfetivas.forEach { (urlLegenda, _) ->
             opcoes += "sub-files-append" to urlLegenda
         }
         motor.command("loadfile", caminho, "replace", "0", formatarOpcoes(opcoes))
@@ -687,6 +743,10 @@ private fun PlayerInkverse(
             // Depois daqui ninguem le o MPV: polling, gestos e
             // foco de audio checam esta flag antes de tocar nele.
             destruido = true
+            // INKVERSE (auditoria 21): encerra o servidor local
+            // da fonte junto com o player.
+            runCatching { servidorLocalHolder[0]?.stop() }
+            servidorLocalHolder[0] = null
             runCatching { motor.command("stop") }
             runCatching { motor.nativeDestroy() }
             runCatching { motor.destroySession() }
@@ -782,7 +842,9 @@ private fun PlayerInkverse(
                     ciclosSemDuracao = 0
                     // Demorou, mas abriu: o erro dos 30s sai da tela.
                     if (erroPlayer != null) erroPlayer = null
-                } else if (++ciclosSemDuracao > 60 && erroPlayer == null) {
+                } else if (preparando == null &&
+                    ++ciclosSemDuracao > 60 && erroPlayer == null
+                ) {
                     erroPlayer = "Não consegui tocar este vídeo. " +
                         "Volte e tente outro servidor ou qualidade."
                 }
@@ -1042,7 +1104,7 @@ private fun PlayerInkverse(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Carregando...",
+                    text = preparando ?: "Carregando...",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                 )
@@ -2097,4 +2159,18 @@ private fun salvarPosicao(
             }
         }
     }
+}
+
+/** URL da lib 17 esperando o servidor local da fonte subir. */
+private fun usaPlaceholderLocal(url: String): Boolean {
+    return url.contains("localhost:1") || url.contains("127.0.0.1:1")
+}
+
+/** Troca o placeholder localhost:1 pela porta real do servidor. */
+private fun trocarPlaceholderLocal(url: String, porta: Int): String {
+    return url
+        .replace("http://localhost:1", "http://localhost:$porta")
+        .replace("http://127.0.0.1:1", "http://127.0.0.1:$porta")
+        .replace("https://localhost:1", "http://localhost:$porta")
+        .replace("https://127.0.0.1:1", "http://127.0.0.1:$porta")
 }
