@@ -183,7 +183,7 @@ object AnimeBanco {
                 status = status,
                 incluidoEm = incluidoEm ?: atualizadoEm,
                 assistidos = assistidos,
-                emProgresso = emProgresso == 1L,
+                emProgresso = emProgresso,
                 vistoPorUltimo = vistoPorUltimo ?: 0L,
                 ultimoEpisodioEm = ultimoEpisodioEm ?: 0L,
             )
