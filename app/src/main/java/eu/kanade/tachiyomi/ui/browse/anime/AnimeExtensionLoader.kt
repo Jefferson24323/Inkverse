@@ -63,6 +63,16 @@ object AnimeFontes {
     private var carregou = false
     private var chaveCache: String = ""
 
+    // Preferencia de fonte mudou (ex.: dominio/site nas
+    // configuracoes da extensao): a instancia em cache leu o
+    // valor antigo ao nascer, entao a proxima carga recria as
+    // fontes em vez de reusar a instancia velha.
+    private var precisaRecarregar = false
+
+    fun invalidar() {
+        precisaRecarregar = true
+    }
+
     var fontes: List<FonteAnimeCarregada> = emptyList()
         private set
     var erros: List<ErroExtensaoAnime> = emptyList()
@@ -72,6 +82,25 @@ object AnimeFontes {
     private val animesVistos = mutableMapOf<String, SAnime>()
 
     fun fonte(id: Long): FonteAnimeCarregada? = fontes.firstOrNull { it.id == id }
+
+    // Ultima fonte de anime utilizada (igual ao manga): fica
+    // salva no mesmo arquivo de preferencias da area de animes
+    // e entra no backup junto das fixadas.
+    fun registrarUltimaFonte(context: Context, fonteId: Long) {
+        context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(CHAVE_ULTIMA_FONTE, fonteId)
+            .apply()
+    }
+
+    fun ultimaFonte(context: Context): Long? {
+        val id = context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .getLong(CHAVE_ULTIMA_FONTE, -1L)
+        return id.takeIf { it != -1L }
+    }
+
+    const val PREFS_ANIME = "inkverse_anime"
+    const val CHAVE_ULTIMA_FONTE = "fonte_anime_ultima_utilizada"
 
     fun lembrarAnime(fonteId: Long, anime: SAnime) {
         animesVistos["$fonteId|${anime.url}"] = anime
@@ -89,7 +118,11 @@ object AnimeFontes {
                 val chave = pacotes.joinToString("|") {
                     it.pacote + "@" + it.versaoCodigo
                 }
-                if (carregou && !forcar && chave == chaveCache) return
+                if (carregou && !forcar && !precisaRecarregar &&
+                    chave == chaveCache
+                ) {
+                    return
+                }
                 val (novasFontes, novosErros) = withContext(Dispatchers.IO) {
                     carregarPacotes(context, pacotes)
                 }
@@ -97,6 +130,7 @@ object AnimeFontes {
                 erros = novosErros.sortedBy { it.nome.lowercase() }
                 chaveCache = chave
                 carregou = true
+                precisaRecarregar = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

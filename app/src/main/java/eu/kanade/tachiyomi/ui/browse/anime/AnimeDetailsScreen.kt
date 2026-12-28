@@ -332,11 +332,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     }
 
     LaunchedEffect(fonteId, animeUrl) {
-        if (carregada == null) {
-            AnimeFontes.carregar(context)
-            carregada = AnimeFontes.fonte(fonteId)
-            if (anime == null) anime = AnimeFontes.animeVisto(fonteId, animeUrl)
-        }
+        // Sempre passa pela carga: preferencia da fonte que
+        // mudou (dominio/site) recria a instancia antes de
+        // buscar episodios e servidores.
+        AnimeFontes.carregar(context)
+        carregada = AnimeFontes.fonte(fonteId)
+        if (anime == null) anime = AnimeFontes.animeVisto(fonteId, animeUrl)
         if (carregada != null) {
             carregar()
         } else {

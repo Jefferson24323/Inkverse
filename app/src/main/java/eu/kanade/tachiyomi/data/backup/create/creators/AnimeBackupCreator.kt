@@ -25,6 +25,7 @@ class AnimeBackupCreator(
         val animes: List<BackupAnime>,
         val repositorios: List<BackupAnimeRepository>,
         val fixadas: List<String>,
+        val ultimaFonte: Long? = null,
     )
 
     suspend operator fun invoke(): Resultado {
@@ -89,12 +90,15 @@ class AnimeBackupCreator(
             emptyList()
         }
         val fixadas = prefs.getStringSet(CHAVE_FIXADAS, emptySet()).orEmpty().toList()
-        return Resultado(animes, repositorios, fixadas)
+        val ultimaFonte = prefs.getLong(CHAVE_ULTIMA_FONTE, -1L)
+            .takeIf { it != -1L }
+        return Resultado(animes, repositorios, fixadas, ultimaFonte)
     }
 
     companion object {
         const val PREFS_ANIME = "inkverse_anime"
         const val CHAVE_REPOSITORIOS = "repositorios_anime"
         const val CHAVE_FIXADAS = "fontes_anime_fixadas"
+        const val CHAVE_ULTIMA_FONTE = "fonte_anime_ultima_utilizada"
     }
 }

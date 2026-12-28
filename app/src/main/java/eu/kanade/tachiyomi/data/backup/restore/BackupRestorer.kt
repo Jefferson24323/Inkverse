@@ -302,6 +302,7 @@ class BackupRestorer(
                 backup.backupAnimeRepositories +
                     backup.backupAniZenStores.map { it.toBackupAnimeRepository() },
                 backup.backupAnimePinnedSources,
+                backup.backupAnimeLastUsedSource,
             )
         } catch (e: Exception) {
             ensureActive()

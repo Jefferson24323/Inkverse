@@ -850,6 +850,7 @@ class AnimeCatalogoState {
     var contagens by mutableStateOf<Map<String, Int>>(emptyMap())
     var ocultos by mutableStateOf<Set<String>>(emptySet())
     var fixadas by mutableStateOf<Set<String>>(emptySet())
+    var ultimaFonteId by mutableStateOf<Long?>(null)
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
     var mostrarFiltroFontes by mutableStateOf(false)
     var mostrarFiltroExtensoes by mutableStateOf(false)
@@ -869,6 +870,7 @@ class AnimeCatalogoState {
         erro = null
         repositorios = carregarRepositorios(context)
         fixadas = carregarFixadas(context)
+        ultimaFonteId = AnimeFontes.ultimaFonte(context)
         fontesDesativadas = context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
             .getStringSet("fontes_desativadas", emptySet())
             .orEmpty()
@@ -1186,6 +1188,8 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
     fun abrirFonte(fonte: FonteAnime) {
         val id = fonte.fonteId
         if (id != null) {
+            estado.ultimaFonteId = id
+            AnimeFontes.registrarUltimaFonte(context, id)
             navigator.push(AnimeSourceRoute(id))
         } else {
             estado.atualizar(context, escopo)
@@ -1195,6 +1199,8 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
     fun abrirFonteRecentes(fonte: FonteAnime) {
         val id = fonte.fonteId
         if (id != null) {
+            estado.ultimaFonteId = id
+            AnimeFontes.registrarUltimaFonte(context, id)
             navigator.push(AnimeSourceRoute(id, recentes = true))
         } else {
             estado.atualizar(context, escopo)
@@ -1290,6 +1296,12 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 estado.buscaFontes.isBlank() ||
                     fonte.nome.contains(estado.buscaFontes, ignoreCase = true)
                 )
+    }
+    // Ultima utilizada (igual ao manga): secao no topo com a
+    // fonte aberta por ultimo, sem tirar ela do lugar dela na
+    // lista (fixadas/idioma continuam mostrando a mesma fonte).
+    val ultimaUtilizada = visiveis.firstOrNull {
+        it.fonteId != null && it.fonteId == estado.ultimaFonteId
     }
     // Pin por id da fonte; pin antigo por pacote continua valendo.
     val fixadas = visiveis.filter {
@@ -1405,6 +1417,29 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (ultimaUtilizada != null) {
+                        item(key = "secao-ultima-utilizada") {
+                            TituloSecao("Última utilizada")
+                        }
+                        item(key = "ultima|" + ultimaUtilizada.chave) {
+                            ItemFonteAnime(
+                                fonte = ultimaUtilizada,
+                                fixada = ultimaUtilizada.chaveFixada in
+                                    estado.fixadas ||
+                                    ultimaUtilizada.pacote in estado.fixadas,
+                                onFixar = {
+                                    estado.alternarFixada(
+                                        context,
+                                        ultimaUtilizada.chaveFixada,
+                                    )
+                                },
+                                onClick = { abrirFonte(ultimaUtilizada) },
+                                onRecentes = {
+                                    abrirFonteRecentes(ultimaUtilizada)
+                                },
+                            )
+                        }
+                    }
                     if (fixadas.isNotEmpty()) {
                         item(key = "secao-fixadas") { TituloSecao("Fixadas") }
                         items(fixadas, key = { it.chave }) { fonte ->

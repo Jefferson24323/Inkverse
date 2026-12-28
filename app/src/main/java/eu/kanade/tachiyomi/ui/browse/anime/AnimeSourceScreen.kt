@@ -335,9 +335,19 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     }
 
     LaunchedEffect(fonteId) {
-        if (carregada == null) {
-            AnimeFontes.carregar(context)
-            carregada = AnimeFontes.fonte(fonteId)
+        // Sempre passa pela carga: se uma preferencia da fonte
+        // mudou (dominio/site), a instancia e recriada aqui em
+        // vez de reusar a velha; sem mudanca, e so conferir o
+        // cache. Abrir a fonte tambem marca a ultima utilizada.
+        val anterior = carregada
+        AnimeFontes.carregar(context)
+        carregada = AnimeFontes.fonte(fonteId)
+        if (carregada != null) {
+            AnimeFontes.registrarUltimaFonte(context, fonteId)
+            if (carregada !== anterior) {
+                filtros = null
+                animes = emptyList()
+            }
         }
         // "Recentes" da aba Fontes cai pra Populares se a fonte nao
         // suportar listagem de recentes.

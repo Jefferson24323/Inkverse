@@ -119,6 +119,10 @@ fun AnimeSourcePreferencesScreen(sourceId: Long) {
             sourcePreferences = sourcePreferences,
             dialogKey = savedDialogKey,
             setup = { screen -> fonte.setupPreferenceScreen(screen) },
+            // Dominio/site e qualquer outra preferencia: a
+            // instancia em cache leu o valor antigo ao nascer,
+            // entao ela e recriada na proxima abertura da fonte.
+            aoMudarPreferencia = { AnimeFontes.invalidar() },
         )
     }
 }
@@ -216,6 +220,7 @@ private class ExtensionPreferenceScreen(
     sourcePreferences: SharedPreferences?,
     dialogKey: String?,
     setup: (PreferenceScreen) -> Unit,
+    private val aoMudarPreferencia: () -> Unit = {},
 ) {
     // Bumped on every change the library would rebind a preference's view for
     var version by mutableIntStateOf(0)
@@ -244,6 +249,7 @@ private class ExtensionPreferenceScreen(
         preference.setOnStateChangeListener {
             // A group changing may mean preferences were added to it
             if (it is PreferenceGroup) observe(it)
+            aoMudarPreferencia()
             version++
         }
         if (preference is PreferenceGroup) {

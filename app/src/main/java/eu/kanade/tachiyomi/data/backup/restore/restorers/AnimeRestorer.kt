@@ -27,6 +27,7 @@ class AnimeRestorer(
         animes: List<BackupAnime>,
         repositorios: List<BackupAnimeRepository>,
         fixadas: List<String>,
+        ultimaFonte: Long? = null,
     ) {
         val queries = database.animeQueries
         for (anime in animes) {
@@ -91,6 +92,17 @@ class AnimeRestorer(
         }
         restaurarRepositorios(repositorios)
         restaurarFixadas(fixadas)
+        restaurarUltimaFonte(ultimaFonte)
+    }
+
+    private fun restaurarUltimaFonte(ultimaFonte: Long?) {
+        // Backup antigo nao tem o campo: nao apaga a ultima
+        // fonte que ja esta no aparelho.
+        if (ultimaFonte == null) return
+        context.getSharedPreferences(AnimeBackupCreator.PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(AnimeBackupCreator.CHAVE_ULTIMA_FONTE, ultimaFonte)
+            .apply()
     }
 
     private fun restaurarRepositorios(repositorios: List<BackupAnimeRepository>) {
