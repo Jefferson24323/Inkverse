@@ -10,6 +10,14 @@ on:
         description: "O que mudou"
         required: true
         default: "Melhorias e correcoes."
+      arquitetura:
+        description: "APK da release: universal (qualquer aparelho) ou arm64-v8a (menor)"
+        required: true
+        default: universal
+        type: choice
+        options:
+          - universal
+          - arm64-v8a
 
 permissions:
   contents: write
@@ -75,13 +83,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: inkverse-app
-          path: app/build/outputs/apk/release/*universal*.apk
+          path: |
+            app/build/outputs/apk/release/*universal*.apk
+            app/build/outputs/apk/release/*arm64-v8a*.apk
 
       - name: Publicar a release
         env:
           V: ${{ inputs.versao }}
+          ARQ: ${{ inputs.arquitetura }}
           NOTAS: ${{ inputs.novidades }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/*universal*.apk "INKVERSE-$V.apk"
+          if [ "$ARQ" = "arm64-v8a" ]; then
+            cp app/build/outputs/apk/release/*arm64-v8a*.apk "INKVERSE-$V.apk"
+          else
+            cp app/build/outputs/apk/release/*universal*.apk "INKVERSE-$V.apk"
+          fi
           gh release create "v$V" "INKVERSE-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --title "INKVERSE $V" --notes "$NOTAS" --latest
