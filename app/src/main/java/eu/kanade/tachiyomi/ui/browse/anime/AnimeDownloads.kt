@@ -827,7 +827,8 @@ object AnimeDownloads {
             )
             if (audio?.uri == null) return playlistVideo
             val pastaAudio = File(pasta, "audio").apply { mkdirs() }
-            var urlAudio = audio.uri
+            var urlAudio: String = audio.uri
+                ?: return playlistVideo
             var textoAudio = buscarTexto(context, registro, urlAudio)
             var voltasAudio = 0
             while (textoAudio.contains("#EXT-X-STREAM-INF") &&
@@ -1320,14 +1321,16 @@ object AnimeDownloads {
     private fun criarCanal(context: Context) {
         try {
             NotificationManagerCompat.from(context)
-                .createNotificationChannelCompat(
-                    buildNotificationChannel(
-                        CANAL_ID,
-                        NotificationManagerCompat.IMPORTANCE_LOW,
-                    ) {
-                        setName("Downloads de anime")
-                        setShowBadge(false)
-                    },
+                .createNotificationChannelsCompat(
+                    listOf(
+                        buildNotificationChannel(
+                            CANAL_ID,
+                            NotificationManagerCompat.IMPORTANCE_LOW,
+                        ) {
+                            setName("Downloads de anime")
+                            setShowBadge(false)
+                        },
+                    ),
                 )
         } catch (e: Exception) {
             // Sem canal a notificação só não aparece; download segue.
