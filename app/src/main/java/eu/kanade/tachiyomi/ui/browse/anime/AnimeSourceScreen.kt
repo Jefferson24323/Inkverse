@@ -95,6 +95,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
@@ -163,6 +164,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     // no modo; tocar alterna. Guarda as urls selecionadas.
     var selecionados by remember { mutableStateOf<Set<String>>(emptySet()) }
     var salvandoSelecao by remember { mutableStateOf(false) }
+    var mostrarCategoriasSelecao by remember { mutableStateOf(false) }
     val modoSelecao = selecionados.isNotEmpty()
 
     fun alternarSelecao(anime: SAnime) {
@@ -182,7 +184,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         }
     }
 
-    fun salvarSelecionados() {
+    fun salvarSelecionados(categoriaIds: Set<Long> = emptySet()) {
         if (salvandoSelecao) return
         val escolhidos = animes.filter { it.url in selecionados }
         if (escolhidos.isEmpty()) return
@@ -192,7 +194,13 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
             var jaEstavam = 0
             try {
                 escolhidos.forEach { anime ->
-                    if (AnimeBanco.adicionarBiblioteca(context, fonteId, anime)) {
+                    if (AnimeBanco.adicionarBibliotecaComCategorias(
+                            context,
+                            fonteId,
+                            anime,
+                            categoriaIds,
+                        )
+                    ) {
                         novos++
                     } else {
                         jaEstavam++
@@ -778,33 +786,69 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Row(
                     modifier = Modifier
-                        .clickable(enabled = !salvandoSelecao) {
-                            salvarSelecionados()
-                        }
-                        .navigationBarsPadding()
-                        .padding(vertical = 10.dp),
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
                 ) {
-                    if (salvandoSelecao) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !salvandoSelecao) {
+                                salvarSelecionados()
+                            }
+                            .padding(vertical = 10.dp),
+                    ) {
+                        if (salvandoSelecao) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            text = "Adicionar à biblioteca",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
                         )
-                    } else {
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !salvandoSelecao) {
+                                mostrarCategoriasSelecao = true
+                            }
+                            .padding(vertical = 10.dp),
+                    ) {
                         Icon(
-                            imageVector = MaterialSymbols.Rounded.Favorite,
+                            imageVector = MaterialSymbols.Rounded.Edit,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
+                        Text(
+                            text = "Categorias",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
-                    Text(
-                        text = "Adicionar à biblioteca",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
                 }
             }
+        }
+
+        if (mostrarCategoriasSelecao) {
+            DialogoCategoriasAnime(
+                iniciais = emptySet(),
+                onSalvar = { escolhidas ->
+                    salvarSelecionados(escolhidas)
+                },
+                onFechar = { mostrarCategoriasSelecao = false },
+            )
         }
     }
 

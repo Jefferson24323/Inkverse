@@ -7,8 +7,10 @@ import kotlinx.serialization.protobuf.ProtoNumber
 // deles fica nos campos 501/503/505 do Backup, espelhando o modelo de
 // manga (fonte, url, titulo, episodios no 16, favorito no 100,
 // historico no 104). Formato publico AniZen/Aniyomi (Apache 2.0);
-// aqui so declaramos o que o INKVERSE importa. Categorias de anime,
-// tracking e preferencias do outro app ficam de fora de proposito.
+// aqui so declaramos o que o INKVERSE importa, incluindo as
+// categorias de anime (campo 502 e lista por anime no 17, que
+// guarda a posicao da categoria, nao o id). Tracking e
+// preferencias do outro app ficam de fora de proposito.
 
 @Serializable
 class BackupAniZenAnime(
@@ -23,8 +25,17 @@ class BackupAniZenAnime(
     @ProtoNumber(9) var thumbnailUrl: String? = null,
     @ProtoNumber(13) var dateAdded: Long = 0,
     @ProtoNumber(16) var episodes: List<BackupAniZenEpisode> = emptyList(),
+    @ProtoNumber(17) var categories: List<Long> = emptyList(),
     @ProtoNumber(100) var favorite: Boolean = true,
     @ProtoNumber(104) var history: List<BackupAniZenHistory> = emptyList(),
+)
+
+@Serializable
+class BackupAniZenCategory(
+    @ProtoNumber(1) var name: String = "",
+    @ProtoNumber(2) var order: Long = 0,
+    @ProtoNumber(3) var id: Long = 0,
+    @ProtoNumber(100) var flags: Long = 0,
 )
 
 @Serializable
@@ -56,7 +67,9 @@ class BackupAniZenStore(
     @ProtoNumber(2) var name: String = "",
 )
 
-fun BackupAniZenAnime.toBackupAnime(): BackupAnime {
+fun BackupAniZenAnime.toBackupAnime(
+    categoriasPorOrdem: Map<Long, String> = emptyMap(),
+): BackupAnime {
     val historico = history.maxByOrNull { it.lastRead }
     val posicaoHistorico = historico?.let { item ->
         episodes.firstOrNull { it.url == item.url }?.lastSecondSeen ?: 0
@@ -86,6 +99,7 @@ fun BackupAniZenAnime.toBackupAnime(): BackupAnime {
                 lastPositionMs = episodio.lastSecondSeen.coerceAtLeast(0) * 1000,
             )
         },
+        categories = categories.mapNotNull { categoriasPorOrdem[it] },
         history = historico?.let { item ->
             BackupAnimeHistory(
                 episodeUrl = item.url,
@@ -94,6 +108,10 @@ fun BackupAniZenAnime.toBackupAnime(): BackupAnime {
             )
         },
     )
+}
+
+fun BackupAniZenCategory.toBackupAnimeCategory(): BackupAnimeCategory {
+    return BackupAnimeCategory(name = name, order = order, flags = flags)
 }
 
 fun BackupAniZenStore.toBackupAnimeRepository(): BackupAnimeRepository {

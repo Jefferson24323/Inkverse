@@ -25,6 +25,9 @@ class BackupAnime(
     @ProtoNumber(13) var initialized: Boolean = false,
     @ProtoNumber(14) var episodes: List<BackupAnimeEpisode> = emptyList(),
     @ProtoNumber(15) var history: BackupAnimeHistory? = null,
+    // INKVERSE pacote 25: nomes das categorias do anime. Nome, e
+    // nao id: restaurando em outro aparelho, casa pelo nome.
+    @ProtoNumber(16) var categories: List<String> = emptyList(),
 )
 
 @Serializable
@@ -48,6 +51,13 @@ class BackupAnimeHistory(
     @ProtoNumber(2) var positionMs: Long = 0,
     @ProtoNumber(3) var durationMs: Long = 0,
     @ProtoNumber(4) var watchedAt: Long = 0,
+)
+
+@Serializable
+class BackupAnimeCategory(
+    @ProtoNumber(1) var name: String = "",
+    @ProtoNumber(2) var order: Long = 0,
+    @ProtoNumber(3) var flags: Long = 0,
 )
 
 @Serializable

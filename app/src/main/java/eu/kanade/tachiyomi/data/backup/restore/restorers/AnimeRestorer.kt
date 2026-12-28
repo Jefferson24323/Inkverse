@@ -1,10 +1,12 @@
 package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import android.content.Context
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,8 +30,10 @@ class AnimeRestorer(
         repositorios: List<BackupAnimeRepository>,
         fixadas: List<String>,
         ultimaFonte: Long? = null,
+        categorias: List<BackupAnimeCategory> = emptyList(),
     ) {
         val queries = database.animeQueries
+        val idCategoriaPorNome = restaurarCategorias(categorias)
         for (anime in animes) {
             if (anime.url.isBlank()) continue
             queries.upsertAnime(
@@ -47,6 +51,14 @@ class AnimeRestorer(
             )
             val salvo = queries.getAnimeBySourceAndUrl(anime.source, anime.url)
                 .awaitAsOneOrNull() ?: continue
+            // Categorias somam as que ja estao no aparelho (nao
+            // apaga atribuicao que o backup nao conhece).
+            for (nome in anime.categories) {
+                val categoriaId = idCategoriaPorNome[nome.lowercase()]
+                if (categoriaId != null) {
+                    queries.insertAnimeCategoryLink(salvo.id, categoriaId)
+                }
+            }
             if (anime.favorite && salvo.favorite != 1L) {
                 queries.setAnimeFavorite(
                     favorite = 1L,
@@ -93,6 +105,34 @@ class AnimeRestorer(
         restaurarRepositorios(repositorios)
         restaurarFixadas(fixadas)
         restaurarUltimaFonte(ultimaFonte)
+    }
+
+    /**
+     * Cria as categorias do backup que ainda nao existem (casa
+     * pelo nome, sem diferenciar maiuscula) na ordem do backup,
+     * depois das que ja estao no aparelho. Devolve nome em
+     * minuscula -> id, pra atribuir os animes.
+     */
+    private suspend fun restaurarCategorias(
+        categorias: List<BackupAnimeCategory>,
+    ): Map<String, Long> {
+        val queries = database.animeQueries
+        val porNome = queries.getAllAnimeCategoriesForBackup()
+            .awaitAsList()
+            .associate { it.name.lowercase() to it.id }
+            .toMutableMap()
+        for (categoria in categorias.sortedBy { it.order }) {
+            val nome = categoria.name.trim()
+            if (nome.isEmpty() || nome.lowercase() in porNome) continue
+            queries.insertAnimeCategory(name = nome, flags = categoria.flags)
+            val criada = queries.getAllAnimeCategoriesForBackup()
+                .awaitAsList()
+                .firstOrNull { it.name.equals(nome, ignoreCase = true) }
+            if (criada != null) {
+                porNome[nome.lowercase()] = criada.id
+            }
+        }
+        return porNome
     }
 
     private fun restaurarUltimaFonte(ultimaFonte: Long?) {

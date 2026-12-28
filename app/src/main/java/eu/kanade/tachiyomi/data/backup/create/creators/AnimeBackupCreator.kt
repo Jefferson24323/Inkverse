@@ -4,6 +4,7 @@ import android.content.Context
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeEpisode
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
@@ -26,6 +27,7 @@ class AnimeBackupCreator(
         val repositorios: List<BackupAnimeRepository>,
         val fixadas: List<String>,
         val ultimaFonte: Long? = null,
+        val categorias: List<BackupAnimeCategory> = emptyList(),
     )
 
     suspend operator fun invoke(): Resultado {
@@ -34,6 +36,13 @@ class AnimeBackupCreator(
             .groupBy { it.anime_id }
         val historicoPorAnime = queries.getAllAnimeHistoryForBackup().awaitAsList()
             .associateBy { it.anime_id }
+        val categoriasBanco = queries.getAllAnimeCategoriesForBackup()
+            .awaitAsList()
+        val nomeCategoria = categoriasBanco.associate { it.id to it.name }
+        val categoriasPorAnime = queries
+            .getAllAnimeCategoryLinksForBackup()
+            .awaitAsList()
+            .groupBy({ it.anime_id }, { it.category_id })
         val animes = queries.getAllAnimeForBackup().awaitAsList().map { anime ->
             BackupAnime(
                 source = anime.source_id,
@@ -64,6 +73,8 @@ class AnimeBackupCreator(
                         lastSeenAt = episodio.last_seen_at,
                     )
                 },
+                categories = categoriasPorAnime[anime.id].orEmpty()
+                    .mapNotNull { nomeCategoria[it] },
                 history = historicoPorAnime[anime.id]?.let { historico ->
                     BackupAnimeHistory(
                         episodeUrl = historico.url,
@@ -92,7 +103,14 @@ class AnimeBackupCreator(
         val fixadas = prefs.getStringSet(CHAVE_FIXADAS, emptySet()).orEmpty().toList()
         val ultimaFonte = prefs.getLong(CHAVE_ULTIMA_FONTE, -1L)
             .takeIf { it != -1L }
-        return Resultado(animes, repositorios, fixadas, ultimaFonte)
+        val categorias = categoriasBanco.map { categoria ->
+            BackupAnimeCategory(
+                name = categoria.name,
+                order = categoria.sort_order,
+                flags = categoria.flags,
+            )
+        }
+        return Resultado(animes, repositorios, fixadas, ultimaFonte, categorias)
     }
 
     companion object {

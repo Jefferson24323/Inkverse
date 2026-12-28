@@ -17,9 +17,14 @@ data class Backup(
     @ProtoNumber(108) var backupAnimeRepositories: List<BackupAnimeRepository> = emptyList(),
     @ProtoNumber(109) var backupAnimePinnedSources: List<String> = emptyList(),
     @ProtoNumber(110) var backupAnimeLastUsedSource: Long? = null,
+    // INKVERSE pacote 25: categorias de anime (campo novo; backup
+    // antigo restaura sem categorias e versao antiga ignora).
+    @ProtoNumber(111) var backupAnimeCategories: List<BackupAnimeCategory> = emptyList(),
     // INKVERSE: backup do AniZen/Aniyomi (so leitura; nunca escrevemos
     // nestes campos). Backup proprio nao os tem e restaura como antes.
     @ProtoNumber(501) var backupAniZenAnime: List<BackupAniZenAnime> = emptyList(),
+    // Categorias de anime do AniZen/Aniyomi (campo 502 deles).
+    @ProtoNumber(502) var backupAniZenCategories: List<BackupAniZenCategory> = emptyList(),
     @ProtoNumber(503) var backupAniZenSources: List<BackupAniZenSource> = emptyList(),
     @ProtoNumber(505) var backupAniZenStores: List<BackupAniZenStore> = emptyList(),
 )

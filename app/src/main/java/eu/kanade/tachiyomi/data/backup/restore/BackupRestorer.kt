@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.toBackupAnime
+import eu.kanade.tachiyomi.data.backup.models.toBackupAnimeCategory
 import eu.kanade.tachiyomi.data.backup.models.toBackupAnimeRepository
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
@@ -297,12 +298,21 @@ class BackupRestorer(
     ) = launch {
         ensureActive()
         try {
+            val categoriasAniZen = backup.backupAniZenCategories
+                .filter { it.name.isNotBlank() }
+            val nomePorOrdemAniZen = categoriasAniZen
+                .associate { it.order to it.name }
             animeRestorer(
-                backup.backupAnime + backup.backupAniZenAnime.map { it.toBackupAnime() },
+                backup.backupAnime + backup.backupAniZenAnime.map {
+                    it.toBackupAnime(nomePorOrdemAniZen)
+                },
                 backup.backupAnimeRepositories +
                     backup.backupAniZenStores.map { it.toBackupAnimeRepository() },
                 backup.backupAnimePinnedSources,
                 backup.backupAnimeLastUsedSource,
+                backup.backupAnimeCategories + categoriasAniZen.map {
+                    it.toBackupAnimeCategory()
+                },
             )
         } catch (e: Exception) {
             ensureActive()

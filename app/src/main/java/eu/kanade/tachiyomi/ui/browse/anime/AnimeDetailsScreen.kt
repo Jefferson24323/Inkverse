@@ -80,6 +80,7 @@ import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.BookmarkRemove
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
@@ -133,6 +134,30 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var listaSimples by remember { mutableStateOf(true) }
     var animeIdSalvo by remember { mutableStateOf<Long?>(null) }
     var naBiblioteca by remember { mutableStateOf(false) }
+    var mostrarCategorias by remember { mutableStateOf(false) }
+    var categoriasIniciais by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+
+    fun abrirCategorias() {
+        val atual = anime ?: return
+        escopo.launch {
+            runCatching {
+                val id = AnimeBanco.sincronizar(
+                    context,
+                    fonteId,
+                    atual,
+                    emptyList(),
+                )
+                categoriasIniciais = if (id >= 0) {
+                    AnimeBanco.categoriasDoAnime(context, id)
+                } else {
+                    emptySet()
+                }
+                mostrarCategorias = true
+            }
+        }
+    }
     var episodiosSalvos by remember {
         mutableStateOf<Map<String, EpisodioSalvo>>(emptyMap())
     }
@@ -475,6 +500,21 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             }
                         },
                     )
+                    if (naBiblioteca) {
+                        DropdownMenuItem(
+                            text = { Text("Categorias") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Edit,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuDetalhesAberto = false
+                                abrirCategorias()
+                            },
+                        )
+                    }
                     if (carregada?.fonte is ConfigurableAnimeSource) {
                         DropdownMenuItem(
                             text = { Text("Configurações da fonte") },
@@ -494,6 +534,35 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     }
                 }
             }
+        }
+
+        if (mostrarCategorias) {
+            DialogoCategoriasAnime(
+                iniciais = categoriasIniciais,
+                onSalvar = { escolhidas ->
+                    val atual = anime
+                    if (atual != null) {
+                        escopo.launch {
+                            runCatching {
+                                val id = AnimeBanco.sincronizar(
+                                    context,
+                                    fonteId,
+                                    atual,
+                                    emptyList(),
+                                )
+                                if (id >= 0) {
+                                    AnimeBanco.definirCategorias(
+                                        context,
+                                        id,
+                                        escolhidas,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                onFechar = { mostrarCategorias = false },
+            )
         }
 
         when {
@@ -558,12 +627,24 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         val atual = anime ?: return@AcaoDetalhesAnime
                                         escopo.launch {
                                             runCatching {
-                                                naBiblioteca =
-                                                    AnimeBanco.alternarBiblioteca(
+                                                val entrou = AnimeBanco
+                                                    .alternarBiblioteca(
                                                         context,
                                                         fonteId,
                                                         atual,
                                                     )
+                                                naBiblioteca = entrou
+                                                // Igual ao manga: ao
+                                                // salvar, escolhe as
+                                                // categorias (se ja
+                                                // existir alguma).
+                                                if (entrou &&
+                                                    AnimeBanco
+                                                        .categorias(context)
+                                                        .isNotEmpty()
+                                                ) {
+                                                    abrirCategorias()
+                                                }
                                             }
                                         }
                                     },

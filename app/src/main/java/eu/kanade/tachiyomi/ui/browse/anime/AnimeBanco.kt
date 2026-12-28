@@ -44,6 +44,13 @@ data class EpisodioSalvo(
     val duracaoMs: Long,
 )
 
+data class CategoriaAnime(
+    val id: Long,
+    val nome: String,
+    val ordem: Long,
+    val total: Long,
+)
+
 data class HistoricoAnimeSalvo(
     val animeId: Long,
     val fonteId: Long,
@@ -296,5 +303,159 @@ object AnimeBanco {
 
     suspend fun removerHistorico(context: Context, animeId: Long) {
         banco(context).animeQueries.deleteAnimeHistory(animeId)
+    }
+
+    // INKVERSE pacote 25: categorias de anime.
+
+    /** Categorias na ordem do usuario, com a contagem da aba. */
+    suspend fun categorias(context: Context): List<CategoriaAnime> {
+        return banco(context).animeQueries.getAnimeCategories { id, nome, ordem, flags, total ->
+            CategoriaAnime(
+                id = id,
+                nome = nome,
+                ordem = ordem,
+                total = total,
+            )
+        }.awaitAsList()
+    }
+
+    /** Cria se o nome estiver livre; devolve se criou. */
+    suspend fun criarCategoria(context: Context, nome: String): Boolean {
+        val limpo = nome.trim()
+        if (limpo.isEmpty()) return false
+        val existe = categorias(context).any {
+            it.nome.equals(limpo, ignoreCase = true)
+        }
+        if (existe) return false
+        banco(context).animeQueries.insertAnimeCategory(
+            name = limpo,
+            flags = 0L,
+        )
+        return true
+    }
+
+    suspend fun renomearCategoria(
+        context: Context,
+        categoriaId: Long,
+        nome: String,
+    ): Boolean {
+        val limpo = nome.trim()
+        if (limpo.isEmpty()) return false
+        val existe = categorias(context).any {
+            it.id != categoriaId && it.nome.equals(limpo, ignoreCase = true)
+        }
+        if (existe) return false
+        banco(context).animeQueries.renameAnimeCategory(
+            name = limpo,
+            id = categoriaId,
+        )
+        return true
+    }
+
+    /** Exclui a categoria; os animes dela nao sao apagados. */
+    suspend fun excluirCategoria(context: Context, categoriaId: Long) {
+        banco(context).animeQueries.deleteAnimeCategory(categoriaId)
+    }
+
+    /**
+     * Grava a nova ordem das categorias. Duas passadas (negativo,
+     * depois final) porque a posicao e unica no banco.
+     */
+    suspend fun reordenarCategorias(
+        context: Context,
+        idsNaOrdem: List<Long>,
+    ) {
+        val queries = banco(context).animeQueries
+        idsNaOrdem.forEachIndexed { indice, id ->
+            queries.updateAnimeCategoryOrder(
+                sortOrder = -(indice + 1).toLong(),
+                id = id,
+            )
+        }
+        idsNaOrdem.forEachIndexed { indice, id ->
+            queries.updateAnimeCategoryOrder(
+                sortOrder = indice.toLong(),
+                id = id,
+            )
+        }
+    }
+
+    suspend fun categoriasDoAnime(
+        context: Context,
+        animeId: Long,
+    ): Set<Long> {
+        if (animeId < 0) return emptySet()
+        return banco(context).animeQueries
+            .getCategoryIdsForAnime(animeId)
+            .awaitAsList()
+            .toSet()
+    }
+
+    /** Define exatamente as categorias do anime (dialogo). */
+    suspend fun definirCategorias(
+        context: Context,
+        animeId: Long,
+        categoriaIds: Set<Long>,
+    ) {
+        if (animeId < 0) return
+        val queries = banco(context).animeQueries
+        queries.deleteAnimeCategoryLinks(animeId)
+        categoriaIds.forEach { categoriaId ->
+            queries.insertAnimeCategoryLink(animeId, categoriaId)
+        }
+    }
+
+    /** Soma categorias a varios animes, sem tirar as que ja tem. */
+    suspend fun atribuirCategorias(
+        context: Context,
+        animeIds: List<Long>,
+        categoriaIds: Set<Long>,
+    ) {
+        val queries = banco(context).animeQueries
+        animeIds.forEach { animeId ->
+            categoriaIds.forEach { categoriaId ->
+                queries.insertAnimeCategoryLink(animeId, categoriaId)
+            }
+        }
+    }
+
+    /**
+     * Atribuicoes de toda a biblioteca numa consulta so (so ids),
+     * pra filtrar/agrupar em memoria sem consulta por capa.
+     */
+    suspend fun atribuicoesBiblioteca(
+        context: Context,
+    ): Map<Long, Set<Long>> {
+        return banco(context).animeQueries
+            .getAnimeCategoryAssignments()
+            .awaitAsList()
+            .groupBy({ it.anime_id }, { it.category_id })
+            .mapValues { it.value.toSet() }
+    }
+
+    /**
+     * Salva na biblioteca ja atribuindo as categorias escolhidas
+     * (selecao em lote da fonte). Devolve true se entrou agora.
+     */
+    suspend fun adicionarBibliotecaComCategorias(
+        context: Context,
+        fonteId: Long,
+        anime: SAnime,
+        categoriaIds: Set<Long>,
+    ): Boolean {
+        val jaEstava = naBiblioteca(context, fonteId, anime.url)
+        val id = sincronizar(context, fonteId, anime, emptyList())
+        if (id < 0) return false
+        if (!jaEstava) {
+            banco(context).animeQueries.setAnimeFavorite(
+                favorite = 1L,
+                favoriteAt = System.currentTimeMillis(),
+                id = id,
+            )
+        }
+        if (categoriaIds.isNotEmpty()) {
+            atribuirCategorias(context, listOf(id), categoriaIds)
+        }
+        return !jaEstava
     }
 }

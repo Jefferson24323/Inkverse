@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import kotlinx.coroutines.launch
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -73,8 +77,10 @@ import kotlin.random.Random
 // INKVERSE auditoria 20: Biblioteca de animes com as mesmas
 // configuracoes da Biblioteca de mangas, no padrao AniZen:
 // busca, folha Filtrar/Ordenar/Visualizar/Grupo e menu com item
-// aleatorio. So opcoes com acao real: offline/baixados,
-// categorias e monitorador ainda nao existem no lado anime.
+// aleatorio. Pacote 25: abas de categoria (Todas + categorias
+// com contagem), grupo Categorias, segurar na capa pra atribuir
+// e Editar categorias no menu. So opcoes com acao real:
+// offline/baixados e monitorador ainda nao existem no anime.
 
 private const val PREFS_BIBLIOTECA = "inkverse_anime"
 
@@ -172,6 +178,32 @@ private fun BibliotecaAnimesContent() {
     var menuAberto by remember { mutableStateOf(false) }
     var sementeAleatoria by remember { mutableLongStateOf(System.nanoTime()) }
     var nomesFontes by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    val escopo = rememberCoroutineScope()
+    var categorias by remember {
+        mutableStateOf<List<CategoriaAnime>>(emptyList())
+    }
+    var atribuicoes by remember {
+        mutableStateOf<Map<Long, Set<Long>>>(emptyMap())
+    }
+    var categoriaSelecionada by remember {
+        mutableStateOf<Long?>(
+            context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
+                .getLong("bib_categoria", -1L)
+                .takeIf { it >= 0 },
+        )
+    }
+    var mostrarEditarCategorias by remember { mutableStateOf(false) }
+    var animeParaCategorias by remember {
+        mutableStateOf<AnimeSalvo?>(null)
+    }
+
+    fun selecionarCategoria(categoriaId: Long?) {
+        categoriaSelecionada = categoriaId
+        context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
+            .edit()
+            .putLong("bib_categoria", categoriaId ?: -1L)
+            .apply()
+    }
 
     fun atualizar(nova: ConfigBibliotecaAnimes) {
         config = nova
@@ -193,6 +225,18 @@ private fun BibliotecaAnimesContent() {
     LaunchedEffect(recarregar) {
         animes = runCatching { AnimeBanco.biblioteca(context) }
             .getOrDefault(emptyList())
+        categorias = runCatching { AnimeBanco.categorias(context) }
+            .getOrDefault(emptyList())
+        atribuicoes = runCatching {
+            AnimeBanco.atribuicoesBiblioteca(context)
+        }.getOrDefault(emptyMap())
+        // Categoria excluida nao deixa a aba presa numa que sumiu.
+        val selecionada = categoriaSelecionada
+        if (selecionada != null &&
+            categorias.none { it.id == selecionada }
+        ) {
+            selecionarCategoria(null)
+        }
         carregou = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -206,8 +250,21 @@ private fun BibliotecaAnimesContent() {
         }
     }
 
-    val filtrados = remember(animes, config, busca, sementeAleatoria) {
+    val filtrados = remember(
+        animes,
+        config,
+        busca,
+        sementeAleatoria,
+        categoriaSelecionada,
+        atribuicoes,
+    ) {
         var lista = animes
+        val categoria = categoriaSelecionada
+        if (categoria != null) {
+            lista = lista.filter {
+                categoria in atribuicoes[it.id].orEmpty()
+            }
+        }
         if (busca.isNotBlank()) {
             lista = lista.filter { it.titulo.contains(busca, ignoreCase = true) }
         }
@@ -293,6 +350,13 @@ private fun BibliotecaAnimesContent() {
                             atualizar(config.copy(ordem = 6))
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text("Editar categorias") },
+                        onClick = {
+                            menuAberto = false
+                            mostrarEditarCategorias = true
+                        },
+                    )
                 }
             }
         }
@@ -313,6 +377,30 @@ private fun BibliotecaAnimesContent() {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
+        }
+        if (categorias.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                FilterChip(
+                    selected = categoriaSelecionada == null,
+                    onClick = { selecionarCategoria(null) },
+                    label = { Text("Todas (${animes.size})") },
+                )
+                categorias.forEach { categoria ->
+                    FilterChip(
+                        selected = categoriaSelecionada == categoria.id,
+                        onClick = { selecionarCategoria(categoria.id) },
+                        label = {
+                            Text("${categoria.nome} (${categoria.total})")
+                        },
+                    )
+                }
+            }
         }
         if (carregou && filtrados.isEmpty()) {
             Box(
@@ -339,13 +427,24 @@ private fun BibliotecaAnimesContent() {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val grupos = agrupar(filtrados, config.grupo, nomesFontes)
+                val grupos = agrupar(
+                    filtrados,
+                    config.grupo,
+                    nomesFontes,
+                    categorias,
+                    atribuicoes,
+                )
                 grupos.forEach { (rotulo, itens) ->
                     if (rotulo != null) {
                         item(key = "grupo-$rotulo") { TituloGrupo(rotulo) }
                     }
                     items(itens, key = { it.id }) { anime ->
-                        LinhaAnimeBiblioteca(anime, config.seloNaoVistos) { abrir(anime) }
+                        LinhaAnimeBiblioteca(
+                            anime = anime,
+                            seloNaoVistos = config.seloNaoVistos,
+                            onClick = { abrir(anime) },
+                            onLongClick = { animeParaCategorias = anime },
+                        )
                     }
                 }
             }
@@ -361,7 +460,13 @@ private fun BibliotecaAnimesContent() {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val grupos = agrupar(filtrados, config.grupo, nomesFontes)
+                val grupos = agrupar(
+                    filtrados,
+                    config.grupo,
+                    nomesFontes,
+                    categorias,
+                    atribuicoes,
+                )
                 grupos.forEach { (rotulo, itens) ->
                     if (rotulo != null) {
                         item(key = "grupo-$rotulo", span = { GridItemSpan(maxLineSpan) }) {
@@ -369,7 +474,12 @@ private fun BibliotecaAnimesContent() {
                         }
                     }
                     items(itens, key = { it.id }) { anime ->
-                        CapaAnimeBiblioteca(anime, config) { abrir(anime) }
+                        CapaAnimeBiblioteca(
+                            anime = anime,
+                            config = config,
+                            onClick = { abrir(anime) },
+                            onLongClick = { animeParaCategorias = anime },
+                        )
                     }
                 }
             }
@@ -387,12 +497,40 @@ private fun BibliotecaAnimesContent() {
             )
         }
     }
+
+    if (mostrarEditarCategorias) {
+        EditarCategoriasAnime(
+            onMudou = { recarregar++ },
+            onFechar = { mostrarEditarCategorias = false },
+        )
+    }
+
+    animeParaCategorias?.let { anime ->
+        DialogoCategoriasAnime(
+            iniciais = atribuicoes[anime.id].orEmpty(),
+            onSalvar = { escolhidas ->
+                escopo.launch {
+                    runCatching {
+                        AnimeBanco.definirCategorias(
+                            context,
+                            anime.id,
+                            escolhidas,
+                        )
+                        recarregar++
+                    }
+                }
+            },
+            onFechar = { animeParaCategorias = null },
+        )
+    }
 }
 
 private fun agrupar(
     lista: List<AnimeSalvo>,
     grupo: Int,
     nomesFontes: Map<Long, String>,
+    categorias: List<CategoriaAnime>,
+    atribuicoes: Map<Long, Set<Long>>,
 ): List<Pair<String?, List<AnimeSalvo>>> = when (grupo) {
     1 -> lista.groupBy { nomesFontes[it.fonteId] ?: "Fonte ${it.fonteId}" }
         .entries.sortedBy { it.key.lowercase() }
@@ -400,6 +538,23 @@ private fun agrupar(
     2 -> lista.groupBy { rotuloEstado(it.status) }
         .entries.sortedBy { it.key }
         .map { it.key to it.value }
+    3 -> {
+        // Igual ao manga: anime em varias categorias aparece em
+        // cada uma; quem nao tem nenhuma cai em Sem categoria.
+        val porCategoria = categorias.map { categoria ->
+            categoria.nome to lista.filter {
+                categoria.id in atribuicoes[it.id].orEmpty()
+            }
+        }.filter { it.second.isNotEmpty() }
+        val semCategoria = lista.filter {
+            atribuicoes[it.id].isNullOrEmpty()
+        }
+        if (semCategoria.isEmpty()) {
+            porCategoria
+        } else {
+            porCategoria + ("Sem categoria" to semCategoria)
+        }
+    }
     else -> listOf(null to lista)
 }
 
@@ -591,7 +746,7 @@ private fun FolhaConfigBiblioteca(
                     }
                 }
                 else -> {
-                    val grupos = listOf("Nenhum", "Fontes", "Estado")
+                    val grupos = listOf("Nenhum", "Fontes", "Estado", "Categorias")
                     grupos.forEachIndexed { indice, rotulo ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -634,8 +789,14 @@ private fun CapaAnimeBiblioteca(
     anime: AnimeSalvo,
     config: ConfigBibliotecaAnimes,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+    Column(
+        modifier = Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ),
+    ) {
         Box(
             modifier = Modifier
                 .aspectRatio(0.68f)
@@ -715,6 +876,7 @@ private fun LinhaAnimeBiblioteca(
     anime: AnimeSalvo,
     seloNaoVistos: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -722,7 +884,7 @@ private fun LinhaAnimeBiblioteca(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(10.dp),
     ) {
         Box(

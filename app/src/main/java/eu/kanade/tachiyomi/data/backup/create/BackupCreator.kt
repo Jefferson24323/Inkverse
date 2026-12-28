@@ -119,6 +119,7 @@ class BackupCreator(
                             backupAnimeRepositories = anime.repositorios,
                             backupAnimePinnedSources = anime.fixadas,
                             backupAnimeLastUsedSource = anime.ultimaFonte,
+                            backupAnimeCategories = anime.categorias,
                         ),
                     )
                     if (writer.isEmpty) {
