@@ -58,8 +58,18 @@ fun BrowseTab() {
         titleRes = MR.strings.browse,
         tabs = if (midia == 0) mangaTabs else animeTabs,
         state = if (midia == 0) mangaState else animeState,
-        searchQuery = if (midia == 0) extensionsSearchQuery else null,
-        onChangeSearchQuery = extensionsViewModel::search,
+        searchQuery = when {
+            midia == 0 -> extensionsSearchQuery
+            animeState.currentPage == 0 -> animeEstado.buscaFontes
+            else -> animeEstado.busca
+        },
+        onChangeSearchQuery = { consulta ->
+            when {
+                midia == 0 -> extensionsViewModel.search(consulta)
+                animeState.currentPage == 0 -> animeEstado.buscaFontes = consulta
+                else -> animeEstado.busca = consulta
+            }
+        },
         header = {
             DivisaoMangasAnimes(midia = midia, onMudar = { midia = it })
         },

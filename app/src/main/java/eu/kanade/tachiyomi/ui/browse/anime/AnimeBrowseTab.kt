@@ -28,24 +28,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import kotlinx.coroutines.CoroutineScope
@@ -86,11 +81,10 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
-import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
-import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.TravelExplore
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import mihon.icons.materialsymbols.roundedfilled.Visibility
@@ -98,6 +92,8 @@ import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.header
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -839,8 +835,10 @@ class AnimeCatalogoState {
     var extensoes by mutableStateOf<List<ExtensaoAnime>>(emptyList())
     var instaladas by mutableStateOf<Map<String, String>>(emptyMap())
     var assinaturasPorPacote by mutableStateOf<Map<String, List<String>>>(emptyMap())
-    var busca by mutableStateOf("")
-    var buscaFontes by mutableStateOf("")
+
+    // Busca no topo igual ao manga: null = fechada.
+    var busca by mutableStateOf<String?>(null)
+    var buscaFontes by mutableStateOf<String?>(null)
     var filtroIdioma by mutableStateOf("todas")
     var mostrarAdultas by mutableStateOf(false)
     var soAdultasFontes by mutableStateOf(false)
@@ -1137,8 +1135,35 @@ class AnimeCatalogoState {
 
 @Composable
 fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
     return TabContent(
         titleRes = MR.strings.label_sources,
+        searchEnabled = true,
+        actions = listOf(
+            AppBar.Action(
+                title = stringResource(MR.strings.action_global_search),
+                icon = MaterialSymbols.Rounded.TravelExplore,
+                onClick = { estado.mostrarBuscaGlobal = true },
+            ),
+            AppBar.Action(
+                title = stringResource(MR.strings.action_filter),
+                icon = MaterialSymbols.Rounded.FilterList,
+                onClick = { estado.mostrarFiltroFontes = true },
+            ),
+            AppBar.OverflowAction(
+                title = if (estado.soAdultasFontes) {
+                    "Mostrar todas as fontes"
+                } else {
+                    "Mostrar só 18+"
+                },
+                onClick = { estado.soAdultasFontes = !estado.soAdultasFontes },
+            ),
+            AppBar.OverflowAction(
+                title = "Atualizar",
+                onClick = { estado.atualizar(context, escopo) },
+            ),
+        ),
         content = { contentPadding, _ ->
             AnimeFontesContent(estado = estado, contentPadding = contentPadding)
         },
@@ -1147,8 +1172,33 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
 
 @Composable
 fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
     return TabContent(
         titleRes = MR.strings.label_extensions,
+        searchEnabled = true,
+        actions = listOf(
+            AppBar.OverflowAction(
+                title = stringResource(MR.strings.action_filter),
+                onClick = { estado.mostrarFiltroExtensoes = true },
+            ),
+            AppBar.OverflowAction(
+                title = stringResource(MR.strings.extensionStores),
+                onClick = { estado.mostrarRepositorios = true },
+            ),
+            AppBar.OverflowAction(
+                title = if (estado.mostrarAdultas) {
+                    "Ocultar extensões 18+"
+                } else {
+                    "Mostrar extensões 18+"
+                },
+                onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
+            ),
+            AppBar.OverflowAction(
+                title = "Atualizar",
+                onClick = { estado.atualizar(context, escopo) },
+            ),
+        ),
         content = { contentPadding, _ ->
             AnimeExtensoesContent(estado = estado, contentPadding = contentPadding)
         },
@@ -1294,8 +1344,8 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         fonte.chaveFixada !in estado.fontesDesativadas &&
             (!estado.soAdultasFontes || fonte.adulta) &&
             (
-                estado.buscaFontes.isBlank() ||
-                    fonte.nome.contains(estado.buscaFontes, ignoreCase = true)
+                estado.buscaFontes.isNullOrBlank() ||
+                    fonte.nome.contains(estado.buscaFontes.orEmpty(), ignoreCase = true)
                 )
     }
     // Ultima utilizada (igual ao manga): secao no topo com a
@@ -1332,99 +1382,35 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-    ) {
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = estado.buscaFontes,
-                onValueChange = { estado.buscaFontes = it },
-                placeholder = { Text("Pesquisar...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Search,
-                        contentDescription = null,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Botao18(
-                ativo = estado.soAdultasFontes,
-                onClick = { estado.soAdultasFontes = !estado.soAdultasFontes },
-            )
-            IconButton(onClick = { estado.mostrarFiltroFontes = true }) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.FilterList,
-                    contentDescription = "Filtrar fontes",
-                )
-            }
-            IconButton(onClick = { estado.atualizar(context, escopo) }) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Refresh,
-                    contentDescription = "Atualizar",
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { estado.mostrarBuscaGlobal = true },
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                    ),
-                    shape = RoundedCornerShape(50),
-                ),
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.Search,
-                contentDescription = null,
-                tint = Color.White,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Busca global em todas as fontes",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
         if (estado.carregandoFontes) {
-            Spacer(Modifier.height(8.dp))
             Text(
                 text = "Carregando fontes instaladas...",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
         estado.erro?.let { erro ->
-            Spacer(Modifier.height(8.dp))
-            Text(text = erro, color = MaterialTheme.colorScheme.error)
+            Text(
+                text = erro,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
         val ocultasPeloFiltro = fontes.count {
             it.chaveFixada in estado.fontesDesativadas
         }
         if (ocultasPeloFiltro > 0) {
-            Spacer(Modifier.height(8.dp))
             Text(
                 text = ocultasPeloFiltro.toString() +
                     " fonte(s) oculta(s) pelo filtro de fontes. " +
                     "Toque no funil aqui em cima para mostrar.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        Spacer(Modifier.height(8.dp))
         when {
             estado.carregando -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1437,6 +1423,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                         "Instale uma na aba Extensões, aqui do lado.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             visiveis.isEmpty() -> {
@@ -1444,15 +1431,16 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                     text = "Nenhuma fonte encontrada com esse filtro.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
+                        top = 8.dp,
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (ultimaUtilizada != null) {
                         item(key = "secao-ultima-utilizada") {
@@ -1522,105 +1510,105 @@ private fun ItemFonteAnime(
     onRecentes: () -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    // Linha plana igual as fontes de manga: sem cartao em volta,
+    // icone quadrado arredondado, nome e idioma, Recentes e pin.
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        IconeExtensao(
+            nome = fonte.nome,
+            iconeUrl = fonte.iconeUrl,
+            pacoteInstalado = fonte.pacote,
+        )
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .weight(1f),
         ) {
-            IconeExtensao(
-                nome = fonte.nome,
-                iconeUrl = fonte.iconeUrl,
-                pacoteInstalado = fonte.pacote,
-                redondo = true,
+            Text(
+                text = fonte.nome,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            // Subtitulo numa linha so: o texto encolhe com
+            // reticencias e o selo nunca quebra na vertical
+            // (era o cartao "Nyaa Sukebein" quebrado).
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = fonte.nome,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    text = rotuloIdioma(fonte.idioma) +
+                        (fonte.nomeExtensao?.let { " \u2022 " + it } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                // Subtitulo numa linha so: o texto encolhe com
-                // reticencias e o selo nunca quebra na vertical
-                // (era o cartao "Nyaa Sukebein" quebrado).
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                fonte.aviso?.let { aviso ->
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = rotuloIdioma(fonte.idioma) +
-                            (fonte.nomeExtensao?.let { " \u2022 " + it } ?: ""),
+                        text = aviso,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        color = if (aviso == "MIXED") {
+                            Color(0xFF8FE388)
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    fonte.aviso?.let { aviso ->
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = aviso,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (aviso == "MIXED") {
-                                Color(0xFF8FE388)
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-                if (fonte.erro != null) {
-                    Text(
-                        text = fonte.erro + " Toque para tentar de novo.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        softWrap = false,
                     )
                 }
             }
-            if (fonte.erro == null && fonte.suportaRecentes) {
-                TextButton(onClick = onRecentes) {
-                    Text("Recentes")
-                }
-            }
-            if (fonte.configuravel) {
-                IconButton(
-                    onClick = {
-                        fonte.fonteId?.let { id ->
-                            navigator.push(AnimeSourcePreferencesRoute(id))
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Settings,
-                        contentDescription = "Configurações da fonte",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            IconButton(onClick = onFixar) {
-                Icon(
-                    imageVector = if (fixada) {
-                        MaterialSymbols.RoundedFilled.Keep
-                    } else {
-                        MaterialSymbols.Rounded.Keep
-                    },
-                    contentDescription = if (fixada) "Desafixar" else "Fixar",
-                    tint = if (fixada) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+            if (fonte.erro != null) {
+                Text(
+                    text = fonte.erro + " Toque para tentar de novo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
+        }
+        if (fonte.erro == null && fonte.suportaRecentes) {
+            TextButton(onClick = onRecentes) {
+                Text(
+                    text = "Recentes",
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        if (fonte.configuravel) {
+            IconButton(
+                onClick = {
+                    fonte.fonteId?.let { id ->
+                        navigator.push(AnimeSourcePreferencesRoute(id))
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Settings,
+                    contentDescription = "Configurações da fonte",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        IconButton(onClick = onFixar) {
+            Icon(
+                imageVector = if (fixada) {
+                    MaterialSymbols.RoundedFilled.Keep
+                } else {
+                    MaterialSymbols.Rounded.Keep
+                },
+                contentDescription = if (fixada) "Desafixar" else "Fixar",
+                tint = if (fixada) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
         }
     }
 }
@@ -1640,9 +1628,9 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
     }
 
     fun combinaBusca(extensao: ExtensaoAnime): Boolean {
-        return estado.busca.isBlank() ||
-            extensao.nome.contains(estado.busca, ignoreCase = true) ||
-            extensao.pacote.contains(estado.busca, ignoreCase = true)
+        return estado.busca.isNullOrBlank() ||
+            extensao.nome.contains(estado.busca.orEmpty(), ignoreCase = true) ||
+            extensao.pacote.contains(estado.busca.orEmpty(), ignoreCase = true)
     }
     // Instalada cuja loja nao leu (ou que saiu do catalogo) nao
     // some da secao Instalada: entra com nome, idioma e versao do
@@ -1682,82 +1670,7 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
         .entries
         .sortedBy { prioridadeIdioma(it.key) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-    ) {
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = estado.busca,
-                onValueChange = { estado.busca = it },
-                placeholder = { Text("Pesquisar...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Search,
-                        contentDescription = null,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Botao18(
-                ativo = estado.mostrarAdultas,
-                onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
-            )
-            // Menu de tres pontos igual ao da referencia:
-            // Filtrar / Lojas de extensoes / Atualizar.
-            var menuAberto by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menuAberto = true }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.MoreVert,
-                        contentDescription = "Mais opções",
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuAberto,
-                    onDismissRequest = { menuAberto = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Filtrar") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.FilterList,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuAberto = false
-                            estado.mostrarFiltroExtensoes = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Lojas de extensões") },
-                        onClick = {
-                            menuAberto = false
-                            estado.mostrarRepositorios = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Atualizar") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Refresh,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuAberto = false
-                            estado.atualizar(context, escopo)
-                        },
-                    )
-                }
-            }
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
         if (estado.mostrarFiltroExtensoes) {
             AlertDialog(
                 onDismissRequest = { estado.mostrarFiltroExtensoes = false },
@@ -1810,10 +1723,12 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
             )
         }
         estado.erro?.let { erro ->
-            Spacer(Modifier.height(8.dp))
-            Text(text = erro, color = MaterialTheme.colorScheme.error)
+            Text(
+                text = erro,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
-        Spacer(Modifier.height(8.dp))
         when {
             estado.carregando -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1828,28 +1743,29 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                         "cadastro dos repositórios de mangá.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
+                        top = 8.dp,
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
                 ) {
-                    // Cada secao e um cartao so, com as linhas
-                    // dentro, igual ao print da referencia: so a
-                    // primeira e a ultima linha tem canto redondo.
+                    // Lista simples igual as extensoes de manga:
+                    // cabecalho de secao e linhas planas, sem
+                    // cartao agrupado em volta.
                     if (instaladasVisiveis.isNotEmpty()) {
                         item(key = "secao-instalada") { TituloSecao("Instalada") }
-                        itemsIndexed(
+                        items(
                             instaladasVisiveis,
-                            key = { _, extensao -> extensao.pacote },
-                        ) { indice, extensao ->
+                            key = { extensao -> extensao.pacote },
+                        ) { extensao ->
                             ItemExtensaoAnime(
                                 estado = estado,
                                 extensao = extensao,
-                                forma = formaDoGrupo(indice, instaladasVisiveis.size),
                                 secaoInstalada = true,
                             )
                         }
@@ -1858,14 +1774,13 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                         item(key = "secao-" + idioma) {
                             TituloSecao(rotuloIdioma(idioma))
                         }
-                        itemsIndexed(
+                        items(
                             doIdioma,
-                            key = { _, extensao -> extensao.pacote },
-                        ) { indice, extensao ->
+                            key = { extensao -> extensao.pacote },
+                        ) { extensao ->
                             ItemExtensaoAnime(
                                 estado = estado,
                                 extensao = extensao,
-                                forma = formaDoGrupo(indice, doIdioma.size),
                                 secaoInstalada = false,
                             )
                         }
@@ -1874,9 +1789,13 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                         item(key = "vazio") {
                             Text(
                                 text = "Nenhuma extensão encontrada com esse filtro. " +
-                                    "Tente \"Todas\" ou o botão 18+.",
+                                    "Tente \"Todas\" ou mostrar as 18+ no menu.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = 8.dp,
+                                ),
                             )
                         }
                     }
@@ -1890,7 +1809,6 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
 private fun ItemExtensaoAnime(
     estado: AnimeCatalogoState,
     extensao: ExtensaoAnime,
-    forma: RoundedCornerShape = RoundedCornerShape(20.dp),
     secaoInstalada: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -1944,47 +1862,39 @@ private fun ItemExtensaoAnime(
             },
         )
     }
-    Surface(
-        shape = forma,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+    // Linha plana igual as extensoes de manga: sem cartao em
+    // volta, icone quadrado arredondado, nome, loja e
+    // idioma/versao nas mesmas proporcoes.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        IconeExtensao(
+            nome = extensao.nome,
+            iconeUrl = extensao.iconeUrl,
+            pacoteInstalado = if (versaoInstalada != null) extensao.pacote else null,
+        )
+        Column(
+            modifier = Modifier
+                .padding(start = 16.dp)
+                .weight(1f),
         ) {
-            IconeExtensao(
-                nome = extensao.nome,
-                iconeUrl = extensao.iconeUrl,
-                pacoteInstalado = if (versaoInstalada != null) extensao.pacote else null,
-                redondo = false,
+            Text(
+                text = extensao.nome,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = extensao.nome,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                // Linhas da referencia: selo do repositorio (e 18+)
-                // numa linha, versao na outra. Na secao Instalada,
-                // idioma + versao juntos na segunda linha.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = extensao.seloRepositorio,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    if (extensao.adulta) {
-                        Spacer(Modifier.width(6.dp))
-                        SeloAdultoAnime()
-                    }
-                }
+            Text(
+                text = extensao.seloRepositorio,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = when {
                         temAtualizacao && extensao.conflitoAssinatura ->
@@ -1997,7 +1907,8 @@ private fun ItemExtensaoAnime(
                         secaoInstalada && versaoInstalada != null ->
                             rotuloIdioma(extensao.idioma) +
                                 " \u2022 " + versaoInstalada
-                        else -> extensao.versao
+                        else -> rotuloIdioma(extensao.idioma) +
+                            " \u2022 " + extensao.versao
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (temAtualizacao) {
@@ -2007,83 +1918,88 @@ private fun ItemExtensaoAnime(
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (extensao.adulta) {
+                    Spacer(Modifier.width(6.dp))
+                    SeloAdultoAnime()
+                }
             }
-            if (!secaoInstalada) {
-                extensao.siteUrl?.let { site ->
-                    IconButton(onClick = { abrirSite(context, site) }) {
+        }
+        if (!secaoInstalada) {
+            extensao.siteUrl?.let { site ->
+                IconButton(onClick = { abrirSite(context, site) }) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Public,
+                        contentDescription = "Abrir site da fonte",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        when {
+            extensao.pacote in estado.baixando -> {
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
+            }
+            versaoInstalada != null && !temAtualizacao -> {
+                // Instalada: engrenagem de configuracoes da
+                // fonte, igual ao manga; sem configuracoes,
+                // o check de instalada.
+                val configuravel = estado.fontesCarregadas.firstOrNull {
+                    it.pacote == extensao.pacote &&
+                        it.fonte is ConfigurableAnimeSource
+                }
+                if (configuravel != null) {
+                    IconButton(
+                        onClick = {
+                            navigator.push(
+                                AnimeSourcePreferencesRoute(configuravel.id),
+                            )
+                        },
+                    ) {
                         Icon(
-                            imageVector = MaterialSymbols.Rounded.Public,
-                            contentDescription = "Abrir site da fonte",
+                            imageVector = MaterialSymbols.Rounded.Settings,
+                            contentDescription = "Configurações da fonte",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-            }
-            when {
-                extensao.pacote in estado.baixando -> {
+                } else {
                     Box(
                         modifier = Modifier.size(48.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    }
-                }
-                versaoInstalada != null && !temAtualizacao -> {
-                    // Instalada: engrenagem de configuracoes da
-                    // fonte, igual ao print; sem configuracoes,
-                    // o check de instalada.
-                    val configuravel = estado.fontesCarregadas.firstOrNull {
-                        it.pacote == extensao.pacote &&
-                            it.fonte is ConfigurableAnimeSource
-                    }
-                    if (configuravel != null) {
-                        IconButton(
-                            onClick = {
-                                navigator.push(
-                                    AnimeSourcePreferencesRoute(configuravel.id),
-                                )
-                            },
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Settings,
-                                contentDescription = "Configurações da fonte",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                                contentDescription = "Instalada",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-                else -> {
-                    IconButton(
-                        onClick = {
-                            if (temAtualizacao && extensao.conflitoAssinatura) {
-                                mostrarConflito = true
-                            } else {
-                                estado.instalar(context, escopo, extensao)
-                            }
-                        },
-                    ) {
                         Icon(
-                            imageVector = MaterialSymbols.Rounded.Download,
-                            contentDescription = if (temAtualizacao) {
-                                "Atualizar extensão"
-                            } else {
-                                "Instalar extensão"
-                            },
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
+                            contentDescription = "Instalada",
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
+                }
+            }
+            else -> {
+                IconButton(
+                    onClick = {
+                        if (temAtualizacao && extensao.conflitoAssinatura) {
+                            mostrarConflito = true
+                        } else {
+                            estado.instalar(context, escopo, extensao)
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Download,
+                        contentDescription = if (temAtualizacao) {
+                            "Atualizar extensão"
+                        } else {
+                            "Instalar extensão"
+                        },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -2343,24 +2259,11 @@ private fun CartaoRepositorioAnime(
 
 @Composable
 private fun TituloSecao(texto: String) {
+    // Cabecalho igual ao das fontes/extensoes de manga.
     Text(
         text = texto,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-    )
-}
-
-// Canto redondo so nas pontas do grupo: a secao vira um cartao so.
-private fun formaDoGrupo(indice: Int, total: Int): RoundedCornerShape {
-    val topo = if (indice == 0) 20.dp else 0.dp
-    val base = if (indice == total - 1) 20.dp else 0.dp
-    return RoundedCornerShape(
-        topStart = topo,
-        topEnd = topo,
-        bottomStart = base,
-        bottomEnd = base,
+        style = MaterialTheme.typography.header,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -2447,13 +2350,12 @@ private fun FiltroFontesAnimeContent(
                                 nome = fonte.nome,
                                 iconeUrl = fonte.iconeUrl,
                                 pacoteInstalado = fonte.pacote,
-                                redondo = true,
                             )
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = fonte.nome,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -2507,46 +2409,22 @@ private fun FiltroFontesAnimeContent(
     }
 }
 
-/** Selo 18+ em pill, no padrao dos selos da referencia. */
 @Composable
 private fun SeloAdultoAnime() {
+    // Pill enxuta no padrao dos selos das extensoes de manga.
     Text(
         text = "18+",
         style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Black,
-        color = MaterialTheme.colorScheme.onErrorContainer,
+        color = MaterialTheme.colorScheme.error,
+        maxLines = 1,
+        softWrap = false,
         modifier = Modifier
             .background(
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                shape = MaterialTheme.shapes.small,
             )
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     )
-}
-
-@Composable
-private fun Botao18(ativo: Boolean, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (ativo) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                Color.Transparent
-            },
-        ),
-    ) {
-        Text(
-            text = "18+",
-            fontWeight = FontWeight.Bold,
-            color = if (ativo) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
-    }
 }
 
 /**
@@ -2558,10 +2436,10 @@ private fun IconeExtensao(
     nome: String,
     iconeUrl: String?,
     pacoteInstalado: String?,
-    redondo: Boolean,
 ) {
     val context = LocalContext.current
-    val forma = if (redondo) CircleShape else RoundedCornerShape(12.dp)
+    // Quadrado arredondado igual ao icone das fontes de manga.
+    val forma = RoundedCornerShape(8.dp)
     val bitmap = remember(pacoteInstalado) {
         pacoteInstalado?.let { iconeInstalado(context, it) }
     }
