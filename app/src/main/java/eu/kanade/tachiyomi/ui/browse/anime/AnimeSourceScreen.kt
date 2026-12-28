@@ -97,6 +97,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Favorite
@@ -168,6 +169,15 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     var selecionados by remember { mutableStateOf<Set<String>>(emptySet()) }
     var salvandoSelecao by remember { mutableStateOf(false) }
     var mostrarCategoriasSelecao by remember { mutableStateOf(false) }
+    // INKVERSE (auditoria 40): salvar a listagem atual no
+    // Feed e chips das buscas ja salvas desta fonte.
+    var mostrarSalvarFeed by remember { mutableStateOf(false) }
+    var buscasSalvasFonte by remember {
+        mutableStateOf(
+            AnimeFeed.carregar(context)
+                .filter { it.fonteId == fonteId },
+        )
+    }
     val modoSelecao = selecionados.isNotEmpty()
 
     fun alternarSelecao(anime: SAnime) {
@@ -342,6 +352,109 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         }
     }
 
+    // INKVERSE (auditoria 40): salva a listagem atual no
+    // Feed. Popular/Recentes salvam so o modo; busca salva
+    // termo + filtros atuais serializados por nome/tipo/
+    // estado (AnimeFeed), pra reaplicar igual depois.
+    fun modoAtualFeed(): String = when (listagem) {
+        ListagemAnime.POPULARES -> "popular"
+        ListagemAnime.RECENTES -> "recentes"
+        ListagemAnime.BUSCA -> "busca"
+    }
+
+    fun descricaoSalvarFeed(): String {
+        val nomeFonte = carregada?.nome ?: "esta fonte"
+        return when (listagem) {
+            ListagemAnime.POPULARES ->
+                "Vai salvar Popular de " + nomeFonte + " no Feed."
+            ListagemAnime.RECENTES ->
+                "Vai salvar Recentes de " + nomeFonte + " no Feed."
+            ListagemAnime.BUSCA -> {
+                val termo = busca.trim()
+                "Vai salvar " + nomeFonte +
+                    (
+                        if (termo.isBlank()) {
+                            " com os filtros atuais"
+                        } else {
+                            " buscando \"" + termo + "\" com os filtros atuais"
+                        }
+                        ) + " no Feed."
+            }
+        }
+    }
+
+    fun salvarNoFeed(nome: String) {
+        val atual = carregada ?: return
+        val modo = modoAtualFeed()
+        val salva = AnimeFeed.adicionar(
+            context = context,
+            fonteId = fonteId,
+            fonteNome = atual.nome,
+            pacote = atual.pacote,
+            nome = nome,
+            termo = if (modo == "busca") busca.trim() else "",
+            modo = modo,
+            filtrosJson = if (modo == "busca") {
+                AnimeFeed.serializarFiltros(filtros)
+            } else {
+                ""
+            },
+        )
+        if (salva == null) {
+            context.toast(
+                "Feed cheio: exclua uma busca salva no Feed " +
+                    "antes de salvar outra.",
+            )
+        } else {
+            buscasSalvasFonte = AnimeFeed.carregar(context)
+                .filter { it.fonteId == fonteId }
+            context.toast("Salvo no Feed: " + salva.nome)
+        }
+    }
+
+    // Tocar no chip reaplica a busca salva nesta fonte:
+    // redefine os filtros, aplica os estados salvos por
+    // nome/tipo e busca de novo, igual ao AniZen.
+    fun aplicarBuscaSalva(salva: BuscaSalvaFeed) {
+        when (salva.modo) {
+            "popular" -> {
+                listagem = ListagemAnime.POPULARES
+                carregarPagina(proxima = false)
+            }
+            "recentes" -> {
+                listagem = if (carregada?.suportaRecentes == true) {
+                    ListagemAnime.RECENTES
+                } else {
+                    ListagemAnime.POPULARES
+                }
+                carregarPagina(proxima = false)
+            }
+            else -> escopo.launch {
+                if (filtros == null) {
+                    filtros = try {
+                        chamarFonte {
+                            withContext(Dispatchers.IO) {
+                                carregada?.fonte?.getFilterList()
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        AnimeFilterList()
+                    }
+                }
+                filtros?.let { lista ->
+                    redefinirFiltros(lista)
+                    AnimeFeed.aplicarFiltros(lista, salva.filtrosJson)
+                }
+                busca = salva.termo
+                mostrarBusca = salva.termo.isNotBlank()
+                listagem = ListagemAnime.BUSCA
+                carregarPagina(proxima = false)
+            }
+        }
+    }
+
     LaunchedEffect(mostrarBusca) {
         if (mostrarBusca) focoBusca.requestFocus()
     }
@@ -501,6 +614,19 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     onDismissRequest = { menuFonteAberto = false },
                 ) {
                     DropdownMenuItem(
+                        text = { Text("Salvar no Feed") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.BookmarkAdd,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuFonteAberto = false
+                            mostrarSalvarFeed = true
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text("Atualizar") },
                         leadingIcon = {
                             Icon(
@@ -620,6 +746,17 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 selecionado = listagem == ListagemAnime.BUSCA,
                 onClick = { abrirFiltros() },
             )
+            // INKVERSE (auditoria 40): buscas salvas desta
+            // fonte como chips, igual ao AniZen. Renomear e
+            // excluir ficam na tela do Feed.
+            buscasSalvasFonte.forEach { salva ->
+                ChipListagemAnime(
+                    rotulo = salva.nome,
+                    icone = MaterialSymbols.Rounded.BookmarkAdd,
+                    selecionado = false,
+                    onClick = { aplicarBuscaSalva(salva) },
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
 
@@ -844,6 +981,24 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
             }
         }
 
+        if (mostrarSalvarFeed) {
+            DialogoNomeBuscaFeed(
+                titulo = "Salvar no Feed",
+                nomeInicial = AnimeFeed.nomeAutomatico(
+                    fonteNome = carregada?.nome,
+                    modo = modoAtualFeed(),
+                    termo = busca.trim(),
+                ),
+                textoConfirmar = "Salvar",
+                descricao = descricaoSalvarFeed(),
+                onSalvar = { nome ->
+                    mostrarSalvarFeed = false
+                    salvarNoFeed(nome)
+                },
+                onFechar = { mostrarSalvarFeed = false },
+            )
+        }
+
         if (mostrarCategoriasSelecao) {
             DialogoCategoriasAnime(
                 iniciais = emptySet(),
@@ -908,12 +1063,12 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             estadosFiltrosAntes = null
                             mostrarFiltros = false
                             listagem = ListagemAnime.BUSCA
-                            carregarPagina(proxima = false)
+                            mostrarSalvarFeed = true
                         },
                     ) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Save,
-                            contentDescription = "Salvar filtros e filtrar",
+                            contentDescription = "Salvar busca no Feed",
                         )
                     }
                     Button(

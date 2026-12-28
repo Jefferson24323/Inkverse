@@ -81,6 +81,7 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.Newspaper
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Settings
@@ -854,6 +855,9 @@ class AnimeCatalogoState {
     var mostrarFiltroExtensoes by mutableStateOf(false)
     var mostrarBuscaGlobal by mutableStateOf(false)
 
+    // INKVERSE (auditoria 40): feed de buscas salvas.
+    var mostrarFeed by mutableStateOf(false)
+
     // INKVERSE fase 2b: fontes de anime carregadas de verdade.
     var fontesCarregadas by mutableStateOf<List<FonteAnimeCarregada>>(emptyList())
     var errosFontes by mutableStateOf<List<ErroExtensaoAnime>>(emptyList())
@@ -1141,6 +1145,16 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
         titleRes = MR.strings.label_sources,
         searchEnabled = true,
         actions = listOf(
+            // INKVERSE (auditoria 40): feed de buscas salvas
+            // no topo de Fontes, ao lado da busca global. No
+            // AniZen o Feed e aba propria; aqui fica neste
+            // icone pra nao mexer na barra unica Mangas|Animes
+            // nem nas abas Fontes/Extensoes.
+            AppBar.Action(
+                title = "Feed de buscas salvas",
+                icon = MaterialSymbols.Rounded.Newspaper,
+                onClick = { estado.mostrarFeed = true },
+            ),
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = MaterialSymbols.Rounded.TravelExplore,
@@ -1369,6 +1383,14 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         FiltroFontesAnimeContent(
             estado = estado,
             fontes = fontes,
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
+    if (estado.mostrarFeed) {
+        AnimeFeedContent(
+            estado = estado,
             contentPadding = contentPadding,
         )
         return
