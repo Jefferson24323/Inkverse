@@ -702,8 +702,8 @@ private fun PlayerInkverse(
                     ).getBoolean("caiu_carregando", false)
                 }.getOrDefault(false)
             ) {
-                "O vídeo anterior fechou o app; tocando "
-                +"com decodificação por software"
+                "O vídeo anterior fechou o app; tocando " +
+                    "com decodificação por software"
             } else {
                 null
             },
