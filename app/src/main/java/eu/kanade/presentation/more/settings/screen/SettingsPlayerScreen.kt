@@ -80,6 +80,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = "Tempo da contagem",
                         subtitle = "Espera antes do próximo episódio: %s",
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefAniSkip(context),
+                        title = "AniSkip (pular abertura/encerramento)",
+                        subtitle = "Busca os tempos exatos de abertura e " +
+                            "encerramento na comunidade AniSkip. Pra achar " +
+                            "o anime, envia só o título dele e o número " +
+                            "do episódio. Desligado, nada sai do aparelho " +
+                            "e o botão volta a usar capítulo ou o avanço " +
+                            "configurado acima",
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

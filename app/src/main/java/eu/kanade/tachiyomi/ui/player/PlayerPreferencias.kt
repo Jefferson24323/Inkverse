@@ -23,6 +23,10 @@ data class ConfigPlayer(
     val pularAberturaSegundos: Int,
     val avancoAutomatico: Boolean,
     val contagemProximoSegundos: Int,
+    // INKVERSE (auditoria 41): AniSkip ligado por padrao,
+    // igual a traducao automatica; desligado, nada sai do
+    // aparelho e o pulo volta a capitulo/avanco fixo.
+    val aniSkip: Boolean,
     val tamanhoLegendaPercento: Int,
     val atrasoLegendaMs: Int,
     val idiomaLegenda: String,
@@ -75,6 +79,7 @@ object PlayerPreferencias {
             avancoAutomatico = guardado.getBoolean("avanco_automatico", true),
             contagemProximoSegundos = guardado.getInt("contagem_proximo", 5)
                 .takeIf { it in CONTAGENS } ?: 5,
+            aniSkip = guardado.getBoolean("aniskip", true),
             tamanhoLegendaPercento = guardado.getInt("tamanho_legenda", 100)
                 .takeIf { it in TAMANHOS_LEGENDA } ?: 100,
             atrasoLegendaMs = guardado.getInt("atraso_legenda", 0)
@@ -140,6 +145,10 @@ object PlayerPreferencias {
 
     fun prefContagemProximo(context: Context): Preference<Int> {
         return prefInteiro(context, "contagem_proximo", 5)
+    }
+
+    fun prefAniSkip(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "aniskip", true)
     }
 
     fun prefTamanhoLegenda(context: Context): Preference<Int> {

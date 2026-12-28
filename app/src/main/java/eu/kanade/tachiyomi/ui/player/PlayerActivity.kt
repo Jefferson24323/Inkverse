@@ -673,6 +673,14 @@ private fun PlayerInkverse(
     var capitulos by remember {
         mutableStateOf<List<CapituloPlayer>>(emptyList())
     }
+    // INKVERSE (auditoria 41): intervalos da AniSkip do
+    // episodio e a guarda da busca unica (episodio + numero
+    // + duracao arredondada). Lista vazia = sem AniSkip, o
+    // botao usa capitulo ou avanco configurado.
+    var intervalosAniSkip by remember {
+        mutableStateOf<List<IntervaloAniSkip>>(emptyList())
+    }
+    val buscasAniSkip = remember { mutableSetOf<String>() }
     var rotacaoLivre by remember {
         mutableStateOf(configPlayer.orientacao == "livre")
     }
@@ -745,6 +753,59 @@ private fun PlayerInkverse(
         } else {
             null
         }
+
+    // INKVERSE (auditoria 41): busca AniSkip uma vez por
+    // episodio, quando a duracao e conhecida. Numero vem da
+    // lista de episodios (inteiro) ou, sem ele, do titulo do
+    // episodio; fracionario fica sem AniSkip. Desligado nas
+    // configuracoes ou com o modo anonimo ligado, nada sai
+    // do aparelho. Qualquer falha vira lista vazia, sem erro
+    // na tela, e a guarda impede repetir a busca em loop.
+    val episodioAtualAniSkip = episodiosLista.firstOrNull {
+        it.id == episodioId
+    }
+    val numeroAniSkip: Int? = when {
+        episodioAtualAniSkip == null ->
+            AniSkip.numeroDoTitulo(titulo)
+        episodioAtualAniSkip.numero > 0 &&
+            episodioAtualAniSkip.numero % 1.0 == 0.0 ->
+            episodioAtualAniSkip.numero.toInt()
+        episodioAtualAniSkip.numero > 0 -> null
+        else -> AniSkip.numeroDoTitulo(titulo)
+    }
+    val duracaoAniSkipSeg = duracaoMs / 1000.0
+    LaunchedEffect(
+        episodioId,
+        numeroAniSkip,
+        duracaoMs > 0,
+        modoAnonimo,
+    ) {
+        if (modoAnonimo) {
+            intervalosAniSkip = emptyList()
+            return@LaunchedEffect
+        }
+        val numero = numeroAniSkip
+        if (numero == null) {
+            intervalosAniSkip = emptyList()
+            return@LaunchedEffect
+        }
+        if (!configPlayer.aniSkip) return@LaunchedEffect
+        if (animeTitulo.isNullOrBlank() || duracaoAniSkipSeg <= 0) {
+            return@LaunchedEffect
+        }
+        val chave = episodioId.toString() + "|" + numero + "|" +
+            AniSkip.duracaoArredondada(duracaoAniSkipSeg)
+        if (!buscasAniSkip.add(chave)) return@LaunchedEffect
+        intervalosAniSkip = emptyList()
+        intervalosAniSkip = withContext(Dispatchers.IO) {
+            AniSkip.buscar(
+                context = context,
+                tituloAnime = animeTitulo,
+                numeroEpisodio = numero,
+                duracaoSeg = duracaoAniSkipSeg,
+            )
+        }
+    }
 
     // Troca pra qualquer episodio da lista (vizinho ou escolhido
     // na folha de episodios), lembrando servidor/qualidade.
@@ -1239,6 +1300,28 @@ private fun PlayerInkverse(
         val duracaoSeg = runCatching {
             motor.getPropertyDouble("duration")
         }.getOrNull() ?: (duracaoMs / 1000.0)
+        // AniSkip primeiro (tempo exato da comunidade),
+        // depois capitulo, depois o avanco configurado.
+        val destinoAniSkip = AniSkip.destino(
+            intervalosAniSkip,
+            posicaoSeg,
+            duracaoSeg,
+        )
+        if (destinoAniSkip != null) {
+            runCatching {
+                motor.setPropertyDouble(
+                    "time-pos",
+                    destinoAniSkip.first,
+                )
+            }
+            aviso = if (destinoAniSkip.second == "encerramento") {
+                "Pulou o encerramento (AniSkip)"
+            } else {
+                "Pulou a abertura (AniSkip)"
+            }
+            mostrarControles()
+            return
+        }
         val destino = destinoPuloCapitulo(
             capitulos,
             posicaoSeg,
@@ -1260,6 +1343,18 @@ private fun PlayerInkverse(
     }
 
     fun rotuloPuloAbertura(): String {
+        val destinoAniSkip = AniSkip.destino(
+            intervalosAniSkip,
+            posicaoMs / 1000.0,
+            duracaoMs / 1000.0,
+        )
+        if (destinoAniSkip != null) {
+            return if (destinoAniSkip.second == "encerramento") {
+                "Pular encerramento"
+            } else {
+                "Pular abertura"
+            }
+        }
         val destino = destinoPuloCapitulo(
             capitulos,
             posicaoMs / 1000.0,
