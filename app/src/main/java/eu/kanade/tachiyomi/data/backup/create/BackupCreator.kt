@@ -9,6 +9,7 @@ import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.BackupWriter
+import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionStoresBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
@@ -54,6 +55,7 @@ class BackupCreator(
     private val preferenceBackupCreator: PreferenceBackupCreator,
     private val extensionStoresBackupCreator: ExtensionStoresBackupCreator,
     private val sourcesBackupCreator: SourcesBackupCreator,
+    private val animeBackupCreator: AnimeBackupCreator,
     private val backupFileValidator: BackupFileValidator,
 ) {
     @AssistedFactory
@@ -100,6 +102,11 @@ class BackupCreator(
                         writer.writeEntry(manga)
                         sourceIds += manga.source
                     }
+                    val anime = if (options.anime) {
+                        animeBackupCreator()
+                    } else {
+                        AnimeBackupCreator.Resultado(emptyList(), emptyList(), emptyList())
+                    }
                     writer.writeMetadata(
                         Backup(
                             backupManga = emptyList(),
@@ -108,6 +115,9 @@ class BackupCreator(
                             backupPreferences = backupAppPreferences(options),
                             backupExtensionStores = backupExtensionStores(options),
                             backupSourcePreferences = backupSourcePreferences(options),
+                            backupAnime = anime.animes,
+                            backupAnimeRepositories = anime.repositorios,
+                            backupAnimePinnedSources = anime.fixadas,
                         ),
                     )
                     if (writer.isEmpty) {

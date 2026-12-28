@@ -1,0 +1,131 @@
+package eu.kanade.tachiyomi.data.backup.restore.restorers
+
+import android.content.Context
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
+import eu.kanade.tachiyomi.data.backup.models.BackupAnime
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
+import org.json.JSONArray
+import org.json.JSONObject
+import tachiyomi.data.Database
+
+/**
+ * INKVERSE: restaura anime sem duplicar (mesma fonte + url atualiza
+ * o que ja existe). Favorito, assistido e posicao do backup vencem
+ * quando sao "mais avancados"; o que ja esta no aparelho e nao esta
+ * no backup nao e apagado. Repositorios e fixadas sao somados aos
+ * ja cadastrados, sem repetir.
+ */
+@Inject
+class AnimeRestorer(
+    private val context: Context,
+    private val database: Database,
+) {
+
+    suspend operator fun invoke(
+        animes: List<BackupAnime>,
+        repositorios: List<BackupAnimeRepository>,
+        fixadas: List<String>,
+    ) {
+        val queries = database.animeQueries
+        for (anime in animes) {
+            if (anime.url.isBlank()) continue
+            queries.upsertAnime(
+                sourceId = anime.source,
+                url = anime.url,
+                title = anime.title,
+                thumbnailUrl = anime.thumbnailUrl,
+                author = anime.author,
+                artist = anime.artist,
+                description = anime.description,
+                genre = anime.genre,
+                status = anime.status,
+                lastUpdate = anime.lastUpdate,
+                initialized = if (anime.initialized) 1L else 0L,
+            )
+            val salvo = queries.getAnimeBySourceAndUrl(anime.source, anime.url)
+                .awaitAsOneOrNull() ?: continue
+            if (anime.favorite && salvo.favorite != 1L) {
+                queries.setAnimeFavorite(
+                    favorite = 1L,
+                    favoriteAt = anime.favoriteAt ?: System.currentTimeMillis(),
+                    id = salvo.id,
+                )
+            }
+            for (episodio in anime.episodes) {
+                if (episodio.url.isBlank()) continue
+                queries.upsertAnimeEpisode(
+                    animeId = salvo.id,
+                    url = episodio.url,
+                    name = episodio.name,
+                    episodeNumber = episodio.episodeNumber,
+                    scanlator = episodio.scanlator,
+                    summary = episodio.summary,
+                    previewUrl = episodio.previewUrl,
+                    dateUpload = episodio.dateUpload,
+                )
+                queries.restoreAnimeEpisodeProgress(
+                    seen = if (episodio.seen) 1L else 0L,
+                    positionMs = episodio.lastPositionMs.coerceAtLeast(0),
+                    durationMs = episodio.durationMs.coerceAtLeast(0),
+                    lastSeenAt = episodio.lastSeenAt,
+                    animeId = salvo.id,
+                    url = episodio.url,
+                )
+            }
+            val historico = anime.history
+            if (historico != null && historico.episodeUrl.isNotBlank()) {
+                val episodioId = queries.getAnimeEpisodeIdByUrl(salvo.id, historico.episodeUrl)
+                    .awaitAsOneOrNull()
+                if (episodioId != null) {
+                    queries.upsertAnimeHistory(
+                        animeId = salvo.id,
+                        episodeId = episodioId,
+                        positionMs = historico.positionMs.coerceAtLeast(0),
+                        durationMs = historico.durationMs.coerceAtLeast(0),
+                        watchedAt = historico.watchedAt,
+                    )
+                }
+            }
+        }
+        restaurarRepositorios(repositorios)
+        restaurarFixadas(fixadas)
+    }
+
+    private fun restaurarRepositorios(repositorios: List<BackupAnimeRepository>) {
+        if (repositorios.isEmpty()) return
+        val prefs = context.getSharedPreferences(AnimeBackupCreator.PREFS_ANIME, Context.MODE_PRIVATE)
+        val atuais = try {
+            val array = JSONArray(prefs.getString(AnimeBackupCreator.CHAVE_REPOSITORIOS, null) ?: "[]")
+            (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val url = item.optString("url")
+                if (url.isBlank()) null else item.optString("nome") to url
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val urls = atuais.map { it.second }.toMutableSet()
+        val mesclados = atuais.toMutableList()
+        for (repositorio in repositorios) {
+            if (repositorio.indexUrl.isNotBlank() && urls.add(repositorio.indexUrl)) {
+                mesclados += repositorio.name to repositorio.indexUrl
+            }
+        }
+        val array = JSONArray()
+        for ((nome, url) in mesclados) {
+            array.put(JSONObject().put("nome", nome).put("url", url))
+        }
+        prefs.edit().putString(AnimeBackupCreator.CHAVE_REPOSITORIOS, array.toString()).apply()
+    }
+
+    private fun restaurarFixadas(fixadas: List<String>) {
+        if (fixadas.isEmpty()) return
+        val prefs = context.getSharedPreferences(AnimeBackupCreator.PREFS_ANIME, Context.MODE_PRIVATE)
+        val atuais = prefs.getStringSet(AnimeBackupCreator.CHAVE_FIXADAS, emptySet()).orEmpty()
+        prefs.edit()
+            .putStringSet(AnimeBackupCreator.CHAVE_FIXADAS, atuais + fixadas)
+            .apply()
+    }
+}

@@ -151,6 +151,7 @@
     <string name="download_notifier_text_only_wifi">A ligação Wi-Fi está indisponível</string>
     <string name="categories">Categorias</string>
     <string name="manga">Entradas da biblioteca</string>
+    <string name="backup_anime">Animes (biblioteca, histórico e repositórios)</string>
     <string name="track">Monitorização</string>
     <string name="history">Histórico</string>
     <string name="label_extensions">Extensões</string>

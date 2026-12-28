@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
@@ -51,6 +52,7 @@ class BackupRestorer(
     private val preferenceRestorer: PreferenceRestorer,
     private val extensionStoreRestorer: ExtensionStoreRestorer,
     private val mangaRestorer: MangaRestorer,
+    private val animeRestorer: AnimeRestorer,
     private val backupDecoder: BackupDecoder,
     private val sourceManager: SourceManager,
     private val stubSourceRepository: StubSourceRepository,
@@ -120,6 +122,9 @@ class BackupRestorer(
         if (options.sourceSettings) {
             restoreAmount += 1
         }
+        if (options.anime) {
+            restoreAmount += backup.backupAnime.size
+        }
 
         coroutineScope {
             val restoreCategoriesJob = if (options.categories) {
@@ -146,6 +151,9 @@ class BackupRestorer(
             }
             if (options.extensionStores) {
                 restoreExtensionStores(backup.backupExtensionStores)
+            }
+            if (options.anime) {
+                restoreAnime(backup)
             }
 
             // TODO: optionally trigger online library + tracker update
@@ -279,6 +287,31 @@ class BackupRestorer(
                     isSync,
                 )
             }
+    }
+
+    @IgnorableReturnValue
+    private fun CoroutineScope.restoreAnime(
+        backup: eu.kanade.tachiyomi.data.backup.models.Backup,
+    ) = launch {
+        ensureActive()
+        try {
+            animeRestorer(
+                backup.backupAnime,
+                backup.backupAnimeRepositories,
+                backup.backupAnimePinnedSources,
+            )
+        } catch (e: Exception) {
+            ensureActive()
+            logcat(LogPriority.ERROR, e)
+            errors.add(Date() to "Animes: nao foi possivel restaurar (${e.message})")
+        }
+        restoreProgress += backup.backupAnime.size
+        notifier.showRestoreProgress(
+            context.stringResource(MR.strings.backup_anime),
+            restoreProgress.load(),
+            restoreAmount,
+            isSync,
+        )
     }
 
     private fun writeErrorLog(): File {

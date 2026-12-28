@@ -1,0 +1,57 @@
+package eu.kanade.tachiyomi.data.backup.models
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.protobuf.ProtoNumber
+
+// INKVERSE: anime no backup (biblioteca, episodios, historico,
+// repositorios cadastrados e fontes fixadas). Campos novos no
+// Backup: backup antigo (so manga) restaura sem erro e versao
+// antiga do app ignora estes campos ao restaurar backup novo.
+
+@Serializable
+class BackupAnime(
+    @ProtoNumber(1) var source: Long,
+    @ProtoNumber(2) var url: String,
+    @ProtoNumber(3) var title: String = "",
+    @ProtoNumber(4) var thumbnailUrl: String? = null,
+    @ProtoNumber(5) var author: String? = null,
+    @ProtoNumber(6) var artist: String? = null,
+    @ProtoNumber(7) var description: String? = null,
+    @ProtoNumber(8) var genre: String? = null,
+    @ProtoNumber(9) var status: Long = 0,
+    @ProtoNumber(10) var favorite: Boolean = false,
+    @ProtoNumber(11) var favoriteAt: Long? = null,
+    @ProtoNumber(12) var lastUpdate: Long = 0,
+    @ProtoNumber(13) var initialized: Boolean = false,
+    @ProtoNumber(14) var episodes: List<BackupAnimeEpisode> = emptyList(),
+    @ProtoNumber(15) var history: BackupAnimeHistory? = null,
+)
+
+@Serializable
+class BackupAnimeEpisode(
+    @ProtoNumber(1) var url: String,
+    @ProtoNumber(2) var name: String = "",
+    @ProtoNumber(3) var episodeNumber: Double = 0.0,
+    @ProtoNumber(4) var scanlator: String? = null,
+    @ProtoNumber(5) var summary: String? = null,
+    @ProtoNumber(6) var previewUrl: String? = null,
+    @ProtoNumber(7) var dateUpload: Long = 0,
+    @ProtoNumber(8) var seen: Boolean = false,
+    @ProtoNumber(9) var lastPositionMs: Long = 0,
+    @ProtoNumber(10) var durationMs: Long = 0,
+    @ProtoNumber(11) var lastSeenAt: Long? = null,
+)
+
+@Serializable
+class BackupAnimeHistory(
+    @ProtoNumber(1) var episodeUrl: String,
+    @ProtoNumber(2) var positionMs: Long = 0,
+    @ProtoNumber(3) var durationMs: Long = 0,
+    @ProtoNumber(4) var watchedAt: Long = 0,
+)
+
+@Serializable
+class BackupAnimeRepository(
+    @ProtoNumber(1) var name: String = "",
+    @ProtoNumber(2) var indexUrl: String = "",
+)

@@ -1,7 +1,7 @@
 -- INKVERSE fase 3a: biblioteca, episodios e historico de anime.
 -- Tabelas novas no mesmo banco SQLDelight do app (migracao 23.sqm);
--- nenhuma tabela de manga e tocada. O backup existente continua
--- valendo pros mangas e, nesta fase, ainda nao inclui anime.
+-- nenhuma tabela de manga e tocada. O backup inclui anime
+-- (biblioteca, episodios, historico) desde o pacote auditoria 10.
 
 CREATE TABLE anime(
     id INTEGER NOT NULL PRIMARY KEY,
@@ -162,3 +162,35 @@ ORDER BY h.watched_at DESC;
 deleteAnimeHistory:
 DELETE FROM anime_history
 WHERE anime_id = :animeId;
+
+-- INKVERSE: backup/restauracao de anime.
+getAllAnimeForBackup:
+SELECT id, source_id, url, title, thumbnail_url, author, artist,
+    description, genre, status, favorite, favorite_at, last_update,
+    initialized
+FROM anime
+ORDER BY id;
+
+getAllAnimeEpisodesForBackup:
+SELECT anime_id, url, name, episode_number, scanlator, summary,
+    preview_url, date_upload, seen, last_position_ms, duration_ms,
+    last_seen_at
+FROM anime_episode
+ORDER BY anime_id, episode_number;
+
+getAllAnimeHistoryForBackup:
+SELECT h.anime_id, e.url, h.position_ms, h.duration_ms, h.watched_at
+FROM anime_history h
+JOIN anime_episode e ON e.id = h.episode_id;
+
+restoreAnimeEpisodeProgress:
+UPDATE anime_episode
+SET seen = :seen,
+    last_position_ms = :positionMs,
+    duration_ms = :durationMs,
+    last_seen_at = :lastSeenAt
+WHERE anime_id = :animeId AND url = :url;
+
+getAnimeEpisodeIdByUrl:
+SELECT id FROM anime_episode
+WHERE anime_id = :animeId AND url = :url;

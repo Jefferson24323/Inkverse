@@ -12,4 +12,8 @@ data class Backup(
     @ProtoNumber(104) var backupPreferences: List<BackupPreference> = emptyList(),
     @ProtoNumber(105) var backupSourcePreferences: List<BackupSourcePreferences> = emptyList(),
     @ProtoNumber(106) var backupExtensionStores: List<BackupExtensionStore> = emptyList(),
+    // INKVERSE: anime (campos novos; versao antiga ignora ao restaurar)
+    @ProtoNumber(107) var backupAnime: List<BackupAnime> = emptyList(),
+    @ProtoNumber(108) var backupAnimeRepositories: List<BackupAnimeRepository> = emptyList(),
+    @ProtoNumber(109) var backupAnimePinnedSources: List<String> = emptyList(),
 )
