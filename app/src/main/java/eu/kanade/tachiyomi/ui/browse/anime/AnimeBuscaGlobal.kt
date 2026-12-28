@@ -1,0 +1,620 @@
+package eu.kanade.tachiyomi.ui.browse.anime
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
+import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import mihon.core.navigation.AnimeDetailsRoute
+import mihon.core.navigation.AnimeSourceRoute
+import mihon.core.navigation.LocalNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Search
+
+// INKVERSE - Busca global de animes (auditoria 31).
+//
+// Mesmo lugar e comportamento da busca global do AniZen/Aniyomi
+// (Apache 2.0, adaptado): um toque em Navegar -> Animes -> Fontes
+// abre esta tela, que procura o mesmo texto em todas as fontes
+// instaladas e agrupa os resultados por fonte, cada fonte com o
+// seu carregando/erro sem derrubar as outras. Fonte oculta pelo
+// filtro de fontes nao entra, e fonte 18+ so entra com o
+// interruptor ligado. Tocar numa capa abre os detalhes de sempre.
+
+private data class ResultadoBuscaGlobal(
+    val fonte: FonteAnimeCarregada,
+    val animes: List<SAnime> = emptyList(),
+    val erro: String? = null,
+    val carregando: Boolean = true,
+)
+
+// No maximo 4 fontes buscando ao mesmo tempo: com dezenas de
+// extensoes instaladas, disparar tudo de uma vez trava a rede e
+// as proprias fontes. As outras esperam a vez na fila.
+private const val FONTES_AO_MESMO_TEMPO = 4
+
+// Teto por fonte na fileira de capas; o resto fica na fonte,
+// pelo botao "Abrir fonte" do cabecalho do grupo.
+private const val RESULTADOS_POR_FONTE = 30
+
+@Composable
+fun AnimeBuscaGlobalContent(
+    estado: AnimeCatalogoState,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val escopo = rememberCoroutineScope()
+    val focoBusca = remember { FocusRequester() }
+
+    var busca by remember { mutableStateOf("") }
+    var termoBuscado by remember { mutableStateOf("") }
+    var incluirAdultas by remember {
+        mutableStateOf(estado.soAdultasFontes)
+    }
+    var resultados by remember {
+        mutableStateOf<List<ResultadoBuscaGlobal>>(emptyList())
+    }
+    var buscando by remember { mutableStateOf(false) }
+    var tarefa by remember { mutableStateOf<Job?>(null) }
+    var geracao by remember { mutableStateOf(0) }
+
+    fun voltar() {
+        tarefa?.cancel()
+        estado.mostrarBuscaGlobal = false
+    }
+
+    fun abrirAnime(fonte: FonteAnimeCarregada, anime: SAnime) {
+        AnimeFontes.lembrarAnime(fonte.id, anime)
+        navigator.push(AnimeDetailsRoute(fonte.id, anime.url))
+    }
+
+    fun executarBusca(textoAlvo: String, incluirAdultasAlvo: Boolean) {
+        val texto = textoAlvo.trim()
+        if (texto.isBlank()) return
+        // Busca nova cancela a anterior: resposta velha nunca
+        // sobrescreve o resultado da busca atual.
+        geracao++
+        val minhaGeracao = geracao
+        tarefa?.cancel()
+        termoBuscado = texto
+        val fontes = estado.fontesCarregadas.filter { carregada ->
+            val chave = "fonte:" + carregada.id
+            chave !in estado.fontesDesativadas &&
+                carregada.pacote !in estado.fontesDesativadas &&
+                (incluirAdultasAlvo || !carregada.adulta)
+        }
+        resultados = fontes.map { ResultadoBuscaGlobal(fonte = it) }
+        buscando = fontes.isNotEmpty()
+        if (fontes.isEmpty()) return
+        tarefa = escopo.launch {
+            try {
+                val permissoes = Semaphore(FONTES_AO_MESMO_TEMPO)
+                coroutineScope {
+                    fontes.map { carregada ->
+                        async {
+                            permissoes.withPermit {
+                                val resultado = try {
+                                    val pagina = chamarFonte {
+                                        withContext(Dispatchers.IO) {
+                                            val fonte = carregada.fonte
+                                            val filtros = try {
+                                                fonte.getFilterList()
+                                            } catch (e: Throwable) {
+                                                AnimeFilterList()
+                                            }
+                                            // Com texto, filtro so de
+                                            // cabecalho/separador sai,
+                                            // igual a tela da fonte.
+                                            val uteis = AnimeFilterList(
+                                                filtros.filter {
+                                                    it !is AnimeFilter.Header &&
+                                                        it !is AnimeFilter.Separator
+                                                },
+                                            )
+                                            fonte.getSearchAnime(
+                                                1,
+                                                texto,
+                                                uteis,
+                                            )
+                                        }
+                                    }
+                                    ResultadoBuscaGlobal(
+                                        fonte = carregada,
+                                        animes = sanitizarAnimes(
+                                            pagina.animes,
+                                        ).take(RESULTADOS_POR_FONTE),
+                                        carregando = false,
+                                    )
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Throwable) {
+                                    ResultadoBuscaGlobal(
+                                        fonte = carregada,
+                                        erro = mensagemErroFonte(e)
+                                            .substringBefore("\n"),
+                                        carregando = false,
+                                    )
+                                }
+                                if (minhaGeracao == geracao) {
+                                    resultados = resultados.map {
+                                        if (it.fonte.id == carregada.id) {
+                                            resultado
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                if (minhaGeracao == geracao) {
+                    buscando = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        focoBusca.requestFocus()
+        if (estado.fontesCarregadas.isEmpty()) {
+            estado.carregandoFontes = true
+            AnimeFontes.carregar(context)
+            estado.fontesCarregadas = AnimeFontes.fontes
+            estado.errosFontes = AnimeFontes.erros
+            estado.carregandoFontes = false
+        }
+    }
+
+    // Sair da tela cancela a busca: nada continua pedindo rede
+    // por uma tela que ja fechou.
+    DisposableEffect(Unit) {
+        onDispose { tarefa?.cancel() }
+    }
+
+    BackHandler { voltar() }
+
+    val prontas = resultados.count { !it.carregando }
+    val comResultado = resultados.count { it.animes.isNotEmpty() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { voltar() }) {
+                Icon(
+                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                    contentDescription = "Voltar",
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Busca global",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Em todas as fontes de anime instaladas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = busca,
+                onValueChange = { busca = it },
+                placeholder = { Text("Nome do anime...") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Search,
+                        contentDescription = null,
+                    )
+                },
+                trailingIcon = if (busca.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { busca = "" }) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Close,
+                                contentDescription = "Limpar",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Search,
+                ),
+                keyboardActions = KeyboardActions(
+                    onSearch = { executarBusca(busca, incluirAdultas) },
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focoBusca),
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = { executarBusca(busca, incluirAdultas) },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                ),
+                modifier = Modifier.background(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                    ),
+                    shape = RoundedCornerShape(50),
+                ),
+            ) {
+                Text(text = "Buscar", color = Color.White)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Incluir fontes 18+",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = incluirAdultas,
+                onCheckedChange = { novo ->
+                    incluirAdultas = novo
+                    if (termoBuscado.isNotBlank()) {
+                        executarBusca(termoBuscado, novo)
+                    }
+                },
+            )
+        }
+        when {
+            estado.carregandoFontes &&
+                estado.fontesCarregadas.isEmpty() -> {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Carregando fontes instaladas...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            estado.fontesCarregadas.isEmpty() -> {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Nenhuma fonte de anime instalada ainda. " +
+                        "Instale uma na aba Extensões, aqui do lado, " +
+                        "e volte pra buscar em todas de uma vez.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            termoBuscado.isBlank() -> {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Digite o nome e toque em Buscar: o " +
+                        "INKVERSE procura em " +
+                        estado.fontesCarregadas.size.toString() +
+                        " fonte(s) instalada(s) ao mesmo tempo e " +
+                        "agrupa o resultado por fonte. Fonte " +
+                        "oculta pelo filtro de fontes fica de fora.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            resultados.isEmpty() -> {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Nenhuma fonte entrou nesta busca: as " +
+                        "instaladas estão ocultas pelo filtro de " +
+                        "fontes ou são 18+ com o interruptor " +
+                        "desligado.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> {
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (buscando) {
+                            "Buscando \"" + termoBuscado + "\" em " +
+                                resultados.size.toString() +
+                                " fonte(s)... " + prontas.toString() +
+                                " pronta(s)"
+                        } else {
+                            "\"" + termoBuscado + "\": resultado em " +
+                                comResultado.toString() + " de " +
+                                resultados.size.toString() + " fonte(s)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (buscando) {
+                        TextButton(
+                            onClick = {
+                                geracao++
+                                tarefa?.cancel()
+                                buscando = false
+                                resultados = resultados.map {
+                                    if (it.carregando) {
+                                        it.copy(
+                                            carregando = false,
+                                            erro = "Busca cancelada.",
+                                        )
+                                    } else {
+                                        it
+                                    }
+                                }
+                            },
+                        ) {
+                            Text("Cancelar")
+                        }
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        bottom = contentPadding
+                            .calculateBottomPadding() + 16.dp,
+                    ),
+                ) {
+                    items(
+                        resultados,
+                        key = { it.fonte.id },
+                    ) { resultado ->
+                        GrupoBuscaGlobal(
+                            resultado = resultado,
+                            onAbrirFonte = {
+                                estado.ultimaFonteId = resultado.fonte.id
+                                AnimeFontes.registrarUltimaFonte(
+                                    context,
+                                    resultado.fonte.id,
+                                )
+                                navigator.push(
+                                    AnimeSourceRoute(resultado.fonte.id),
+                                )
+                            },
+                            onAbrirAnime = { anime ->
+                                abrirAnime(resultado.fonte, anime)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GrupoBuscaGlobal(
+    resultado: ResultadoBuscaGlobal,
+    onAbrirFonte: () -> Unit,
+    onAbrirAnime: (SAnime) -> Unit,
+) {
+    val fonte = resultado.fonte
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = fonte.nome,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = rotuloIdiomaBusca(fonte.idioma) +
+                        if (fonte.adulta) " \u2022 18+" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onAbrirFonte) {
+                Text("Abrir fonte")
+            }
+        }
+        when {
+            resultado.carregando -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "Buscando nesta fonte...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            resultado.erro != null -> {
+                Text(
+                    text = resultado.erro,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            resultado.animes.isEmpty() -> {
+                Text(
+                    text = "Nenhum resultado nesta fonte.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        resultado.animes,
+                        key = { it.url },
+                    ) { anime ->
+                        CapaBuscaGlobal(
+                            anime = anime,
+                            onClick = { onAbrirAnime(anime) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CapaBuscaGlobal(anime: SAnime, onClick: () -> Unit) {
+    val degradeTitulo = Brush.verticalGradient(
+        colors = listOf(
+            Color.Transparent,
+            Color.Black.copy(alpha = 0.85f),
+        ),
+    )
+    Box(
+        modifier = Modifier
+            .width(112.dp)
+            .aspectRatio(0.68f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        val capa = anime.thumbnail_url
+        if (!capa.isNullOrBlank()) {
+            AsyncImage(
+                model = capa,
+                contentDescription = anime.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = anime.title.take(1).uppercase(),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .align(Alignment.BottomCenter)
+                .background(degradeTitulo),
+        )
+        Text(
+            text = TraducaoAutomatica.textoTraduzido(anime.title),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+        )
+    }
+}
+
+private fun rotuloIdiomaBusca(idioma: String): String = when (idioma) {
+    "all" -> "Múltiplos"
+    "pt-BR", "pt" -> "Português"
+    "en" -> "Inglês"
+    "es" -> "Espanhol"
+    "ja" -> "Japonês"
+    "ko" -> "Coreano"
+    "zh" -> "Chinês"
+    "" -> "Idioma da fonte"
+    else -> idioma.uppercase()
+}

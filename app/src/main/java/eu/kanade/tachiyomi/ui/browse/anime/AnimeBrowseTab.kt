@@ -854,6 +854,7 @@ class AnimeCatalogoState {
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
     var mostrarFiltroFontes by mutableStateOf(false)
     var mostrarFiltroExtensoes by mutableStateOf(false)
+    var mostrarBuscaGlobal by mutableStateOf(false)
 
     // INKVERSE fase 2b: fontes de anime carregadas de verdade.
     var fontesCarregadas by mutableStateOf<List<FonteAnimeCarregada>>(emptyList())
@@ -1323,6 +1324,14 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         return
     }
 
+    if (estado.mostrarBuscaGlobal) {
+        AnimeBuscaGlobalContent(
+            estado = estado,
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1361,6 +1370,34 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                     contentDescription = "Atualizar",
                 )
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { estado.mostrarBuscaGlobal = true },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Transparent,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                    ),
+                    shape = RoundedCornerShape(50),
+                ),
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Search,
+                contentDescription = null,
+                tint = Color.White,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Busca global em todas as fontes",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+            )
         }
         if (estado.carregandoFontes) {
             Spacer(Modifier.height(8.dp))
