@@ -129,6 +129,26 @@ object AnimeBanco {
         return novo
     }
 
+    /**
+     * Adiciona a biblioteca sem alternar: quem ja esta continua.
+     * Devolve true se entrou agora, false se ja estava.
+     */
+    suspend fun adicionarBiblioteca(
+        context: Context,
+        fonteId: Long,
+        anime: SAnime,
+    ): Boolean {
+        if (naBiblioteca(context, fonteId, anime.url)) return false
+        val id = sincronizar(context, fonteId, anime, emptyList())
+        if (id < 0) return false
+        banco(context).animeQueries.setAnimeFavorite(
+            favorite = 1L,
+            favoriteAt = System.currentTimeMillis(),
+            id = id,
+        )
+        return true
+    }
+
     suspend fun biblioteca(context: Context): List<AnimeSalvo> {
         return banco(context).animeQueries.getAnimeLibrary { id, fonteId, url, titulo, capa, total, naoAssistidos ->
             AnimeSalvo(

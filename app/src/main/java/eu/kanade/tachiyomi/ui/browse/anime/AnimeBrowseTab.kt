@@ -9,7 +9,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,12 +27,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,7 +83,9 @@ import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Search
@@ -376,6 +383,21 @@ private fun nomeInstalado(context: Context, pacote: String): String {
 }
 
 /** Idioma pelo próprio pacote (…animeextension.<idioma>.<nome>). */
+// Aviso de conteudo da extensao instalada (metadata
+// tachiyomix.contentWarning, o mesmo do manga): 1 = MIXED,
+// 2 = NSFW/18+. E dele que sai o selo verde MIXED da referencia.
+private fun avisoDoPacote(context: Context, pacote: String): Int {
+    return try {
+        val info = context.packageManager.getApplicationInfo(
+            pacote,
+            PackageManager.GET_META_DATA,
+        )
+        info.metaData?.getInt("tachiyomix.contentWarning", 0) ?: 0
+    } catch (e: Exception) {
+        0
+    }
+}
+
 private fun idiomaDoPacote(pacote: String): String {
     val partes = pacote.split('.')
     val indice = partes.indexOf("animeextension")
@@ -463,7 +485,7 @@ class AnimeCatalogoState {
     var instaladas by mutableStateOf<Map<String, String>>(emptyMap())
     var busca by mutableStateOf("")
     var buscaFontes by mutableStateOf("")
-    var filtroIdioma by mutableStateOf("pt-BR")
+    var filtroIdioma by mutableStateOf("todas")
     var mostrarAdultas by mutableStateOf(false)
     var soAdultasFontes by mutableStateOf(false)
     var baixando by mutableStateOf<Set<String>>(emptySet())
@@ -472,6 +494,9 @@ class AnimeCatalogoState {
     var contagens by mutableStateOf<Map<String, Int>>(emptyMap())
     var ocultos by mutableStateOf<Set<String>>(emptySet())
     var fixadas by mutableStateOf<Set<String>>(emptySet())
+    var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
+    var mostrarFiltroFontes by mutableStateOf(false)
+    var mostrarFiltroExtensoes by mutableStateOf(false)
 
     // INKVERSE fase 2b: fontes de anime carregadas de verdade.
     var fontesCarregadas by mutableStateOf<List<FonteAnimeCarregada>>(emptyList())
@@ -488,6 +513,10 @@ class AnimeCatalogoState {
         erro = null
         repositorios = carregarRepositorios(context)
         fixadas = carregarFixadas(context)
+        fontesDesativadas = context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .getStringSet("fontes_desativadas", emptySet())
+            .orEmpty()
+            .toSet()
         ocultos = context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
             .getStringSet("repositorios_ocultos", emptySet())
             .orEmpty()
@@ -524,24 +553,46 @@ class AnimeCatalogoState {
             }
             metas = metasLidas
             contagens = contagem
+            val instaladasLidas = withContext(Dispatchers.IO) {
+                extensoesInstaladas(context)
+            }
+            instaladas = instaladasLidas
             // A mesma extensão pode estar em mais de um repositório:
             // fica só a de maior versão (o código só desempata), com
             // o selo e o APK do repositório dela. Atualizar baixa
             // essa e resolve de uma vez.
+            fun maiorVersao(versoes: List<ExtensaoAnime>): ExtensaoAnime {
+                return versoes.maxWithOrNull { x, y ->
+                    val porVersao = compararVersoes(x.versao, y.versao)
+                    if (porVersao != 0) porVersao else x.codigo.compareTo(y.codigo)
+                } ?: versoes.first()
+            }
             extensoes = todas
                 .groupBy { it.pacote }
                 .values
-                .map { versoes ->
-                    versoes.maxWithOrNull { x, y ->
-                        val porVersao = compararVersoes(x.versao, y.versao)
-                        if (porVersao != 0) porVersao else x.codigo.compareTo(y.codigo)
-                    } ?: versoes.first()
+                .map { maiorVersao(it) }
+                // Repositorios diferentes as vezes publicam a MESMA
+                // extensao com pacotes diferentes (ex.: 4KHDHub no SB
+                // e no Yu): na lista ela aparece uma vez so, a de
+                // maior versao. Se uma delas ja esta instalada, fica
+                // a instalada, pra atualizacao continuar no mesmo
+                // pacote e nao instalar outra copia do lado.
+                .groupBy { it.nome.trim().lowercase() + "|" + it.idioma }
+                .values
+                .map { iguais ->
+                    val instaladasDoGrupo = iguais.filter {
+                        it.pacote in instaladasLidas
+                    }
+                    if (instaladasDoGrupo.isNotEmpty()) {
+                        maiorVersao(instaladasDoGrupo)
+                    } else {
+                        maiorVersao(iguais)
+                    }
                 }
                 .sortedWith(
                     compareBy<ExtensaoAnime> { prioridadeIdioma(it.idioma) }
                         .thenBy { it.nome.lowercase() },
                 )
-            instaladas = withContext(Dispatchers.IO) { extensoesInstaladas(context) }
             if (falhas.isNotEmpty()) {
                 erro = "Não consegui ler: " + falhas.joinToString(", ") +
                     ". Confira a internet e toque em Atualizar."
@@ -566,6 +617,31 @@ class AnimeCatalogoState {
     fun alternarFixada(context: Context, pacote: String) {
         fixadas = if (pacote in fixadas) fixadas - pacote else fixadas + pacote
         salvarFixadas(context, fixadas)
+    }
+
+    fun alternarFonteDesativada(context: Context, chave: String) {
+        fontesDesativadas = if (chave in fontesDesativadas) {
+            fontesDesativadas - chave
+        } else {
+            fontesDesativadas + chave
+        }
+        salvarFontesDesativadas(context)
+    }
+
+    fun definirGrupoFontes(context: Context, chaves: List<String>, ativar: Boolean) {
+        fontesDesativadas = if (ativar) {
+            fontesDesativadas - chaves.toSet()
+        } else {
+            fontesDesativadas + chaves
+        }
+        salvarFontesDesativadas(context)
+    }
+
+    private fun salvarFontesDesativadas(context: Context) {
+        context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("fontes_desativadas", fontesDesativadas)
+            .apply()
     }
 
     fun alternarOculto(context: Context, escopo: CoroutineScope, repositorio: RepositorioAnime) {
@@ -692,6 +768,12 @@ private data class FonteAnime(
     val erro: String? = null,
     // Engrenagem só aparece se a fonte tiver configurações próprias.
     val configuravel: Boolean = false,
+    // Selo da referencia: "MIXED" (verde) ou "18+" (vermelho).
+    val aviso: String? = null,
+    val suportaRecentes: Boolean = true,
+    // Nome da extensao, quando difere do nome da fonte
+    // (subtitulo "Multiplos - Nyaa (Torrent) MIXED").
+    val nomeExtensao: String? = null,
 ) {
     val chave: String get() = pacote + "|" + (fonteId?.toString() ?: nome)
     val chaveFixada: String get() = fonteId?.let { "fonte:" + it } ?: pacote
@@ -744,6 +826,13 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 iconeUrl = doCatalogo?.iconeUrl,
                 fonteId = carregada.id,
                 configuravel = carregada.fonte is ConfigurableAnimeSource,
+                aviso = when {
+                    carregada.adulta || (doCatalogo?.adulta ?: false) -> "18+"
+                    avisoDoPacote(context, carregada.pacote) == 1 -> "MIXED"
+                    else -> null
+                },
+                suportaRecentes = carregada.suportaRecentes,
+                nomeExtensao = doCatalogo?.nome?.takeIf { it != carregada.nome },
             )
         }
         val comErro = estado.errosFontes.map { falha ->
@@ -755,12 +844,19 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 adulta = doCatalogo?.adulta ?: false,
                 iconeUrl = doCatalogo?.iconeUrl,
                 erro = falha.motivo,
+                aviso = when {
+                    doCatalogo?.adulta ?: false -> "18+"
+                    avisoDoPacote(context, falha.pacote) == 1 -> "MIXED"
+                    else -> null
+                },
+                suportaRecentes = false,
             )
         }
         (carregadas + comErro).sortedBy { it.nome.lowercase() }
     }
     val visiveis = fontes.filter { fonte ->
-        (!estado.soAdultasFontes || fonte.adulta) &&
+        fonte.chaveFixada !in estado.fontesDesativadas &&
+            (!estado.soAdultasFontes || fonte.adulta) &&
             (
                 estado.buscaFontes.isBlank() ||
                     fonte.nome.contains(estado.buscaFontes, ignoreCase = true)
@@ -776,6 +872,15 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
         .groupBy { it.idioma }
         .entries
         .sortedBy { prioridadeIdioma(it.key) }
+
+    if (estado.mostrarFiltroFontes) {
+        FiltroFontesAnimeContent(
+            estado = estado,
+            fontes = fontes,
+            contentPadding = contentPadding,
+        )
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -803,6 +908,12 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 ativo = estado.soAdultasFontes,
                 onClick = { estado.soAdultasFontes = !estado.soAdultasFontes },
             )
+            IconButton(onClick = { estado.mostrarFiltroFontes = true }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.FilterList,
+                    contentDescription = "Filtrar fontes",
+                )
+            }
             IconButton(onClick = { estado.atualizar(context, escopo) }) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Refresh,
@@ -898,12 +1009,8 @@ private fun ItemFonteAnime(
 ) {
     val navigator = LocalNavigator.current
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
@@ -928,15 +1035,33 @@ private fun ItemFonteAnime(
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                // Subtitulo numa linha so: o texto encolhe com
+                // reticencias e o selo nunca quebra na vertical
+                // (era o cartao "Nyaa Sukebein" quebrado).
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = rotuloIdioma(fonte.idioma),
+                        text = rotuloIdioma(fonte.idioma) +
+                            (fonte.nomeExtensao?.let { " \u2022 " + it } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (fonte.adulta) {
+                    fonte.aviso?.let { aviso ->
                         Spacer(Modifier.width(6.dp))
-                        SeloAdultoAnime()
+                        Text(
+                            text = aviso,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (aviso == "MIXED") {
+                                Color(0xFF8FE388)
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
                 if (fonte.erro != null) {
@@ -947,7 +1072,7 @@ private fun ItemFonteAnime(
                     )
                 }
             }
-            if (fonte.erro == null) {
+            if (fonte.erro == null && fonte.suportaRecentes) {
                 TextButton(onClick = onRecentes) {
                     Text("Recentes")
                 }
@@ -1045,38 +1170,106 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                 ativo = estado.mostrarAdultas,
                 onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
             )
-            IconButton(onClick = { estado.atualizar(context, escopo) }) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Refresh,
-                    contentDescription = "Atualizar",
-                )
+            // Menu de tres pontos igual ao da referencia:
+            // Filtrar / Lojas de extensoes / Atualizar.
+            var menuAberto by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuAberto = true }) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.MoreVert,
+                        contentDescription = "Mais opções",
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuAberto,
+                    onDismissRequest = { menuAberto = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Filtrar") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.FilterList,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuAberto = false
+                            estado.mostrarFiltroExtensoes = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Lojas de extensões") },
+                        onClick = {
+                            menuAberto = false
+                            estado.mostrarRepositorios = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Atualizar") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Refresh,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuAberto = false
+                            estado.atualizar(context, escopo)
+                        },
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for ((valor, rotulo) in listOf(
-                "pt-BR" to "Português",
-                "all" to "Múltiplos",
-                "en" to "Inglês",
-                "todas" to "Todas",
-            )) {
-                FilterChip(
-                    selected = estado.filtroIdioma == valor,
-                    onClick = { estado.filtroIdioma = valor },
-                    label = { Text(rotulo) },
-                )
-            }
-            TextButton(onClick = { estado.mostrarRepositorios = true }) {
-                Text(
-                    text = "Repositórios (" + estado.repositorios.size.toString() + ")",
-                )
-            }
+        if (estado.mostrarFiltroExtensoes) {
+            AlertDialog(
+                onDismissRequest = { estado.mostrarFiltroExtensoes = false },
+                title = { Text("Filtrar") },
+                text = {
+                    Column {
+                        Text(
+                            text = "Idioma",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for ((valor, rotulo) in listOf(
+                                "todas" to "Todas",
+                                "pt-BR" to "Português",
+                                "all" to "Múltiplos",
+                                "en" to "Inglês",
+                            )) {
+                                FilterChip(
+                                    selected = estado.filtroIdioma == valor,
+                                    onClick = { estado.filtroIdioma = valor },
+                                    label = { Text(rotulo) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Mostrar extensões 18+",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = estado.mostrarAdultas,
+                                onCheckedChange = { estado.mostrarAdultas = it },
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { estado.mostrarFiltroExtensoes = false },
+                    ) {
+                        Text("Pronto")
+                    }
+                },
+            )
         }
         estado.erro?.let { erro ->
             Spacer(Modifier.height(8.dp))
@@ -1091,8 +1284,8 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
             }
             estado.repositorios.isEmpty() -> {
                 Text(
-                    text = "Nenhum repositório de anime cadastrado ainda. Toque em " +
-                        "\"Repositórios\" aqui em cima e cole o endereço do índice " +
+                    text = "Nenhuma loja de extensões de anime cadastrada ainda. Toque em " +
+                        "\"Lojas de extensões\" no menu e cole o endereço do índice " +
                         "(terminando em index.min.json), igual ao cadastro dos " +
                         "repositórios de mangá.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -1105,20 +1298,38 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
                     contentPadding = PaddingValues(
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // Cada secao e um cartao so, com as linhas
+                    // dentro, igual ao print da referencia: so a
+                    // primeira e a ultima linha tem canto redondo.
                     if (instaladasVisiveis.isNotEmpty()) {
                         item(key = "secao-instalada") { TituloSecao("Instalada") }
-                        items(instaladasVisiveis, key = { it.pacote }) { extensao ->
-                            ItemExtensaoAnime(estado = estado, extensao = extensao)
+                        itemsIndexed(
+                            instaladasVisiveis,
+                            key = { _, extensao -> extensao.pacote },
+                        ) { indice, extensao ->
+                            ItemExtensaoAnime(
+                                estado = estado,
+                                extensao = extensao,
+                                forma = formaDoGrupo(indice, instaladasVisiveis.size),
+                                secaoInstalada = true,
+                            )
                         }
                     }
                     for ((idioma, doIdioma) in demais) {
                         item(key = "secao-" + idioma) {
                             TituloSecao(rotuloIdioma(idioma))
                         }
-                        items(doIdioma, key = { it.pacote }) { extensao ->
-                            ItemExtensaoAnime(estado = estado, extensao = extensao)
+                        itemsIndexed(
+                            doIdioma,
+                            key = { _, extensao -> extensao.pacote },
+                        ) { indice, extensao ->
+                            ItemExtensaoAnime(
+                                estado = estado,
+                                extensao = extensao,
+                                forma = formaDoGrupo(indice, doIdioma.size),
+                                secaoInstalada = false,
+                            )
                         }
                     }
                     if (instaladasVisiveis.isEmpty() && demais.isEmpty()) {
@@ -1138,19 +1349,21 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
 }
 
 @Composable
-private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnime) {
+private fun ItemExtensaoAnime(
+    estado: AnimeCatalogoState,
+    extensao: ExtensaoAnime,
+    forma: RoundedCornerShape = RoundedCornerShape(20.dp),
+    secaoInstalada: Boolean = false,
+) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
+    val navigator = LocalNavigator.current
     val versaoInstalada = estado.instaladas[extensao.pacote]
     val temAtualizacao = versaoInstalada != null &&
         compararVersoes(extensao.versao, versaoInstalada) > 0
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = forma,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -1173,24 +1386,31 @@ private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnim
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(3.dp))
+                // Linhas da referencia: selo do repositorio (e 18+)
+                // numa linha, versao na outra. Na secao Instalada,
+                // idioma + versao juntos na segunda linha.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SeloRepositorio(extensao.seloRepositorio)
+                    Text(
+                        text = extensao.seloRepositorio,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                     if (extensao.adulta) {
                         Spacer(Modifier.width(6.dp))
                         SeloAdultoAnime()
                     }
                 }
-                Spacer(Modifier.height(3.dp))
                 Text(
                     text = when {
-                        temAtualizacao -> rotuloIdioma(extensao.idioma) +
-                            " • instalada " + versaoInstalada +
-                            " • nova " + extensao.versao
-                        versaoInstalada != null -> rotuloIdioma(extensao.idioma) +
-                            " • " + versaoInstalada
-                        else -> rotuloIdioma(extensao.idioma) +
-                            " • " + extensao.versao
+                        temAtualizacao ->
+                            "instalada " + versaoInstalada +
+                                " \u2022 nova " + extensao.versao
+                        secaoInstalada && versaoInstalada != null ->
+                            rotuloIdioma(extensao.idioma) +
+                                " \u2022 " + versaoInstalada
+                        else -> extensao.versao
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (temAtualizacao) {
@@ -1198,15 +1418,19 @@ private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnim
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            extensao.siteUrl?.let { site ->
-                IconButton(onClick = { abrirSite(context, site) }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Public,
-                        contentDescription = "Abrir site da fonte",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (!secaoInstalada) {
+                extensao.siteUrl?.let { site ->
+                    IconButton(onClick = { abrirSite(context, site) }) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Public,
+                            contentDescription = "Abrir site da fonte",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             when {
@@ -1219,15 +1443,38 @@ private fun ItemExtensaoAnime(estado: AnimeCatalogoState, extensao: ExtensaoAnim
                     }
                 }
                 versaoInstalada != null && !temAtualizacao -> {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                            contentDescription = "Instalada",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                    // Instalada: engrenagem de configuracoes da
+                    // fonte, igual ao print; sem configuracoes,
+                    // o check de instalada.
+                    val configuravel = estado.fontesCarregadas.firstOrNull {
+                        it.pacote == extensao.pacote &&
+                            it.fonte is ConfigurableAnimeSource
+                    }
+                    if (configuravel != null) {
+                        IconButton(
+                            onClick = {
+                                navigator.push(
+                                    AnimeSourcePreferencesRoute(configuravel.id),
+                                )
+                            },
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Settings,
+                                contentDescription = "Configurações da fonte",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
+                                contentDescription = "Instalada",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
                 else -> {
@@ -1274,7 +1521,7 @@ private fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding:
                     )
                 }
                 Text(
-                    text = "Repositórios de anime",
+                    text = "Lojas de extensões",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -1503,27 +1750,166 @@ private fun CartaoRepositorioAnime(
 private fun TituloSecao(texto: String) {
     Text(
         text = texto,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
     )
 }
 
-/** Selo pill do repositório, adaptado do ExtensionPill do AniZen. */
-@Composable
-private fun SeloRepositorio(selo: String) {
-    Text(
-        text = selo,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .background(
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(8.dp),
-            )
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+// Canto redondo so nas pontas do grupo: a secao vira um cartao so.
+private fun formaDoGrupo(indice: Int, total: Int): RoundedCornerShape {
+    val topo = if (indice == 0) 20.dp else 0.dp
+    val base = if (indice == total - 1) 20.dp else 0.dp
+    return RoundedCornerShape(
+        topStart = topo,
+        topEnd = topo,
+        bottomStart = base,
+        bottomEnd = base,
     )
+}
+
+// Tela de filtrar fontes, igual a da referencia: grupos por idioma
+// com interruptor, e caixa de selecao por fonte. Fonte desmarcada
+// some da aba Fontes (continua instalada).
+@Composable
+private fun FiltroFontesAnimeContent(
+    estado: AnimeCatalogoState,
+    fontes: List<FonteAnime>,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val grupos = fontes.groupBy { it.idioma }
+        .entries
+        .sortedBy { prioridadeIdioma(it.key) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { estado.mostrarFiltroFontes = false }) {
+                Icon(
+                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                    contentDescription = "Voltar",
+                )
+            }
+            Text(
+                text = "Fontes",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            ),
+        ) {
+            for ((idioma, doIdioma) in grupos) {
+                val chaves = doIdioma.map { it.chaveFixada }
+                val grupoAtivo = chaves.any { it !in estado.fontesDesativadas }
+                item(key = "filtro-grupo-" + idioma) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = rotuloIdioma(idioma),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = grupoAtivo,
+                            onCheckedChange = { ativar ->
+                                estado.definirGrupoFontes(context, chaves, ativar)
+                            },
+                        )
+                    }
+                }
+                if (grupoAtivo) {
+                    items(doIdioma, key = { "filtro-" + it.chave }) { fonte ->
+                        val ativa = fonte.chaveFixada !in estado.fontesDesativadas
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    estado.alternarFonteDesativada(
+                                        context,
+                                        fonte.chaveFixada,
+                                    )
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconeExtensao(
+                                nome = fonte.nome,
+                                iconeUrl = fonte.iconeUrl,
+                                pacoteInstalado = fonte.pacote,
+                                redondo = true,
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = fonte.nome,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = rotuloIdioma(fonte.idioma) +
+                                            (
+                                                fonte.nomeExtensao?.let {
+                                                    " \u2022 " + it
+                                                } ?: ""
+                                                ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    fonte.aviso?.let { aviso ->
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = aviso,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (aviso == "MIXED") {
+                                                Color(0xFF8FE388)
+                                            } else {
+                                                MaterialTheme.colorScheme.error
+                                            },
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                            }
+                            Checkbox(
+                                checked = ativa,
+                                onCheckedChange = {
+                                    estado.alternarFonteDesativada(
+                                        context,
+                                        fonte.chaveFixada,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Selo 18+ em pill, no padrao dos selos da referencia. */

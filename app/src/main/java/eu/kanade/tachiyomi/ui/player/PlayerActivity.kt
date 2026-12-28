@@ -23,12 +23,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,23 +43,27 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -74,6 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
@@ -96,10 +108,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
-import mihon.icons.materialsymbols.rounded.SkipNext
-import mihon.icons.materialsymbols.rounded.SkipPrevious
+import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
+import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
+import mihon.icons.materialsymbols.rounded.MobileRotate
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.materialsymbols.roundedfilled.Warning
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -423,6 +439,7 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerInkverse(
     uri: Uri,
@@ -457,6 +474,11 @@ private fun PlayerInkverse(
     var ultimaInteracao by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var destruido by remember { mutableStateOf(false) }
     var menuFaixasAberto by remember { mutableStateOf(false) }
+    var menuEpisodiosAberto by remember { mutableStateOf(false) }
+    var rotacaoLivre by remember { mutableStateOf(false) }
+    var videoDesligado by remember { mutableStateOf(false) }
+    var controlesTravados by remember { mutableStateOf(false) }
+    var mostrarDesbloquear by remember { mutableStateOf(false) }
     var faixasAudio by remember { mutableStateOf<List<FaixaPlayer>>(emptyList()) }
     var faixasLegenda by remember { mutableStateOf<List<FaixaPlayer>>(emptyList()) }
     var legendaDesligada by remember { mutableStateOf(false) }
@@ -524,8 +546,16 @@ private fun PlayerInkverse(
 
     fun trocarEpisodio(direcao: Int) {
         val vizinho = if (direcao > 0) proximoEpisodio else episodioAnterior
+        if (vizinho != null) trocarParaEpisodio(vizinho)
+    }
+
+    // Troca pra qualquer episodio da lista (vizinho ou escolhido
+    // na folha de episodios), lembrando servidor/qualidade.
+    fun trocarParaEpisodio(vizinho: EpisodioSalvo) {
         val urlAnime = animeUrl
-        if (vizinho == null || urlAnime.isNullOrBlank() || trocandoEpisodio) {
+        if (urlAnime.isNullOrBlank() || trocandoEpisodio ||
+            vizinho.id == episodioId
+        ) {
             return
         }
         contagemProximo = null
@@ -773,7 +803,8 @@ private fun PlayerInkverse(
                     ciclosSalvando = 0
                     if (!pausado) salvar()
                 }
-                if (controlesVisiveis && !pausado && !menuFaixasAberto && !emPip &&
+                if (controlesVisiveis && !pausado && !menuFaixasAberto &&
+                    !menuEpisodiosAberto && !emPip &&
                     System.currentTimeMillis() - ultimaInteracao > 3500
                 ) {
                     controlesVisiveis = false
@@ -877,6 +908,41 @@ private fun PlayerInkverse(
     ) {
         AndroidView(factory = { visaoMpv }, modifier = Modifier.fillMaxSize())
 
+        // INKVERSE streaming (auditoria 11): "Video desligado"
+        // igual ao da Netflix - a faixa de video do MPV desliga
+        // (vid=no), a tela fica escura com o titulo e so o audio
+        // continua tocando, com os controles por cima.
+        if (videoDesligado) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF171B2B), Color(0xFF090B12)),
+                        ),
+                    )
+                    .padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = animeTitulo?.takeIf { it.isNotBlank() }
+                        ?: titulo.orEmpty(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Vídeo desligado - só o áudio tocando",
+                    color = Color(0xFF06B6D4),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
         // Gestos: toque mostra/esconde, dois toques pulam 10s,
         // segurar acelera pra 2x, arrastar nas laterais ajusta
         // brilho (esquerda) e volume (direita).
@@ -886,18 +952,28 @@ private fun PlayerInkverse(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = {
-                            if (controlesVisiveis) {
+                            if (controlesTravados) {
+                                mostrarDesbloquear = !mostrarDesbloquear
+                            } else if (controlesVisiveis) {
                                 controlesVisiveis = false
                             } else {
                                 mostrarControles()
                             }
                         },
                         onDoubleTap = { toque ->
-                            if (toque.x < size.width / 2) pular(-10) else pular(10)
+                            if (!controlesTravados) {
+                                if (toque.x < size.width / 2) {
+                                    pular(-10)
+                                } else {
+                                    pular(10)
+                                }
+                            }
                         },
                         onLongPress = {
-                            motor.setPropertyDouble("speed", 2.0)
-                            aviso = "2x"
+                            if (!controlesTravados) {
+                                motor.setPropertyDouble("speed", 2.0)
+                                aviso = "2x"
+                            }
                         },
                         onPress = {
                             tryAwaitRelease()
@@ -946,10 +1022,22 @@ private fun PlayerInkverse(
         }
 
         if (carregando && erroPlayer == null) {
-            CircularProgressIndicator(
-                color = Color(0xFF06B6D4),
+            Column(
                 modifier = Modifier.align(Alignment.Center),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(
+                    color = Color(0xFF06B6D4),
+                    strokeWidth = 4.dp,
+                    modifier = Modifier.size(56.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Carregando...",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
         aviso?.let { texto ->
             Box(
@@ -962,7 +1050,17 @@ private fun PlayerInkverse(
             }
         }
 
-        if (controlesVisiveis && erroPlayer == null && !emPip) {
+        // INKVERSE streaming (auditoria 11): controles grandes
+        // estilo Netflix sobre degrade, somem sozinhos e voltam
+        // ao tocar. So a camada visual muda; motor e gestos sao
+        // os mesmos de antes.
+        AnimatedVisibility(
+            visible = controlesVisiveis && !controlesTravados &&
+                erroPlayer == null && !emPip,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
@@ -973,44 +1071,88 @@ private fun PlayerInkverse(
                             ),
                         )
                         .statusBarsPadding()
-                        .padding(8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onVoltar) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Color(0x66000000), CircleShape)
+                            .clickable { onVoltar() },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                             contentDescription = "Voltar",
                             tint = Color.White,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
-                    Text(
-                        text = titulo.orEmpty(),
-                        color = Color.White,
-                        maxLines = 1,
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(horizontal = 8.dp),
-                    )
-                    TextButton(
-                        onClick = {
-                            velocidade = when (velocidade) {
-                                1f -> 1.25f
-                                1.25f -> 1.5f
-                                1.5f -> 2f
-                                2f -> 0.5f
-                                else -> 1f
-                            }
-                            motor.setPropertyDouble("speed", velocidade.toDouble())
-                            mostrarControles()
-                        },
+                            .padding(horizontal = 12.dp),
                     ) {
-                        Text(text = "${velocidade}x", color = Color.White)
+                        val tituloTopo = animeTitulo?.takeIf { it.isNotBlank() }
+                            ?: titulo.orEmpty()
+                        val subtituloTopo = if (
+                            !animeTitulo.isNullOrBlank() && !titulo.isNullOrBlank() &&
+                            titulo != animeTitulo
+                        ) {
+                            titulo.removePrefix(animeTitulo)
+                                .removePrefix(" - ")
+                                .takeIf { it.isNotBlank() }
+                        } else {
+                            null
+                        }
+                        Text(
+                            text = tituloTopo,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtituloTopo != null) {
+                            Text(
+                                text = subtituloTopo,
+                                color = Color(0xFFB9BED6),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                    TextButton(onClick = { abrirMenuFaixas() }) {
-                        Text(text = "Faixas", color = Color.White)
-                    }
-                    TextButton(onClick = { entrarPip() }) {
-                        Text(text = "PiP", color = Color.White)
+                    PilulaPlayer(texto = "Legendas") { abrirMenuFaixas() }
+                    Spacer(Modifier.size(8.dp))
+                    PilulaPlayer(texto = "PiP") { entrarPip() }
+                    Spacer(Modifier.size(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Color(0x66000000), CircleShape)
+                            .clickable {
+                                rotacaoLivre = !rotacaoLivre
+                                activity?.requestedOrientation = if (rotacaoLivre) {
+                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                                } else {
+                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                }
+                                aviso = if (rotacaoLivre) {
+                                    "Rotação livre"
+                                } else {
+                                    "Paisagem travada"
+                                }
+                                mostrarControles()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.MobileRotate,
+                            contentDescription = "Girar tela",
+                            tint = if (rotacaoLivre) Color(0xFF06B6D4) else Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -1019,23 +1161,14 @@ private fun PlayerInkverse(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (episodioAnterior != null) {
-                        IconButton(
-                            onClick = { trocarEpisodio(-1) },
-                            enabled = !trocandoEpisodio,
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                                contentDescription = "Episódio anterior",
-                                tint = Color.White,
-                                modifier = Modifier.size(40.dp),
-                            )
-                        }
-                    }
-                    TextButton(onClick = { pular(-10) }) {
-                        Text(text = "-10s", color = Color.White)
-                    }
-                    IconButton(onClick = { alternarPausa() }) {
+                    BotaoPularDez(segundos = -10) { pular(-10) }
+                    Spacer(Modifier.size(36.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clickable { alternarPausa() },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = if (pausado) {
                                 MaterialSymbols.RoundedFilled.PlayArrow
@@ -1044,70 +1177,50 @@ private fun PlayerInkverse(
                             },
                             contentDescription = if (pausado) "Tocar" else "Pausar",
                             tint = Color.White,
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(84.dp),
                         )
                     }
-                    TextButton(onClick = { pular(10) }) {
-                        Text(text = "+10s", color = Color.White)
-                    }
-                    // Pular abertura, padrao dos apps de anime.
-                    TextButton(onClick = { pular(85) }) {
-                        Text(text = "+85s", color = Color.White)
-                    }
-                    if (proximoEpisodio != null) {
-                        IconButton(
-                            onClick = { trocarEpisodio(1) },
-                            enabled = !trocandoEpisodio,
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.SkipNext,
-                                contentDescription = "Próximo episódio",
-                                tint = Color.White,
-                                modifier = Modifier.size(40.dp),
-                            )
-                        }
-                    }
+                    Spacer(Modifier.size(36.dp))
+                    BotaoPularDez(segundos = 10) { pular(10) }
                 }
+                Spacer(Modifier.weight(1f))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xCC000000)),
+                                listOf(Color.Transparent, Color(0xD9000000)),
                             ),
                         )
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.End,
                     ) {
-                        Text(
-                            text = formatarTempo(
-                                if (arrastandoBarra) {
-                                    (posicaoArrasto * duracaoMs).toLong()
-                                } else {
-                                    posicaoMs
-                                },
-                            ),
-                            color = Color.White,
-                        )
-                        Text(text = formatarTempo(duracaoMs), color = Color.White)
+                        PilulaPlayer(texto = "Pular abertura") { pular(85) }
                     }
-                    Slider(
-                        value = if (arrastandoBarra) {
+                    val posicaoExibida = if (arrastandoBarra) {
+                        (posicaoArrasto * duracaoMs).toLong()
+                    } else {
+                        posicaoMs
+                    }
+                    BarraProgressoStreaming(
+                        fracao = if (arrastandoBarra) {
                             posicaoArrasto
                         } else if (duracaoMs > 0) {
                             (posicaoMs.toFloat() / duracaoMs).coerceIn(0f, 1f)
                         } else {
                             0f
                         },
-                        onValueChange = { valor ->
+                        arrastando = arrastandoBarra,
+                        textoPrevia = formatarTempo(posicaoExibida),
+                        onArrastar = { valor ->
                             arrastandoBarra = true
                             posicaoArrasto = valor
                             mostrarControles()
                         },
-                        onValueChangeFinished = {
+                        onSoltar = {
                             if (duracaoMs > 0 && !destruido) {
                                 runCatching {
                                     motor.setPropertyDouble(
@@ -1119,11 +1232,109 @@ private fun PlayerInkverse(
                             arrastandoBarra = false
                             mostrarControles()
                         },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFF06B6D4),
-                            activeTrackColor = Color(0xFF7C3AED),
-                        ),
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = formatarTempo(posicaoExibida),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "-" + formatarTempo(
+                                (duracaoMs - posicaoExibida).coerceAtLeast(0L),
+                            ),
+                            color = Color(0xFFB9BED6),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PilulaPlayer(
+                            texto = "Velocidade " +
+                                (if (velocidade == 1f) "1x" else "${velocidade}x"),
+                        ) {
+                            velocidade = when (velocidade) {
+                                1f -> 1.25f
+                                1.25f -> 1.5f
+                                1.5f -> 2f
+                                2f -> 0.5f
+                                else -> 1f
+                            }
+                            motor.setPropertyDouble("speed", velocidade.toDouble())
+                            mostrarControles()
+                        }
+                        Spacer(Modifier.size(10.dp))
+                        PilulaPlayer(texto = "Bloquear") {
+                            controlesTravados = true
+                            mostrarDesbloquear = false
+                            controlesVisiveis = false
+                        }
+                        if (episodiosLista.isNotEmpty()) {
+                            Spacer(Modifier.size(10.dp))
+                            PilulaPlayer(
+                                texto = "Episódios",
+                                icone = MaterialSymbols.AutoMirroredRounded.FormatListBulleted,
+                            ) {
+                                menuEpisodiosAberto = true
+                                mostrarControles()
+                            }
+                        }
+                        Spacer(Modifier.size(10.dp))
+                        PilulaPlayer(texto = "Áudio e legendas") { abrirMenuFaixas() }
+                        if (proximoEpisodio != null) {
+                            Spacer(Modifier.size(10.dp))
+                            PilulaPlayer(texto = "Próximo ep.") {
+                                trocarEpisodio(1)
+                            }
+                        }
+                        Spacer(Modifier.size(10.dp))
+                        PilulaPlayer(
+                            texto = if (videoDesligado) {
+                                "Ligar vídeo"
+                            } else {
+                                "Vídeo desligado"
+                            },
+                        ) {
+                            videoDesligado = !videoDesligado
+                            if (!destruido) {
+                                runCatching {
+                                    motor.setPropertyString(
+                                        "vid",
+                                        if (videoDesligado) "no" else "auto",
+                                    )
+                                }
+                            }
+                            aviso = if (videoDesligado) {
+                                "Só o áudio tocando"
+                            } else {
+                                "Vídeo ligado"
+                            }
+                            mostrarControles()
+                        }
+                    }
+                }
+            }
+        }
+        if (controlesTravados && mostrarDesbloquear && !emPip) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 36.dp),
+            ) {
+                PilulaPlayer(texto = "Desbloquear") {
+                    controlesTravados = false
+                    mostrarDesbloquear = false
+                    mostrarControles()
                 }
             }
         }
@@ -1145,32 +1356,51 @@ private fun PlayerInkverse(
         contagemProximo?.let { contagem ->
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 110.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 150.dp)
                     .background(Color(0xE6171B2B), RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0x337C3AED), RoundedCornerShape(16.dp))
                     .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.Start,
             ) {
                 Text(
                     text = "Próximo episódio em " + contagem + "s",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 proximoEpisodio?.nome?.takeIf { it.isNotBlank() }?.let { nome ->
-                    Text(text = nome, color = Color(0xFFB9BED6), maxLines = 1)
+                    Text(
+                        text = nome,
+                        color = Color(0xFFB9BED6),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Row {
-                    TextButton(onClick = { trocarEpisodio(1) }) {
-                        Text(text = "Assistir agora", color = Color(0xFF06B6D4))
-                    }
-                    TextButton(
-                        onClick = {
-                            contagemProximo = null
-                            avancoCancelado = true
-                            mostrarControles()
-                        },
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                                ),
+                                shape = RoundedCornerShape(50),
+                            )
+                            .clickable { trocarEpisodio(1) }
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
                     ) {
-                        Text(text = "Cancelar", color = Color.White)
+                        Text(
+                            text = "Assistir agora",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.size(10.dp))
+                    PilulaPlayer(texto = "Cancelar") {
+                        contagemProximo = null
+                        avancoCancelado = true
+                        mostrarControles()
                     }
                 }
             }
@@ -1203,78 +1433,391 @@ private fun PlayerInkverse(
             )
         }
 
+        // INKVERSE streaming (auditoria 11): audio/legendas e
+        // episodios em folha inferior, no lugar do dialogo antigo.
         if (menuFaixasAberto) {
-            AlertDialog(
+            ModalBottomSheet(
                 onDismissRequest = {
                     menuFaixasAberto = false
                     mostrarControles()
                 },
-                title = { Text(text = "Faixas") },
-                text = {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                    ) {
-                        Text(text = "Áudio", fontWeight = FontWeight.Bold)
-                        if (faixasAudio.isEmpty()) {
-                            Text(text = "Nenhuma faixa de áudio encontrada.")
-                        }
-                        faixasAudio.forEach { faixa ->
-                            LinhaFaixa(
-                                rotulo = faixa.rotulo,
-                                selecionada = faixa.selecionada,
-                                onClick = { escolherFaixa("aid", faixa.id) },
-                            )
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Text(text = "Legenda", fontWeight = FontWeight.Bold)
-                        LinhaFaixa(
-                            rotulo = "Desligar legenda",
-                            selecionada = legendaDesligada,
-                            onClick = { escolherFaixa("sid", null) },
+                containerColor = Color(0xFF171B2B),
+                contentColor = Color.White,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "Áudio e legendas",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Áudio",
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (faixasAudio.isEmpty()) {
+                        Text(
+                            text = "Nenhuma faixa de áudio encontrada.",
+                            color = Color(0xFFB9BED6),
                         )
-                        if (faixasLegenda.isEmpty()) {
-                            Text(text = "Nenhuma legenda encontrada.")
-                        }
-                        faixasLegenda.forEach { faixa ->
-                            LinhaFaixa(
-                                rotulo = faixa.rotulo,
-                                selecionada = faixa.selecionada,
-                                onClick = { escolherFaixa("sid", faixa.id) },
+                    }
+                    faixasAudio.forEach { faixa ->
+                        LinhaFaixa(
+                            rotulo = faixa.rotulo,
+                            selecionada = faixa.selecionada,
+                            onClick = { escolherFaixa("aid", faixa.id) },
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Legenda",
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LinhaFaixa(
+                        rotulo = "Desligar legenda",
+                        selecionada = legendaDesligada,
+                        onClick = { escolherFaixa("sid", null) },
+                    )
+                    if (faixasLegenda.isEmpty()) {
+                        Text(
+                            text = "Nenhuma legenda encontrada.",
+                            color = Color(0xFFB9BED6),
+                        )
+                    }
+                    faixasLegenda.forEach { faixa ->
+                        LinhaFaixa(
+                            rotulo = faixa.rotulo,
+                            selecionada = faixa.selecionada,
+                            onClick = { escolherFaixa("sid", faixa.id) },
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+        }
+
+        if (menuEpisodiosAberto) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    menuEpisodiosAberto = false
+                    mostrarControles()
+                },
+                containerColor = Color(0xFF171B2B),
+                contentColor = Color.White,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = animeTitulo?.takeIf { it.isNotBlank() } ?: "Episódios",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        items(episodiosLista, key = { it.id }) { episodio ->
+                            LinhaEpisodioPlayer(
+                                episodio = episodio,
+                                atual = episodio.id == episodioId,
+                                onClick = {
+                                    menuEpisodiosAberto = false
+                                    if (episodio.id != episodioId) {
+                                        trocarParaEpisodio(episodio)
+                                    } else {
+                                        mostrarControles()
+                                    }
+                                },
                             )
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            menuFaixasAberto = false
-                            mostrarControles()
-                        },
-                    ) {
-                        Text(text = "Fechar")
-                    }
-                },
-            )
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
         }
 
         if (erroPlayer != null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xE6000000))
+                    .background(Color(0xE6090B12))
                     .padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = erroPlayer.orEmpty(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.Warning,
+                    contentDescription = null,
+                    tint = Color(0xFF06B6D4),
+                    modifier = Modifier.size(56.dp),
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onVoltar) {
-                    Text("Voltar e escolher outro servidor")
+                Text(
+                    text = "Não deu pra tocar este vídeo",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = erroPlayer.orEmpty(),
+                    color = Color(0xFFB9BED6),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(20.dp))
+                Box(
+                    modifier = Modifier
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                            ),
+                            shape = RoundedCornerShape(50),
+                        )
+                        .clickable { onVoltar() }
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "Voltar e escolher outro servidor",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
+            }
+        }
+    }
+}
+
+// INKVERSE streaming (auditoria 11): pecas visuais do player
+// estilo Netflix, com a identidade roxo/ciano do INKVERSE.
+
+@Composable
+private fun PilulaPlayer(
+    texto: String,
+    icone: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .background(Color(0x66000000), RoundedCornerShape(50))
+            .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icone != null) {
+            Icon(
+                imageVector = icone,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.size(6.dp))
+        }
+        Text(
+            text = texto,
+            color = Color.White,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun BotaoPularDez(segundos: Int, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(76.dp)
+            .border(3.dp, Color.White, CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = if (segundos < 0) {
+                    MaterialSymbols.Rounded.KeyboardArrowLeft
+                } else {
+                    MaterialSymbols.Rounded.KeyboardArrowRight
+                },
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = "10",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+    }
+}
+
+/**
+ * Barra de progresso estilo streaming: trilho fino que engrossa
+ * ao arrastar, bolinha arrastavel e previa do tempo sobre ela.
+ */
+@Composable
+private fun BarraProgressoStreaming(
+    fracao: Float,
+    arrastando: Boolean,
+    textoPrevia: String,
+    onArrastar: (Float) -> Unit,
+    onSoltar: () -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { toque ->
+                        onArrastar((toque.x / size.width).coerceIn(0f, 1f))
+                        onSoltar()
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { inicio ->
+                        onArrastar((inicio.x / size.width).coerceIn(0f, 1f))
+                    },
+                    onDragEnd = { onSoltar() },
+                    onDragCancel = { onSoltar() },
+                    onHorizontalDrag = { mudanca, _ ->
+                        onArrastar(
+                            (mudanca.position.x / size.width).coerceIn(0f, 1f),
+                        )
+                    },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val largura = maxWidth
+        val posicaoBolinha = (largura * fracao.coerceIn(0f, 1f) - 9.dp)
+            .coerceIn(0.dp, (largura - 18.dp).coerceAtLeast(0.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (arrastando) 6.dp else 3.dp)
+                .background(Color(0x4DFFFFFF), RoundedCornerShape(50)),
+        )
+        Box(
+            modifier = Modifier
+                .width(largura * fracao.coerceIn(0f, 1f))
+                .height(if (arrastando) 6.dp else 3.dp)
+                .background(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                    ),
+                    shape = RoundedCornerShape(50),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = posicaoBolinha)
+                .size(if (arrastando) 20.dp else 16.dp)
+                .background(Color(0xFF06B6D4), CircleShape)
+                .border(2.dp, Color.White, CircleShape),
+        )
+        if (arrastando) {
+            Box(
+                modifier = Modifier
+                    .offset(
+                        x = (posicaoBolinha - 14.dp).coerceAtLeast(0.dp),
+                        y = (-30).dp,
+                    )
+                    .background(Color(0xE6171B2B), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = textoPrevia,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaEpisodioPlayer(
+    episodio: EpisodioSalvo,
+    atual: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(
+                if (atual) Color(0x337C3AED) else Color.Transparent,
+                RoundedCornerShape(12.dp),
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = episodio.nome.ifBlank { "Episódio" },
+                    color = if (atual) Color(0xFF06B6D4) else Color.White,
+                    fontWeight = if (atual) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = when {
+                        atual -> "Tocando agora"
+                        episodio.assistido -> "Assistido"
+                        episodio.posicaoMs > 0 ->
+                            "Continuar de " + formatarTempo(episodio.posicaoMs)
+                        else -> "Não assistido"
+                    },
+                    color = Color(0xFFB9BED6),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (episodio.assistido) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Check,
+                    contentDescription = "Assistido",
+                    tint = Color(0xFF06B6D4),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        if (episodio.duracaoMs > 0 && episodio.posicaoMs > 0) {
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(Color(0x33FFFFFF), RoundedCornerShape(50)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(
+                            (episodio.posicaoMs.toFloat() / episodio.duracaoMs)
+                                .coerceIn(0f, 1f),
+                        )
+                        .height(3.dp)
+                        .background(Color(0xFF06B6D4), RoundedCornerShape(50)),
+                )
             }
         }
     }
@@ -1336,12 +1879,29 @@ private fun LinhaFaixa(rotulo: String, selecionada: Boolean, onClick: () -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(
+                if (selecionada) Color(0x337C3AED) else Color.Transparent,
+                RoundedCornerShape(12.dp),
+            )
             .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selecionada, onClick = onClick)
-        Text(text = rotulo, modifier = Modifier.padding(start = 8.dp))
+        Text(
+            text = rotulo,
+            color = if (selecionada) Color.White else Color(0xFFB9BED6),
+            fontWeight = if (selecionada) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.weight(1f),
+        )
+        if (selecionada) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Check,
+                contentDescription = "Selecionada",
+                tint = Color(0xFF06B6D4),
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 
