@@ -86,14 +86,14 @@ fun HistoricoComAnimes() {
             if (midia == 0) {
                 HistoryTab()
             } else {
-                HistoricoAnimesContent()
+                HistoricoEAtualizacoesAnimes()
             }
         }
     }
 }
 
 @Composable
-private fun HistoricoAnimesContent() {
+fun HistoricoAnimesContent() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val escopo = rememberCoroutineScope()

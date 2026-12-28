@@ -295,3 +295,41 @@ ORDER BY sort_order;
 getAllAnimeCategoryLinksForBackup:
 SELECT anime_id, category_id
 FROM anime_categories;
+
+-- INKVERSE auditoria 26: episódios novos encontrados ao
+-- atualizar a biblioteca de animes.
+CREATE TABLE anime_episode_update(
+    episode_id INTEGER NOT NULL PRIMARY KEY,
+    found_at INTEGER NOT NULL,
+    FOREIGN KEY(episode_id) REFERENCES anime_episode (id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX anime_episode_update_found_at_index
+ON anime_episode_update(found_at);
+
+insertAnimeEpisodeUpdate:
+INSERT OR IGNORE INTO anime_episode_update(episode_id, found_at)
+VALUES (:episodeId, :foundAt);
+
+getAnimeEpisodeUpdates:
+SELECT
+    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    e.id, e.url, e.name, e.episode_number, u.found_at
+FROM anime_episode_update u
+JOIN anime_episode e ON e.id = u.episode_id
+JOIN anime a ON a.id = e.anime_id
+ORDER BY u.found_at DESC, e.episode_number DESC
+LIMIT 500;
+
+deleteAnimeEpisodeUpdate:
+DELETE FROM anime_episode_update
+WHERE episode_id = :episodeId;
+
+deleteAllAnimeEpisodeUpdates:
+DELETE FROM anime_episode_update;
+
+updateAnimeLastUpdate:
+UPDATE anime
+SET last_update = :lastUpdate
+WHERE id = :id;

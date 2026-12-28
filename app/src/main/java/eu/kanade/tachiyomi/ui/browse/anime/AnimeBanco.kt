@@ -67,6 +67,19 @@ data class HistoricoAnimeSalvo(
     val assistidoEm: Long,
 )
 
+data class AtualizacaoAnimeSalva(
+    val animeId: Long,
+    val fonteId: Long,
+    val animeUrl: String,
+    val animeTitulo: String,
+    val capa: String?,
+    val episodioId: Long,
+    val episodioUrl: String,
+    val episodioNome: String,
+    val episodioNumero: Double,
+    val encontradoEm: Long,
+)
+
 object AnimeBanco {
 
     private fun banco(context: Context): Database =
@@ -299,6 +312,87 @@ object AnimeBanco {
                 assistidoEm = assistidoEm,
             )
         }.awaitAsList()
+    }
+
+    // Grava os episódios vindos da fonte sem tocar nos dados do
+    // anime (titulo, estado, favorito): so episódio, preservando
+    // assistido e posição pelo upsert que já existia.
+    suspend fun sincronizarEpisodios(
+        context: Context,
+        animeId: Long,
+        episódios: List<SEpisode>,
+    ) {
+        val queries = banco(context).animeQueries
+        episódios.forEach { episódio ->
+            queries.upsertAnimeEpisode(
+                animeId = animeId,
+                url = episódio.url,
+                name = episódio.name,
+                episodeNumber = episódio.episode_number.toDouble(),
+                scanlator = episódio.scanlator,
+                summary = episódio.summary,
+                previewUrl = episódio.preview_url,
+                dateUpload = episódio.date_upload,
+            )
+        }
+        queries.updateAnimeLastUpdate(
+            lastUpdate = System.currentTimeMillis(),
+            id = animeId,
+        )
+    }
+
+    // Marca episódios como novidade encontrada agora. Se já
+    // estavam na lista, a data da primeira vez fica.
+    suspend fun registrarAtualizacoes(
+        context: Context,
+        episodioIds: List<Long>,
+        encontradoEm: Long,
+    ) {
+        val queries = banco(context).animeQueries
+        episodioIds.forEach { episodioId ->
+            queries.insertAnimeEpisodeUpdate(
+                episodeId = episodioId,
+                foundAt = encontradoEm,
+            )
+        }
+    }
+
+    suspend fun atualizações(
+        context: Context,
+    ): List<AtualizacaoAnimeSalva> {
+        return banco(context).animeQueries.getAnimeEpisodeUpdates {
+                animeId,
+                fonteId,
+                animeUrl,
+                animeTitulo,
+                capa,
+                episodioId,
+                episodioUrl,
+                episodioNome,
+                episodioNumero,
+                encontradoEm,
+            ->
+            AtualizacaoAnimeSalva(
+                animeId = animeId,
+                fonteId = fonteId,
+                animeUrl = animeUrl,
+                animeTitulo = animeTitulo,
+                capa = capa,
+                episodioId = episodioId,
+                episodioUrl = episodioUrl,
+                episodioNome = episodioNome,
+                episodioNumero = episodioNumero,
+                encontradoEm = encontradoEm,
+            )
+        }.awaitAsList()
+    }
+
+    suspend fun removerAtualizacao(context: Context, episodioId: Long) {
+        banco(context).animeQueries.deleteAnimeEpisodeUpdate(episodioId)
+    }
+
+    suspend fun limparAtualizacoes(context: Context) {
+        banco(context).animeQueries.deleteAllAnimeEpisodeUpdates()
     }
 
     suspend fun removerHistorico(context: Context, animeId: Long) {

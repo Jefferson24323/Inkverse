@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -178,6 +179,9 @@ private fun BibliotecaAnimesContent() {
     var menuAberto by remember { mutableStateOf(false) }
     var sementeAleatoria by remember { mutableLongStateOf(System.nanoTime()) }
     var nomesFontes by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var mostrarAtualizacoes by remember { mutableStateOf(false) }
+    var mostrarDialogoAtualizar by remember { mutableStateOf(false) }
+    val estadoAtualizacao by AnimeAtualizador.estado.collectAsState()
     val escopo = rememberCoroutineScope()
     var categorias by remember {
         mutableStateOf<List<CategoriaAnime>>(emptyList())
@@ -242,6 +246,13 @@ private fun BibliotecaAnimesContent() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         recarregar++
     }
+    LaunchedEffect(estadoAtualizacao.rodando) {
+        if (!estadoAtualizacao.rodando &&
+            estadoAtualizacao.mensagemFinal != null
+        ) {
+            recarregar++
+        }
+    }
     // Nome das fontes so quando agrupar/filtrar por fonte.
     LaunchedEffect(config.grupo, mostrarFolha) {
         if ((config.grupo == 1 || mostrarFolha) && nomesFontes.isEmpty()) {
@@ -290,7 +301,34 @@ private fun BibliotecaAnimesContent() {
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
         config.concluidos || config.emAndamento || config.fonteId >= 0
 
+    if (mostrarAtualizacoes) {
+        AtualizacoesAnimesContent(
+            onVoltar = {
+                mostrarAtualizacoes = false
+                recarregar++
+            },
+        )
+        return
+    }
+    if (mostrarDialogoAtualizar) {
+        DialogoAtualizarBibliotecaAnimes(
+            totalBiblioteca = animes.size,
+            totalAssistindo = animes.count {
+                it.assistidos > 0 || it.emProgresso
+            },
+            onFechar = { mostrarDialogoAtualizar = false },
+            onConfirmar = { somenteAssistindo, limite ->
+                mostrarDialogoAtualizar = false
+                AnimeAtualizador.iniciar(
+                    context,
+                    somenteAssistindo,
+                    limite,
+                )
+            },
+        )
+    }
     Column(modifier = Modifier.fillMaxSize()) {
+        BannerAtualizacaoAnimes()
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -335,6 +373,20 @@ private fun BibliotecaAnimesContent() {
                     expanded = menuAberto,
                     onDismissRequest = { menuAberto = false },
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Atualizar biblioteca") },
+                        onClick = {
+                            menuAberto = false
+                            mostrarDialogoAtualizar = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Ver atualizações") },
+                        onClick = {
+                            menuAberto = false
+                            mostrarAtualizacoes = true
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text("Abrir um item aleatório") },
                         onClick = {
