@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,8 +45,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,12 +72,14 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeDetailsRoute
+import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -80,7 +87,10 @@ import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.BookmarkRemove
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
@@ -89,11 +99,15 @@ import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Share
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -162,6 +176,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         mutableStateOf<Map<String, EpisodioSalvo>>(emptyMap())
     }
 
+    val downloads by AnimeDownloads.itens.collectAsState()
+    var modoFolhaBaixar by remember { mutableStateOf(false) }
+    var dialogoBaixado by remember {
+        mutableStateOf<Pair<SEpisode, DownloadAnimeItem>?>(null)
+    }
+    var baixandoProximos by remember { mutableStateOf(false) }
     var episodioEscolhido by remember { mutableStateOf<SEpisode?>(null) }
     var videos by remember { mutableStateOf<List<VideoEscolhivel>>(emptyList()) }
     var carregandoVideos by remember { mutableStateOf(false) }
@@ -260,6 +280,113 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
+    fun tocarOffline(episodio: SEpisode, item: DownloadAnimeItem) {
+        val arquivo = item.arquivo?.takeIf { it.isNotBlank() }
+        if (arquivo == null) {
+            context.toast("Este download ainda não tem arquivo pra assistir.")
+            return
+        }
+        val legendasJson = JSONArray()
+        item.legendas.forEach { (primeiro, segundo) ->
+            // Aceita o par nos dois sentidos: caminho/idioma ou
+            // idioma/caminho, e caminho local vira file://.
+            val primeiroEhCaminho = primeiro.contains("/") ||
+                primeiro.startsWith("http") ||
+                primeiro.startsWith("content:")
+            val bruto = if (primeiroEhCaminho) primeiro else segundo
+            val idioma = if (primeiroEhCaminho) segundo else primeiro
+            val urlLegenda = when {
+                bruto.startsWith("http") || bruto.startsWith("file:") ||
+                    bruto.startsWith("content:") -> bruto
+                bruto.isBlank() -> ""
+                else -> Uri.fromFile(File(bruto)).toString()
+            }
+            if (urlLegenda.isNotBlank()) {
+                legendasJson.put(
+                    JSONObject()
+                        .put("url", urlLegenda)
+                        .put("lang", idioma.ifBlank { "pt" }),
+                )
+            }
+        }
+        val titulo = listOfNotNull(
+            anime?.title?.takeIf { it.isNotBlank() },
+            episodio.name.takeIf { it.isNotBlank() },
+        ).joinToString(" - ")
+        val salvo = episodiosSalvos[episodio.url]
+        val intent = Intent(context, PlayerActivity::class.java).apply {
+            putExtra(
+                PlayerActivity.EXTRA_URI,
+                Uri.fromFile(File(arquivo)).toString(),
+            )
+            putExtra(PlayerActivity.EXTRA_TITULO, titulo)
+            putExtra(PlayerActivity.EXTRA_HEADERS, JSONObject().toString())
+            putExtra(PlayerActivity.EXTRA_LEGENDAS, legendasJson.toString())
+            val idAnime = animeIdSalvo ?: item.animeId
+            if (idAnime >= 0) {
+                putExtra(PlayerActivity.EXTRA_ANIME_ID, idAnime)
+            }
+            val idEpisodio = salvo?.id ?: item.episodioId
+            if (idEpisodio >= 0) {
+                putExtra(PlayerActivity.EXTRA_EPISODIO_ID, idEpisodio)
+            }
+            salvo?.let {
+                putExtra(PlayerActivity.EXTRA_POSICAO_MS, it.posicaoMs)
+            }
+            putExtra(PlayerActivity.EXTRA_FONTE_ID, fonteId)
+            putExtra(PlayerActivity.EXTRA_ANIME_URL, item.animeUrl)
+            putExtra(
+                PlayerActivity.EXTRA_ANIME_TITULO,
+                anime?.title?.takeIf { it.isNotBlank() }
+                    ?: item.animeTitulo,
+            )
+            putExtra(PlayerActivity.EXTRA_SERVIDOR, item.servidor)
+            putExtra(PlayerActivity.EXTRA_QUALIDADE, item.qualidade ?: -1)
+            putExtra(PlayerActivity.EXTRA_ORDEM_CRESCENTE, ordemCrescente)
+        }
+        context.startActivity(intent)
+    }
+
+    fun enfileirarEpisodio(
+        episodio: SEpisode,
+        escolhivel: VideoEscolhivel,
+        lembrar: Boolean = true,
+    ): String? {
+        if (lembrar) {
+            lembrarEscolhaVideo(
+                context = context,
+                baixar = true,
+                servidor = escolhivel.servidor,
+                qualidade = qualidadeDoVideo(escolhivel.video),
+            )
+        }
+        return runCatching {
+            AnimeDownloads.enfileirar(
+                context = context,
+                fonteId = fonteId,
+                animeUrl = anime?.url ?: animeUrl,
+                animeTitulo = anime?.title.orEmpty(),
+                capa = anime?.thumbnail_url,
+                episodioUrl = episodio.url,
+                episodioNome = episodio.name.ifBlank {
+                    if (episodio.episode_number > 0) {
+                        "Episódio " + formatarNumero(
+                            episodio.episode_number,
+                        )
+                    } else {
+                        "Episódio"
+                    }
+                },
+                episodioNumero = episodio.episode_number.toDouble(),
+                animeId = animeIdSalvo ?: -1L,
+                episodioId = episodiosSalvos[episodio.url]?.id ?: -1L,
+                escolhivel = escolhivel,
+            )
+        }.getOrElse {
+            "Não deu pra colocar o episódio na fila de download."
+        }
+    }
+
     fun tocar(escolhivel: VideoEscolhivel) {
         val video = escolhivel.video
         val servidor = escolhivel.servidor
@@ -315,13 +442,21 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             )
             putExtra(PlayerActivity.EXTRA_ORDEM_CRESCENTE, ordemCrescente)
         }
+        lembrarEscolhaVideo(
+            context = context,
+            baixar = false,
+            servidor = servidor,
+            qualidade = qualidadeDoVideo(video),
+        )
         episodioEscolhido = null
+        modoFolhaBaixar = false
         context.startActivity(intent)
     }
 
-    fun buscarVideos(episodio: SEpisode) {
+    fun buscarVideos(episodio: SEpisode, baixar: Boolean = false) {
         val atual = carregada ?: return
         val animeAtual = anime ?: return
+        modoFolhaBaixar = baixar
         // Episodio novo cancela a busca do anterior: video do
         // episodio A nao aparece (nem toca/grava) no episodio B.
         geracaoVideos++
@@ -356,7 +491,113 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
+    fun abrirEpisodio(episodio: SEpisode) {
+        val baixado = runCatching {
+            AnimeDownloads.baixado(
+                context,
+                fonteId,
+                anime?.url ?: animeUrl,
+                episodio.url,
+            )
+        }.getOrNull()
+        if (baixado != null && !baixado.arquivo.isNullOrBlank()) {
+            tocarOffline(episodio, baixado)
+        } else {
+            buscarVideos(episodio)
+        }
+    }
+
+    fun baixarProximos() {
+        if (baixandoProximos) return
+        val atual = carregada
+        val animeAtual = anime
+        if (atual == null || animeAtual == null) {
+            context.toast("Espere o anime carregar pra baixar.")
+            return
+        }
+        val proximos = episodios.sortedWith(
+            compareBy<SEpisode> { it.episode_number }
+                .thenBy { it.date_upload }
+                .thenBy { it.name.lowercase() },
+        ).filter {
+            episodiosSalvos[it.url]?.assistido != true
+        }.take(5)
+        if (proximos.isEmpty()) {
+            context.toast("Nenhum episódio não assistido pra baixar.")
+            return
+        }
+        baixandoProximos = true
+        escopo.launch {
+            var entraram = 0
+            var falharam = 0
+            try {
+                val (servidor, qualidade) = escolhaVideoLembrada(context)
+                for (episodio in proximos) {
+                    try {
+                        val existente = runCatching {
+                            AnimeDownloads.itemDe(
+                                context,
+                                fonteId,
+                                animeAtual.url,
+                                episodio.url,
+                            )
+                        }.getOrNull()
+                        if (existente != null) {
+                            falharam++
+                            continue
+                        }
+                        val encontrados = buscarVideosEpisodio(
+                            atual,
+                            animeAtual,
+                            episodio,
+                        )
+                        val escolhido = escolherVideoAutomatico(
+                            videos = encontrados,
+                            servidorPreferido = servidor,
+                            qualidadePreferida = qualidade,
+                        )
+                        if (escolhido == null) {
+                            falharam++
+                        } else {
+                            val erro = enfileirarEpisodio(
+                                episodio,
+                                escolhido,
+                                lembrar = false,
+                            )
+                            if (erro == null) entraram++ else falharam++
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        falharam++
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                baixandoProximos = false
+            }
+            val mensagem = when {
+                entraram == 1 ->
+                    "1 episódio entrou na fila de download."
+                entraram > 1 ->
+                    "$entraram episódios entraram na fila de download."
+                else -> "Nenhum episódio entrou na fila de download."
+            }
+            context.toast(
+                text = if (falharam > 0) {
+                    mensagem + " $falharam não deu pra baixar " +
+                        "(já baixado, na fila ou sem servidor)."
+                } else {
+                    mensagem
+                },
+                duration = Toast.LENGTH_LONG,
+            )
+        }
+    }
+
     LaunchedEffect(fonteId, animeUrl) {
+        runCatching { AnimeDownloads.inicializar(context) }
         // Sempre passa pela carga: preferencia da fonte que
         // mudou (dominio/site) recria a instancia antes de
         // buscar episodios e servidores.
@@ -416,6 +657,15 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     val temProgresso = proximoEpisodio?.let {
         (episodiosSalvos[it.url]?.posicaoMs ?: 0L) > 0L
     } ?: false
+    // Download de cada episodio deste anime, atualizado sozinho
+    // quando o motor emite: icone e selo mudam sem recarregar.
+    val downloadsPorEpisodio = remember(downloads, fonteId, anime?.url) {
+        downloads.filter {
+            it.fonteId == fonteId &&
+                (it.animeUrl == animeUrl || it.animeUrl == anime?.url)
+        }.sortedBy { it.estado == EstadoDownloadAnime.CONCLUIDO }
+            .associateBy { it.episodioUrl }
+    }
 
     Column(
         modifier = Modifier
@@ -500,6 +750,43 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             }
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text("Baixar próximos episódios") },
+                        leadingIcon = {
+                            if (baixandoProximos) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = MaterialSymbols
+                                        .Rounded.Download,
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        enabled = !baixandoProximos &&
+                            episodios.isNotEmpty(),
+                        onClick = {
+                            menuDetalhesAberto = false
+                            baixarProximos()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Downloads de anime") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .Rounded.Download,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuDetalhesAberto = false
+                            navigator.push(AnimeDownloadsRoute)
+                        },
+                    )
                     if (naBiblioteca) {
                         DropdownMenuItem(
                             text = { Text("Categorias") },
@@ -533,6 +820,27 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         )
                     }
                 }
+            }
+        }
+
+        if (baixandoProximos) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "Buscando servidores pra baixar os " +
+                        "próximos episódios...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -770,6 +1078,26 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 episodio = episodio,
                                 simples = listaSimples,
                                 salvo = episodiosSalvos[episodio.url],
+                                download = downloadsPorEpisodio[episodio.url],
+                                onDownload = {
+                                    val item = downloadsPorEpisodio[
+                                        episodio.url,
+                                    ]
+                                    when {
+                                        item == null ->
+                                            buscarVideos(
+                                                episodio,
+                                                baixar = true,
+                                            )
+                                        item.estado ==
+                                            EstadoDownloadAnime.CONCLUIDO ->
+                                            dialogoBaixado =
+                                                episodio to item
+                                        else -> navigator.push(
+                                            AnimeDownloadsRoute,
+                                        )
+                                    }
+                                },
                                 onAlternarAssistido = {
                                     val salvo = episodiosSalvos[episodio.url]
                                     if (salvo != null) {
@@ -789,7 +1117,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         }
                                     }
                                 },
-                                onClick = { buscarVideos(episodio) },
+                                onClick = { abrirEpisodio(episodio) },
                             )
                             HorizontalDivider()
                         }
@@ -808,7 +1136,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             contentAlignment = Alignment.BottomEnd,
         ) {
             ExtendedFloatingActionButton(
-                onClick = { proximoEpisodio?.let { buscarVideos(it) } },
+                onClick = { proximoEpisodio?.let { abrirEpisodio(it) } },
                 icon = {
                     Icon(
                         imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
@@ -820,6 +1148,59 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 },
             )
         }
+    }
+
+    dialogoBaixado?.let { (episodio, item) ->
+        AlertDialog(
+            onDismissRequest = { dialogoBaixado = null },
+            title = { Text("Episódio baixado") },
+            text = {
+                Column {
+                    Text(
+                        text = episodio.name.ifBlank { "Episódio" } +
+                            "\n\nAssistir sem internet ou apagar o " +
+                            "download deste aparelho?",
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = {
+                            dialogoBaixado = null
+                            runCatching {
+                                AnimeDownloads.apagar(context, item.id)
+                            }
+                            context.toast("Download apagado.")
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Apagar download",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dialogoBaixado = null
+                        tocarOffline(episodio, item)
+                    },
+                ) {
+                    Text("Assistir offline")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialogoBaixado = null }) {
+                    Text("Cancelar")
+                }
+            },
+        )
     }
 
     if (mostrarFolhaEpisodios) {
@@ -925,7 +1306,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     }
 
     if (episodioEscolhido != null) {
-        ModalBottomSheet(onDismissRequest = { episodioEscolhido = null }) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                episodioEscolhido = null
+                modoFolhaBaixar = false
+            },
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -933,7 +1319,11 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = episodioEscolhido?.name ?: "Episódio",
+                    text = if (modoFolhaBaixar) {
+                        "Baixar " + (episodioEscolhido?.name ?: "episódio")
+                    } else {
+                        episodioEscolhido?.name ?: "Episódio"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -941,7 +1331,11 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Escolha o servidor e a qualidade:",
+                    text = if (modoFolhaBaixar) {
+                        "Escolha o servidor e a qualidade pra baixar:"
+                    } else {
+                        "Escolha o servidor e a qualidade:"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -989,12 +1383,43 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                tocar(escolhivel)
+                                                if (modoFolhaBaixar) {
+                                                    val episodio =
+                                                        episodioEscolhido
+                                                    if (episodio != null) {
+                                                        val erro =
+                                                            enfileirarEpisodio(
+                                                                episodio,
+                                                                escolhivel,
+                                                            )
+                                                        episodioEscolhido =
+                                                            null
+                                                        modoFolhaBaixar =
+                                                            false
+                                                        context.toast(
+                                                            erro
+                                                                ?: "Episódio " +
+                                                                "entrou na " +
+                                                                "fila de " +
+                                                                "download.",
+                                                        )
+                                                    }
+                                                } else {
+                                                    tocar(escolhivel)
+                                                }
                                             }
                                             .padding(vertical = 10.dp),
                                     ) {
                                         Icon(
-                                            imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
+                                            imageVector = if (
+                                                modoFolhaBaixar
+                                            ) {
+                                                MaterialSymbols.Rounded
+                                                    .Download
+                                            } else {
+                                                MaterialSymbols.RoundedFilled
+                                                    .PlayArrow
+                                            },
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
@@ -1313,14 +1738,15 @@ private fun ItemEpisodio(
     episodio: SEpisode,
     simples: Boolean = false,
     salvo: EpisodioSalvo?,
+    download: DownloadAnimeItem? = null,
+    onDownload: () -> Unit = {},
     onAlternarAssistido: () -> Unit,
     onClick: () -> Unit,
 ) {
     val assistido = salvo?.assistido == true
     if (simples) {
         // Lista simples do print: nome + data, sem cartao nem
-        // miniatura. Sem botao de baixar (download ainda nao
-        // existe); o check de assistido fica no lugar.
+        // miniatura; baixar e check de assistido a direita.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -1351,6 +1777,7 @@ private fun ItemEpisodio(
                         ?.let { formatarData(it) },
                     episodio.scanlator?.takeIf { it.isNotBlank() },
                     if (episodio.fillermark) "filler" else null,
+                    rotuloDownload(download),
                     if (assistido) {
                         "Assistido"
                     } else if (salvo != null && salvo.posicaoMs > 0) {
@@ -1370,6 +1797,10 @@ private fun ItemEpisodio(
                     )
                 }
             }
+            BotaoDownloadEpisodio(
+                download = download,
+                onClick = onDownload,
+            )
             IconButton(onClick = onAlternarAssistido) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Check,
@@ -1458,6 +1889,21 @@ private fun ItemEpisodio(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                rotuloDownload(download)?.let { rotulo ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = rotulo,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (
+                            download?.estado == EstadoDownloadAnime.ERRO
+                        ) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
                 if (assistido) {
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -1487,6 +1933,10 @@ private fun ItemEpisodio(
                     )
                 }
             }
+            BotaoDownloadEpisodio(
+                download = download,
+                onClick = onDownload,
+            )
             IconButton(onClick = onAlternarAssistido) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Check,
@@ -1518,6 +1968,123 @@ private fun ItemEpisodio(
             }
         }
     }
+}
+
+private fun rotuloDownload(download: DownloadAnimeItem?): String? =
+    when (download?.estado) {
+        null -> null
+        EstadoDownloadAnime.NA_FILA -> "Na fila pra baixar"
+        EstadoDownloadAnime.BAIXANDO ->
+            "Baixando " +
+                (download.progresso.coerceIn(0f, 1f) * 100).toInt() + "%"
+        EstadoDownloadAnime.PAUSADO -> "Download pausado"
+        EstadoDownloadAnime.AGUARDANDO_WIFI -> "Aguardando Wi-Fi"
+        EstadoDownloadAnime.CONCLUIDO -> "Baixado"
+        EstadoDownloadAnime.ERRO -> "Erro no download"
+    }
+
+@Composable
+private fun BotaoDownloadEpisodio(
+    download: DownloadAnimeItem?,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick) {
+        when (download?.estado) {
+            null -> Icon(
+                imageVector = MaterialSymbols.Rounded.Download,
+                contentDescription = "Baixar episódio",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            EstadoDownloadAnime.NA_FILA -> Icon(
+                imageVector = MaterialSymbols.Rounded.Schedule,
+                contentDescription = "Na fila pra baixar. " +
+                    "Toque pra ver os downloads",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            EstadoDownloadAnime.BAIXANDO -> Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(40.dp),
+            ) {
+                val progresso = download.progresso.coerceIn(0f, 1f)
+                if (progresso > 0f) {
+                    CircularProgressIndicator(
+                        progress = { progresso },
+                        modifier = Modifier.size(38.dp),
+                        strokeWidth = 3.dp,
+                    )
+                    Text(
+                        text = (progresso * 100).toInt().toString() + "%",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(30.dp),
+                        strokeWidth = 3.dp,
+                    )
+                }
+            }
+            EstadoDownloadAnime.PAUSADO -> Icon(
+                imageVector = MaterialSymbols.RoundedFilled.Pause,
+                contentDescription = "Download pausado. " +
+                    "Toque pra ver os downloads",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            EstadoDownloadAnime.AGUARDANDO_WIFI -> Icon(
+                imageVector = MaterialSymbols.Rounded.Schedule,
+                contentDescription = "Aguardando Wi-Fi pra baixar. " +
+                    "Toque pra ver os downloads",
+                tint = MaterialTheme.colorScheme.tertiary,
+            )
+            EstadoDownloadAnime.CONCLUIDO -> Icon(
+                imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
+                contentDescription = "Baixado. Toque pra assistir " +
+                    "offline ou apagar o download",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            EstadoDownloadAnime.ERRO -> Icon(
+                imageVector = MaterialSymbols.Rounded.Error,
+                contentDescription = "Erro no download. " +
+                    "Toque pra ver os downloads",
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+// Servidor/qualidade lembrados: o de baixar manda, e o de
+// assistir entra quando ainda nao baixou nada.
+private fun lembrarEscolhaVideo(
+    context: Context,
+    baixar: Boolean,
+    servidor: String,
+    qualidade: Int?,
+) {
+    val prefixo = if (baixar) "download" else "assistir"
+    val editor = context
+        .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+        .edit()
+        .putString(prefixo + "_servidor", servidor)
+    if (qualidade != null && qualidade > 0) {
+        editor.putInt(prefixo + "_qualidade", qualidade)
+    }
+    editor.apply()
+}
+
+private fun escolhaVideoLembrada(
+    context: Context,
+): Pair<String?, Int?> {
+    val prefs = context.getSharedPreferences(
+        "inkverse_anime",
+        Context.MODE_PRIVATE,
+    )
+    val servidor = prefs.getString("download_servidor", null)
+        ?: prefs.getString("assistir_servidor", null)
+    val qualidade = prefs.getInt("download_qualidade", -1)
+        .takeIf { it > 0 }
+        ?: prefs.getInt("assistir_qualidade", -1).takeIf { it > 0 }
+    return servidor to qualidade
 }
 
 private fun rotuloStatus(status: Int): String = when (status) {

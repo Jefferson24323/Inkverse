@@ -104,6 +104,7 @@ import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
@@ -2276,6 +2277,13 @@ private fun salvarPosicao(
     context.getSharedPreferences("inkverse_videos", 0).edit()
         .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
         .apply()
+    // Terminou de assistir: o motor apaga o download se a
+    // preferencia de apagar depois de assistir estiver ligada.
+    if (terminou && episodioId >= 0) {
+        runCatching {
+            AnimeDownloads.apagarSeAssistido(context, episodioId)
+        }
+    }
     if (animeId >= 0 && episodioId >= 0) {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {

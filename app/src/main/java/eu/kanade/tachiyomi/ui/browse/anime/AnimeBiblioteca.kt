@@ -70,6 +70,7 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
@@ -80,8 +81,8 @@ import kotlin.random.Random
 // busca, folha Filtrar/Ordenar/Visualizar/Grupo e menu com item
 // aleatorio. Pacote 25: abas de categoria (Todas + categorias
 // com contagem), grupo Categorias, segurar na capa pra atribuir
-// e Editar categorias no menu. So opcoes com acao real:
-// offline/baixados e monitorador ainda nao existem no anime.
+// e Editar categorias no menu. Selo de baixado na capa quando
+// ha episodio concluido daquele anime. So opcoes com acao real.
 
 private const val PREFS_BIBLIOTECA = "inkverse_anime"
 
@@ -182,6 +183,17 @@ private fun BibliotecaAnimesContent() {
     var mostrarAtualizacoes by remember { mutableStateOf(false) }
     var mostrarDialogoAtualizar by remember { mutableStateOf(false) }
     val estadoAtualizacao by AnimeAtualizador.estado.collectAsState()
+    val downloads by AnimeDownloads.itens.collectAsState()
+    // Um conjunto por emissao do motor: capa so consulta o par
+    // fonte+url, sem varrer a lista de downloads a cada item.
+    val animesBaixados = remember(downloads) {
+        downloads.filter {
+            it.estado == EstadoDownloadAnime.CONCLUIDO
+        }.map { it.fonteId to it.animeUrl }.toSet()
+    }
+    LaunchedEffect(Unit) {
+        runCatching { AnimeDownloads.inicializar(context) }
+    }
     val escopo = rememberCoroutineScope()
     var categorias by remember {
         mutableStateOf<List<CategoriaAnime>>(emptyList())
@@ -494,6 +506,8 @@ private fun BibliotecaAnimesContent() {
                         LinhaAnimeBiblioteca(
                             anime = anime,
                             seloNaoVistos = config.seloNaoVistos,
+                            temBaixado = (anime.fonteId to anime.url) in
+                                animesBaixados,
                             onClick = { abrir(anime) },
                             onLongClick = { animeParaCategorias = anime },
                         )
@@ -529,6 +543,8 @@ private fun BibliotecaAnimesContent() {
                         CapaAnimeBiblioteca(
                             anime = anime,
                             config = config,
+                            temBaixado = (anime.fonteId to anime.url) in
+                                animesBaixados,
                             onClick = { abrir(anime) },
                             onLongClick = { animeParaCategorias = anime },
                         )
@@ -840,6 +856,7 @@ private fun LinhaAlternar(rotulo: String, marcado: Boolean, onAlternar: (Boolean
 private fun CapaAnimeBiblioteca(
     anime: AnimeSalvo,
     config: ConfigBibliotecaAnimes,
+    temBaixado: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -869,6 +886,22 @@ private fun CapaAnimeBiblioteca(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            if (temBaixado) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Download,
+                    contentDescription = "Tem episódio baixado",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50),
+                        )
+                        .padding(4.dp)
+                        .size(14.dp),
                 )
             }
             if (config.seloNaoVistos && anime.totalEpisodios > 0 && anime.naoAssistidos > 0) {
@@ -927,6 +960,7 @@ private fun CapaAnimeBiblioteca(
 private fun LinhaAnimeBiblioteca(
     anime: AnimeSalvo,
     seloNaoVistos: Boolean,
+    temBaixado: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -959,6 +993,22 @@ private fun LinhaAnimeBiblioteca(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (temBaixado) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Download,
+                    contentDescription = "Tem episódio baixado",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(50),
+                        )
+                        .padding(3.dp)
+                        .size(11.dp),
                 )
             }
         }
