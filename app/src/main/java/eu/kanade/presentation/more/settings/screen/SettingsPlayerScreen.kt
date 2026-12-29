@@ -576,6 +576,106 @@ data object SettingsPlayerScreen : SearchableSettings {
                     },
                 ),
             ),
+            Preference.PreferenceGroup(
+                title = "Player interno",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefPontoVistoPercento(context),
+                        entries = mapOf(
+                            70 to "70% assistido",
+                            80 to "80% assistido",
+                            85 to "85% assistido",
+                            90 to "90% assistido (padrão)",
+                            95 to "95% assistido",
+                        ),
+                        title = "Marcar como visto em",
+                        subtitle = "Episódio conta como visto " +
+                            "ao passar de: %s",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefLembrarBrilhoVolume(context),
+                        title = "Lembrar brilho e volume",
+                        subtitle = "O próximo episódio abre com " +
+                            "o brilho/volume que você deixou",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefCacheMb(context),
+                        entries = mapOf(
+                            32 to "32 MB (economiza dados)",
+                            64 to "64 MB (padrão)",
+                            128 to "128 MB",
+                            256 to "256 MB (mais fluido)",
+                        ),
+                        title = "Cache do stream",
+                        subtitle = "Quanto o player guarda à " +
+                            "frente: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefPreloadSeg(context),
+                        entries = mapOf(
+                            0 to "Desligado (padrão)",
+                            30 to "30 segundos",
+                            60 to "1 minuto",
+                            120 to "2 minutos",
+                        ),
+                        title = "Pré-carregar à frente",
+                        subtitle = "Baixar à frente pra não " +
+                            "travar: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefQualidadePreferidaPadrao(context),
+                        entries = mapOf(
+                            0 to "Automática (maior disponível)",
+                            480 to "480p (economiza dados)",
+                            720 to "720p",
+                            1080 to "1080p",
+                        ),
+                        title = "Qualidade preferida",
+                        subtitle = "Quando não há qualidade " +
+                            "lembrada daquele servidor: %s",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefExternoSempre(context),
+                        title = "Sempre abrir em player externo",
+                        subtitle = "Episódio abre direto no VLC/" +
+                            "MX. Torrent e servidor local " +
+                            "continuam no player do app",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefMostrarRelogio(context),
+                        title = "Mostrar relógio",
+                        subtitle = "Hora atual no canto da tela " +
+                            "com os controles abertos",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefPularFiller(context),
+                        title = "Pular filler e recap",
+                        subtitle = "Capítulo chamado filler/recap " +
+                            "é pulado sozinho, quando o vídeo " +
+                            "traz capítulos",
+                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Trackers extras do torrent",
+                    ) {
+                        EditorTextoPlayer(
+                            titulo = "Trackers extras",
+                            chave = "trackers_torrent",
+                            ajuda = "Um tracker por linha " +
+                                "(udp:// ou http://). Somam aos " +
+                                "trackers padrão do TorrServer " +
+                                "na próxima abertura do motor.",
+                        )
+                    },
+                ),
+            ),
             // INKVERSE (auditoria 42): editor mpv.conf no fim,
             // igual ao AniZen/Aniyomi. So opcao com acao real:
             // salvar grava e o player aplica na abertura.

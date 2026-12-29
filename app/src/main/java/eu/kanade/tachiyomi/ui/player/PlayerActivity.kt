@@ -528,8 +528,22 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         opcao("idle", "yes")
         opcao("ytdl", "no")
         opcao("keep-open", "yes")
-        opcao("demuxer-max-bytes", "${64 * 1024 * 1024}")
-        opcao("demuxer-max-back-bytes", "${64 * 1024 * 1024}")
+        // INKVERSE (auditoria 48): cache/preload dos prints.
+        opcao(
+            "demuxer-max-bytes",
+            "${config.cacheMb * 1024 * 1024}",
+        )
+        opcao(
+            "demuxer-max-back-bytes",
+            "${config.cacheMb * 1024 * 1024}",
+        )
+        if (config.preloadSeg > 0) {
+            opcao("cache", "yes")
+            opcao(
+                "demuxer-readahead-secs",
+                config.preloadSeg.toString(),
+            )
+        }
         opcao("alang", config.idiomaAudio)
         opcao("slang", config.idiomaLegenda)
         opcao("speed", config.velocidadePadrao.toString())
@@ -800,6 +814,7 @@ private fun PlayerInkverse(
     var menuMaisAberto by remember { mutableStateOf(false) }
     // INKVERSE (auditoria 46): zoom do pinch-to-zoom.
     var zoomVideo by remember { mutableFloatStateOf(1f) }
+    var fillerPuladoIndice by remember { mutableStateOf(-1) }
     var proporcaoTela by remember {
         mutableStateOf(configPlayer.proporcaoTela)
     }
@@ -998,7 +1013,9 @@ private fun PlayerInkverse(
                     animeTitulo = animeTitulo.orEmpty(),
                     episodio = vizinho,
                     servidorPreferido = servidorPreferido,
-                    qualidadePreferida = qualidadePreferida,
+                    qualidadePreferida = qualidadePreferida
+                        ?: configPlayer.qualidadePreferidaPadrao
+                            .takeIf { it > 0 },
                 )
                 if (escolhido == null) {
                     erroTroca = "Nenhum servidor devolveu vídeo pra " +
@@ -1426,6 +1443,45 @@ private fun PlayerInkverse(
                 carregando = leitura.pausadoCache ||
                     (duracaoMs <= 0 && erroPlayer == null)
                 val terminouAgora = duracaoMs > 0 && leitura.terminou
+                // INKVERSE (auditoria 48): pular filler/recap
+                // pelos capitulos do video, uma vez por
+                // capitulo. Sem capitulo chamado assim, nada
+                // acontece.
+                if (configPlayer.pularFiller &&
+                    capitulos.isNotEmpty() && duracaoMs > 0
+                ) {
+                    val indiceAtual = capituloAtualIndice(
+                        capitulos,
+                        posicaoMs / 1000.0,
+                    )
+                    val capituloAtual = capitulos.getOrNull(
+                        indiceAtual,
+                    )
+                    val tituloCapitulo = capituloAtual?.titulo
+                        ?.lowercase().orEmpty()
+                    if (capituloAtual != null &&
+                        indiceAtual != fillerPuladoIndice &&
+                        (
+                            tituloCapitulo.contains("filler") ||
+                                tituloCapitulo.contains("recap")
+                            )
+                    ) {
+                        fillerPuladoIndice = indiceAtual
+                        val proximo = capitulos.getOrNull(
+                            indiceAtual + 1,
+                        )
+                        if (proximo != null) {
+                            runCatching {
+                                motor.command(
+                                    "seek",
+                                    proximo.tempoSeg.toString(),
+                                    "absolute",
+                                )
+                            }
+                            aviso = "Filler/recap pulado"
+                        }
+                    }
+                }
                 if (!terminouAgora && duracaoMs > 0 &&
                     posicaoMs < duracaoMs - 15_000
                 ) {
@@ -1867,6 +1923,53 @@ private fun PlayerInkverse(
         }
     }
 
+    // INKVERSE (auditoria 48): lembrar brilho/volume e
+    // player externo sempre, uma vez na abertura.
+    LaunchedEffect(Unit) {
+        if (configPlayer.lembrarBrilhoVolume) {
+            runCatching {
+                val prefsPlayer = context.getSharedPreferences(
+                    "inkverse_player",
+                    0,
+                )
+                val brilho = prefsPlayer.getFloat(
+                    "brilho_lembrado",
+                    -1f,
+                )
+                if (brilho in 0.01f..1f) {
+                    activity?.window?.let { janela ->
+                        janela.attributes =
+                            janela.attributes.apply {
+                                screenBrightness = brilho
+                            }
+                    }
+                }
+                val volume = prefsPlayer.getInt(
+                    "volume_lembrado",
+                    -1,
+                )
+                if (volume >= 0) {
+                    val audio = context.getSystemService(
+                        Context.AUDIO_SERVICE,
+                    ) as AudioManager
+                    audio.setStreamVolume(
+                        AudioManager.STREAM_MUSIC,
+                        volume.coerceIn(
+                            0,
+                            audio.getStreamMaxVolume(
+                                AudioManager.STREAM_MUSIC,
+                            ),
+                        ),
+                        0,
+                    )
+                }
+            }
+        }
+        if (configPlayer.externoSempre) {
+            abrirPlayerExterno()
+        }
+    }
+
     // INKVERSE (auditoria 45): gestos na raiz da tela, e nao
     // em camadas por baixo dos controles. Antes o toque e o
     // arrastar das laterais ficavam em caixas embaixo da
@@ -1984,6 +2087,18 @@ private fun PlayerInkverse(
                             screenBrightness = novo
                         }
                         aviso = "Brilho ${(novo * 100).toInt()}%"
+                        // INKVERSE (auditoria 48): lembra o
+                        // brilho pro proximo episodio.
+                        if (configPlayer.lembrarBrilhoVolume) {
+                            runCatching {
+                                context.getSharedPreferences(
+                                    "inkverse_player",
+                                    0,
+                                ).edit()
+                                    .putFloat("brilho_lembrado", novo)
+                                    .apply()
+                            }
+                        }
                     } else {
                         val audio = context.getSystemService(
                             Context.AUDIO_SERVICE,
@@ -2081,6 +2196,25 @@ private fun PlayerInkverse(
                     scaleY = zoomVideo
                 },
         )
+
+        // INKVERSE (auditoria 48): relogio no canto com os
+        // controles abertos, igual aos prints.
+        if (configPlayer.mostrarRelogio && controlesVisiveis &&
+            !emPip
+        ) {
+            val agora = java.util.Calendar.getInstance()
+            val hora = agora.get(java.util.Calendar.HOUR_OF_DAY)
+            val minuto = agora.get(java.util.Calendar.MINUTE)
+            Text(
+                text = "%02d:%02d".format(hora, minuto),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+        }
 
         // INKVERSE streaming (auditoria 11): "Video desligado"
         // igual ao da Netflix - a faixa de video do MPV desliga

@@ -319,8 +319,19 @@ object AnimeBanco {
         // Pacote 35: em modo anonimo assistir nao grava
         // historico, nao marca assistido e nao salva posicao.
         if (modoAnonimoAtivo(context)) return
+        // INKVERSE (auditoria 48): ponto de marcar como
+        // visto configuravel (Configuracoes -> Player ->
+        // Player interno), igual aos prints (85%). Padrao
+        // 90% = comportamento de antes.
+        val pontoVisto = runCatching {
+            context.getSharedPreferences("inkverse_player", 0)
+                .getInt("ponto_visto_percento", 90)
+        }.getOrDefault(90).coerceIn(50, 100)
         val terminou = duracaoMs > 0 &&
-            (posicaoMs >= duracaoMs - 5_000 || posicaoMs >= duracaoMs * 9 / 10)
+            (
+                posicaoMs >= duracaoMs - 5_000 ||
+                    posicaoMs >= duracaoMs * pontoVisto / 100
+                )
         val posicaoSalva = if (terminou) 0L else posicaoMs
         val agora = System.currentTimeMillis()
         val queries = banco(context).animeQueries

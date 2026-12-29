@@ -79,6 +79,15 @@ data class ConfigPlayer(
     val legendaFontesSistema: Boolean = true,
     val legendaBloqueadas: String = "",
     val legendaPermitidas: String = "",
+    val pontoVistoPercento: Int = 90,
+    val lembrarBrilhoVolume: Boolean = false,
+    val cacheMb: Int = 64,
+    val preloadSeg: Int = 0,
+    val qualidadePreferidaPadrao: Int = 0,
+    val externoSempre: Boolean = false,
+    val mostrarRelogio: Boolean = false,
+    val pularFiller: Boolean = false,
+    val trackersTorrent: String = "",
 )
 
 object PlayerPreferencias {
@@ -177,6 +186,19 @@ object PlayerPreferencias {
             legendaFontesSistema = guardado.getBoolean("legenda_fontes_sistema", true),
             legendaBloqueadas = (guardado.getString("legenda_bloqueadas", "") ?: ""),
             legendaPermitidas = (guardado.getString("legenda_permitidas", "") ?: ""),
+            pontoVistoPercento = guardado.getInt("ponto_visto_percento", 90)
+                .takeIf { it in PONTOS_VISTO } ?: 90,
+            lembrarBrilhoVolume = guardado.getBoolean("lembrar_brilho_volume", false),
+            cacheMb = guardado.getInt("cache_mb", 64)
+                .takeIf { it in CACHES_MB } ?: 64,
+            preloadSeg = guardado.getInt("preload_seg", 0)
+                .takeIf { it in PRELOADS_SEG } ?: 0,
+            qualidadePreferidaPadrao = guardado.getInt("qualidade_preferida_padrao", 0)
+                .takeIf { it in QUALIDADES_PADRAO } ?: 0,
+            externoSempre = guardado.getBoolean("externo_sempre", false),
+            mostrarRelogio = guardado.getBoolean("mostrar_relogio", false),
+            pularFiller = guardado.getBoolean("pular_filler", false),
+            trackersTorrent = (guardado.getString("trackers_torrent", "") ?: ""),
         )
     }
 
@@ -428,6 +450,42 @@ object PlayerPreferencias {
         return prefs(context).getString(chave, "") ?: ""
     }
 
+    fun prefPontoVistoPercento(context: Context): Preference<Int> {
+        return prefInteiro(context, "ponto_visto_percento", 90)
+    }
+
+    fun prefLembrarBrilhoVolume(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "lembrar_brilho_volume", false)
+    }
+
+    fun prefCacheMb(context: Context): Preference<Int> {
+        return prefInteiro(context, "cache_mb", 64)
+    }
+
+    fun prefPreloadSeg(context: Context): Preference<Int> {
+        return prefInteiro(context, "preload_seg", 0)
+    }
+
+    fun prefQualidadePreferidaPadrao(context: Context): Preference<Int> {
+        return prefInteiro(context, "qualidade_preferida_padrao", 0)
+    }
+
+    fun prefExternoSempre(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "externo_sempre", false)
+    }
+
+    fun prefMostrarRelogio(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "mostrar_relogio", false)
+    }
+
+    fun prefPularFiller(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "pular_filler", false)
+    }
+
+    fun prefTrackersTorrent(context: Context): Preference<String> {
+        return prefTexto(context, "trackers_torrent", "")
+    }
+
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
@@ -459,6 +517,10 @@ object PlayerPreferencias {
     private val CANAIS_AUDIO =
         setOf("padrao", "estereo", "mono", "51")
     private val BOOSTS_AUDIO = setOf(0, 50, 100, 150)
+    private val PONTOS_VISTO = setOf(70, 80, 85, 90, 95)
+    private val CACHES_MB = setOf(32, 64, 128, 256)
+    private val PRELOADS_SEG = setOf(0, 30, 60, 120)
+    private val QUALIDADES_PADRAO = setOf(0, 480, 720, 1080)
     private fun prefTexto(
         context: Context,
         chave: String,

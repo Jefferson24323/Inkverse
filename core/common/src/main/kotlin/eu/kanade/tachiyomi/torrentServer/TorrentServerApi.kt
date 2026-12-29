@@ -120,6 +120,25 @@ object TorrentServerApi {
                 runCatching {
                     torrServer.TorrServer.addTrackers(TRACKERS_PADRAO)
                 }
+                // INKVERSE (auditoria 48): trackers extras
+                // que o usuario colou em Configuracoes ->
+                // Player -> Player interno, um por linha.
+                runCatching {
+                    val extras = contextoApp
+                        ?.getSharedPreferences("inkverse_player", 0)
+                        ?.getString("trackers_torrent", "")
+                        .orEmpty()
+                        .lines()
+                        .map { it.trim() }
+                        .filter {
+                            it.startsWith("udp://") ||
+                                it.startsWith("http://") ||
+                                it.startsWith("https://")
+                        }
+                    if (extras.isNotEmpty()) {
+                        torrServer.TorrServer.addTrackers(extras)
+                    }
+                }
                 return true
             }
             Thread.sleep(100)

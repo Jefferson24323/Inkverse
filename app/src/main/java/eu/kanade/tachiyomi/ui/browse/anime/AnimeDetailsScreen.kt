@@ -2298,6 +2298,11 @@ private fun escolhaVideoLembrada(
     val qualidade = prefs.getInt("download_qualidade", -1)
         .takeIf { it > 0 }
         ?: prefs.getInt("assistir_qualidade", -1).takeIf { it > 0 }
+        // INKVERSE (auditoria 48): qualidade preferida
+        // padrao (480p/720p/1080p) quando nao ha lembrada.
+        ?: context.getSharedPreferences("inkverse_player", 0)
+            .getInt("qualidade_preferida_padrao", 0)
+            .takeIf { it > 0 }
     return servidor to qualidade
 }
 
