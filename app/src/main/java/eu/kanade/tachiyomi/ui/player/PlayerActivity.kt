@@ -417,6 +417,12 @@ internal fun PlayerInkverse(
     var repeticaoBMs by remember(uri) {
         mutableStateOf<Long?>(null)
     }
+    // INKVERSE (sugestoes 12): modo noite de
+    // volume; comeca no padrao das Configuracoes
+    // e troca na hora em Mais opcoes.
+    var modoNoiteVolume by remember {
+        mutableStateOf(configPlayer.modoNoiteVolume)
+    }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     // INKVERSE (sugestoes 4): video desligado so enquanto
@@ -1686,6 +1692,27 @@ internal fun PlayerInkverse(
         runCatching {
             motor.setPropertyString("ab-loop-b", "no")
         }
+        // INKVERSE (sugestoes 12): o modo noite
+        // continua valendo ao trocar de episodio,
+        // mesmo se foi ligado neste player (a
+        // opcao inicial veio da abertura anterior).
+        runCatching {
+            motor.command(
+                "af",
+                "remove",
+                "@inkverse-noite",
+            )
+        }
+        if (modoNoiteVolume) {
+            runCatching {
+                motor.command(
+                    "af",
+                    "add",
+                    "@inkverse-noite:dynaudnorm=" +
+                        "f=200:g=15:p=0.95",
+                )
+            }
+        }
     }
 
     fun marcarRepeticaoA() {
@@ -1764,6 +1791,49 @@ internal fun PlayerInkverse(
             motor.setPropertyString("ab-loop-b", "no")
         }
         aviso = "Repetir trecho desligado"
+        mostrarControles()
+    }
+
+    // INKVERSE (sugestoes 12): ligar/desligar o
+    // modo noite na hora, pelo filtro com rotulo
+    // proprio. A escolha fica guardada pra
+    // proxima abertura, igual ao Anime4K.
+    fun alternarModoNoite() {
+        if (destruido) return
+        if (castAtivo) {
+            aviso = "Modo noite não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        val ligar = !modoNoiteVolume
+        modoNoiteVolume = ligar
+        PlayerPreferencias.salvarModoNoiteVolume(
+            context,
+            ligar,
+        )
+        runCatching {
+            motor.command(
+                "af",
+                "remove",
+                "@inkverse-noite",
+            )
+        }
+        if (ligar) {
+            runCatching {
+                motor.command(
+                    "af",
+                    "add",
+                    "@inkverse-noite:dynaudnorm=" +
+                        "f=200:g=15:p=0.95",
+                )
+            }
+        }
+        aviso = if (ligar) {
+            "Modo noite de volume ligado"
+        } else {
+            "Modo noite de volume desligado"
+        }
         mostrarControles()
     }
 
@@ -3629,6 +3699,33 @@ internal fun PlayerInkverse(
                             onClick = { desligarRepeticao() },
                         )
                     }
+                    Spacer(Modifier.height(16.dp))
+                    // INKVERSE (sugestoes 12): modo
+                    // noite de volume, ligavel na
+                    // hora sem reiniciar o episodio.
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_modo_noite_volume,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_modo_noite_volume_sub,
+                        ),
+                        color = Color(0xFFB9BED6),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LinhaFaixa(
+                        rotulo = stringResource(
+                            MR.strings.ink_modo_noite_volume,
+                        ),
+                        selecionada = modoNoiteVolume,
+                        onClick = { alternarModoNoite() },
+                    )
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = stringResource(MR.strings.ink_tela_e_video),

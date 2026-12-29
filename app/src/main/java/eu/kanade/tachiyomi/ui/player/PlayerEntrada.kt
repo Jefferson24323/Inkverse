@@ -470,6 +470,22 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
             opcao("volume-max", "250")
             opcao("volume", (100 + config.boostAudio).toString())
         }
+        // INKVERSE (sugestoes 12): modo noite de
+        // volume. O dynaudnorm do MPV iguala o som:
+        // explosao nao acorda e a fala baixa
+        // continua ouvivel. Filtro com rotulo
+        // proprio (@inkverse-noite), pra ligar e
+        // desligar na hora sem mexer em outro
+        // filtro. Nao briga com o boost (volume
+        // geral) nem com a correcao de tom
+        // (velocidade): cada um cuida de uma coisa.
+        if (config.modoNoiteVolume) {
+            opcao(
+                "af",
+                "@inkverse-noite:dynaudnorm=" +
+                    "f=200:g=15:p=0.95",
+            )
+        }
         if (config.legendaBarrasPretas) {
             opcao("sub-use-margins", "yes")
             opcao("sub-ass-force-margins", "yes")

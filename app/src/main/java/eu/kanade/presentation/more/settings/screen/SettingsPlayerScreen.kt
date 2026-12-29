@@ -632,6 +632,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_boost_de_volume),
                         subtitle = stringResource(MR.strings.ink_volume_inicial_acima_do_normal_pra_episodio),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefModoNoiteVolume(context),
+                        title = stringResource(
+                            MR.strings.ink_modo_noite_volume,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_modo_noite_volume_sub,
+                        ),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

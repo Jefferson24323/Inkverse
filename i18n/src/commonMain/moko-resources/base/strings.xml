@@ -1833,4 +1833,6 @@
     <string name="ink_parar_por_aqui">Stop here</string>
     <string name="ink_voltar_ao_retomar">Rewind when resuming</string>
     <string name="ink_voltar_ao_retomar_sub">Goes back a few seconds when resuming an episode</string>
+    <string name="ink_modo_noite_volume">Night volume mode</string>
+    <string name="ink_modo_noite_volume_sub">Evens out the sound: explosions stay quiet and low dialogue stays audible</string>
 </resources>

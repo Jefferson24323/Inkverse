@@ -129,6 +129,11 @@ data class ConfigPlayer(
     // ao retomar um episodio de onde parou, pra
     // lembrar a cena. 0 = desligado (padrao).
     val voltarAoRetomarSegundos: Int = 0,
+    // INKVERSE (sugestoes 12): modo noite de volume,
+    // iguala o som (dynaudnorm do MPV). Desligado
+    // por padrao; liga nas Configuracoes ou em
+    // Mais opcoes do player, valendo na hora.
+    val modoNoiteVolume: Boolean = false,
 )
 
 object PlayerPreferencias {
@@ -280,6 +285,10 @@ object PlayerPreferencias {
                 "voltar_ao_retomar",
                 0,
             ).takeIf { it in VOLTAR_RETOMAR } ?: 0,
+            modoNoiteVolume = guardado.getBoolean(
+                "modo_noite_volume",
+                false,
+            ),
         )
     }
 
@@ -351,6 +360,28 @@ object PlayerPreferencias {
 
     fun prefVoltarAoRetomar(context: Context): Preference<Int> {
         return prefInteiro(context, "voltar_ao_retomar", 0)
+    }
+
+    fun prefModoNoiteVolume(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "modo_noite_volume",
+            false,
+        )
+    }
+
+    // INKVERSE (sugestoes 12): o atalho em Mais
+    // opcoes do player grava direto, pra lembrar
+    // na proxima abertura do episodio.
+    fun salvarModoNoiteVolume(
+        context: Context,
+        valor: Boolean,
+    ) {
+        prefs(context).edit()
+            .putBoolean("modo_noite_volume", valor)
+            .apply()
     }
 
     // INKVERSE (sugestoes 8): memoria de faixa por anime.
