@@ -112,6 +112,10 @@ data class ConfigPlayer(
     val controlesMidia: Boolean = true,
     val pausarAoDesconectarFone: Boolean = true,
     val audioTelaApagada: Boolean = true,
+    // INKVERSE (sugestoes 7): perguntar "ainda esta
+    // assistindo?" depois de N episodios seguidos
+    // avancando sozinho. 0 = nunca (padrao, desligado).
+    val perguntarAposEpisodios: Int = 0,
 )
 
 object PlayerPreferencias {
@@ -249,6 +253,10 @@ object PlayerPreferencias {
                 "audio_tela_apagada",
                 true,
             ),
+            perguntarAposEpisodios = guardado.getInt(
+                "perguntar_apos_episodios",
+                0,
+            ).takeIf { it in PERGUNTAR_APOS } ?: 0,
         )
     }
 
@@ -304,6 +312,10 @@ object PlayerPreferencias {
 
     fun prefAudioTelaApagada(context: Context): Preference<Boolean> {
         return prefInterruptor(context, "audio_tela_apagada", true)
+    }
+
+    fun prefPerguntarAposEpisodios(context: Context): Preference<Int> {
+        return prefInteiro(context, "perguntar_apos_episodios", 0)
     }
 
     fun prefAnime4k(context: Context): Preference<String> {
@@ -619,6 +631,7 @@ object PlayerPreferencias {
     private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
     private val CONTAGENS = setOf(3, 5, 10, 15)
+    private val PERGUNTAR_APOS = setOf(0, 2, 3, 4, 5)
     private val TAMANHOS_LEGENDA = setOf(70, 85, 100, 115, 130, 150)
     private val ATRASOS_LEGENDA = setOf(-2000, -1000, -500, 0, 500, 1000, 2000)
     private val DOIS_TOQUES = setOf(5, 10, 15, 30)

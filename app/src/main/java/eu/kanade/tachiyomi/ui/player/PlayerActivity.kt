@@ -402,6 +402,12 @@ internal fun PlayerInkverse(
     var trocandoEpisodio by remember { mutableStateOf(false) }
     var erroTroca by remember { mutableStateOf<String?>(null) }
     var contagemProximo by remember { mutableStateOf<Int?>(null) }
+    // INKVERSE (sugestoes 7): episodios terminados em
+    // sequencia avancando sozinho, nesta sessao do
+    // player; ao atingir o limite configurado, pergunta
+    // se ainda esta assistindo antes do proximo.
+    var episodiosSeguidos by remember { mutableStateOf(0) }
+    var perguntarAssistindo by remember { mutableStateOf(false) }
     // INKVERSE (auditoria 45): pulo pedido enquanto o
     // episodio ainda carrega (toque duplo no inicio).
     // O seek do MPV antes da duracao conhecida se perde,
@@ -1317,14 +1323,23 @@ internal fun PlayerInkverse(
                 if (terminouAgora && configPlayer.avancoAutomatico &&
                     !avancoCancelado && !dormirFimEpisodio &&
                     contagemProximo == null && !trocandoEpisodio &&
-                    erroTroca == null
+                    !perguntarAssistindo && erroTroca == null
                 ) {
                     val indice = episodiosLista.indexOfFirst {
                         it.id == episodioId
                     }
                     if (indice >= 0 && indice < episodiosLista.lastIndex) {
                         salvar()
-                        contagemProximo = configPlayer.contagemProximoSegundos
+                        episodiosSeguidos += 1
+                        if (configPlayer.perguntarAposEpisodios > 0 &&
+                            episodiosSeguidos >=
+                            configPlayer.perguntarAposEpisodios
+                        ) {
+                            perguntarAssistindo = true
+                        } else {
+                            contagemProximo =
+                                configPlayer.contagemProximoSegundos
+                        }
                         mostrarControles()
                     }
                 }
@@ -2836,10 +2851,69 @@ internal fun PlayerInkverse(
                     AcaoPlayer(texto = stringResource(MR.strings.ink_cancelar), icone = MaterialSymbols.Rounded.Block) {
                         contagemProximo = null
                         avancoCancelado = true
+                        // Ele esta presente: a sequencia zera.
+                        episodiosSeguidos = 0
                         mostrarControles()
                     }
                 }
             }
+        }
+        if (perguntarAssistindo) {
+            AlertDialog(
+                onDismissRequest = {
+                    perguntarAssistindo = false
+                    episodiosSeguidos = 0
+                    avancoCancelado = true
+                    mostrarControles()
+                },
+                title = {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_ainda_esta_assistindo,
+                        ),
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_ainda_assistindo_antes,
+                        ) + episodiosSeguidos + stringResource(
+                            MR.strings.ink_ainda_assistindo_depois,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            perguntarAssistindo = false
+                            episodiosSeguidos = 0
+                            trocarEpisodio(1)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_continuar_assistindo,
+                            ),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            perguntarAssistindo = false
+                            episodiosSeguidos = 0
+                            avancoCancelado = true
+                            mostrarControles()
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_parar_por_aqui,
+                            ),
+                        )
+                    }
+                },
+            )
         }
         if (erroTroca != null) {
             AlertDialog(

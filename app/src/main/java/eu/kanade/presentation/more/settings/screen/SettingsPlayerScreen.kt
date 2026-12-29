@@ -98,6 +98,31 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_tempo_da_contagem),
                         subtitle = stringResource(MR.strings.ink_espera_antes_do_proximo_episodio),
                     ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefPerguntarAposEpisodios(context),
+                        entries = mapOf(
+                            0 to stringResource(MR.strings.ink_nunca),
+                            2 to stringResource(
+                                MR.strings.ink_apos_2_episodios,
+                            ),
+                            3 to stringResource(
+                                MR.strings.ink_apos_3_episodios,
+                            ),
+                            4 to stringResource(
+                                MR.strings.ink_apos_4_episodios,
+                            ),
+                            5 to stringResource(
+                                MR.strings.ink_apos_5_episodios,
+                            ),
+                        ),
+                        title = stringResource(
+                            MR.strings.ink_perguntar_ainda_assistindo,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_perguntar_ainda_assistindo_sub,
+                        ),
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefAniSkip(context),
                         title = stringResource(MR.strings.ink_aniskip_pular_abertura_encerramento),

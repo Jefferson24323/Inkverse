@@ -1529,4 +1529,15 @@
     <string name="ink_testar_fontes_lenta">Pegando, mas lenta</string>
     <string name="ink_testar_fontes_erro">Deu erro</string>
     <string name="ink_testar_fontes_cancelado">Cancelado</string>
+    <string name="ink_perguntar_ainda_assistindo">Perguntar se ainda está assistindo</string>
+    <string name="ink_perguntar_ainda_assistindo_sub">Depois de vários episódios seguidos, pergunta antes de abrir o próximo</string>
+    <string name="ink_nunca">Nunca</string>
+    <string name="ink_apos_2_episodios">Após 2 episódios seguidos</string>
+    <string name="ink_apos_3_episodios">Após 3 episódios seguidos</string>
+    <string name="ink_apos_4_episodios">Após 4 episódios seguidos</string>
+    <string name="ink_apos_5_episodios">Após 5 episódios seguidos</string>
+    <string name="ink_ainda_esta_assistindo">Ainda está assistindo?</string>
+    <string name="ink_ainda_assistindo_antes">Você assistiu </string>
+    <string name="ink_ainda_assistindo_depois"> episódios seguidos. Quer continuar pro próximo?</string>
+    <string name="ink_parar_por_aqui">Parar por aqui</string>
 </resources>

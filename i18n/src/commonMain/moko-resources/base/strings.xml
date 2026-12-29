@@ -1805,4 +1805,15 @@
     <string name="ink_testar_fontes_lenta">Working, but slow</string>
     <string name="ink_testar_fontes_erro">Error</string>
     <string name="ink_testar_fontes_cancelado">Canceled</string>
+    <string name="ink_perguntar_ainda_assistindo">Ask if you are still watching</string>
+    <string name="ink_perguntar_ainda_assistindo_sub">After several episodes in a row, asks before opening the next one</string>
+    <string name="ink_nunca">Never</string>
+    <string name="ink_apos_2_episodios">After 2 episodes in a row</string>
+    <string name="ink_apos_3_episodios">After 3 episodes in a row</string>
+    <string name="ink_apos_4_episodios">After 4 episodes in a row</string>
+    <string name="ink_apos_5_episodios">After 5 episodes in a row</string>
+    <string name="ink_ainda_esta_assistindo">Are you still watching?</string>
+    <string name="ink_ainda_assistindo_antes">You watched </string>
+    <string name="ink_ainda_assistindo_depois"> episodes in a row. Keep going to the next one?</string>
+    <string name="ink_parar_por_aqui">Stop here</string>
 </resources>
