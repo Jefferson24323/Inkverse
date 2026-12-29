@@ -1,12 +1,18 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +24,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -40,13 +49,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,23 +69,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import coil3.asDrawable
 import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.size.Size
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import eu.kanade.tachiyomi.util.system.copyToClipboard
+import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -86,30 +112,38 @@ import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
-import mihon.icons.materialsymbols.rounded.BookmarkAdd
-import mihon.icons.materialsymbols.rounded.BookmarkRemove
+import mihon.icons.materialsymbols.rounded.AttachMoney
+import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.HourglassEmpty
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.rounded.MoreVert
-import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.SwapCalls
+import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.roundedfilled.Brush
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.presentation.core.util.secondaryItemAlpha
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -164,6 +198,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var mostrarMonitoramento by remember {
         mutableStateOf(false)
     }
+    // INKVERSE (auditoria 55): capa ampliada igual ao manga.
+    var mostrarCapa by remember { mutableStateOf(false) }
     var categoriasIniciais by remember {
         mutableStateOf<Set<Long>>(emptySet())
     }
@@ -1002,6 +1038,15 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             )
         }
 
+        if (mostrarCapa) {
+            anime?.let { atual ->
+                DialogoCapaAnime(
+                    anime = atual,
+                    onFechar = { mostrarCapa = false },
+                )
+            }
+        }
+
         when {
             carregando && anime?.title.isNullOrBlank() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1035,38 +1080,57 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    // INKVERSE (auditoria 55): sem margem
+                    // lateral, igual ao manga - o fundo do
+                    // cabecalho sangra ate a borda e cada
+                    // secao poe o proprio respiro de 16dp.
+                    contentPadding = androidx.compose.foundation
+                        .layout.PaddingValues(bottom = 16.dp),
                 ) {
                     item(key = "cabecalho") {
                         CabecalhoAnime(
                             anime = anime,
                             nomeFonte = carregada?.nome.orEmpty(),
                             idiomaFonte = carregada?.idioma.orEmpty(),
+                            onCapaClick = {
+                                if (!anime?.thumbnail_url
+                                        .isNullOrBlank()
+                                ) {
+                                    mostrarCapa = true
+                                }
+                            },
                         )
                         if (anime != null) {
-                            // Fileira de acoes do print: biblioteca e
-                            // WebView (intervalo/monitoramento nao
-                            // existem no INKVERSE, ficam de fora).
-                            Spacer(Modifier.height(16.dp))
+                            // INKVERSE (auditoria 55): fileira
+                            // de acoes igual a do manga (coracao
+                            // da biblioteca, monitoramento e
+                            // WebView; intervalo por obra nao
+                            // existe no anime, fica de fora).
+                            // Segurar na biblioteca escolhe as
+                            // categorias, igual ao manga.
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                modifier = Modifier.padding(
+                                    start = 16.dp,
+                                    top = 8.dp,
+                                    end = 16.dp,
+                                ),
                             ) {
                                 AcaoDetalhesAnime(
                                     rotulo = if (naBiblioteca) {
-                                        "Na biblioteca"
+                                        "Na Biblioteca"
                                     } else {
                                         "Adicionar à biblioteca"
                                     },
                                     icone = if (naBiblioteca) {
-                                        MaterialSymbols.Rounded.BookmarkRemove
+                                        MaterialSymbols
+                                            .RoundedFilled.Favorite
                                     } else {
-                                        MaterialSymbols.Rounded.BookmarkAdd
+                                        MaterialSymbols.Rounded.Favorite
                                     },
                                     ativo = naBiblioteca,
                                     onClick = {
-                                        val atual = anime ?: return@AcaoDetalhesAnime
+                                        val atual = anime
+                                            ?: return@AcaoDetalhesAnime
                                         escopo.launch {
                                             runCatching {
                                                 val entrou = AnimeBanco
@@ -1076,10 +1140,6 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                                         atual,
                                                     )
                                                 naBiblioteca = entrou
-                                                // Igual ao manga: ao
-                                                // salvar, escolhe as
-                                                // categorias (se ja
-                                                // existir alguma).
                                                 if (entrou &&
                                                     AnimeBanco
                                                         .categorias(context)
@@ -1089,6 +1149,19 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                                 }
                                             }
                                         }
+                                    },
+                                    onLongClick = if (naBiblioteca) {
+                                        { abrirCategorias() }
+                                    } else {
+                                        null
+                                    },
+                                )
+                                AcaoDetalhesAnime(
+                                    rotulo = "Monitoramento",
+                                    icone = MaterialSymbols.Rounded.Sync,
+                                    ativo = false,
+                                    onClick = {
+                                        mostrarMonitoramento = true
                                     },
                                 )
                                 val urlWeb = anime?.url?.let { url ->
@@ -1119,10 +1192,15 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     )
                                 }
                             }
+                            anime?.let { DescricaoAnime(it) }
                         }
                         if (carregando) {
                             Spacer(Modifier.height(12.dp))
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                ),
+                            )
                         }
                         erro?.let {
                             Spacer(Modifier.height(8.dp))
@@ -1130,6 +1208,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 text = it,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                ),
                             )
                         }
                         Spacer(Modifier.height(16.dp))
@@ -1145,12 +1226,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 text = "Temporadas (" + temporadas.size + ")",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                ),
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(
-                                modifier = Modifier.horizontalScroll(
-                                    rememberScrollState(),
-                                ),
+                                modifier = Modifier
+                                    .horizontalScroll(
+                                        rememberScrollState(),
+                                    )
+                                    .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 temporadas.forEach { temporada ->
@@ -1181,7 +1267,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         item(key = "titulo-episodios") {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = 16.dp,
+                                        vertical = 4.dp,
+                                    ),
                             ) {
                                 Text(
                                     text = episodios.size.toString() +
@@ -1191,7 +1282,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                             " episódios"
                                         },
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme
+                                        .onBackground,
                                     modifier = Modifier.weight(1f),
                                 )
                                 IconButton(
@@ -1212,6 +1304,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     text = "A fonte não listou nenhum episódio.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(
+                                        horizontal = 16.dp,
+                                    ),
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
@@ -1220,52 +1315,62 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             episodiosOrdenados,
                             key = { it.url },
                         ) { episodio ->
-                            ItemEpisodio(
-                                episodio = episodio,
-                                simples = listaSimples,
-                                salvo = episodiosSalvos[episodio.url],
-                                download = downloadsPorEpisodio[episodio.url],
-                                onDownload = {
-                                    val item = downloadsPorEpisodio[
-                                        episodio.url,
-                                    ]
-                                    when {
-                                        item == null ->
-                                            buscarVideos(
-                                                episodio,
-                                                baixar = true,
-                                            )
-                                        item.estado ==
-                                            EstadoDownloadAnime.CONCLUIDO ->
-                                            dialogoBaixado =
-                                                episodio to item
-                                        else -> navigator.push(
-                                            AnimeDownloadsRoute,
-                                        )
-                                    }
-                                },
-                                onAlternarAssistido = {
-                                    val salvo = episodiosSalvos[episodio.url]
-                                    if (salvo != null) {
-                                        escopo.launch {
-                                            runCatching {
-                                                AnimeBanco.marcarAssistido(
-                                                    context,
-                                                    salvo.id,
-                                                    !salvo.assistido,
+                            Box(
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                ),
+                            ) {
+                                ItemEpisodio(
+                                    episodio = episodio,
+                                    simples = listaSimples,
+                                    salvo = episodiosSalvos[episodio.url],
+                                    download = downloadsPorEpisodio[episodio.url],
+                                    onDownload = {
+                                        val item = downloadsPorEpisodio[
+                                            episodio.url,
+                                        ]
+                                        when {
+                                            item == null ->
+                                                buscarVideos(
+                                                    episodio,
+                                                    baixar = true,
                                                 )
-                                                episodiosSalvos =
-                                                    AnimeBanco.episodiosSalvos(
+                                            item.estado ==
+                                                EstadoDownloadAnime.CONCLUIDO ->
+                                                dialogoBaixado =
+                                                    episodio to item
+                                            else -> navigator.push(
+                                                AnimeDownloadsRoute,
+                                            )
+                                        }
+                                    },
+                                    onAlternarAssistido = {
+                                        val salvo = episodiosSalvos[episodio.url]
+                                        if (salvo != null) {
+                                            escopo.launch {
+                                                runCatching {
+                                                    AnimeBanco.marcarAssistido(
                                                         context,
-                                                        animeIdSalvo ?: -1L,
+                                                        salvo.id,
+                                                        !salvo.assistido,
                                                     )
+                                                    episodiosSalvos =
+                                                        AnimeBanco.episodiosSalvos(
+                                                            context,
+                                                            animeIdSalvo ?: -1L,
+                                                        )
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                                onClick = { abrirEpisodio(episodio) },
+                                    },
+                                    onClick = { abrirEpisodio(episodio) },
+                                )
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                ),
                             )
-                            HorizontalDivider()
                         }
                     }
                     if (relacionados.isNotEmpty()) {
@@ -1275,6 +1380,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 text = "Relacionados",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                ),
                             )
                             relacionados.forEach { (nomeGrupo, itens) ->
                                 GrupoRelacionados(
@@ -1648,7 +1756,11 @@ private fun GrupoRelacionados(
     itens: List<SAnime>,
     onAbrir: (SAnime) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) {
         if (nome.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -1724,168 +1836,240 @@ private fun CapaRelacionado(anime: SAnime, onClick: () -> Unit) {
     }
 }
 
+// INKVERSE (auditoria 55): cabecalho igual ao do manga
+// (MangaInfoBox): fundo com a capa borrada e degrade, capa
+// de 100dp no formato livro clicavel pra ampliar, titulo,
+// autor, artista e status - fonte com os mesmos icones e
+// tamanhos. A descricao e os generos sairam daqui pra
+// depois da fileira de acoes, igual ao manga.
 @Composable
-private fun CabecalhoAnime(anime: SAnime?, nomeFonte: String, idiomaFonte: String = "") {
+private fun CabecalhoAnime(
+    anime: SAnime?,
+    nomeFonte: String,
+    idiomaFonte: String = "",
+    onCapaClick: () -> Unit,
+) {
     if (anime == null) return
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Box(
+    Box(modifier = Modifier.fillMaxWidth()) {
+        val capa = anime.thumbnail_url
+        if (!capa.isNullOrBlank()) {
+            val coresDegrade = listOf(
+                Color.Transparent,
+                MaterialTheme.colorScheme.background,
+            )
+            AsyncImage(
+                model = capa,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .width(124.dp)
-                    .aspectRatio(0.68f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                val capa = anime.thumbnail_url
-                if (!capa.isNullOrBlank()) {
-                    AsyncImage(
-                        model = capa,
-                        contentDescription = anime.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Text(
-                        text = anime.title.take(1).uppercase(),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = anime.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                anime.author?.takeIf { it.isNotBlank() }?.let { autor ->
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Person,
-                            contentDescription = "Autor",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = autor,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                    .matchParentSize()
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = coresDegrade,
+                            ),
                         )
                     }
+                    .blur(4.dp)
+                    .alpha(0.2f),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MangaCover.Book(
+                modifier = Modifier
+                    .sizeIn(maxWidth = 100.dp)
+                    .align(Alignment.Top),
+                data = capa,
+                contentDescription = "Capa do anime",
+                onClick = onCapaClick,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = anime.title.ifBlank { "Anime" },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.secondaryItemAlpha(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Person,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = anime.author?.takeIf { it.isNotBlank() }
+                            ?: "Autor desconhecido",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                 }
                 anime.artist?.takeIf {
                     it.isNotBlank() && it != anime.author
                 }?.let { artista ->
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.secondaryItemAlpha(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Icon(
-                            imageVector = MaterialSymbols.Rounded.Palette,
-                            contentDescription = "Artista",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            imageVector = MaterialSymbols.RoundedFilled.Brush,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
                         )
-                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = artista,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.secondaryItemAlpha(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = iconeStatusAnime(anime.status),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .size(16.dp),
+                    )
+                    Text(
+                        text = rotuloStatus(anime.status),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val fonteRotulo = nomeFonte +
+                        idiomaFonte.takeIf { it.isNotBlank() }
+                            ?.let { " (" + it.uppercase() + ")" }
+                            .orEmpty()
+                    if (fonteRotulo.isNotBlank()) {
+                        Text(
+                            text = " \u2022 ",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                        )
+                        Text(
+                            text = fonteRotulo,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                val selos = listOf(
-                    rotuloStatus(anime.status),
-                    nomeFonte + idiomaFonte.takeIf { it.isNotBlank() }
-                        ?.let { " (" + it.uppercase() + ")" }.orEmpty(),
-                ).filter { it.isNotBlank() }
-                if (selos.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        selos.forEach { selo ->
-                            Text(
-                                text = selo,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme
-                                    .onPrimaryContainer,
-                                modifier = Modifier
-                                    .background(
-                                        color = MaterialTheme.colorScheme
-                                            .primaryContainer,
-                                        shape = RoundedCornerShape(50),
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-                }
             }
         }
-        val descricao = anime.description?.takeIf { it.isNotBlank() }
-        if (descricao != null) {
-            var expandida by remember(anime.url) { mutableStateOf(false) }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = descricao,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expandida) Int.MAX_VALUE else 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { expandida = !expandida },
+    }
+}
+
+private fun iconeStatusAnime(
+    status: Int,
+): androidx.compose.ui.graphics.vector.ImageVector = when (status) {
+    SAnime.ONGOING -> MaterialSymbols.Rounded.Schedule
+    SAnime.COMPLETED -> MaterialSymbols.Rounded.DoneAll
+    SAnime.LICENSED -> MaterialSymbols.Rounded.AttachMoney
+    SAnime.PUBLISHING_FINISHED -> MaterialSymbols.Rounded.Check
+    SAnime.CANCELLED -> MaterialSymbols.Rounded.Close
+    SAnime.ON_HIATUS -> MaterialSymbols.RoundedFilled.Pause
+    SAnime.UPCOMING -> MaterialSymbols.Rounded.HourglassEmpty
+    else -> MaterialSymbols.Rounded.Block
+}
+
+// INKVERSE (auditoria 55): sinopse expansivel e generos
+// igual ao manga (ExpandableMangaDescription): 3 linhas
+// recolhida com setinha sobre degrade, generos em pilulas
+// rolaveis recolhida e quebrando linha expandida. Tocar
+// num genero copia o genero, igual ao menu do manga.
+@Composable
+private fun DescricaoAnime(anime: SAnime) {
+    val context = LocalContext.current
+    var expandida by remember(anime.url) { mutableStateOf(false) }
+    val descricao = anime.description?.takeIf { it.isNotBlank() }
+        ?: "Sem descrição."
+    val generos = runCatching { anime.getGenres() }.getOrNull().orEmpty()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = descricao,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = if (expandida) Int.MAX_VALUE else 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .padding(horizontal = 16.dp)
+                .secondaryItemAlpha()
+                .clickable { expandida = !expandida },
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.background,
+                        ),
+                    ),
+                )
+                .clickable { expandida = !expandida },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (expandida) {
+                    MaterialSymbols.Rounded.KeyboardArrowUp
+                } else {
+                    MaterialSymbols.Rounded.KeyboardArrowDown
+                },
+                contentDescription = if (expandida) {
+                    "Recolher sinopse"
+                } else {
+                    "Expandir sinopse"
+                },
+                tint = MaterialTheme.colorScheme.onBackground,
             )
+        }
+        if (generos.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expandida = !expandida },
-                contentAlignment = Alignment.Center,
+                    .padding(top = 8.dp)
+                    .padding(vertical = 12.dp)
+                    .fillMaxWidth(),
             ) {
-                Icon(
-                    imageVector = if (expandida) {
-                        MaterialSymbols.Rounded.KeyboardArrowUp
-                    } else {
-                        MaterialSymbols.Rounded.KeyboardArrowDown
-                    },
-                    contentDescription = if (expandida) {
-                        "Recolher sinopse"
-                    } else {
-                        "Expandir sinopse"
-                    },
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        val generos = runCatching { anime.getGenres() }.getOrNull().orEmpty()
-        if (generos.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                generos.forEach { genero ->
-                    Text(
-                        text = genero,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme
-                                    .surfaceContainerHighest,
-                                shape = RoundedCornerShape(50),
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                if (expandida) {
+                    FlowRow(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        generos.forEach { genero ->
+                            PilulaGeneroAnime(genero) {
+                                context.copyToClipboard(genero, genero)
+                            }
+                        }
+                    }
+                } else {
+                    LazyRow(
+                        contentPadding = androidx.compose.foundation
+                            .layout.PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(items = generos) { genero ->
+                            PilulaGeneroAnime(genero) {
+                                context.copyToClipboard(genero, genero)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1893,40 +2077,293 @@ private fun CabecalhoAnime(anime: SAnime?, nomeFonte: String, idiomaFonte: Strin
 }
 
 @Composable
-private fun AcaoDetalhesAnime(
+private fun PilulaGeneroAnime(genero: String, onClick: () -> Unit) {
+    CompositionLocalProvider(
+        LocalMinimumInteractiveComponentSize provides 0.dp,
+    ) {
+        SuggestionChip(
+            modifier = Modifier.padding(vertical = 4.dp),
+            onClick = onClick,
+            label = {
+                Text(
+                    text = TraducaoAutomatica.textoTraduzido(genero),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+        )
+    }
+}
+
+// INKVERSE (auditoria 55): botao da fileira igual ao do
+// manga (MangaActionButton): largura igual pra todos,
+// icone de 20dp, rotulo de 12sp centralizado e cor apagada
+// quando inativo.
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.AcaoDetalhesAnime(
     rotulo: String,
     icone: androidx.compose.ui.graphics.vector.ImageVector,
     ativo: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val cor = if (ativo) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .weight(1f)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .padding(vertical = 8.dp),
     ) {
         Icon(
             imageVector = icone,
             contentDescription = rotulo,
-            tint = if (ativo) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            tint = cor,
+            modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = rotulo,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (ativo) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1,
-            softWrap = false,
+            color = cor,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
         )
     }
+}
+
+// INKVERSE (auditoria 55): capa ampliada igual a do manga
+// (MangaCoverDialog): tela cheia, tocar fecha, pilulas
+// embaixo com fechar de um lado e compartilhar/salvar do
+// outro. Editar capa nao existe no anime, fica de fora.
+@Composable
+private fun DialogoCapaAnime(anime: SAnime, onFechar: () -> Unit) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    var ocupado by remember { mutableStateOf(false) }
+    Dialog(
+        onDismissRequest = onFechar,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f)),
+        ) {
+            AsyncImage(
+                model = anime.thumbnail_url,
+                contentDescription = anime.title,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = onFechar),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(4.dp)
+                    .navigationBarsPadding(),
+            ) {
+                PilulaAcoesCapa {
+                    IconButton(onClick = onFechar) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Close,
+                            contentDescription = "Fechar",
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                PilulaAcoesCapa {
+                    IconButton(
+                        enabled = !ocupado,
+                        onClick = {
+                            ocupado = true
+                            escopo.launch {
+                                val ok = compartilharCapaAnime(
+                                    context,
+                                    anime,
+                                )
+                                ocupado = false
+                                if (!ok) {
+                                    context.toast(
+                                        "Não consegui compartilhar a capa.",
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Share,
+                            contentDescription = "Compartilhar capa",
+                        )
+                    }
+                    IconButton(
+                        enabled = !ocupado,
+                        onClick = {
+                            ocupado = true
+                            escopo.launch {
+                                val ok = salvarCapaAnime(context, anime)
+                                ocupado = false
+                                context.toast(
+                                    if (ok) {
+                                        "Capa salva na galeria."
+                                    } else {
+                                        "Não consegui salvar a capa."
+                                    },
+                                )
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Save,
+                            contentDescription = "Salvar capa",
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PilulaAcoesCapa(
+    conteudo: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(
+                MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
+            ),
+    ) {
+        conteudo()
+    }
+}
+
+private suspend fun bitmapDaCapa(
+    context: Context,
+    capa: String?,
+): Bitmap? {
+    if (capa.isNullOrBlank()) return null
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            val pedido = ImageRequest.Builder(context)
+                .data(capa)
+                .size(Size.ORIGINAL)
+                .build()
+            context.imageLoader.execute(pedido).image
+                ?.asDrawable(context.resources)
+                ?.getBitmapOrNull()
+        }.getOrNull()
+    }
+}
+
+private fun nomeArquivoCapa(anime: SAnime): String {
+    val limpo = anime.title
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .trim('_', '.')
+        .take(80)
+    return limpo.ifBlank { "capa-anime" } + ".png"
+}
+
+private suspend fun salvarCapaAnime(
+    context: Context,
+    anime: SAnime,
+): Boolean {
+    val bitmap = bitmapDaCapa(context, anime.thumbnail_url)
+        ?: return false
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val valores = ContentValues().apply {
+                    put(
+                        MediaStore.MediaColumns.DISPLAY_NAME,
+                        nomeArquivoCapa(anime),
+                    )
+                    put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                    put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_PICTURES + "/INKVERSE",
+                    )
+                }
+                val destino = context.contentResolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    valores,
+                ) ?: return@runCatching false
+                context.contentResolver.openOutputStream(destino)
+                    ?.use { saida ->
+                        bitmap.compress(
+                            Bitmap.CompressFormat.PNG,
+                            100,
+                            saida,
+                        )
+                    } ?: return@runCatching false
+                true
+            } else {
+                val pasta = File(
+                    context.getExternalFilesDir(
+                        Environment.DIRECTORY_PICTURES,
+                    ),
+                    "INKVERSE",
+                )
+                pasta.mkdirs()
+                File(pasta, nomeArquivoCapa(anime))
+                    .outputStream()
+                    .use { saida ->
+                        bitmap.compress(
+                            Bitmap.CompressFormat.PNG,
+                            100,
+                            saida,
+                        )
+                    }
+                true
+            }
+        }.getOrDefault(false)
+    }
+}
+
+private suspend fun compartilharCapaAnime(
+    context: Context,
+    anime: SAnime,
+): Boolean {
+    val bitmap = bitmapDaCapa(context, anime.thumbnail_url)
+        ?: return false
+    val arquivo = withContext(Dispatchers.IO) {
+        runCatching {
+            val pasta = File(context.cacheDir, "capas-anime")
+            pasta.mkdirs()
+            val destino = File(pasta, nomeArquivoCapa(anime))
+            destino.outputStream().use { saida ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, saida)
+            }
+            destino
+        }.getOrNull()
+    } ?: return false
+    return runCatching {
+        val uri = FileProvider.getUriForFile(
+            context,
+            context.packageName + ".provider",
+            arquivo,
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(
+            Intent.createChooser(intent, "Compartilhar capa"),
+        )
+        true
+    }.getOrDefault(false)
 }
 
 @Composable
@@ -2358,14 +2795,14 @@ private fun escolhaVideoLembrada(
 }
 
 private fun rotuloStatus(status: Int): String = when (status) {
-    SAnime.ONGOING -> "Em lançamento"
-    SAnime.COMPLETED -> "Completo"
+    SAnime.ONGOING -> "Em andamento"
+    SAnime.COMPLETED -> "Concluído"
     SAnime.LICENSED -> "Licenciado"
-    SAnime.PUBLISHING_FINISHED -> "Publicação encerrada"
+    SAnime.PUBLISHING_FINISHED -> "Publicação finalizada"
     SAnime.CANCELLED -> "Cancelado"
     SAnime.ON_HIATUS -> "Em hiato"
     SAnime.UPCOMING -> "Em breve"
-    else -> ""
+    else -> "Desconhecido"
 }
 
 private fun formatarNumero(numero: Float): String =
