@@ -676,6 +676,62 @@ data object SettingsPlayerScreen : SearchableSettings {
                     },
                 ),
             ),
+            Preference.PreferenceGroup(
+                title = "Botões customizados e layout",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefMostrarPilula85(context),
+                        title = "Pílula +85s na tela",
+                        subtitle = "Botão +85s do lado do Pular " +
+                            "abertura, igual aos prints",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefBotaoPular85(context),
+                        title = "Botão +85s em Mais opções",
+                        subtitle = "Avança 85 segundos",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefBotaoVoltar85(context),
+                        title = "Botão -85s em Mais opções",
+                        subtitle = "Volta 85 segundos",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefBotaoLegenda(context),
+                        title = "Botão de legenda em Mais opções",
+                        subtitle = "Troca/desliga a legenda",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefBotaoCaptura(context),
+                        title = "Botão de captura em Mais opções",
+                        subtitle = "Salva a tela na galeria",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefBotaoVelocidade(context),
+                        title = "Botão de velocidade em Mais opções",
+                        subtitle = "Alterna 1x, 1,5x, 2x",
+                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Editar input.conf",
+                    ) {
+                        EditorTextoPlayer(
+                            titulo = "input.conf",
+                            chave = "input_conf",
+                            ajuda = "Uma linha por botão: tecla " +
+                                "comando. Exemplos: x seek 85, " +
+                                "c cycle sub, p cycle pause. " +
+                                "Cada linha vira um botão em " +
+                                "Mais opções do player.",
+                            validarInputConf = true,
+                        )
+                    },
+                ),
+            ),
             // INKVERSE (auditoria 42): editor mpv.conf no fim,
             // igual ao AniZen/Aniyomi. So opcao com acao real:
             // salvar grava e o player aplica na abertura.
@@ -711,6 +767,7 @@ private fun EditorTextoPlayer(
     titulo: String,
     chave: String,
     ajuda: String,
+    validarInputConf: Boolean = false,
 ) {
     val context = LocalContext.current
     var atual by remember {
@@ -771,8 +828,17 @@ private fun EditorTextoPlayer(
                     }
                     TextButton(
                         onClick = {
-                            val problema = PlayerPreferencias
-                                .salvarTextoLivre(context, chave, texto)
+                            val problema = if (validarInputConf) {
+                                PlayerPreferencias
+                                    .salvarInputConf(context, texto)
+                            } else {
+                                PlayerPreferencias
+                                    .salvarTextoLivre(
+                                        context,
+                                        chave,
+                                        texto,
+                                    )
+                            }
                             if (problema == null) {
                                 atual = texto.trim()
                                 aberto = false

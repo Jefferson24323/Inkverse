@@ -1923,6 +1923,54 @@ private fun PlayerInkverse(
         }
     }
 
+    // INKVERSE (auditoria 49): executa comando seguro do
+    // input.conf (ja validado ao salvar e ao ler).
+    fun executarComandoInputConf(comando: String) {
+        if (destruido) return
+        val partes = comando.split(" ")
+        runCatching {
+            when {
+                comando == "cycle pause" -> alternarPausa()
+                comando == "cycle sub" ->
+                    motor.command("cycle", "sub")
+                comando == "cycle audio" ->
+                    motor.command("cycle", "audio")
+                partes.firstOrNull() == "seek" -> {
+                    val segundos = partes.getOrNull(1)
+                        ?.toIntOrNull() ?: 0
+                    if (partes.getOrNull(2) == "absolute") {
+                        motor.command(
+                            "seek",
+                            segundos.toString(),
+                            "absolute",
+                        )
+                    } else {
+                        pular(segundos)
+                    }
+                }
+                partes.firstOrNull() == "add" -> {
+                    val valor = partes.getOrNull(2)
+                        ?.toDoubleOrNull() ?: 0.0
+                    when (partes.getOrNull(1)) {
+                        "volume" -> motor.command(
+                            "add",
+                            "volume",
+                            valor.toString(),
+                        )
+                        "speed" -> motor.command(
+                            "add",
+                            "speed",
+                            valor.toString(),
+                        )
+                        else -> Unit
+                    }
+                }
+                else -> Unit
+            }
+        }
+        mostrarControles()
+    }
+
     // INKVERSE (auditoria 48): lembrar brilho/volume e
     // player externo sempre, uma vez na abertura.
     LaunchedEffect(Unit) {

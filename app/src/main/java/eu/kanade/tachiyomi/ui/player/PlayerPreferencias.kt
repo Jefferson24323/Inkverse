@@ -88,6 +88,13 @@ data class ConfigPlayer(
     val mostrarRelogio: Boolean = false,
     val pularFiller: Boolean = false,
     val trackersTorrent: String = "",
+    val botaoPular85: Boolean = true,
+    val botaoVoltar85: Boolean = false,
+    val botaoLegenda: Boolean = false,
+    val botaoCaptura: Boolean = false,
+    val botaoVelocidade: Boolean = false,
+    val mostrarPilula85: Boolean = false,
+    val inputConf: String = "",
 )
 
 object PlayerPreferencias {
@@ -199,6 +206,13 @@ object PlayerPreferencias {
             mostrarRelogio = guardado.getBoolean("mostrar_relogio", false),
             pularFiller = guardado.getBoolean("pular_filler", false),
             trackersTorrent = (guardado.getString("trackers_torrent", "") ?: ""),
+            botaoPular85 = guardado.getBoolean("botao_pular_85", true),
+            botaoVoltar85 = guardado.getBoolean("botao_voltar_85", false),
+            botaoLegenda = guardado.getBoolean("botao_legenda", false),
+            botaoCaptura = guardado.getBoolean("botao_captura", false),
+            botaoVelocidade = guardado.getBoolean("botao_velocidade", false),
+            mostrarPilula85 = guardado.getBoolean("mostrar_pilula_85", false),
+            inputConf = (guardado.getString("input_conf", "") ?: ""),
         )
     }
 
@@ -484,6 +498,46 @@ object PlayerPreferencias {
 
     fun prefTrackersTorrent(context: Context): Preference<String> {
         return prefTexto(context, "trackers_torrent", "")
+    }
+
+    fun prefBotaoPular85(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "botao_pular_85", true)
+    }
+
+    fun prefBotaoVoltar85(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "botao_voltar_85", false)
+    }
+
+    fun prefBotaoLegenda(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "botao_legenda", false)
+    }
+
+    fun prefBotaoCaptura(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "botao_captura", false)
+    }
+
+    fun prefBotaoVelocidade(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "botao_velocidade", false)
+    }
+
+    fun prefMostrarPilula85(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "mostrar_pilula_85", false)
+    }
+
+    fun prefInputConf(context: Context): Preference<String> {
+        return prefTexto(context, "input_conf", "")
+    }
+
+    // INKVERSE (auditoria 49): salva o input.conf
+    // validando com a mesma regra do player.
+    fun salvarInputConf(context: Context, texto: String): String? {
+        val limpo = texto.trim()
+        val erro = InputConf.validar(limpo)
+        if (erro != null) {
+            return erro
+        }
+        prefs(context).edit().putString("input_conf", limpo).apply()
+        return null
     }
 
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
