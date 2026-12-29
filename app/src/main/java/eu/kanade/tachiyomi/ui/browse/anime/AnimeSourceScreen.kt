@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,10 +51,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -768,14 +770,24 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
 
         when {
             carregando && animes.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // INKVERSE (auditoria 58): weight(1f) em vez
+                // de fillMaxSize, senao o conteudo consome a
+                // altura toda da Column e a barra de selecao
+                // e medida com altura zero, fora da tela.
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CircularProgressIndicator()
                 }
             }
             erro != null && animes.isEmpty() -> {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -792,7 +804,12 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 }
             }
             animes.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         text = if (listagem == ListagemAnime.BUSCA) {
                             "Nenhum anime encontrado com essa busca."
@@ -816,7 +833,9 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             bottom = 24.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                     ) {
                         animes.forEach { anime ->
                             item(key = anime.url) {
@@ -875,7 +894,9 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                     ) {
                         items(animes, key = { it.url }) { anime ->
                             ItemAnimeGrade(
@@ -951,14 +972,19 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                                 modifier = Modifier.size(24.dp),
                             )
                         } else {
+                            // INKVERSE (auditoria 58b): coracao
+                            // de favoritar preenchido, igual ao
+                            // dos detalhes, junto do nome.
                             Icon(
-                                imageVector = MaterialSymbols.Rounded.Favorite,
+                                imageVector = MaterialSymbols
+                                    .RoundedFilled.Favorite,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                         Text(
-                            text = "Adicionar à biblioteca",
+                            text = "Adicionar à biblioteca (" +
+                                selecionados.size + ")",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -1017,7 +1043,59 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     }
 
     if (mostrarFiltros) {
+        // INKVERSE (auditoria 58b): folha em meia-altura,
+        // como ele pediu - nao abre toda. Arrastar a alca
+        // pra cima expande, pra baixo recolhe ou fecha, e
+        // a setinha com a dica mostra que tem mais filtro
+        // rolando embaixo. Tocar na alca alterna tambem.
+        val estadoFolhaFiltros = rememberModalBottomSheetState(
+            skipPartiallyExpanded = false,
+        )
+        val escopoFolhaFiltros = rememberCoroutineScope()
         ModalBottomSheet(
+            sheetState = estadoFolhaFiltros,
+            dragHandle = {
+                val expandida =
+                    estadoFolhaFiltros.currentValue == SheetValue.Expanded
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            escopoFolhaFiltros.launch {
+                                if (expandida) {
+                                    estadoFolhaFiltros.partialExpand()
+                                } else {
+                                    estadoFolhaFiltros.expand()
+                                }
+                            }
+                        }
+                        .padding(bottom = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BottomSheetDefaults.DragHandle()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (expandida) {
+                                MaterialSymbols.Rounded.KeyboardArrowDown
+                            } else {
+                                MaterialSymbols.Rounded.KeyboardArrowUp
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = if (expandida) {
+                                "Arraste para baixo para recolher"
+                            } else {
+                                "Arraste para cima para ver todos os filtros"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
             onDismissRequest = {
                 // Fechar sem filtrar desfaz o que foi mexido.
                 estadosFiltrosAntes?.let { restaurarFiltros(it) }
@@ -1032,7 +1110,8 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.9f)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
+                    .navigationBarsPadding(),
             ) {
                 val lista = filtros
                 var versaoFiltros by remember { mutableStateOf(0) }
@@ -1415,11 +1494,12 @@ private fun CampoFiltroComOpcoes(
                 .fillMaxWidth()
                 .padding(top = 4.dp, bottom = 8.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
+            // INKVERSE (auditoria 58): sem teto de altura
+            // nem rolagem propria - as opcoes rolam junto
+            // com a folha, ate o fim. Antes parava em
+            // 320dp com rolagem aninhada e parecia cortado
+            // na metade.
+            Column(modifier = Modifier.fillMaxWidth()) {
                 opcoes.forEachIndexed { indice, opcao ->
                     val atual = indice == indiceSelecionado
                     Row(
