@@ -110,6 +110,7 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.WebViewRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.AttachMoney
@@ -1164,28 +1165,62 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         mostrarMonitoramento = true
                                     },
                                 )
-                                val urlWeb = anime?.url?.let { url ->
-                                    when {
-                                        url.startsWith("http") -> url
-                                        carregada?.fonte is AnimeHttpSource ->
-                                            (carregada?.fonte as AnimeHttpSource)
-                                                .baseUrl.trimEnd('/') + "/" +
-                                                url.trimStart('/')
-                                        else -> null
-                                    }
-                                }
-                                if (urlWeb != null) {
+                                // INKVERSE (auditoria 56): igual ao
+                                // manga - a URL vem da fonte
+                                // (getAnimeUrl) e abre na WebView
+                                // de dentro do app. Antes montava
+                                // baseUrl + caminho e abria
+                                // ACTION_VIEW externo; URL sem
+                                // esquema valido virava busca no
+                                // navegador e caia no Google.
+                                val fonteHttp =
+                                    carregada?.fonte as? AnimeHttpSource
+                                if (fonteHttp != null) {
                                     AcaoDetalhesAnime(
                                         rotulo = "WebView",
                                         icone = MaterialSymbols.Rounded.Public,
                                         ativo = false,
                                         onClick = {
-                                            runCatching {
-                                                context.startActivity(
-                                                    Intent(
-                                                        Intent.ACTION_VIEW,
-                                                        Uri.parse(urlWeb),
+                                            val atual = anime
+                                                ?: return@AcaoDetalhesAnime
+                                            val urlWeb = urlWebDoAnime(
+                                                fonteHttp,
+                                                atual,
+                                            )
+                                            if (urlWeb == null) {
+                                                context.toast(
+                                                    "Esta fonte não deu o " +
+                                                        "endereço da página " +
+                                                        "deste anime.",
+                                                )
+                                            } else {
+                                                navigator.push(
+                                                    WebViewRoute(
+                                                        url = urlWeb,
+                                                        initialTitle =
+                                                        atual.title,
+                                                        sourceId = fonteId,
                                                     ),
+                                                )
+                                            }
+                                        },
+                                        onLongClick = {
+                                            val atual = anime
+                                                ?: return@AcaoDetalhesAnime
+                                            val urlWeb = urlWebDoAnime(
+                                                fonteHttp,
+                                                atual,
+                                            )
+                                            if (urlWeb == null) {
+                                                context.toast(
+                                                    "Esta fonte não deu o " +
+                                                        "endereço da página " +
+                                                        "deste anime.",
+                                                )
+                                            } else {
+                                                context.copyToClipboard(
+                                                    urlWeb,
+                                                    urlWeb,
                                                 )
                                             }
                                         },
@@ -1745,6 +1780,25 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             }
         }
     }
+}
+
+// INKVERSE (auditoria 56): endereco da pagina do anime
+// na fonte, do mesmo jeito que o manga pede o dele
+// (getMangaUrl). Devolve null quando a fonte nao da uma
+// URL http/https com host, pra tela avisar em portugues
+// em vez de abrir busca no navegador.
+private fun urlWebDoAnime(
+    fonte: AnimeHttpSource,
+    anime: SAnime,
+): String? {
+    val url = runCatching { fonte.getAnimeUrl(anime) }
+        .getOrNull()
+        ?.trim()
+        .orEmpty()
+    val uri = runCatching { Uri.parse(url) }.getOrNull()
+        ?: return null
+    val esquemaOk = uri.scheme == "http" || uri.scheme == "https"
+    return if (esquemaOk && !uri.host.isNullOrBlank()) url else null
 }
 
 // INKVERSE (auditoria 39): grupo de relacionados com
