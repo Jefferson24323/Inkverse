@@ -1094,6 +1094,9 @@
     <string name="ink_escolha_servidor_qualidade_pra_baixar">Escolha o servidor e a qualidade pra baixar:</string>
     <string name="ink_escolha_uma_foto_da_galeria">Escolha uma foto da galeria ou cole o link de uma imagem. A capa da galeria fica só neste aparelho e não vai no backup; a capa por link vai no backup.</string>
     <string name="ink_escolher_da_galeria">Escolher da galeria</string>
+    <string name="ink_apagar_vistos">Apagar downloads já vistos</string>
+    <string name="ink_apagar_vistos_pergunta">Apagar downloads já vistos?</string>
+    <string name="ink_apagar_vistos_texto">vão ser apagados do aparelho, liberando esse espaço. Pra assistir offline de novo, vai precisar baixar outra vez.</string>
     <string name="ink_espaco_por_anime">Espaço por anime</string>
     <string name="ink_espaco_por_anime_explicacao">Do maior pro menor. Apagar um anime aqui libera o espaço dele na hora.</string>
     <string name="ink_apagar_downloads_do_anime">Apagar downloads deste anime</string>

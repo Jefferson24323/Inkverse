@@ -93,6 +93,12 @@ fun AnimeDownloadsScreen() {
     var paraApagarAnime by remember {
         mutableStateOf<EspacoAnimeDownload?>(null)
     }
+    var baixadosAssistidos by remember {
+        mutableStateOf<BaixadosAssistidos?>(null)
+    }
+    var paraApagarVistos by remember {
+        mutableStateOf<BaixadosAssistidos?>(null)
+    }
     var aviso by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -134,6 +140,24 @@ fun AnimeDownloadsScreen() {
         espacoUsado = medido.first
         espacoLivre = medido.second
         espacosPorAnime = medido.third
+        // INKVERSE pacote 80: quantos baixados ja foram
+        // assistidos e quanto espaco eles ocupam, pra
+        // oferecer apagar todos com confirmacao.
+        baixadosAssistidos = withContext(Dispatchers.IO) {
+            runCatching {
+                val concluidos = itens.filter { item ->
+                    item.estado == EstadoDownloadAnime.CONCLUIDO
+                }
+                val assistidos = AnimeBanco.episodiosAssistidos(
+                    context,
+                    concluidos.map { it.episodioId },
+                )
+                AnimeDownloads.baixadosAssistidos(
+                    context,
+                    assistidos,
+                )
+            }.getOrNull()
+        }
     }
 
     fun assistir(item: DownloadAnimeItem) {
@@ -274,6 +298,48 @@ fun AnimeDownloadsScreen() {
             },
         )
     }
+    paraApagarVistos?.let { vistos ->
+        AlertDialog(
+            onDismissRequest = { paraApagarVistos = null },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_apagar_vistos_pergunta,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    text = vistos.episodios.toString() + " " +
+                        stringResource(MR.strings.ink_episodios)
+                            .lowercase() +
+                        " (" + formatarBytesDownload(vistos.bytes) +
+                        ") " +
+                        stringResource(
+                            MR.strings.ink_apagar_vistos_texto,
+                        ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        AnimeDownloads.apagarDownloads(
+                            context,
+                            vistos.ids,
+                        )
+                        paraApagarVistos = null
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_apagar))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { paraApagarVistos = null }) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
     aviso?.let { texto ->
         AlertDialog(
             onDismissRequest = { aviso = null },
@@ -395,6 +461,49 @@ fun AnimeDownloadsScreen() {
                     )
                 },
             )
+            // INKVERSE pacote 80: apagar de uma vez os
+            // baixados ja assistidos, so com confirmacao
+            // mostrando quantos e quanto espaco libera.
+            val vistos = baixadosAssistidos
+            if (vistos != null && vistos.episodios > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { paraApagarVistos = vistos }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_apagar_vistos,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = vistos.episodios.toString() +
+                                " " +
+                                stringResource(
+                                    MR.strings.ink_episodios,
+                                ).lowercase() +
+                                " - " +
+                                formatarBytesDownload(vistos.bytes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Icon(
+                        MaterialSymbols.Rounded.Delete,
+                        contentDescription = stringResource(
+                            MR.strings.ink_apagar_vistos,
+                        ),
+                        tint = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+            }
         }
         if (itens.isEmpty()) {
             Box(

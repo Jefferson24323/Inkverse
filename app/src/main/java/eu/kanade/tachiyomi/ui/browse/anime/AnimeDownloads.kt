@@ -111,6 +111,15 @@ data class EspacoAnimeDownload(
     val ids: List<String>,
 )
 
+// INKVERSE pacote 80 (item 35 do PDF de sugestoes):
+// episodios baixados e ja assistidos, com o espaco que
+// ocupam, pra apagar todos de uma vez com confirmacao.
+data class BaixadosAssistidos(
+    val ids: List<String>,
+    val episodios: Int,
+    val bytes: Long,
+)
+
 // Registro interno: o item público mais o necessário pra baixar
 // (link, headers e legendas remotas), tudo persistido junto.
 private data class RegistroDownload(
@@ -582,6 +591,49 @@ object AnimeDownloads {
                 compareByDescending<EspacoAnimeDownload> { it.bytes }
                     .thenBy { it.animeTitulo.lowercase() },
             )
+    }
+
+    // INKVERSE pacote 80: downloads concluidos cujo
+    // episodio ja foi assistido, com o espaco somado das
+    // pastas reais. Quem chama roda fora da thread da
+    // tela e so apaga depois da confirmacao dele, pelo
+    // apagarDownloads que ja existe. Apagar depois de
+    // assistir continua como opcao separada, igual.
+    fun baixadosAssistidos(
+        context: Context,
+        assistidos: Set<Long>,
+    ): BaixadosAssistidos {
+        val app = context.applicationContext
+        inicializar(app)
+        if (assistidos.isEmpty()) {
+            return BaixadosAssistidos(emptyList(), 0, 0L)
+        }
+        val itens = synchronized(trava) {
+            registros.map { it.item }
+        }.filter { item ->
+            item.estado == EstadoDownloadAnime.CONCLUIDO &&
+                item.episodioId in assistidos
+        }
+        val bytes = itens.sumOf { item ->
+            val pasta = pastaItem(app, item.id)
+            runCatching {
+                if (pasta.exists()) {
+                    pasta.walkTopDown()
+                        .filter { it.isFile }
+                        .sumOf { arquivo ->
+                            runCatching { arquivo.length() }
+                                .getOrDefault(0L)
+                        }
+                } else {
+                    0L
+                }
+            }.getOrDefault(0L)
+        }
+        return BaixadosAssistidos(
+            ids = itens.map { it.id },
+            episodios = itens.size,
+            bytes = bytes,
+        )
     }
 
     // INKVERSE pacote 79: apaga todos os downloads listados

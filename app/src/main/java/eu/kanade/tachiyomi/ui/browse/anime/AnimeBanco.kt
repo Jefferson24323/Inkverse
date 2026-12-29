@@ -504,6 +504,21 @@ object AnimeBanco {
         }
     }
 
+    // INKVERSE pacote 80: dos episodios pedidos, quais ja
+    // estao assistidos - pra tela de Downloads oferecer
+    // apagar os baixados ja vistos de uma vez.
+    suspend fun episodiosAssistidos(
+        context: Context,
+        episodioIds: Collection<Long>,
+    ): Set<Long> {
+        val ids = episodioIds.filter { it > 0 }.distinct()
+        if (ids.isEmpty()) return emptySet()
+        return banco(context).animeQueries
+            .getAnimeSeenEpisodeIds(ids)
+            .awaitAsList()
+            .toSet()
+    }
+
     // INKVERSE (auditoria 57): manda o progresso pros
     // trackers vinculados (so este anime, em segundo
     // plano). Falha aqui nunca quebra assistir/marcar.

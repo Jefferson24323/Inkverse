@@ -1370,6 +1370,9 @@
     <string name="ink_escolha_servidor_qualidade_pra_baixar">Choose the server and quality to download:</string>
     <string name="ink_escolha_uma_foto_da_galeria">Choose a photo from the gallery or paste an image link. A gallery cover stays only on this device and is not backed up; a cover from a link is backed up.</string>
     <string name="ink_escolher_da_galeria">Choose from gallery</string>
+    <string name="ink_apagar_vistos">Delete watched downloads</string>
+    <string name="ink_apagar_vistos_pergunta">Delete watched downloads?</string>
+    <string name="ink_apagar_vistos_texto">will be deleted from the device, freeing that space. To watch offline again, download again.</string>
     <string name="ink_espaco_por_anime">Space by anime</string>
     <string name="ink_espaco_por_anime_explicacao">Largest first. Deleting an anime here frees its space right away.</string>
     <string name="ink_apagar_downloads_do_anime">Delete downloads for this anime</string>
