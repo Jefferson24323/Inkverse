@@ -165,6 +165,10 @@ class PlayerActivity : ComponentActivity() {
         val tituloInicial = intent?.getStringExtra(EXTRA_TITULO)
         val headersIniciais = lerHeaders(intent?.getStringExtra(EXTRA_HEADERS))
         val legendasIniciais = lerLegendas(intent?.getStringExtra(EXTRA_LEGENDAS))
+        val audiosIniciais = lerLegendas(intent?.getStringExtra(EXTRA_AUDIOS))
+        val mpvArgsIniciais = lerMpvArgs(intent?.getStringExtra(EXTRA_MPV_ARGS))
+        val timestampsIniciais =
+            lerTimestamps(intent?.getStringExtra(EXTRA_TIMESTAMPS))
         val animeIdInicial = intent?.getLongExtra(EXTRA_ANIME_ID, -1L) ?: -1L
         val episodioIdInicial =
             intent?.getLongExtra(EXTRA_EPISODIO_ID, -1L) ?: -1L
@@ -191,6 +195,9 @@ class PlayerActivity : ComponentActivity() {
                     tituloInicial = tituloInicial,
                     headersIniciais = headersIniciais,
                     legendasIniciais = legendasIniciais,
+                    audiosIniciais = audiosIniciais,
+                    mpvArgsIniciais = mpvArgsIniciais,
+                    timestampsIniciais = timestampsIniciais,
                     animeId = animeIdInicial,
                     episodioId = episodioIdInicial,
                     posicaoInicialMs = posicaoInicial,
@@ -241,6 +248,9 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_TITULO = "inkverse_player_titulo"
         const val EXTRA_HEADERS = "inkverse_player_headers"
         const val EXTRA_LEGENDAS = "inkverse_player_legendas"
+        const val EXTRA_AUDIOS = "inkverse_player_audios"
+        const val EXTRA_MPV_ARGS = "inkverse_player_mpv_args"
+        const val EXTRA_TIMESTAMPS = "inkverse_player_timestamps"
         const val EXTRA_MIME = "inkverse_player_mime"
         const val EXTRA_ANIME_ID = "inkverse_player_anime_id"
         const val EXTRA_EPISODIO_ID = "inkverse_player_episodio_id"
@@ -260,6 +270,10 @@ private data class EstadoEpisodioPlayer(
     val titulo: String?,
     val headers: Map<String, String>,
     val legendas: List<Pair<String, String>>,
+    val audios: List<Pair<String, String>> = emptyList(),
+    val mpvArgs: List<Pair<String, String>> = emptyList(),
+    val timestamps: List<Triple<Double, Double, String>> =
+        emptyList(),
     val episodioId: Long,
     val posicaoInicialMs: Long,
     val servidorPreferido: String?,
@@ -272,6 +286,10 @@ private fun TelaPlayerInkverse(
     tituloInicial: String? = null,
     headersIniciais: Map<String, String> = emptyMap(),
     legendasIniciais: List<Pair<String, String>> = emptyList(),
+    audiosIniciais: List<Pair<String, String>> = emptyList(),
+    mpvArgsIniciais: List<Pair<String, String>> = emptyList(),
+    timestampsIniciais: List<Triple<Double, Double, String>> =
+        emptyList(),
     animeId: Long = -1L,
     episodioId: Long = -1L,
     posicaoInicialMs: Long = -1L,
@@ -292,6 +310,9 @@ private fun TelaPlayerInkverse(
                     titulo = tituloInicial,
                     headers = headersIniciais,
                     legendas = legendasIniciais,
+                    audios = audiosIniciais,
+                    mpvArgs = mpvArgsIniciais,
+                    timestamps = timestampsIniciais,
                     episodioId = episodioId,
                     posicaoInicialMs = posicaoInicialMs,
                     servidorPreferido = servidorPreferido,
@@ -367,6 +388,9 @@ private fun TelaPlayerInkverse(
                     titulo = estadoAtual.titulo,
                     headers = estadoAtual.headers,
                     legendas = estadoAtual.legendas,
+                    audios = estadoAtual.audios,
+                    mpvArgs = estadoAtual.mpvArgs,
+                    timestamps = estadoAtual.timestamps,
                     animeId = animeId,
                     episodioId = estadoAtual.episodioId,
                     posicaoInicialMs = estadoAtual.posicaoInicialMs,
@@ -742,6 +766,10 @@ private fun PlayerInkverse(
     titulo: String? = null,
     headers: Map<String, String> = emptyMap(),
     legendas: List<Pair<String, String>> = emptyList(),
+    audios: List<Pair<String, String>> = emptyList(),
+    mpvArgs: List<Pair<String, String>> = emptyList(),
+    timestamps: List<Triple<Double, Double, String>> =
+        emptyList(),
     animeId: Long = -1L,
     episodioId: Long = -1L,
     posicaoInicialMs: Long = -1L,
@@ -1034,6 +1062,14 @@ private fun PlayerInkverse(
                             legendas = escolhido.video.subtitleTracks.map {
                                 it.url to it.lang
                             },
+                            audios = escolhido.video.audioTracks.map {
+                                it.url to it.lang
+                            },
+                            mpvArgs = escolhido.video.mpvArgs,
+                            timestamps =
+                            escolhido.video.timestamps.map {
+                                Triple(it.start, it.end, it.type.name)
+                            },
                             episodioId = vizinho.id,
                             posicaoInicialMs = vizinho.posicaoMs,
                             servidorPreferido = escolhido.servidor,
@@ -1098,8 +1134,10 @@ private fun PlayerInkverse(
         // DisposableEffect abaixo encerra o servidor.
         var uriEfetiva = uri
         var legendasEfetivas = legendas
+        var audiosEfetivos = audios
         val precisaLocal = usaPlaceholderLocal(uri.toString()) ||
-            legendas.any { usaPlaceholderLocal(it.first) }
+            legendas.any { usaPlaceholderLocal(it.first) } ||
+            audios.any { usaPlaceholderLocal(it.first) }
         if (precisaLocal) {
             preparando = "Abrindo o servidor local da fonte..."
             val porta = try {
@@ -1133,6 +1171,9 @@ private fun PlayerInkverse(
                 .toUri()
             legendasEfetivas = legendas.map { (urlLegenda, lang) ->
                 trocarPlaceholderLocal(urlLegenda, porta) to lang
+            }
+            audiosEfetivos = audios.map { (urlAudio, lang) ->
+                trocarPlaceholderLocal(urlAudio, porta) to lang
             }
             preparando = null
         }
@@ -1200,6 +1241,36 @@ private fun PlayerInkverse(
             }
             legendasEfetivas.forEach { (urlLegenda, _) ->
                 opcoes += "sub-files-append" to urlLegenda
+            }
+            // INKVERSE (auditoria 52): audio externo separado
+            // da fonte (sem isso o episodio tocava sem som) e
+            // opcoes do MPV que a propria fonte pede
+            // (mpvArgs), passadas pelo mesmo validador do
+            // editor mpv.conf: chave que carrega codigo ou
+            // arquivo, ou quebra o player, e recusada.
+            audiosEfetivos.forEach { (urlAudio, _) ->
+                if (urlAudio.isNotBlank()) {
+                    opcoes += "audio-files-append" to urlAudio
+                }
+            }
+            val textoMpvArgs = mpvArgs
+                .filter { (chave, valor) ->
+                    chave.isNotBlank() &&
+                        !valor.contains("\n")
+                }
+                .joinToString("\n") { (chave, valor) ->
+                    if (valor.isBlank()) {
+                        chave
+                    } else {
+                        chave + "=" + valor
+                    }
+                }
+            if (textoMpvArgs.isNotBlank()) {
+                MpvConf.analisar(textoMpvArgs).opcoes
+                    .forEach { opcaoFonte ->
+                        opcoes += opcaoFonte.chave to
+                            opcaoFonte.valor
+                    }
             }
             // INKVERSE (auditoria 44): marca a abertura antes
             // de tocar, gravando na hora (commit). Se o
@@ -1652,6 +1723,29 @@ private fun PlayerInkverse(
             mostrarControles()
             return
         }
+        // INKVERSE (auditoria 52): tempos de abertura e
+        // encerramento que a propria fonte manda no video
+        // (timestamps), antes do capitulo pelo titulo.
+        val destinoFonte = destinoPuloTimestamps(
+            timestamps,
+            posicaoSeg,
+            duracaoSeg,
+        )
+        if (destinoFonte != null) {
+            runCatching {
+                motor.setPropertyDouble(
+                    "time-pos",
+                    destinoFonte.first,
+                )
+            }
+            aviso = if (destinoFonte.second == "encerramento") {
+                "Pulou o encerramento"
+            } else {
+                "Pulou a abertura"
+            }
+            mostrarControles()
+            return
+        }
         val destino = destinoPuloCapitulo(
             capitulos,
             posicaoSeg,
@@ -1680,6 +1774,18 @@ private fun PlayerInkverse(
         )
         if (destinoAniSkip != null) {
             return if (destinoAniSkip.second == "encerramento") {
+                "Pular encerramento"
+            } else {
+                "Pular abertura"
+            }
+        }
+        val destinoFonte = destinoPuloTimestamps(
+            timestamps,
+            posicaoMs / 1000.0,
+            duracaoMs / 1000.0,
+        )
+        if (destinoFonte != null) {
+            return if (destinoFonte.second == "encerramento") {
                 "Pular encerramento"
             } else {
                 "Pular abertura"
@@ -3848,6 +3954,77 @@ private fun lerLegendas(json: String?): List<Pair<String, String>> {
     } catch (e: Exception) {
         emptyList()
     }
+}
+
+// INKVERSE (auditoria 52): leitura defensiva dos extras
+// que a fonte manda no video. Qualquer formato estranho
+// vira lista vazia e o episodio toca do jeito de antes;
+// nada daqui pode derrubar o player.
+private fun lerMpvArgs(
+    json: String?,
+): List<Pair<String, String>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice)
+                ?: return@mapNotNull null
+            val chave = item.optString("chave")
+            if (chave.isBlank()) {
+                null
+            } else {
+                chave to item.optString("valor")
+            }
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+private fun lerTimestamps(
+    json: String?,
+): List<Triple<Double, Double, String>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice)
+                ?: return@mapNotNull null
+            val inicio = item.optDouble("inicio", -1.0)
+            val fim = item.optDouble("fim", -1.0)
+            if (inicio < 0 || fim <= inicio) {
+                null
+            } else {
+                Triple(inicio, fim, item.optString("tipo"))
+            }
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+// Destino do pulo pelos tempos da fonte: so vale se a
+// posicao esta dentro do trecho de abertura ou
+// encerramento (com folga de 2s antes) e o destino nao
+// passa do fim do episodio.
+private fun destinoPuloTimestamps(
+    timestamps: List<Triple<Double, Double, String>>,
+    posicaoSeg: Double,
+    duracaoSeg: Double,
+): Pair<Double, String>? {
+    for ((inicio, fim, tipo) in timestamps) {
+        val rotulo = when (tipo) {
+            "Opening", "MixedOp" -> "abertura"
+            "Ending" -> "encerramento"
+            else -> continue
+        }
+        if (posicaoSeg < inicio - 2.0 || posicaoSeg >= fim) {
+            continue
+        }
+        if (duracaoSeg > 0 && fim >= duracaoSeg) continue
+        return fim to rotulo
+    }
+    return null
 }
 
 private fun salvarPosicao(

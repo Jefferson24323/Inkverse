@@ -12,6 +12,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 // INKVERSE: resolucao de servidores/qualidades de um episodio,
 // compartilhada entre detalhes, historico e o proximo episodio do
@@ -93,6 +95,54 @@ suspend fun buscarVideosEpisodio(
             }
         }.awaitAll().flatten()
     }
+}
+
+// INKVERSE (auditoria 52): o Video da fonte traz mais do
+// que link e legenda, e o player ignorava: audio externo
+// separado (audioTracks, fonte que manda o som em outro
+// arquivo tocava sem som), opcoes do MPV da propria fonte
+// (mpvArgs) e tempos de abertura/encerramento
+// (timestamps). Aqui viram JSON no mesmo formato das
+// legendas, pra ir no Intent e na troca de episodio.
+fun audiosDoVideoJson(video: Video): String {
+    val lista = JSONArray()
+    runCatching { video.audioTracks }.getOrDefault(emptyList())
+        .forEach { audio ->
+            if (audio.url.isNotBlank()) {
+                lista.put(
+                    JSONObject().put("url", audio.url)
+                        .put("lang", audio.lang),
+                )
+            }
+        }
+    return lista.toString()
+}
+
+fun mpvArgsDoVideoJson(video: Video): String {
+    val lista = JSONArray()
+    runCatching { video.mpvArgs }.getOrDefault(emptyList())
+        .forEach { (chave, valor) ->
+            if (chave.isNotBlank()) {
+                lista.put(
+                    JSONObject().put("chave", chave)
+                        .put("valor", valor),
+                )
+            }
+        }
+    return lista.toString()
+}
+
+fun timestampsDoVideoJson(video: Video): String {
+    val lista = JSONArray()
+    runCatching { video.timestamps }.getOrDefault(emptyList())
+        .forEach { tempo ->
+            lista.put(
+                JSONObject().put("inicio", tempo.start)
+                    .put("fim", tempo.end)
+                    .put("tipo", tempo.type.name),
+            )
+        }
+    return lista.toString()
 }
 
 /** Qualidade em p (720, 1080...) do video, se a fonte informar. */

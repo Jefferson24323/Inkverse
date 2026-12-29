@@ -457,6 +457,18 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             putExtra(PlayerActivity.EXTRA_TITULO, titulo)
             putExtra(PlayerActivity.EXTRA_HEADERS, headersJson.toString())
             putExtra(PlayerActivity.EXTRA_LEGENDAS, legendasJson.toString())
+            putExtra(
+                PlayerActivity.EXTRA_AUDIOS,
+                audiosDoVideoJson(video),
+            )
+            putExtra(
+                PlayerActivity.EXTRA_MPV_ARGS,
+                mpvArgsDoVideoJson(video),
+            )
+            putExtra(
+                PlayerActivity.EXTRA_TIMESTAMPS,
+                timestampsDoVideoJson(video),
+            )
             if (!video.mimeType.isNullOrBlank()) {
                 putExtra(PlayerActivity.EXTRA_MIME, video.mimeType)
             }
