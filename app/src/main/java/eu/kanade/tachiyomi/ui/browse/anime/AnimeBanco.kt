@@ -384,9 +384,11 @@ object AnimeBanco {
                 ->
                 fonteId to url
             }.awaitAsOneOrNull() ?: return
+            // MAX(...) pode vir nulo pro SQLDelight mesmo
+            // com COALESCE; sem episodio visto, progresso 0.
             val progresso = queries
                 .getAnimeSeenProgress(animeId) { maior, total ->
-                    maxOf(maior.toInt(), total.toInt())
+                    maxOf((maior ?: 0.0).toInt(), total.toInt())
                 }
                 .awaitAsOne()
             AnimeTrackers.sincronizarDepoisDeAssistir(
