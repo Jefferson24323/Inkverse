@@ -450,6 +450,132 @@ data object SettingsPlayerScreen : SearchableSettings {
                     ),
                 ),
             ),
+            Preference.PreferenceGroup(
+                title = "Decodificador (avançado)",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefGpuNext(context),
+                        title = "gpu-next",
+                        subtitle = "Motor de imagem novo do MPV. " +
+                            "Se o vídeo ficar preto, desligue",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefDebandar(context),
+                        title = "Debandar (deband)",
+                        subtitle = "Suaviza faixas de cor em " +
+                            "céu e sombras; usa mais bateria",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefEscalaAltaQualidade(context),
+                        title = "Escala de alta qualidade",
+                        subtitle = "Imagem mais nítida ao ampliar " +
+                            "(ewa_lanczos); usa mais bateria",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefSuavizarMovimento(context),
+                        title = "Suavizar movimento",
+                        subtitle = "display-resample: movimento " +
+                            "mais liso em telas de 60/120 Hz",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefYuv420p(context),
+                        title = "YUV420P",
+                        subtitle = "Força o formato de cor " +
+                            "YUV420P (ajuda em alguns aparelhos)",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Áudio (avançado)",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefCorrecaoTom(context),
+                        title = "Correção de tom",
+                        subtitle = "Mudar a velocidade sem deixar " +
+                            "a voz fina ou grossa",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefCanaisAudio(context),
+                        entries = mapOf(
+                            "padrao" to "Padrão do episódio",
+                            "estereo" to "Estéreo (2 canais)",
+                            "mono" to "Mono (1 canal)",
+                            "51" to "5.1 (6 canais)",
+                        ),
+                        title = "Canais de áudio",
+                        subtitle = "Saída de som: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefBoostAudio(context),
+                        entries = mapOf(
+                            0 to "Sem boost (padrão)",
+                            50 to "+50%",
+                            100 to "+100%",
+                            150 to "+150%",
+                        ),
+                        title = "Boost de volume",
+                        subtitle = "Volume inicial acima do " +
+                            "normal, pra episódio baixinho: %s",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Legendas (avançado)",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefLegendaAutomatica(context),
+                        title = "Selecionar legenda automática",
+                        subtitle = "Desligado, o episódio abre " +
+                            "sem legenda e você escolhe na mão",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefLegendaBarrasPretas(context),
+                        title = "Legenda nas barras pretas",
+                        subtitle = "Renderiza a legenda na faixa " +
+                            "preta embaixo do vídeo, quando houver",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefLegendaFontesSistema(context),
+                        title = "Usar fontes do sistema",
+                        subtitle = "Letras instaladas no aparelho " +
+                            "pra legenda",
+                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Palavras bloqueadas na legenda",
+                    ) {
+                        EditorTextoPlayer(
+                            titulo = "Palavras bloqueadas",
+                            chave = "legenda_bloqueadas",
+                            ajuda = "Uma palavra ou frase por " +
+                                "linha. Linha da legenda que " +
+                                "tiver uma delas some da tela.",
+                        )
+                    },
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Palavras permitidas na legenda",
+                    ) {
+                        EditorTextoPlayer(
+                            titulo = "Palavras permitidas",
+                            chave = "legenda_permitidas",
+                            ajuda = "Uma palavra ou frase por " +
+                                "linha. Só aparece linha da " +
+                                "legenda que tiver uma delas. " +
+                                "Vazio = mostrar tudo.",
+                        )
+                    },
+                ),
+            ),
             // INKVERSE (auditoria 42): editor mpv.conf no fim,
             // igual ao AniZen/Aniyomi. So opcao com acao real:
             // salvar grava e o player aplica na abertura.
@@ -473,6 +599,97 @@ data object SettingsPlayerScreen : SearchableSettings {
                     },
                 ),
             ),
+        )
+    }
+}
+
+// INKVERSE (auditoria 47): editor de texto livre das
+// configuracoes do player (palavras da legenda, trackers,
+// input.conf). Salvar grava no mesmo lugar que o player le.
+@Composable
+private fun EditorTextoPlayer(
+    titulo: String,
+    chave: String,
+    ajuda: String,
+) {
+    val context = LocalContext.current
+    var atual by remember {
+        mutableStateOf(PlayerPreferencias.textoLivre(context, chave))
+    }
+    var aberto by remember { mutableStateOf(false) }
+    var texto by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf<String?>(null) }
+    val linhas = atual.lines().count { it.isNotBlank() }
+    TextPreferenceWidget(
+        title = titulo,
+        subtitle = when (linhas) {
+            0 -> "Vazio"
+            1 -> "1 linha guardada"
+            else -> "$linhas linhas guardadas"
+        },
+        onPreferenceClick = {
+            texto = atual
+            erro = null
+            aberto = true
+        },
+    )
+    if (aberto) {
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            title = { Text(text = titulo) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = texto,
+                        onValueChange = {
+                            texto = it
+                            erro = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 140.dp, max = 300.dp),
+                        isError = erro != null,
+                        supportingText = erro?.let { mensagem ->
+                            { Text(text = mensagem) }
+                        },
+                    )
+                    Text(
+                        text = ajuda,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            texto = ""
+                            erro = null
+                        },
+                    ) {
+                        Text(text = "Limpar")
+                    }
+                    TextButton(
+                        onClick = {
+                            val problema = PlayerPreferencias
+                                .salvarTextoLivre(context, chave, texto)
+                            if (problema == null) {
+                                atual = texto.trim()
+                                aberto = false
+                            } else {
+                                erro = problema
+                            }
+                        },
+                    ) {
+                        Text(text = "Salvar")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { aberto = false }) {
+                    Text(text = "Cancelar")
+                }
+            },
         )
     }
 }

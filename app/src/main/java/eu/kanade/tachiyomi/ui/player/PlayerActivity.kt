@@ -490,8 +490,13 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         fun opcao(chave: String, valor: String) {
             runCatching { motor.setOptionString(chave, valor) }
         }
-        runCatching { setVo("gpu") }
         val config = PlayerPreferencias.ler(context)
+        // INKVERSE (auditoria 47): gpu-next opcional; se o
+        // motor nao aceitar, volta pro gpu de sempre.
+        val voOk = runCatching {
+            setVo(if (config.gpuNext) "gpu-next" else "gpu")
+        }.isSuccess
+        if (!voOk) runCatching { setVo("gpu") }
         opcao("profile", "fast")
         // INKVERSE (auditoria 38): decodificador manual pelo
         // hwdec do MPV, igual ao AniZen/Aniyomi. Automatico e
@@ -616,7 +621,80 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         if (config.gamaImagem != 0) {
             opcao("gamma", config.gamaImagem.toString())
         }
-        opcao("sub-auto", "fuzzy")
+        // INKVERSE (auditoria 47): decodificador avancado,
+        // audio e legenda dos prints do AniZen/Aniyomi.
+        // Cada opcao em runCatching (opcao()): valor que o
+        // MPV nao conhece so nao vale, nunca fecha o app.
+        if (config.debandar) opcao("deband", "yes")
+        if (config.escalaAltaQualidade) {
+            opcao("scale", "ewa_lanczossharp")
+            opcao("cscale", "ewa_lanczossoft")
+        }
+        if (config.suavizarMovimento) {
+            opcao("video-sync", "display-resample")
+            opcao("interpolation", "yes")
+        }
+        if (config.yuv420p) opcao("vf", "format=yuv420p")
+        opcao(
+            "audio-pitch-correction",
+            if (config.correcaoTom) "yes" else "no",
+        )
+        when (config.canaisAudio) {
+            "estereo" -> opcao("audio-channels", "stereo")
+            "mono" -> opcao("audio-channels", "mono")
+            "51" -> opcao("audio-channels", "5.1")
+            else -> Unit
+        }
+        if (config.boostAudio > 0) {
+            opcao("volume-max", "250")
+            opcao("volume", (100 + config.boostAudio).toString())
+        }
+        if (config.legendaBarrasPretas) {
+            opcao("sub-use-margins", "yes")
+            opcao("sub-ass-force-margins", "yes")
+        }
+        opcao(
+            "sub-font-provider",
+            if (config.legendaFontesSistema) "fontconfig" else "none",
+        )
+        // Filtro de linhas da legenda: palavras do usuario
+        // escapadas uma a uma; regex invalida so nao vale.
+        val bloqueadas = config.legendaBloqueadas.lines()
+            .map { it.trim() }.filter { it.isNotEmpty() }
+        val permitidas = config.legendaPermitidas.lines()
+            .map { it.trim() }.filter { it.isNotEmpty() }
+        if (bloqueadas.isNotEmpty() || permitidas.isNotEmpty()) {
+            fun escapar(palavra: String): String {
+                return palavra.map { letra ->
+                    if (letra.isLetterOrDigit() || letra == ' ') {
+                        letra.toString()
+                    } else {
+                        "\\" + letra
+                    }
+                }.joinToString("")
+            }
+            val filtro = when {
+                bloqueadas.isNotEmpty() && permitidas.isNotEmpty() ->
+                    "^(?!.*(" +
+                        bloqueadas.joinToString("|") { escapar(it) } +
+                        ")).*(" +
+                        permitidas.joinToString("|") { escapar(it) } +
+                        ").*$"
+                bloqueadas.isNotEmpty() ->
+                    "^(?!.*(" +
+                        bloqueadas.joinToString("|") { escapar(it) } +
+                        ")).*$"
+                else ->
+                    "^.*(" +
+                        permitidas.joinToString("|") { escapar(it) } +
+                        ").*$"
+            }
+            runCatching { opcao("sub-filter-regex", filtro) }
+        }
+        opcao(
+            "sub-auto",
+            if (config.legendaAutomatica) "fuzzy" else "no",
+        )
         opcao("vd-lavc-film-grain", "cpu")
         val certificado = File(context.filesDir, "mpv/cacert.pem")
         if (!certificado.exists()) {

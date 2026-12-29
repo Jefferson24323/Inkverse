@@ -66,6 +66,19 @@ data class ConfigPlayer(
     val acaoDuploEsquerda: String = "voltar",
     val acaoDuploCentro: String = "pausar",
     val acaoDuploDireita: String = "avancar",
+    val gpuNext: Boolean = false,
+    val debandar: Boolean = false,
+    val escalaAltaQualidade: Boolean = false,
+    val suavizarMovimento: Boolean = false,
+    val yuv420p: Boolean = false,
+    val correcaoTom: Boolean = true,
+    val canaisAudio: String = "padrao",
+    val boostAudio: Int = 0,
+    val legendaAutomatica: Boolean = true,
+    val legendaBarrasPretas: Boolean = false,
+    val legendaFontesSistema: Boolean = true,
+    val legendaBloqueadas: String = "",
+    val legendaPermitidas: String = "",
 )
 
 object PlayerPreferencias {
@@ -149,6 +162,21 @@ object PlayerPreferencias {
                 .takeIf { it in ACOES_DUPLO } ?: "pausar",
             acaoDuploDireita = (guardado.getString("acao_duplo_direita", "avancar") ?: "avancar")
                 .takeIf { it in ACOES_DUPLO } ?: "avancar",
+            gpuNext = guardado.getBoolean("gpu_next", false),
+            debandar = guardado.getBoolean("debandar", false),
+            escalaAltaQualidade = guardado.getBoolean("escala_alta_qualidade", false),
+            suavizarMovimento = guardado.getBoolean("suavizar_movimento", false),
+            yuv420p = guardado.getBoolean("yuv420p", false),
+            correcaoTom = guardado.getBoolean("correcao_tom", true),
+            canaisAudio = (guardado.getString("canais_audio", "padrao") ?: "padrao")
+                .takeIf { it in CANAIS_AUDIO } ?: "padrao",
+            boostAudio = guardado.getInt("boost_audio", 0)
+                .takeIf { it in BOOSTS_AUDIO } ?: 0,
+            legendaAutomatica = guardado.getBoolean("legenda_automatica", true),
+            legendaBarrasPretas = guardado.getBoolean("legenda_barras_pretas", false),
+            legendaFontesSistema = guardado.getBoolean("legenda_fontes_sistema", true),
+            legendaBloqueadas = (guardado.getString("legenda_bloqueadas", "") ?: ""),
+            legendaPermitidas = (guardado.getString("legenda_permitidas", "") ?: ""),
         )
     }
 
@@ -326,6 +354,80 @@ object PlayerPreferencias {
         return prefTexto(context, "acao_duplo_direita", "avancar")
     }
 
+    fun prefGpuNext(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "gpu_next", false)
+    }
+
+    fun prefDebandar(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "debandar", false)
+    }
+
+    fun prefEscalaAltaQualidade(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "escala_alta_qualidade", false)
+    }
+
+    fun prefSuavizarMovimento(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "suavizar_movimento", false)
+    }
+
+    fun prefYuv420p(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "yuv420p", false)
+    }
+
+    fun prefCorrecaoTom(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "correcao_tom", true)
+    }
+
+    fun prefCanaisAudio(context: Context): Preference<String> {
+        return prefTexto(context, "canais_audio", "padrao")
+    }
+
+    fun prefBoostAudio(context: Context): Preference<Int> {
+        return prefInteiro(context, "boost_audio", 0)
+    }
+
+    fun prefLegendaAutomatica(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "legenda_automatica", true)
+    }
+
+    fun prefLegendaBarrasPretas(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "legenda_barras_pretas", false)
+    }
+
+    fun prefLegendaFontesSistema(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "legenda_fontes_sistema", true)
+    }
+
+    fun prefLegendaBloqueadas(context: Context): Preference<String> {
+        return prefTexto(context, "legenda_bloqueadas", "")
+    }
+
+    fun prefLegendaPermitidas(context: Context): Preference<String> {
+        return prefTexto(context, "legenda_permitidas", "")
+    }
+
+    // INKVERSE (auditoria 47): salva texto livre das
+    // configuracoes (palavras da legenda, trackers,
+    // input.conf) com limite de tamanho; devolve erro em
+    // portugues ou null quando gravou.
+    fun salvarTextoLivre(
+        context: Context,
+        chave: String,
+        texto: String,
+        maximo: Int = 4000,
+    ): String? {
+        val limpo = texto.trim()
+        if (limpo.length > maximo) {
+            return "Texto muito longo (maximo de $maximo letras)."
+        }
+        prefs(context).edit().putString(chave, limpo).apply()
+        return null
+    }
+
+    fun textoLivre(context: Context, chave: String): String {
+        return prefs(context).getString(chave, "") ?: ""
+    }
+
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
@@ -354,6 +456,9 @@ object PlayerPreferencias {
     private val SENSIBILIDADES_BUSCA = setOf(60, 120, 240, 480)
     private val ACOES_DUPLO =
         setOf("voltar", "avancar", "pausar", "nada")
+    private val CANAIS_AUDIO =
+        setOf("padrao", "estereo", "mono", "51")
+    private val BOOSTS_AUDIO = setOf(0, 50, 100, 150)
     private fun prefTexto(
         context: Context,
         chave: String,
