@@ -14,6 +14,7 @@ import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeCatalogoState
 import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.animeExtensionsTab
+import eu.kanade.tachiyomi.ui.browse.anime.animeMigrateTab
 import eu.kanade.tachiyomi.ui.browse.anime.animeSourcesTab
 import eu.kanade.tachiyomi.ui.browse.anime.lembrarMidiaDivisao
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
@@ -46,9 +47,13 @@ fun BrowseTab() {
         migrateSourceTab(),
     )
     val animeEstado = remember { AnimeCatalogoState() }
+    // INKVERSE (auditoria 62): Animes ganha a aba
+    // Migrar, igual ao lado manga e ao print de
+    // referencia (Fontes | Extensoes | Migrar).
     val animeTabs = listOf(
         animeSourcesTab(animeEstado),
         animeExtensionsTab(animeEstado),
+        animeMigrateTab(animeEstado),
     )
 
     val mangaState = rememberPagerState { mangaTabs.size }
@@ -61,12 +66,14 @@ fun BrowseTab() {
         searchQuery = when {
             midia == 0 -> extensionsSearchQuery
             animeState.currentPage == 0 -> animeEstado.buscaFontes
+            animeState.currentPage == 2 -> animeEstado.buscaMigrar
             else -> animeEstado.busca
         },
         onChangeSearchQuery = { consulta ->
             when {
                 midia == 0 -> extensionsViewModel.search(consulta)
                 animeState.currentPage == 0 -> animeEstado.buscaFontes = consulta
+                animeState.currentPage == 2 -> animeEstado.buscaMigrar = consulta
                 else -> animeEstado.busca = consulta
             }
         },

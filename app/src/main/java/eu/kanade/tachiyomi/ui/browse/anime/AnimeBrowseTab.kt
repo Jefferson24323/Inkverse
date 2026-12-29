@@ -70,10 +70,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
@@ -843,6 +846,9 @@ class AnimeCatalogoState {
     // Busca no topo igual ao manga: null = fechada.
     var busca by mutableStateOf<String?>(null)
     var buscaFontes by mutableStateOf<String?>(null)
+
+    // INKVERSE (auditoria 62): busca da aba Migrar.
+    var buscaMigrar by mutableStateOf<String?>(null)
     var filtroIdioma by mutableStateOf("todas")
     var mostrarAdultas by mutableStateOf(false)
     var soAdultasFontes by mutableStateOf(false)
@@ -1257,6 +1263,375 @@ fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
             AnimeExtensoesContent(estado = estado, contentPadding = contentPadding)
         },
     )
+}
+
+// INKVERSE (auditoria 62): aba Migrar no Navegar ->
+// Animes, igual ao print de referencia (Fontes |
+// Extensoes | Migrar) e ao lado manga. Lista as fontes
+// com animes na biblioteca, contagem direto no banco,
+// selo com a contagem e aviso quando a fonte nao esta
+// instalada. Tocar numa fonte lista os animes dela e
+// abre o mesmo fluxo de migracao dos detalhes.
+@Composable
+fun animeMigrateTab(estado: AnimeCatalogoState): TabContent {
+    return TabContent(
+        titleRes = MR.strings.label_migration,
+        searchEnabled = true,
+        content = { contentPadding, _ ->
+            AnimeMigrarContent(estado = estado, contentPadding = contentPadding)
+        },
+    )
+}
+
+@Composable
+private fun AnimeMigrarContent(
+    estado: AnimeCatalogoState,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val navigator = LocalNavigator.current
+    var carregando by remember { mutableStateOf(true) }
+    var contagens by remember {
+        mutableStateOf<Map<Long, Long>>(emptyMap())
+    }
+    var ordenacao by remember { mutableStateOf(0) }
+    var fonteEscolhida by remember {
+        mutableStateOf<FonteAnimeCarregada?>(null)
+    }
+    var animes by remember { mutableStateOf<List<AnimeSalvo>>(emptyList()) }
+    var carregandoAnimes by remember { mutableStateOf(false) }
+    var buscaAnime by remember { mutableStateOf("") }
+    var escolhido by remember { mutableStateOf<AnimeSalvo?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (!estado.iniciou) estado.atualizar(context, escopo)
+        try {
+            contagens = withContext(Dispatchers.IO) {
+                AnimeBanco.contagemBibliotecaPorFonte(context)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            contagens = emptyMap()
+        }
+        carregando = false
+    }
+    ObservarInstalacoesAnime(estado)
+
+    val busca = estado.buscaMigrar.orEmpty()
+    val linhas = contagens.entries
+        .filter { it.value > 0 }
+        .map { (fonteId, total) ->
+            val carregada = estado.fontesCarregadas
+                .firstOrNull { it.id == fonteId }
+            Triple(fonteId, total, carregada)
+        }
+        .filter { (_, _, carregada) ->
+            busca.isBlank() ||
+                (carregada?.nome ?: "Fonte não instalada")
+                    .contains(busca, ignoreCase = true)
+        }
+        .let { lista ->
+            when (ordenacao) {
+                1 -> lista.sortedBy {
+                    (it.third?.nome ?: "Fonte não instalada")
+                        .lowercase()
+                }
+                else -> lista.sortedByDescending { it.second }
+            }
+        }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            text = "Selecione uma fonte da qual migrar",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(
+                horizontal = 16.dp,
+                vertical = 12.dp,
+            ),
+        )
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = ordenacao == 0,
+                onClick = { ordenacao = 0 },
+                label = { Text("Mais animes") },
+            )
+            FilterChip(
+                selected = ordenacao == 1,
+                onClick = { ordenacao = 1 },
+                label = { Text("Nome (A-Z)") },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        when {
+            carregando || estado.carregandoFontes -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+            linhas.isEmpty() -> {
+                Text(
+                    text = "Nenhuma fonte com animes na " +
+                        "biblioteca ainda. Salve animes na " +
+                        "biblioteca pra poder migrar.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        bottom = contentPadding
+                            .calculateBottomPadding() + 16.dp,
+                    ),
+                ) {
+                    items(linhas, key = { it.first }) { linha ->
+                        val fonteId = linha.first
+                        val total = linha.second
+                        val carregada = linha.third
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = carregada != null) {
+                                    fonteEscolhida = carregada
+                                    buscaAnime = ""
+                                    animes = emptyList()
+                                    carregandoAnimes = true
+                                    escopo.launch {
+                                        try {
+                                            animes = withContext(
+                                                Dispatchers.IO,
+                                            ) {
+                                                AnimeBanco
+                                                    .biblioteca(context)
+                                                    .filter {
+                                                        it.fonteId ==
+                                                            fonteId
+                                                    }
+                                                    .sortedBy {
+                                                        it.titulo
+                                                            .lowercase()
+                                                    }
+                                            }
+                                        } catch (
+                                            e: CancellationException,
+                                        ) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            animes = emptyList()
+                                        }
+                                        carregandoAnimes = false
+                                    }
+                                }
+                                .padding(
+                                    horizontal = 16.dp,
+                                    vertical = 8.dp,
+                                ),
+                        ) {
+                            IconeExtensao(
+                                nome = carregada?.nome ?: "?",
+                                iconeUrl = null,
+                                pacoteInstalado = carregada?.pacote,
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .weight(1f),
+                            ) {
+                                Text(
+                                    text = carregada?.nome
+                                        ?: "Fonte não instalada",
+                                    style = MaterialTheme.typography
+                                        .bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (carregada != null) {
+                                        rotuloIdioma(carregada.idioma)
+                                    } else {
+                                        "Instale a extensão pra " +
+                                            "migrar estes animes"
+                                    },
+                                    style = MaterialTheme.typography
+                                        .bodySmall,
+                                    color = if (carregada != null) {
+                                        MaterialTheme.colorScheme
+                                            .onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme
+                                    .primaryContainer,
+                            ) {
+                                Text(
+                                    text = total.toString(),
+                                    style = MaterialTheme.typography
+                                        .labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme
+                                        .onPrimaryContainer,
+                                    modifier = Modifier.padding(
+                                        horizontal = 10.dp,
+                                        vertical = 4.dp,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fonteEscolhida?.let { fonte ->
+        val visiveis = if (buscaAnime.isBlank()) {
+            animes
+        } else {
+            animes.filter {
+                it.titulo.contains(buscaAnime, ignoreCase = true)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { fonteEscolhida = null },
+            title = { Text("Migrar de " + fonte.nome) },
+            text = {
+                Column {
+                    when {
+                        carregandoAnimes -> {
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text("Lendo sua biblioteca...")
+                            }
+                        }
+                        animes.isEmpty() -> {
+                            Text(
+                                text = "Nenhum anime da biblioteca " +
+                                    "esta nesta fonte.",
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = animes.size.toString() +
+                                    " anime(s) na biblioteca " +
+                                    "nesta fonte. Toque no que " +
+                                    "quer migrar pra outra fonte.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = buscaAnime,
+                                onValueChange = { buscaAnime = it },
+                                label = { Text("Buscar pelo titulo") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LazyColumn(
+                                modifier = Modifier.height(320.dp),
+                            ) {
+                                items(
+                                    visiveis.take(200),
+                                    key = { it.id },
+                                ) { anime ->
+                                    Row(
+                                        verticalAlignment =
+                                        Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                escolhido = anime
+                                                fonteEscolhida = null
+                                            }
+                                            .padding(vertical = 10.dp),
+                                    ) {
+                                        Text(
+                                            text = anime.titulo,
+                                            style = MaterialTheme
+                                                .typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                            if (visiveis.size > 200) {
+                                Text(
+                                    text = "Mostrando os primeiros " +
+                                        "200. Use a busca pra achar " +
+                                        "o anime.",
+                                    style = MaterialTheme.typography
+                                        .bodySmall,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { fonteEscolhida = null }) {
+                    Text("Fechar")
+                }
+            },
+        )
+    }
+    escolhido?.let { anime ->
+        DialogoMigracaoAnime(
+            fonteAtualId = anime.fonteId,
+            fonteAtualNome = estado.fontesCarregadas
+                .firstOrNull { it.id == anime.fonteId }?.nome
+                ?: "fonte atual",
+            animeAtual = SAnime.create().apply {
+                url = anime.url
+                title = anime.titulo
+                thumbnail_url = anime.capa
+            },
+            animeAtualId = anime.id,
+            onFechar = { escolhido = null },
+            onConcluido = { _, _ ->
+                contagens = contagens.mapValues { (id, total) ->
+                    if (id == anime.fonteId && total > 0) {
+                        total - 1
+                    } else {
+                        total
+                    }
+                }
+            },
+            onAbrirDestino = { fonteDestinoId, urlDestino ->
+                escolhido = null
+                navigator.push(
+                    AnimeDetailsRoute(fonteDestinoId, urlDestino),
+                )
+            },
+        )
+    }
 }
 
 /** Fonte instalada já resolvida pra exibição (nome, idioma, ícone). */

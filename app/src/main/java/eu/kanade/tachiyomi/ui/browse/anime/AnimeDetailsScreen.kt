@@ -44,7 +44,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -111,8 +110,11 @@ import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.WebViewRoute
+import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
+import mihon.icons.custommaterialsymbols.rounded.DownloadCircle
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
 import mihon.icons.materialsymbols.rounded.AttachMoney
 import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Check
@@ -1444,7 +1446,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
-    // Botao flutuante Iniciar/Continuar, igual ao print.
+    // INKVERSE (auditoria 62): botao flutuante dividido
+    // igual ao print de referencia, na identidade
+    // roxo/ciano: metade esquerda abre a folha de
+    // filtrar/ordenar/visualizar episodios (a fonte nao
+    // expoe comentarios, entao nada de botao morto) e
+    // metade direita e o Iniciar/Continuar.
     if (proximoEpisodio != null && temporadas.isEmpty()) {
         Box(
             modifier = Modifier
@@ -1452,18 +1459,61 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 .padding(16.dp),
             contentAlignment = Alignment.BottomEnd,
         ) {
-            ExtendedFloatingActionButton(
-                onClick = { proximoEpisodio?.let { abrirEpisodio(it) } },
-                icon = {
-                    Icon(
-                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                        contentDescription = null,
-                    )
-                },
-                text = {
-                    Text(if (temProgresso) "Continuar" else "Iniciar")
-                },
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(4.dp),
+                ) {
+                    IconButton(
+                        onClick = { mostrarFolhaEpisodios = true },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.AutoMirroredRounded
+                                .FormatListBulleted,
+                            contentDescription =
+                            "Filtrar, ordenar e visualizar episódios",
+                            tint = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            proximoEpisodio?.let { abrirEpisodio(it) }
+                        },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(
+                                horizontal = 20.dp,
+                                vertical = 12.dp,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .RoundedFilled.PlayArrow,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (temProgresso) {
+                                    "Continuar"
+                                } else {
+                                    "Iniciar"
+                                },
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2740,10 +2790,14 @@ private fun BotaoDownloadEpisodio(
 ) {
     IconButton(onClick = onClick) {
         when (download?.estado) {
+            // INKVERSE (auditoria 62): baixar em circulo com
+            // seta, igual ao print de referencia.
             null -> Icon(
-                imageVector = MaterialSymbols.Rounded.Download,
+                imageVector = CustomMaterialSymbols.Rounded
+                    .DownloadCircle,
                 contentDescription = "Baixar episódio",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
             )
             EstadoDownloadAnime.NA_FILA -> Icon(
                 imageVector = MaterialSymbols.Rounded.Schedule,
