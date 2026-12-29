@@ -267,6 +267,19 @@ object AnimeBanco {
         }.awaitAsList()
     }
 
+    // INKVERSE (auditoria 50): contagem da biblioteca por
+    // fonte pra tela Migrar, direto no banco.
+    suspend fun contagemBibliotecaPorFonte(
+        context: Context,
+    ): Map<Long, Long> {
+        return banco(context).animeQueries
+            .getAnimeLibraryCountBySource { fonteId, total ->
+                fonteId to total
+            }
+            .awaitAsList()
+            .toMap()
+    }
+
     /** Episódios salvos do anime, indexados pela url da fonte. */
     suspend fun episodiosSalvos(
         context: Context,

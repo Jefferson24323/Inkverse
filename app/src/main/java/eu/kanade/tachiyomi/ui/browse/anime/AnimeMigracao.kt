@@ -85,6 +85,9 @@ fun DialogoMigracaoAnime(
 
     var etapa by remember { mutableStateOf(EtapaMigracao.FONTES) }
     var carregandoFontes by remember { mutableStateOf(true) }
+    var contagemPorFonte by remember {
+        mutableStateOf<Map<Long, Long>>(emptyMap())
+    }
     var fontes by remember {
         mutableStateOf<List<FonteAnimeCarregada>>(emptyList())
     }
@@ -376,6 +379,11 @@ fun DialogoMigracaoAnime(
         }
         AnimeFontes.carregar(context)
         fontes = AnimeFontes.fontes.filter { it.id != fonteAtualId }
+        // INKVERSE (auditoria 50): contagem da biblioteca
+        // por fonte, igual aos prints do Migrar.
+        contagemPorFonte = runCatching {
+            AnimeBanco.contagemBibliotecaPorFonte(context)
+        }.getOrDefault(emptyMap())
         carregandoFontes = false
     }
 
@@ -476,6 +484,18 @@ fun DialogoMigracaoAnime(
                                                 .typography.bodyLarge,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
+                                        )
+                                        val naBiblioteca =
+                                            contagemPorFonte[fonte.id]
+                                                ?: 0L
+                                        Text(
+                                            text = "$naBiblioteca na " +
+                                                "biblioteca",
+                                            style = MaterialTheme
+                                                .typography.bodySmall,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
                                         )
                                         if (fonte.idioma.isNotBlank()) {
                                             Text(

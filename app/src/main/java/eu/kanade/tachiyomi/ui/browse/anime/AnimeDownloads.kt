@@ -28,6 +28,7 @@ import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -456,6 +457,19 @@ object AnimeDownloads {
         }
         if (interromperAtual) chamadaAtual?.cancel()
         agendar(app)
+    }
+
+    // INKVERSE (auditoria 50): limite de velocidade do
+    // download em KB/s; 0 = sem limite (padrao).
+    fun limiteVelocidadeKbps(context: Context): Int {
+        return prefs(context).getInt("limite_velocidade_kbps", 0)
+            .takeIf { it in setOf(0, 512, 1024, 2048, 5120) } ?: 0
+    }
+
+    fun definirLimiteVelocidadeKbps(context: Context, valor: Int) {
+        prefs(context).edit()
+            .putInt("limite_velocidade_kbps", valor)
+            .apply()
     }
 
     fun apagarDepoisAssistir(context: Context): Boolean {
@@ -1140,6 +1154,19 @@ object AnimeDownloads {
                         if (lidos < 0) break
                         saida.write(buffer, 0, lidos)
                         recebidos += lidos
+                        // INKVERSE (auditoria 50): limite de
+                        // velocidade, se ele configurou.
+                        val limiteKbps =
+                            limiteVelocidadeKbps(context)
+                        if (limiteKbps > 0) {
+                            delay(
+                                (
+                                    lidos * 1000L /
+                                        (limiteKbps * 1024L)
+                                    )
+                                    .coerceIn(1L, 1000L),
+                            )
+                        }
                         if (recebidos % (4L * 1024 * 1024) < buffer.size) {
                             verificarEspaco(context)
                         }

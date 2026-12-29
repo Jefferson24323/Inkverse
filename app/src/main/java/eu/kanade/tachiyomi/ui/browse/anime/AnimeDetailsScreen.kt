@@ -162,6 +162,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var naBiblioteca by remember { mutableStateOf(false) }
     var mostrarCategorias by remember { mutableStateOf(false) }
     var mostrarMigracao by remember { mutableStateOf(false) }
+    var mostrarMonitoramento by remember {
+        mutableStateOf(false)
+    }
     var categoriasIniciais by remember {
         mutableStateOf<Set<Long>>(emptySet())
     }
@@ -864,6 +867,20 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text("Monitoramento") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .Rounded.Schedule,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuDetalhesAberto = false
+                            mostrarMonitoramento = true
+                        },
+                    )
                     if (carregada?.fonte is ConfigurableAnimeSource) {
                         DropdownMenuItem(
                             text = { Text("Configurações da fonte") },
@@ -953,6 +970,19 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     },
                 )
             }
+        }
+
+        if (mostrarMonitoramento) {
+            DialogoMonitoramentoAnime(
+                fonteId = fonteId,
+                animeUrl = animeUrl,
+                titulo = anime?.title.orEmpty()
+                    .ifBlank { "Anime" },
+                episodiosVistos = episodiosSalvos.values
+                    .count { it.assistido },
+                episodiosTotal = episodios.size,
+                onFechar = { mostrarMonitoramento = false },
+            )
         }
 
         when {

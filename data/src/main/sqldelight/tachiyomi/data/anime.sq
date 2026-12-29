@@ -406,3 +406,12 @@ WHERE e.seen = 1
 GROUP BY a.source_id
 ORDER BY count(*) DESC, a.source_id
 LIMIT 20;
+
+-- INKVERSE (auditoria 50): quantos animes da biblioteca
+-- estao em cada fonte, pra tela Migrar mostrar a contagem
+-- sem carregar a biblioteca inteira (94 mil itens).
+getAnimeLibraryCountBySource:
+SELECT source_id, count(*) AS total
+FROM anime
+WHERE favorite = 1
+GROUP BY source_id;

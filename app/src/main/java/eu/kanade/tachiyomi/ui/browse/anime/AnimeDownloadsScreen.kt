@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +76,7 @@ fun AnimeDownloadsScreen() {
     val itens by AnimeDownloads.itens.collectAsState()
     var somenteWifi by remember { mutableStateOf(false) }
     var apagarDepoisAssistir by remember { mutableStateOf(false) }
+    var limiteKbps by remember { mutableIntStateOf(0) }
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
     var paraApagar by remember { mutableStateOf<DownloadAnimeItem?>(null) }
@@ -87,6 +90,9 @@ fun AnimeDownloadsScreen() {
         apagarDepoisAssistir = runCatching {
             AnimeDownloads.apagarDepoisAssistir(context)
         }.getOrDefault(false)
+        limiteKbps = runCatching {
+            AnimeDownloads.limiteVelocidadeKbps(context)
+        }.getOrDefault(0)
     }
     LaunchedEffect(itens) {
         espacoUsado = runCatching {
@@ -267,6 +273,42 @@ fun AnimeDownloadsScreen() {
                     AnimeDownloads.definirSomenteWifi(context, valor)
                 },
             )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val opcoes = listOf(0, 512, 1024, 2048, 5120)
+                        val proximo = opcoes[
+                            (opcoes.indexOf(limiteKbps) + 1) %
+                                opcoes.size,
+                        ]
+                        limiteKbps = proximo
+                        AnimeDownloads
+                            .definirLimiteVelocidadeKbps(
+                                context,
+                                proximo,
+                            )
+                    }
+                    .padding(vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Limite de velocidade",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (limiteKbps == 0) {
+                            "Sem limite. Toque pra limitar"
+                        } else {
+                            "Até $limiteKbps KB/s. Toque pra mudar"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+            }
             LinhaOpcaoDownload(
                 titulo = "Apagar depois de assistir",
                 subtitulo = "O episódio sai do aparelho ao terminar",
