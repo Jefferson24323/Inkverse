@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import kotlinx.coroutines.CancellationException
 import mihon.app.di.appGraph
 import tachiyomi.data.Database
 import java.text.Normalizer
@@ -233,6 +234,49 @@ object AnimeBanco {
     }
 
     suspend fun biblioteca(context: Context): List<AnimeSalvo> {
+        // INKVERSE (auditoria 53): se a consulta completa
+        // (com contagens de episodios) falhar, cai pra
+        // leitura simples dos favoritos. A biblioteca nunca
+        // some por causa das contagens.
+        return try {
+            bibliotecaCompleta(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            bibliotecaSimples(context)
+        }
+    }
+
+    private suspend fun bibliotecaSimples(
+        context: Context,
+    ): List<AnimeSalvo> {
+        return banco(context).animeQueries.getAnimeLibrarySimple {
+                id,
+                fonteId,
+                url,
+                titulo,
+                capa,
+                status,
+                incluidoEm,
+                atualizadoEm,
+            ->
+            AnimeSalvo(
+                id = id,
+                fonteId = fonteId,
+                url = url,
+                titulo = titulo,
+                capa = capa,
+                totalEpisodios = 0,
+                naoAssistidos = 0,
+                status = status,
+                incluidoEm = incluidoEm ?: atualizadoEm,
+            )
+        }.awaitAsList()
+    }
+
+    private suspend fun bibliotecaCompleta(
+        context: Context,
+    ): List<AnimeSalvo> {
         return banco(context).animeQueries.getAnimeLibrary {
                 id,
                 fonteId,

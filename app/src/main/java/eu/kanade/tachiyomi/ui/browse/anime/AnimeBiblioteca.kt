@@ -28,7 +28,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +67,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
@@ -176,6 +179,10 @@ private fun BibliotecaAnimesContent() {
     val navigator = LocalNavigator.current
     var animes by remember { mutableStateOf<List<AnimeSalvo>>(emptyList()) }
     var carregou by remember { mutableStateOf(false) }
+    // INKVERSE (auditoria 53): erro de leitura nao vira
+    // biblioteca vazia; fica guardado pra tela mostrar o
+    // motivo com "Tentar de novo".
+    var erroCarregar by remember { mutableStateOf<String?>(null) }
     var recarregar by remember { mutableIntStateOf(0) }
     var config by remember { mutableStateOf(lerConfig(context)) }
     var buscaAberta by remember { mutableStateOf(false) }
@@ -236,6 +243,25 @@ private fun BibliotecaAnimesContent() {
         salvarConfig(context, nova)
     }
 
+    // INKVERSE (auditoria 53): nenhum filtro, busca ou
+    // categoria persistidos escondem a biblioteca inteira
+    // sem saida; o estado vazio oferece limpar tudo.
+    fun limparFiltros() {
+        busca = ""
+        selecionarCategoria(null)
+        atualizar(
+            config.copy(
+                naoVisto = false,
+                iniciados = false,
+                continuar = false,
+                concluidos = false,
+                emAndamento = false,
+                soBaixados = false,
+                fonteId = -1L,
+            ),
+        )
+    }
+
     fun abrir(anime: AnimeSalvo) {
         AnimeFontes.lembrarAnime(
             anime.fonteId,
@@ -249,24 +275,52 @@ private fun BibliotecaAnimesContent() {
     }
 
     LaunchedEffect(recarregar) {
-        animes = runCatching { AnimeBanco.biblioteca(context) }
-            .getOrDefault(emptyList())
-        categorias = runCatching { AnimeBanco.categorias(context) }
-            .getOrDefault(emptyList())
-        atribuicoes = runCatching {
-            AnimeBanco.atribuicoesBiblioteca(context)
-        }.getOrDefault(emptyMap())
-        // Categoria excluida nao deixa a aba presa numa que sumiu.
-        val selecionada = categoriaSelecionada
-        if (selecionada != null &&
-            categorias.none { it.id == selecionada }
-        ) {
-            selecionarCategoria(null)
+        // INKVERSE (auditoria 53): antes era runCatching
+        // devolvendo lista vazia em qualquer falha, inclusive
+        // cancelamento da leitura pesada (94 mil itens) -
+        // a tela mostrava "Biblioteca 0" como se nao houvesse
+        // nada salvo. Agora cancelamento propaga, erro vira
+        // mensagem com tentar de novo e a lista anterior
+        // fica na tela.
+        try {
+            val lidos = AnimeBanco.biblioteca(context)
+            animes = lidos
+            erroCarregar = null
+            carregou = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            erroCarregar = e.message ?: e.javaClass.simpleName
+            carregou = true
         }
-        carregou = true
+        try {
+            categorias = AnimeBanco.categorias(context)
+            atribuicoes = AnimeBanco.atribuicoesBiblioteca(context)
+            // Categoria excluida nao deixa a aba presa numa
+            // que sumiu.
+            val selecionada = categoriaSelecionada
+            if (selecionada != null &&
+                categorias.none { it.id == selecionada }
+            ) {
+                selecionarCategoria(null)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Categoria nao esconde a biblioteca: sem elas a
+            // lista continua aparecendo na aba Todas.
+        }
     }
+    var retomouUmaVez by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        recarregar++
+        // A primeira retomada e a abertura da tela: nao
+        // cancela a leitura inicial pedindo outra. Voltar
+        // de detalhes/fonte continua recarregando.
+        if (retomouUmaVez) {
+            recarregar++
+        } else {
+            retomouUmaVez = true
+        }
     }
     LaunchedEffect(estadoAtualizacao.rodando) {
         if (!estadoAtualizacao.rodando &&
@@ -328,7 +382,8 @@ private fun BibliotecaAnimesContent() {
     }
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
         config.concluidos || config.emAndamento || config.soBaixados ||
-        config.fonteId >= 0
+        config.fonteId >= 0 || busca.isNotBlank() ||
+        categoriaSelecionada != null
 
     if (mostrarAtualizacoes) {
         AtualizacoesAnimesContent(
@@ -371,7 +426,15 @@ private fun BibliotecaAnimesContent() {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = filtrados.size.toString(),
+                // INKVERSE (auditoria 53): com filtro a
+                // contagem mostra "X de Y", pra nunca parecer
+                // que a biblioteca esvaziou.
+                text = if (filtrados.size == animes.size) {
+                    animes.size.toString()
+                } else {
+                    filtrados.size.toString() + " de " +
+                        animes.size.toString()
+                },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -483,28 +546,80 @@ private fun BibliotecaAnimesContent() {
                 }
             }
         }
-        if (carregou && filtrados.isEmpty()) {
+        if (!carregou && erroCarregar == null) {
+            // INKVERSE (auditoria 53): carregando nao e
+            // biblioteca vazia; com 94 mil itens a leitura
+            // leva um tempo e a tela diz isso.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = if (animes.isEmpty()) {
-                        "Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e " +
-                            "toque em \"Salvar na biblioteca\" pra ele aparecer aqui."
-                    } else if (config.soBaixados) {
-                        "Nenhum anime com episódio baixado offline.\n\n" +
-                            "Baixe um episódio nos detalhes do anime ou " +
-                            "desligue \"Só baixados\" no filtro acima."
-                    } else {
-                        "Nenhum anime com esses filtros.\n\n" +
-                            "Limpe a busca ou ajuste o filtro no ícone acima."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Carregando sua biblioteca...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else if (erroCarregar != null && animes.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Não consegui ler sua biblioteca.\n\n" +
+                            "Seus animes salvos não foram apagados. " +
+                            "Toque em tentar de novo.\n\n" +
+                            "Detalhe: " + (erroCarregar ?: ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { recarregar++ }) {
+                        Text("Tentar de novo")
+                    }
+                }
+            }
+        } else if (filtrados.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (animes.isEmpty()) {
+                            "Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e " +
+                                "toque em \"Salvar na biblioteca\" pra ele aparecer aqui."
+                        } else if (config.soBaixados) {
+                            "Nenhum anime com episódio baixado offline.\n\n" +
+                                "Baixe um episódio nos detalhes do anime ou " +
+                                "desligue \"Só baixados\" no filtro acima."
+                        } else {
+                            "Nenhum anime com esses filtros.\n\n" +
+                                "Sua biblioteca continua salva; é o " +
+                                "filtro, a busca ou a categoria que " +
+                                "não achou nada."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (animes.isNotEmpty()) {
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = { limparFiltros() }) {
+                            Text("Limpar filtros e busca")
+                        }
+                    }
+                }
             }
         } else if (config.modo == 2) {
             LazyColumn(
