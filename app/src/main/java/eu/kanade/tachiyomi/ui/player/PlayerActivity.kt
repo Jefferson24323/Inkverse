@@ -408,6 +408,15 @@ internal fun PlayerInkverse(
     var atrasoAudioMs by remember(uri) {
         mutableStateOf(configPlayer.atrasoAudioMs)
     }
+    // INKVERSE (sugestoes 10): pontos do repetir
+    // trecho A-B deste episodio, em milissegundos.
+    // Por uri: trocar de episodio nasce desligado.
+    var repeticaoAMs by remember(uri) {
+        mutableStateOf<Long?>(null)
+    }
+    var repeticaoBMs by remember(uri) {
+        mutableStateOf<Long?>(null)
+    }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     // INKVERSE (sugestoes 4): video desligado so enquanto
@@ -1647,6 +1656,101 @@ internal fun PlayerInkverse(
         }
     }
 
+    // INKVERSE (sugestoes 10): repetir trecho A-B
+    // com o loop nativo do MPV (ab-loop-a/ab-loop-b):
+    // chegou no B, volta pro A sozinho, sem ficar
+    // conferindo a posicao. Ao abrir um episodio o
+    // motor e limpo, entao trocar de episodio
+    // desliga a repeticao do anterior; sair do
+    // player tambem desliga, o motor morre junto.
+    LaunchedEffect(uri) {
+        runCatching {
+            motor.setPropertyString("ab-loop-a", "no")
+        }
+        runCatching {
+            motor.setPropertyString("ab-loop-b", "no")
+        }
+    }
+
+    fun marcarRepeticaoA() {
+        if (destruido) return
+        if (castAtivo) {
+            aviso = "Repetir trecho não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        val ponto = posicaoMs
+        val fim = repeticaoBMs
+        if (fim != null && ponto > fim - 1000) {
+            aviso = "O ponto A tem que ficar pelo " +
+                "menos 1 segundo antes do B"
+            mostrarControles()
+            return
+        }
+        repeticaoAMs = ponto
+        runCatching {
+            motor.setPropertyDouble(
+                "ab-loop-a",
+                ponto / 1000.0,
+            )
+        }
+        aviso = if (fim != null) {
+            "Repetindo de " + formatarTempo(ponto) +
+                " até " + formatarTempo(fim)
+        } else {
+            "Ponto A marcado em " + formatarTempo(ponto)
+        }
+        mostrarControles()
+    }
+
+    fun marcarRepeticaoB() {
+        if (destruido) return
+        if (castAtivo) {
+            aviso = "Repetir trecho não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        val inicio = repeticaoAMs
+        if (inicio == null) {
+            aviso = "Marque o ponto A primeiro"
+            mostrarControles()
+            return
+        }
+        val ponto = posicaoMs
+        if (ponto < inicio + 1000) {
+            aviso = "O ponto B tem que ficar pelo " +
+                "menos 1 segundo depois do A"
+            mostrarControles()
+            return
+        }
+        repeticaoBMs = ponto
+        runCatching {
+            motor.setPropertyDouble(
+                "ab-loop-b",
+                ponto / 1000.0,
+            )
+        }
+        aviso = "Repetindo de " + formatarTempo(inicio) +
+            " até " + formatarTempo(ponto)
+        mostrarControles()
+    }
+
+    fun desligarRepeticao() {
+        if (destruido) return
+        repeticaoAMs = null
+        repeticaoBMs = null
+        runCatching {
+            motor.setPropertyString("ab-loop-a", "no")
+        }
+        runCatching {
+            motor.setPropertyString("ab-loop-b", "no")
+        }
+        aviso = "Repetir trecho desligado"
+        mostrarControles()
+    }
+
     fun abrirMenuFaixas() {
         if (destruido) return
         val (audios, legendasFaixas) = lerFaixas(motor)
@@ -2641,6 +2745,55 @@ internal fun PlayerInkverse(
             }
         }
 
+        // INKVERSE (sugestoes 10): selo discreto do
+        // repetir trecho A-B no canto, visivel mesmo
+        // com os controles escondidos, sem cobrir o
+        // centro nem brigar com os gestos.
+        val pontoARepeticao = repeticaoAMs
+        if (pontoARepeticao != null && !emPip &&
+            erroPlayer == null
+        ) {
+            val pontoBRepeticao = repeticaoBMs
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, top = 56.dp)
+                    .border(
+                        1.dp,
+                        Color(0x8006B6D4),
+                        RoundedCornerShape(4.dp),
+                    )
+                    .background(
+                        Color(0x66000000),
+                        RoundedCornerShape(4.dp),
+                    )
+                    .padding(
+                        horizontal = 10.dp,
+                        vertical = 5.dp,
+                    ),
+            ) {
+                Text(
+                    text = if (pontoBRepeticao != null) {
+                        stringResource(
+                            MR.strings.ink_repetindo_trecho,
+                        ) + " " +
+                            formatarTempo(pontoARepeticao) +
+                            "–" +
+                            formatarTempo(pontoBRepeticao)
+                    } else {
+                        stringResource(
+                            MR.strings.ink_ponto_a,
+                        ) + " " +
+                            formatarTempo(pontoARepeticao)
+                    },
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
         // INKVERSE (auditoria 70): na janela da
         // abertura/encerramento o botao aparece mesmo
         // com os controles escondidos, igual a
@@ -3398,6 +3551,68 @@ internal fun PlayerInkverse(
                         selecionada = dormirFimEpisodio,
                         onClick = { definirDormir(null, true) },
                     )
+                    Spacer(Modifier.height(16.dp))
+                    // INKVERSE (sugestoes 10): repetir
+                    // trecho A-B. A folha fica aberta ao
+                    // marcar, pra ele esperar o momento
+                    // do B com o video tocando atras.
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_repetir_trecho_ab,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_repetir_trecho_ab_sub,
+                        ),
+                        color = Color(0xFFB9BED6),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val pontoAMarcado = repeticaoAMs
+                    LinhaFaixa(
+                        rotulo = if (pontoAMarcado != null) {
+                            stringResource(
+                                MR.strings.ink_ponto_a,
+                            ) + ": " +
+                                formatarTempo(pontoAMarcado)
+                        } else {
+                            stringResource(
+                                MR.strings.ink_marcar_ponto_a,
+                            )
+                        },
+                        selecionada = pontoAMarcado != null,
+                        onClick = { marcarRepeticaoA() },
+                    )
+                    val pontoBMarcado = repeticaoBMs
+                    LinhaFaixa(
+                        rotulo = if (pontoBMarcado != null) {
+                            stringResource(
+                                MR.strings.ink_ponto_b,
+                            ) + ": " +
+                                formatarTempo(pontoBMarcado)
+                        } else {
+                            stringResource(
+                                MR.strings.ink_marcar_ponto_b,
+                            )
+                        },
+                        selecionada = pontoBMarcado != null,
+                        onClick = { marcarRepeticaoB() },
+                    )
+                    if (pontoAMarcado != null ||
+                        pontoBMarcado != null
+                    ) {
+                        LinhaFaixa(
+                            rotulo = stringResource(
+                                MR.strings.ink_desligar_repeticao,
+                            ),
+                            selecionada = false,
+                            onClick = { desligarRepeticao() },
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = stringResource(MR.strings.ink_tela_e_video),

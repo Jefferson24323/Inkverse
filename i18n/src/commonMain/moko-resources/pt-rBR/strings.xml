@@ -1617,6 +1617,14 @@
     <string name="ink_lembrar_faixas_anime">Lembrar áudio e legenda por anime</string>
     <string name="ink_lembrar_faixas_anime_sub">Mantém o mesmo áudio e legenda no próximo episódio do anime</string>
     <string name="ink_atraso_do_audio">Atraso do áudio</string>
+    <string name="ink_repetir_trecho_ab">Repetir trecho A–B</string>
+    <string name="ink_repetir_trecho_ab_sub">Marque o começo (A) e o fim (B); o episódio fica repetindo esse trecho até desligar</string>
+    <string name="ink_marcar_ponto_a">Marcar ponto A (começo)</string>
+    <string name="ink_ponto_a">Ponto A</string>
+    <string name="ink_marcar_ponto_b">Marcar ponto B (fim)</string>
+    <string name="ink_ponto_b">Ponto B</string>
+    <string name="ink_desligar_repeticao">Desligar repetição</string>
+    <string name="ink_repetindo_trecho">Repetindo</string>
     <string name="ink_atraso_do_audio_sub">Adianta ou atrasa o som; fica lembrado pra este anime</string>
     <string name="ink_zerar_atraso">Zerar</string>
     <string name="ink_atraso_padrao_do_audio">Atraso padrão do áudio</string>

@@ -1810,6 +1810,14 @@
     <string name="ink_lembrar_faixas_anime">Remember audio and subtitles per anime</string>
     <string name="ink_lembrar_faixas_anime_sub">Same audio and subtitle on the next episode of the anime</string>
     <string name="ink_atraso_do_audio">Audio delay</string>
+    <string name="ink_repetir_trecho_ab">Repeat A–B section</string>
+    <string name="ink_repetir_trecho_ab_sub">Set the start (A) and the end (B); the episode keeps repeating that section until you turn it off</string>
+    <string name="ink_marcar_ponto_a">Set point A (start)</string>
+    <string name="ink_ponto_a">Point A</string>
+    <string name="ink_marcar_ponto_b">Set point B (end)</string>
+    <string name="ink_ponto_b">Point B</string>
+    <string name="ink_desligar_repeticao">Turn off repeat</string>
+    <string name="ink_repetindo_trecho">Repeating</string>
     <string name="ink_atraso_do_audio_sub">Earlier or later than the video; remembered for this anime</string>
     <string name="ink_zerar_atraso">Reset</string>
     <string name="ink_atraso_padrao_do_audio">Default audio delay</string>
