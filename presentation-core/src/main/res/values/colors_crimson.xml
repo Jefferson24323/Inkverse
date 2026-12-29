@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="crimson_primary">#A71B2E</color>
+    <color name="crimson_onPrimary">#FFFFFF</color>
+    <color name="crimson_primaryContainer">#FAD1D7</color>
+    <color name="crimson_onPrimaryContainer">#450C14</color>
+    <color name="crimson_inversePrimary">#EEA0AA</color>
+    <color name="crimson_secondary">#A52738</color>
+    <color name="crimson_onSecondary">#FFFFFF</color>
+    <color name="crimson_secondaryContainer">#F7D4D8</color>
+    <color name="crimson_onSecondaryContainer">#49121A</color>
+    <color name="crimson_tertiary">#984A16</color>
+    <color name="crimson_onTertiary">#FFFFFF</color>
+    <color name="crimson_tertiaryContainer">#F7DCC9</color>
+    <color name="crimson_onTertiaryContainer">#3D1F0B</color>
+    <color name="crimson_background">#FDF7F8</color>
+    <color name="crimson_onBackground">#281518</color>
+    <color name="crimson_surface">#FDF7F8</color>
+    <color name="crimson_onSurface">#281518</color>
+    <color name="crimson_surfaceVariant">#F6DFE2</color>
+    <color name="crimson_onSurfaceVariant">#6C4147</color>
+    <color name="crimson_surfaceTint">#A71B2E</color>
+    <color name="crimson_inverseSurface">#43191F</color>
+    <color name="crimson_inverseOnSurface">#FCEEF0</color>
+    <color name="crimson_onError">#FFFFFF</color>
+    <color name="crimson_errorContainer">#FFDAD6</color>
+    <color name="crimson_onErrorContainer">#410002</color>
+    <color name="crimson_outline">#9D6C73</color>
+    <color name="crimson_outlineVariant">#E9C4C9</color>
+    <color name="crimson_surfaceContainerLowest">#FFFFFF</color>
+    <color name="crimson_surfaceContainerLow">#FBEEF0</color>
+    <color name="crimson_surfaceContainer">#F8E2E5</color>
+    <color name="crimson_surfaceContainerHigh">#F4D7DB</color>
+    <color name="crimson_surfaceContainerHighest">#F0CCD0</color>
+</resources>

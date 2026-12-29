@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ocean_primary">#1B6FA7</color>
+    <color name="ocean_onPrimary">#FFFFFF</color>
+    <color name="ocean_primaryContainer">#D1EAFA</color>
+    <color name="ocean_onPrimaryContainer">#0C2F45</color>
+    <color name="ocean_inversePrimary">#A0CFEE</color>
+    <color name="ocean_secondary">#2773A5</color>
+    <color name="ocean_onSecondary">#FFFFFF</color>
+    <color name="ocean_secondaryContainer">#D4E9F7</color>
+    <color name="ocean_onSecondaryContainer">#123349</color>
+    <color name="ocean_tertiary">#169886</color>
+    <color name="ocean_onTertiary">#FFFFFF</color>
+    <color name="ocean_tertiaryContainer">#C9F7F1</color>
+    <color name="ocean_onTertiaryContainer">#0B3D36</color>
+    <color name="ocean_background">#F7FBFD</color>
+    <color name="ocean_onBackground">#152028</color>
+    <color name="ocean_surface">#F7FBFD</color>
+    <color name="ocean_onSurface">#152028</color>
+    <color name="ocean_surfaceVariant">#DFEDF6</color>
+    <color name="ocean_onSurfaceVariant">#415B6C</color>
+    <color name="ocean_surfaceTint">#1B6FA7</color>
+    <color name="ocean_inverseSurface">#193243</color>
+    <color name="ocean_inverseOnSurface">#EEF6FC</color>
+    <color name="ocean_onError">#FFFFFF</color>
+    <color name="ocean_errorContainer">#FFDAD6</color>
+    <color name="ocean_onErrorContainer">#410002</color>
+    <color name="ocean_outline">#6C899D</color>
+    <color name="ocean_outlineVariant">#C4DAE9</color>
+    <color name="ocean_surfaceContainerLowest">#FFFFFF</color>
+    <color name="ocean_surfaceContainerLow">#EEF6FB</color>
+    <color name="ocean_surfaceContainer">#E2EFF8</color>
+    <color name="ocean_surfaceContainerHigh">#D7E8F4</color>
+    <color name="ocean_surfaceContainerHighest">#CCE1F0</color>
+</resources>

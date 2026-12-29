@@ -1,0 +1,81 @@
+package eu.kanade.presentation.theme.colorscheme
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+// Tema Crimson do INKVERSE (pacote 72), no mesmo padrao dos temas do Mihon.
+internal object CrimsonColorScheme : BaseColorScheme() {
+
+    override val darkScheme = darkColorScheme(
+        primary = Color(0xFFEF9FA9),
+        onPrimary = Color(0xFF3D0B11),
+        primaryContainer = Color(0xFF7E2531),
+        onPrimaryContainer = Color(0xFFFBDADF),
+        inversePrimary = Color(0xFFE1475B),
+        secondary = Color(0xFFEBA3AD),
+        onSecondary = Color(0xFF3D0B11),
+        secondaryContainer = Color(0xFF6F2A33),
+        onSecondaryContainer = Color(0xFFFBDADF),
+        tertiary = Color(0xFFEAAE86),
+        onTertiary = Color(0xFF341A09),
+        tertiaryContainer = Color(0xFF673B1E),
+        onTertiaryContainer = Color(0xFFFAE1D1),
+        background = Color(0xFF140A0C),
+        onBackground = Color(0xFFE9E2E3),
+        surface = Color(0xFF140A0C),
+        onSurface = Color(0xFFE9E2E3),
+        surfaceVariant = Color(0xFF2F1D20),
+        onSurfaceVariant = Color(0xFFCFBFC1),
+        surfaceTint = Color(0xFFEF9FA9),
+        inverseSurface = Color(0xFFE9E2E3),
+        inverseOnSurface = Color(0xFF211214),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
+        outline = Color(0xFFA1878A),
+        outlineVariant = Color(0xFF533C3F),
+        surfaceContainerLowest = Color(0xFF0D0708),
+        surfaceContainerLow = Color(0xFF1D1113),
+        surfaceContainer = Color(0xFF29191B),
+        surfaceContainerHigh = Color(0xFF352224),
+        surfaceContainerHighest = Color(0xFF402B2E),
+    )
+
+    override val lightScheme = lightColorScheme(
+        primary = Color(0xFFA71B2E),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFFAD1D7),
+        onPrimaryContainer = Color(0xFF450C14),
+        inversePrimary = Color(0xFFEEA0AA),
+        secondary = Color(0xFFA52738),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFF7D4D8),
+        onSecondaryContainer = Color(0xFF49121A),
+        tertiary = Color(0xFF984A16),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFF7DCC9),
+        onTertiaryContainer = Color(0xFF3D1F0B),
+        background = Color(0xFFFDF7F8),
+        onBackground = Color(0xFF281518),
+        surface = Color(0xFFFDF7F8),
+        onSurface = Color(0xFF281518),
+        surfaceVariant = Color(0xFFF6DFE2),
+        onSurfaceVariant = Color(0xFF6C4147),
+        surfaceTint = Color(0xFFA71B2E),
+        inverseSurface = Color(0xFF43191F),
+        inverseOnSurface = Color(0xFFFCEEF0),
+        error = Color(0xFFBA1A1A),
+        onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002),
+        outline = Color(0xFF9D6C73),
+        outlineVariant = Color(0xFFE9C4C9),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFFBEEF0),
+        surfaceContainer = Color(0xFFF8E2E5),
+        surfaceContainerHigh = Color(0xFFF4D7DB),
+        surfaceContainerHighest = Color(0xFFF0CCD0),
+    )
+}

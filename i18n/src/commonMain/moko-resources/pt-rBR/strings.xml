@@ -566,6 +566,12 @@
     <string name="appwidget_unavailable_locked">Widget não disponível quando o bloqueio do aplicativo está habilitado</string>
     <string name="update_already_running">Uma atualização já está em andamento</string>
     <string name="theme_tidalwave">Onda Tidal</string>
+    <string name="theme_sakura">Sakura</string>
+    <string name="theme_ocean">Oceano</string>
+    <string name="theme_forest">Floresta</string>
+    <string name="theme_sunset">Pôr do Sol</string>
+    <string name="theme_gold">Dourado</string>
+    <string name="theme_crimson">Carmesim</string>
     <string name="download_ahead">Fazer download a frente</string>
     <string name="auto_download_while_reading">Download automático durante a leitura</string>
     <string name="download_ahead_info">Funciona somente se o capítulo atual e próximo já estão disponíveis offline.</string>

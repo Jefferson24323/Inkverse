@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="forest_primary">#328F54</color>
+    <color name="forest_onPrimary">#FFFFFF</color>
+    <color name="forest_primaryContainer">#D1FAE0</color>
+    <color name="forest_onPrimaryContainer">#0C4521</color>
+    <color name="forest_inversePrimary">#A0EEBC</color>
+    <color name="forest_secondary">#3F8D5C</color>
+    <color name="forest_onSecondary">#FFFFFF</color>
+    <color name="forest_secondaryContainer">#D4F7E1</color>
+    <color name="forest_onSecondaryContainer">#124927</color>
+    <color name="forest_tertiary">#649816</color>
+    <color name="forest_onTertiary">#FFFFFF</color>
+    <color name="forest_tertiaryContainer">#E5F7C9</color>
+    <color name="forest_onTertiaryContainer">#293D0B</color>
+    <color name="forest_background">#F7FDF9</color>
+    <color name="forest_onBackground">#15281C</color>
+    <color name="forest_surface">#F7FDF9</color>
+    <color name="forest_onSurface">#15281C</color>
+    <color name="forest_surfaceVariant">#DFF6E8</color>
+    <color name="forest_onSurfaceVariant">#416C51</color>
+    <color name="forest_surfaceTint">#328F54</color>
+    <color name="forest_inverseSurface">#194328</color>
+    <color name="forest_inverseOnSurface">#EEFCF3</color>
+    <color name="forest_onError">#FFFFFF</color>
+    <color name="forest_errorContainer">#FFDAD6</color>
+    <color name="forest_onErrorContainer">#410002</color>
+    <color name="forest_outline">#6C9D7E</color>
+    <color name="forest_outlineVariant">#C4E9D1</color>
+    <color name="forest_surfaceContainerLowest">#FFFFFF</color>
+    <color name="forest_surfaceContainerLow">#EEFBF3</color>
+    <color name="forest_surfaceContainer">#E2F8EA</color>
+    <color name="forest_surfaceContainerHigh">#D7F4E2</color>
+    <color name="forest_surfaceContainerHighest">#CCF0D9</color>
+</resources>

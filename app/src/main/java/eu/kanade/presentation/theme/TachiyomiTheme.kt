@@ -14,13 +14,19 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CatppuccinColorScheme
+import eu.kanade.presentation.theme.colorscheme.CrimsonColorScheme
+import eu.kanade.presentation.theme.colorscheme.ForestColorScheme
+import eu.kanade.presentation.theme.colorscheme.GoldColorScheme
 import eu.kanade.presentation.theme.colorscheme.GreenAppleColorScheme
 import eu.kanade.presentation.theme.colorscheme.LavenderColorScheme
 import eu.kanade.presentation.theme.colorscheme.MidnightDuskColorScheme
 import eu.kanade.presentation.theme.colorscheme.MonetColorScheme
 import eu.kanade.presentation.theme.colorscheme.MonochromeColorScheme
 import eu.kanade.presentation.theme.colorscheme.NordColorScheme
+import eu.kanade.presentation.theme.colorscheme.OceanColorScheme
+import eu.kanade.presentation.theme.colorscheme.SakuraColorScheme
 import eu.kanade.presentation.theme.colorscheme.StrawberryColorScheme
+import eu.kanade.presentation.theme.colorscheme.SunsetColorScheme
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
 import eu.kanade.presentation.theme.colorscheme.TakoColorScheme
 import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
@@ -119,4 +125,10 @@ private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.TIDAL_WAVE to TidalWaveColorScheme,
     AppTheme.YINYANG to YinYangColorScheme,
     AppTheme.YOTSUBA to YotsubaColorScheme,
+    AppTheme.SAKURA to SakuraColorScheme,
+    AppTheme.OCEAN to OceanColorScheme,
+    AppTheme.FOREST to ForestColorScheme,
+    AppTheme.SUNSET to SunsetColorScheme,
+    AppTheme.GOLD to GoldColorScheme,
+    AppTheme.CRIMSON to CrimsonColorScheme,
 )

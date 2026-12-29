@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gold_primary">#F5D999</color>
+    <color name="gold_onPrimary">#3D2E0B</color>
+    <color name="gold_primaryContainer">#7E6425</color>
+    <color name="gold_onPrimaryContainer">#FBF1DA</color>
+    <color name="gold_inversePrimary">#ECB73C</color>
+    <color name="gold_secondary">#F0D89D</color>
+    <color name="gold_onSecondary">#3D2E0B</color>
+    <color name="gold_secondaryContainer">#6F5A2A</color>
+    <color name="gold_onSecondaryContainer">#FBF1DA</color>
+    <color name="gold_tertiary">#EAA486</color>
+    <color name="gold_onTertiary">#341609</color>
+    <color name="gold_tertiaryContainer">#67341E</color>
+    <color name="gold_onTertiaryContainer">#FADDD1</color>
+    <color name="gold_background">#14110A</color>
+    <color name="gold_onBackground">#E9E7E2</color>
+    <color name="gold_surface">#14110A</color>
+    <color name="gold_onSurface">#E9E7E2</color>
+    <color name="gold_surfaceVariant">#2F2A1D</color>
+    <color name="gold_onSurfaceVariant">#CFCABF</color>
+    <color name="gold_surfaceTint">#F5D999</color>
+    <color name="gold_inverseSurface">#E9E7E2</color>
+    <color name="gold_inverseOnSurface">#211D12</color>
+    <color name="gold_onError">#690005</color>
+    <color name="gold_errorContainer">#93000A</color>
+    <color name="gold_onErrorContainer">#FFDAD6</color>
+    <color name="gold_outline">#A19987</color>
+    <color name="gold_outlineVariant">#534C3C</color>
+    <color name="gold_surfaceContainerLowest">#0D0B07</color>
+    <color name="gold_surfaceContainerLow">#1D1911</color>
+    <color name="gold_surfaceContainer">#292419</color>
+    <color name="gold_surfaceContainerHigh">#352F22</color>
+    <color name="gold_surfaceContainerHighest">#403A2B</color>
+</resources>

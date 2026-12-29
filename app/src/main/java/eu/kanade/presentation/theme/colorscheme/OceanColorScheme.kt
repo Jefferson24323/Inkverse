@@ -1,0 +1,81 @@
+package eu.kanade.presentation.theme.colorscheme
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+// Tema Ocean do INKVERSE (pacote 72), no mesmo padrao dos temas do Mihon.
+internal object OceanColorScheme : BaseColorScheme() {
+
+    override val darkScheme = darkColorScheme(
+        primary = Color(0xFF9FCFEF),
+        onPrimary = Color(0xFF0B293D),
+        primaryContainer = Color(0xFF255B7E),
+        onPrimaryContainer = Color(0xFFDAEEFB),
+        inversePrimary = Color(0xFF47A3E1),
+        secondary = Color(0xFFA3CEEB),
+        onSecondary = Color(0xFF0B293D),
+        secondaryContainer = Color(0xFF2A536F),
+        onSecondaryContainer = Color(0xFFDAEEFB),
+        tertiary = Color(0xFF86EADC),
+        onTertiary = Color(0xFF09342E),
+        tertiaryContainer = Color(0xFF1E675D),
+        onTertiaryContainer = Color(0xFFD1FAF4),
+        background = Color(0xFF0A1014),
+        onBackground = Color(0xFFE2E6E9),
+        surface = Color(0xFF0A1014),
+        onSurface = Color(0xFFE2E6E9),
+        surfaceVariant = Color(0xFF1D282F),
+        onSurfaceVariant = Color(0xFFBFC8CF),
+        surfaceTint = Color(0xFF9FCFEF),
+        inverseSurface = Color(0xFFE2E6E9),
+        inverseOnSurface = Color(0xFF121B21),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
+        outline = Color(0xFF8796A1),
+        outlineVariant = Color(0xFF3C4A53),
+        surfaceContainerLowest = Color(0xFF070B0D),
+        surfaceContainerLow = Color(0xFF11181D),
+        surfaceContainer = Color(0xFF192329),
+        surfaceContainerHigh = Color(0xFF222D35),
+        surfaceContainerHighest = Color(0xFF2B3840),
+    )
+
+    override val lightScheme = lightColorScheme(
+        primary = Color(0xFF1B6FA7),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFD1EAFA),
+        onPrimaryContainer = Color(0xFF0C2F45),
+        inversePrimary = Color(0xFFA0CFEE),
+        secondary = Color(0xFF2773A5),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFD4E9F7),
+        onSecondaryContainer = Color(0xFF123349),
+        tertiary = Color(0xFF169886),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFC9F7F1),
+        onTertiaryContainer = Color(0xFF0B3D36),
+        background = Color(0xFFF7FBFD),
+        onBackground = Color(0xFF152028),
+        surface = Color(0xFFF7FBFD),
+        onSurface = Color(0xFF152028),
+        surfaceVariant = Color(0xFFDFEDF6),
+        onSurfaceVariant = Color(0xFF415B6C),
+        surfaceTint = Color(0xFF1B6FA7),
+        inverseSurface = Color(0xFF193243),
+        inverseOnSurface = Color(0xFFEEF6FC),
+        error = Color(0xFFBA1A1A),
+        onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002),
+        outline = Color(0xFF6C899D),
+        outlineVariant = Color(0xFFC4DAE9),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFEEF6FB),
+        surfaceContainer = Color(0xFFE2EFF8),
+        surfaceContainerHigh = Color(0xFFD7E8F4),
+        surfaceContainerHighest = Color(0xFFCCE1F0),
+    )
+}

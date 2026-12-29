@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sakura_primary">#EAA4BE</color>
+    <color name="sakura_onPrimary">#3D0B1D</color>
+    <color name="sakura_primaryContainer">#7E2546</color>
+    <color name="sakura_onPrimaryContainer">#FBDAE6</color>
+    <color name="sakura_inversePrimary">#D65182</color>
+    <color name="sakura_secondary">#E5A9BF</color>
+    <color name="sakura_onSecondary">#3D0B1D</color>
+    <color name="sakura_secondaryContainer">#6F2A43</color>
+    <color name="sakura_onSecondaryContainer">#FBDAE6</color>
+    <color name="sakura_tertiary">#D186EA</color>
+    <color name="sakura_onTertiary">#290934</color>
+    <color name="sakura_tertiaryContainer">#551E67</color>
+    <color name="sakura_onTertiaryContainer">#F0D1FA</color>
+    <color name="sakura_background">#140A0E</color>
+    <color name="sakura_onBackground">#E9E2E5</color>
+    <color name="sakura_surface">#140A0E</color>
+    <color name="sakura_onSurface">#E9E2E5</color>
+    <color name="sakura_surfaceVariant">#2F1D24</color>
+    <color name="sakura_onSurfaceVariant">#CFBFC5</color>
+    <color name="sakura_surfaceTint">#EAA4BE</color>
+    <color name="sakura_inverseSurface">#E9E2E5</color>
+    <color name="sakura_inverseOnSurface">#211217</color>
+    <color name="sakura_onError">#690005</color>
+    <color name="sakura_errorContainer">#93000A</color>
+    <color name="sakura_onErrorContainer">#FFDAD6</color>
+    <color name="sakura_outline">#A18790</color>
+    <color name="sakura_outlineVariant">#533C44</color>
+    <color name="sakura_surfaceContainerLowest">#0D0709</color>
+    <color name="sakura_surfaceContainerLow">#1D1115</color>
+    <color name="sakura_surfaceContainer">#29191F</color>
+    <color name="sakura_surfaceContainerHigh">#352229</color>
+    <color name="sakura_surfaceContainerHighest">#402B33</color>
+</resources>
