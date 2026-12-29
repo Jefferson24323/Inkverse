@@ -147,6 +147,8 @@ import mihon.icons.materialsymbols.roundedfilled.Warning
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * INKVERSE - Player de video com motor MPV, no padrao do AniZen/Aniyomi.
@@ -2028,6 +2030,79 @@ private fun PlayerInkverse(
         mostrarControles()
     }
 
+    // INKVERSE (auditoria 70): janela do Pular
+    // abertura inteligente. Devolve o rotulo quando
+    // a cena atual e abertura/encerramento, ou null
+    // pra esconder o botao. Com tempo conhecido
+    // (AniSkip, tempos da fonte ou capitulo OP/ED),
+    // so dentro do trecho, com folga de 3s antes.
+    // Sem tempo conhecido daquele lado, estima pela
+    // posicao: abertura nos primeiros 3 min e
+    // encerramento nos ultimos 3 min de episodio
+    // longo. Nao analisa a imagem do video.
+    fun janelaPulo(): String? {
+        val posicaoSeg = posicaoMs / 1000.0
+        val duracaoSeg = duracaoMs / 1000.0
+        for (intervalo in intervalosAniSkip) {
+            if (posicaoSeg >= intervalo.inicioSeg - 3.0 &&
+                posicaoSeg < intervalo.fimSeg - 1.0
+            ) {
+                return if (intervalo.encerramento) {
+                    "Pular encerramento"
+                } else {
+                    "Pular abertura"
+                }
+            }
+        }
+        val destinoFonte = destinoPuloTimestamps(
+            timestamps,
+            posicaoSeg,
+            duracaoSeg,
+        )
+        if (destinoFonte != null) {
+            return if (destinoFonte.second == "encerramento") {
+                "Pular encerramento"
+            } else {
+                "Pular abertura"
+            }
+        }
+        val atual = capituloAtualIndice(capitulos, posicaoSeg)
+        val tipoAtual = capitulos.getOrNull(atual)?.tipo
+        if (tipoAtual != null) {
+            return if (tipoAtual == "encerramento") {
+                "Pular encerramento"
+            } else {
+                "Pular abertura"
+            }
+        }
+        val conheceAbertura = intervalosAniSkip.any {
+            !it.encerramento
+        } || timestamps.any {
+            it.third == "Opening" || it.third == "MixedOp"
+        } || capitulos.any { it.tipo == "abertura" }
+        val conheceEncerramento = intervalosAniSkip.any {
+            it.encerramento
+        } || timestamps.any {
+            it.third == "Ending"
+        } || capitulos.any { it.tipo == "encerramento" }
+        if (!conheceAbertura && posicaoSeg < 180.0 &&
+            (duracaoSeg <= 0 || posicaoSeg < duracaoSeg * 0.3)
+        ) {
+            return "Pular abertura"
+        }
+        if (!conheceEncerramento && duracaoSeg > 600.0 &&
+            duracaoSeg - posicaoSeg in 20.0..180.0
+        ) {
+            return "Pular encerramento"
+        }
+        return null
+    }
+
+    fun mostrarBotaoPulo(): Boolean {
+        return !configPlayer.pularInteligente ||
+            janelaPulo() != null
+    }
+
     fun rotuloPuloAbertura(): String {
         val destinoAniSkip = AniSkip.destino(
             intervalosAniSkip,
@@ -2058,11 +2133,14 @@ private fun PlayerInkverse(
             posicaoMs / 1000.0,
             duracaoMs / 1000.0,
         )
-        return if (destino?.second == "encerramento") {
-            "Pular encerramento"
-        } else {
-            "Pular abertura"
+        if (destino != null) {
+            return if (destino.second == "encerramento") {
+                "Pular encerramento"
+            } else {
+                "Pular abertura"
+            }
         }
+        return janelaPulo() ?: "Pular abertura"
     }
 
     // propriedade e "aid" ou "sid"; id null desliga (sid=no).
@@ -2738,6 +2816,40 @@ private fun PlayerInkverse(
             }
         }
 
+        // INKVERSE (auditoria 70): na janela da
+        // abertura/encerramento o botao aparece mesmo
+        // com os controles escondidos, igual a
+        // Netflix; fora da janela, some de vez.
+        if (!controlesVisiveis && !controlesTravados &&
+            erroPlayer == null && !emPip && !carregando &&
+            configPlayer.pularInteligente &&
+            janelaPulo() != null
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 48.dp)
+                    .border(
+                        1.dp,
+                        Color(0x80FFFFFF),
+                        RoundedCornerShape(4.dp),
+                    )
+                    .background(
+                        Color(0x66000000),
+                        RoundedCornerShape(4.dp),
+                    )
+                    .clickable { pularAberturaOuCapitulo() }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = rotuloPuloAbertura(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
         // INKVERSE streaming (auditoria 11): controles grandes
         // estilo Netflix sobre degrade, somem sozinhos e voltam
         // ao tocar. So a camada visual muda; motor e gestos sao
@@ -2910,21 +3022,38 @@ private fun PlayerInkverse(
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
+                            if (mostrarBotaoPulo()) {
+                                Spacer(Modifier.width(8.dp))
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp))
-                                .background(Color(0x66000000), RoundedCornerShape(4.dp))
-                                .clickable { pularAberturaOuCapitulo() }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = rotuloPuloAbertura(),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
+                        if (mostrarBotaoPulo()) {
+                            Box(
+                                modifier = Modifier
+                                    .border(
+                                        1.dp,
+                                        Color(0x80FFFFFF),
+                                        RoundedCornerShape(4.dp),
+                                    )
+                                    .background(
+                                        Color(0x66000000),
+                                        RoundedCornerShape(4.dp),
+                                    )
+                                    .clickable {
+                                        pularAberturaOuCapitulo()
+                                    }
+                                    .padding(
+                                        horizontal = 14.dp,
+                                        vertical = 7.dp,
+                                    ),
+                            ) {
+                                Text(
+                                    text = rotuloPuloAbertura(),
+                                    color = Color.White,
+                                    style = MaterialTheme
+                                        .typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                     val posicaoExibida = if (arrastandoBarra) {
@@ -3738,51 +3867,52 @@ private fun BotaoPularDez(segundos: Int, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.size(52.dp)) {
+            // INKVERSE (auditoria 70): ponta calculada
+            // do fim do arco, colada nele e apontando
+            // no sentido do giro, igual a Netflix. O
+            // desenho anterior punha a ponta solta no
+            // topo, longe das pontas do arco.
             val traco = 3.5.dp.toPx()
-            val margem = traco
-            val arco = Size(size.width - margem * 2, size.height - margem * 2)
-            // Arco quase fechado; a abertura fica em cima, onde
-            // entra a ponta da seta.
+            val margem = 6.5.dp.toPx()
+            val arco = Size(
+                size.width - margem * 2,
+                size.height - margem * 2,
+            )
+            val sentido = if (segundos < 0) -1.0 else 1.0
+            val anguloInicio = -90.0 + sentido * 20.0
+            val varredura = sentido * 320.0
             drawArc(
                 color = Color.White,
-                startAngle = if (segundos < 0) -55f else -125f,
-                sweepAngle = if (segundos < 0) -290f else 290f,
+                startAngle = anguloInicio.toFloat(),
+                sweepAngle = varredura.toFloat(),
                 useCenter = false,
                 topLeft = Offset(margem, margem),
                 size = arco,
                 style = Stroke(width = traco, cap = StrokeCap.Round),
             )
-            // Ponta da seta no fim do arco, apontando pra fora.
-            val cx = size.width / 2f
-            val topo = margem
-            val ponta = 9.dp.toPx()
-            if (segundos < 0) {
+            val centroX = size.width / 2.0
+            val centroY = size.height / 2.0
+            val raio = arco.width / 2.0
+            val anguloFim = Math.toRadians(anguloInicio + varredura)
+            val fimX = centroX + raio * cos(anguloFim)
+            val fimY = centroY + raio * sin(anguloFim)
+            // Direcao do giro no fim do arco (tangente).
+            val tangente = anguloFim + sentido * Math.PI / 2.0
+            val ponta = 11.dp.toPx().toDouble()
+            val pontaX = fimX + ponta * cos(tangente)
+            val pontaY = fimY + ponta * sin(tangente)
+            val asa = 8.5.dp.toPx().toDouble()
+            val aberturaAsa = Math.toRadians(38.0)
+            for (lado in listOf(-1.0, 1.0)) {
+                val direcaoAsa = tangente + Math.PI +
+                    lado * aberturaAsa
                 drawLine(
                     color = Color.White,
-                    start = Offset(cx - ponta, topo + ponta * 0.4f),
-                    end = Offset(cx + ponta * 0.2f, topo - ponta * 0.2f),
-                    strokeWidth = traco,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = Color.White,
-                    start = Offset(cx - ponta, topo + ponta * 0.4f),
-                    end = Offset(cx - ponta * 0.7f, topo + ponta * 1.3f),
-                    strokeWidth = traco,
-                    cap = StrokeCap.Round,
-                )
-            } else {
-                drawLine(
-                    color = Color.White,
-                    start = Offset(cx + ponta, topo + ponta * 0.4f),
-                    end = Offset(cx - ponta * 0.2f, topo - ponta * 0.2f),
-                    strokeWidth = traco,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = Color.White,
-                    start = Offset(cx + ponta, topo + ponta * 0.4f),
-                    end = Offset(cx + ponta * 0.7f, topo + ponta * 1.3f),
+                    start = Offset(pontaX.toFloat(), pontaY.toFloat()),
+                    end = Offset(
+                        (pontaX + asa * cos(direcaoAsa)).toFloat(),
+                        (pontaY + asa * sin(direcaoAsa)).toFloat(),
+                    ),
                     strokeWidth = traco,
                     cap = StrokeCap.Round,
                 )

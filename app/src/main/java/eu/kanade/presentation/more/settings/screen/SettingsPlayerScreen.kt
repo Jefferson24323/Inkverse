@@ -108,6 +108,18 @@ data object SettingsPlayerScreen : SearchableSettings {
                             "configurado acima",
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefPularInteligente(context),
+                        title = "Pular abertura inteligente",
+                        subtitle = "O botão só aparece durante a " +
+                            "abertura e o encerramento, pelos " +
+                            "tempos do AniSkip, da fonte ou dos " +
+                            "capítulos. Sem tempo conhecido, " +
+                            "estima pelo começo e pelo fim do " +
+                            "episódio. Desligado, o botão " +
+                            "aparece sempre",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefMiniaturaArrasto(context),
                         title = "Miniatura ao arrastar a barra",
                         subtitle = "Ao arrastar a barra de tempo, " +

@@ -102,6 +102,10 @@ data class ConfigPlayer(
     // padrao; rapido/equilibrado/qualidade ligam a
     // cadeia de shaders do modo (Anime4k.kt).
     val anime4k: String = "desligado",
+    // INKVERSE (auditoria 70): botao Pular abertura
+    // so aparece na janela da abertura/encerramento,
+    // ligado por padrao; desligado, aparece sempre.
+    val pularInteligente: Boolean = true,
 )
 
 object PlayerPreferencias {
@@ -223,6 +227,10 @@ object PlayerPreferencias {
             miniaturaArrasto = guardado.getBoolean("miniatura_arrasto", true),
             anime4k = (guardado.getString("anime4k", "desligado") ?: "desligado")
                 .takeIf { it in Anime4k.MODOS } ?: "desligado",
+            pularInteligente = guardado.getBoolean(
+                "pular_inteligente",
+                true,
+            ),
         )
     }
 
@@ -252,6 +260,10 @@ object PlayerPreferencias {
 
     fun prefAniSkip(context: Context): Preference<Boolean> {
         return prefInterruptor(context, "aniskip", true)
+    }
+
+    fun prefPularInteligente(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "pular_inteligente", true)
     }
 
     fun prefMiniaturaArrasto(context: Context): Preference<Boolean> {
