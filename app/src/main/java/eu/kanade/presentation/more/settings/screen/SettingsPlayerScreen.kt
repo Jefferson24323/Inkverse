@@ -114,6 +114,36 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_miniatura_ao_arrastar_a_barra),
                         subtitle = stringResource(MR.strings.ink_ao_arrastar_a_barra_de_tempo_mostra),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefControlesMidia(context),
+                        title = stringResource(
+                            MR.strings.ink_controles_fone_bluetooth,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_controles_fone_bluetooth_sub,
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefPausarAoDesconectarFone(context),
+                        title = stringResource(
+                            MR.strings.ink_pausar_ao_desconectar_fone,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_pausar_ao_desconectar_fone_sub,
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefAudioTelaApagada(context),
+                        title = stringResource(
+                            MR.strings.ink_audio_com_tela_apagada,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_audio_com_tela_apagada_sub,
+                        ),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

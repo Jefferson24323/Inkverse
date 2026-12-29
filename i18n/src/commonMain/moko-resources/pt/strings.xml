@@ -1451,4 +1451,13 @@
     <string name="ink_voltar_pra_biblioteca">Voltar pra biblioteca</string>
     <string name="ink_volume_inicial_acima_do_normal_pra_episodio">Volume inicial acima do normal, pra episódio baixinho: %s</string>
     <string name="ink_webview">WebView</string>
+    <string name="ink_canal_player">Player</string>
+    <string name="ink_episodio_anterior">Episódio anterior</string>
+    <string name="ink_proximo_episodio">Próximo episódio</string>
+    <string name="ink_controles_fone_bluetooth">Controles por fone e Bluetooth</string>
+    <string name="ink_controles_fone_bluetooth_sub">Tocar, pausar e pular pelo fone e tela de bloqueio</string>
+    <string name="ink_pausar_ao_desconectar_fone">Pausar quando o fone desconectar</string>
+    <string name="ink_pausar_ao_desconectar_fone_sub">Para em vez de tocar alto no alto-falante</string>
+    <string name="ink_audio_com_tela_apagada">Áudio com a tela apagada</string>
+    <string name="ink_audio_com_tela_apagada_sub">Continua ouvindo ao apagar a tela ou sair do app</string>
 </resources>

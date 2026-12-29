@@ -68,6 +68,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -391,6 +392,9 @@ internal fun PlayerInkverse(
     var legendaDesligada by remember { mutableStateOf(false) }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
+    // INKVERSE (sugestoes 4): video desligado so enquanto
+    // o audio toca com a tela apagada/em segundo plano.
+    var videoPausadoSegundoPlano by remember { mutableStateOf(false) }
     var retomarAoGanharFoco by remember { mutableStateOf(false) }
     var episodiosLista by remember {
         mutableStateOf<List<EpisodioSalvo>>(emptyList())
@@ -1097,19 +1101,35 @@ internal fun PlayerInkverse(
 
     // Saiu do app (sem PiP): pausa e salva. Voltou: retoma se
     // estava tocando. Em PiP o ON_STOP nao dispara.
+    // INKVERSE (sugestoes 4): com o audio com a tela
+    // apagada ligado, sair/apagar a tela nao pausa: o
+    // video desliga (vid=no) e so o audio continua,
+    // com os controles na notificacao e no fone.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        estavaTocandoAntesDeParar = !destruido && !castAtivo &&
+        val tocando = !destruido && !castAtivo &&
             runCatching {
                 motor.getPropertyBoolean("pause") == false
             }.getOrDefault(false)
+        val continuarAudio = tocando && configPlayer.audioTelaApagada
+        estavaTocandoAntesDeParar = tocando && !continuarAudio
         salvar()
         // INKVERSE (auditoria 67): transmitindo, sair
         // do app nao pausa a TV; so o celular pausa.
-        if (!destruido && !castAtivo) {
+        if (!destruido && !castAtivo && !continuarAudio) {
             runCatching { motor.setPropertyBoolean("pause", true) }
+        }
+        if (continuarAudio && !videoDesligado) {
+            videoPausadoSegundoPlano = true
+            runCatching { motor.setPropertyString("vid", "no") }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (videoPausadoSegundoPlano && !destruido) {
+            videoPausadoSegundoPlano = false
+            if (!videoDesligado) {
+                runCatching { motor.setPropertyString("vid", "auto") }
+            }
+        }
         if (estavaTocandoAntesDeParar && !destruido) {
             estavaTocandoAntesDeParar = false
             runCatching { motor.setPropertyBoolean("pause", false) }
@@ -1387,6 +1407,92 @@ internal fun PlayerInkverse(
         runCatching { motor.command("seek", segundos.toString(), "relative") }
         aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
         mostrarControles()
+    }
+
+    // INKVERSE (sugestoes 1 a 3): fone, Bluetooth, tela
+    // de bloqueio e notificacao mandando no episodio,
+    // e pausa ao desconectar o fone. Os comandos usam
+    // as mesmas funcoes dos botoes da tela.
+    fun definirPausaMidia(pausar: Boolean) {
+        if (destruido) return
+        if (castAtivo) {
+            if (pausado != pausar) alternarPausa()
+            return
+        }
+        runCatching { motor.setPropertyBoolean("pause", pausar) }
+        pausado = pausar
+        PlayerActivity.tocandoAgora = !pausar
+    }
+    val tocarMidiaAtual by rememberUpdatedState { definirPausaMidia(false) }
+    val pausarMidiaAtual by rememberUpdatedState { definirPausaMidia(true) }
+    val alternarMidiaAtual by rememberUpdatedState { alternarPausa() }
+    val pularMidiaAtual by rememberUpdatedState { segundos: Int ->
+        pular(segundos)
+    }
+    val proximoMidiaAtual by rememberUpdatedState { trocarEpisodio(1) }
+    val anteriorMidiaAtual by rememberUpdatedState { trocarEpisodio(-1) }
+    val buscarMidiaAtual by rememberUpdatedState { destinoMs: Long ->
+        if (!destruido && duracaoMs > 0) {
+            val destino = destinoMs.coerceIn(0L, duracaoMs)
+            if (castAtivo) {
+                controladorCast.pular(
+                    ((destino - posicaoMs) / 1000).toInt(),
+                    posicaoMs,
+                    duracaoMs,
+                )
+            } else {
+                runCatching {
+                    motor.command(
+                        "seek",
+                        (destino / 1000.0).toString(),
+                        "absolute",
+                    )
+                }
+            }
+            posicaoMs = destino
+        }
+    }
+    val controlesMidia = remember(uri, configPlayer.controlesMidia) {
+        if (!configPlayer.controlesMidia) {
+            null
+        } else {
+            runCatching {
+                ControlesMidiaPlayer(
+                    context = context,
+                    pausarAoDesconectarFone =
+                    configPlayer.pausarAoDesconectarFone,
+                    intentAbrir = activity?.intent,
+                    aoTocar = { tocarMidiaAtual() },
+                    aoPausar = { pausarMidiaAtual() },
+                    aoAlternar = { alternarMidiaAtual() },
+                    aoPular = { pularMidiaAtual(it) },
+                    aoProximo = { proximoMidiaAtual() },
+                    aoAnterior = { anteriorMidiaAtual() },
+                    aoBuscar = { buscarMidiaAtual(it) },
+                )
+            }.getOrNull()
+        }
+    }
+    DisposableEffect(controlesMidia) {
+        onDispose { controlesMidia?.liberar() }
+    }
+    LaunchedEffect(
+        controlesMidia,
+        pausado,
+        duracaoMs,
+        titulo,
+        animeTitulo,
+        velocidade,
+    ) {
+        controlesMidia?.atualizar(
+            titulo = animeTitulo?.takeIf { it.isNotBlank() }
+                ?: titulo.orEmpty(),
+            subtitulo = titulo.orEmpty(),
+            pausado = pausado,
+            posicaoMs = posicaoMs,
+            duracaoMs = duracaoMs,
+            velocidade = velocidade,
+        )
     }
 
     fun abrirMenuFaixas() {

@@ -1727,4 +1727,13 @@
     <string name="ink_voltar_pra_biblioteca">Back to library</string>
     <string name="ink_volume_inicial_acima_do_normal_pra_episodio">Starting volume above normal, for quiet episodes: %s</string>
     <string name="ink_webview">WebView</string>
+    <string name="ink_canal_player">Player</string>
+    <string name="ink_episodio_anterior">Previous episode</string>
+    <string name="ink_proximo_episodio">Next episode</string>
+    <string name="ink_controles_fone_bluetooth">Headphone and Bluetooth controls</string>
+    <string name="ink_controles_fone_bluetooth_sub">Play, pause and skip from headphone and lock screen</string>
+    <string name="ink_pausar_ao_desconectar_fone">Pause when the headphone disconnects</string>
+    <string name="ink_pausar_ao_desconectar_fone_sub">Stops instead of playing loud on the speaker</string>
+    <string name="ink_audio_com_tela_apagada">Audio with the screen off</string>
+    <string name="ink_audio_com_tela_apagada_sub">Keeps listening when you turn the screen off or leave the app</string>
 </resources>

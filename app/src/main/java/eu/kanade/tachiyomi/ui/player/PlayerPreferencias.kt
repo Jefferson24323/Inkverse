@@ -106,6 +106,12 @@ data class ConfigPlayer(
     // so aparece na janela da abertura/encerramento,
     // ligado por padrao; desligado, aparece sempre.
     val pularInteligente: Boolean = true,
+    // INKVERSE (sugestoes 1 a 4): controles por fone/
+    // Bluetooth e tela de bloqueio, pausar ao
+    // desconectar o fone e audio com a tela apagada.
+    val controlesMidia: Boolean = true,
+    val pausarAoDesconectarFone: Boolean = true,
+    val audioTelaApagada: Boolean = true,
 )
 
 object PlayerPreferencias {
@@ -231,6 +237,18 @@ object PlayerPreferencias {
                 "pular_inteligente",
                 true,
             ),
+            controlesMidia = guardado.getBoolean(
+                "controles_midia",
+                true,
+            ),
+            pausarAoDesconectarFone = guardado.getBoolean(
+                "pausar_desconectar_fone",
+                true,
+            ),
+            audioTelaApagada = guardado.getBoolean(
+                "audio_tela_apagada",
+                true,
+            ),
         )
     }
 
@@ -268,6 +286,24 @@ object PlayerPreferencias {
 
     fun prefMiniaturaArrasto(context: Context): Preference<Boolean> {
         return prefInterruptor(context, "miniatura_arrasto", true)
+    }
+
+    fun prefControlesMidia(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "controles_midia", true)
+    }
+
+    fun prefPausarAoDesconectarFone(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "pausar_desconectar_fone",
+            true,
+        )
+    }
+
+    fun prefAudioTelaApagada(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "audio_tela_apagada", true)
     }
 
     fun prefAnime4k(context: Context): Preference<String> {
