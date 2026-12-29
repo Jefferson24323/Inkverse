@@ -305,6 +305,66 @@ WHERE h.position_ms > 0
 ORDER BY h.watched_at DESC
 LIMIT :limit;
 
+-- INKVERSE pacote 78: calendario de lancamentos (item 26
+-- do PDF de sugestoes). Animes da biblioteca em andamento
+-- (status 1) ou sem status definido (0, o app filtra os
+-- marcados como assistindo), com a data do ultimo episodio
+-- que a fonte informou. Data fora da janela (lixo da fonte
+-- ou anuncio muito distante) fica fora; nada de data
+-- inventada. Consulta direta e limitada, sem carregar a
+-- biblioteca inteira.
+getAnimeCalendarReleases:
+SELECT
+    id, source_id, url, title, thumbnail_url, status,
+    latest_at, latest_name, latest_number, unseen
+FROM (
+    SELECT
+        a.id AS id,
+        a.source_id AS source_id,
+        a.url AS url,
+        a.title AS title,
+        coalesce(a.custom_thumbnail_url, a.thumbnail_url)
+            AS thumbnail_url,
+        a.status AS status,
+        (SELECT max(e.date_upload) FROM anime_episode e
+            WHERE e.anime_id = a.id) AS latest_at,
+        (SELECT e.name FROM anime_episode e
+            WHERE e.anime_id = a.id AND e.date_upload > 0
+            ORDER BY e.date_upload DESC, e.episode_number DESC
+            LIMIT 1) AS latest_name,
+        (SELECT e.episode_number FROM anime_episode e
+            WHERE e.anime_id = a.id AND e.date_upload > 0
+            ORDER BY e.date_upload DESC, e.episode_number DESC
+            LIMIT 1) AS latest_number,
+        (SELECT count(*) FROM anime_episode e
+            WHERE e.anime_id = a.id AND e.seen = 0) AS unseen
+    FROM anime a
+    WHERE a.favorite = 1 AND a.status IN (0, 1)
+)
+WHERE latest_at > :minAt AND latest_at < :maxAt
+ORDER BY latest_at DESC
+LIMIT :limit;
+
+-- INKVERSE pacote 78: em andamento sem nenhuma data de
+-- episodio conhecida, pra tela dizer isso em vez de chutar
+-- um dia no calendario.
+getAnimeCalendarNoDate:
+SELECT
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url)
+        AS thumbnail_url,
+    a.status,
+    (SELECT count(*) FROM anime_episode e
+        WHERE e.anime_id = a.id AND e.seen = 0) AS unseen
+FROM anime a
+WHERE a.favorite = 1 AND a.status IN (0, 1)
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_episode e
+        WHERE e.anime_id = a.id AND e.date_upload > 0
+    )
+ORDER BY a.title COLLATE NOCASE
+LIMIT :limit;
+
 deleteAnimeHistory:
 DELETE FROM anime_history
 WHERE anime_id = :animeId;

@@ -472,12 +472,23 @@ fun HistoricoEAtualizacoesAnimes() {
                 onClick = { aba = 1 },
                 label = { Text(stringResource(MR.strings.ink_atualizacoes)) },
             )
+            FilterChip(
+                selected = aba == 2,
+                onClick = { aba = 2 },
+                label = {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_calendario_de_lancamentos,
+                        ),
+                    )
+                },
+            )
         }
         Box(modifier = Modifier.weight(1f)) {
-            if (aba == 0) {
-                HistoricoAnimesContent()
-            } else {
-                AtualizacoesAnimesContent()
+            when (aba) {
+                0 -> HistoricoAnimesContent()
+                1 -> AtualizacoesAnimesContent()
+                else -> CalendarioLancamentosContent()
             }
         }
     }

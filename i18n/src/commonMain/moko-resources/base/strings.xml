@@ -1265,6 +1265,16 @@
     <string name="ink_canais_de_audio">Audio channels</string>
     <string name="ink_cancelar">Cancel</string>
     <string name="ink_cancelar_download">Cancel download</string>
+    <string name="ink_calendario_de_lancamentos">Release calendar</string>
+    <string name="ink_calendario_explicacao">Based on the date of the latest episode each source reported for the anime you follow. No date is guessed.</string>
+    <string name="ink_proximos_dias">Coming days</string>
+    <string name="ink_lancados_recentemente">Recently released</string>
+    <string name="ink_hoje">Today</string>
+    <string name="ink_ontem">Yesterday</string>
+    <string name="ink_por_dia_da_semana">By day of the week</string>
+    <string name="ink_sem_data_conhecida">No known date</string>
+    <string name="ink_sem_data_conhecida_explicacao">The source did not report an episode date for these anime, so they cannot be placed on the calendar.</string>
+    <string name="ink_nenhum_lancamento_por_aqui">No ongoing anime in your library yet. Anime marked as watching also show up here.</string>
     <string name="ink_capa_do_anime">Anime cover</string>
     <string name="ink_capitulo_chamado_filler_recap_e_pulado">Chapters named filler/recap are skipped automatically, when the video has chapters</string>
     <string name="ink_capitulos_do_episodio">Episode chapters</string>

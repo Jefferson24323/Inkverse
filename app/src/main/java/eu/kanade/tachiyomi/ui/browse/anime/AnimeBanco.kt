@@ -109,6 +109,21 @@ data class AtualizacaoAnimeSalva(
     val encontradoEm: Long,
 )
 
+// INKVERSE pacote 78: lancamento do calendario, com a data
+// do ultimo episodio que a fonte informou (0 = sem data).
+data class LancamentoAnimeSalvo(
+    val animeId: Long,
+    val fonteId: Long,
+    val animeUrl: String,
+    val animeTitulo: String,
+    val capa: String?,
+    val status: Long,
+    val ultimoEpisodioEm: Long,
+    val ultimoEpisodioNome: String?,
+    val ultimoEpisodioNumero: Double?,
+    val naoVistos: Long,
+)
+
 // INKVERSE auditoria 36: numeros da tela de estatisticas.
 data class EstatisticasAnime(
     val biblioteca: Long,
@@ -726,6 +741,94 @@ object AnimeBanco {
                 assistidoEm = assistidoEm,
             )
         }.awaitAsList()
+    }
+
+    // INKVERSE pacote 78: calendario de lancamentos. So
+    // animes em andamento na biblioteca, mais os marcados
+    // como assistindo no monitoramento; consulta direta e
+    // limitada no banco, sem carregar a biblioteca inteira.
+    suspend fun calendarioLancamentos(
+        context: Context,
+    ): List<LancamentoAnimeSalvo> {
+        val agora = System.currentTimeMillis()
+        val diaMs = 24L * 60 * 60 * 1000
+        return banco(context).animeQueries.getAnimeCalendarReleases(
+            minAt = agora - 730 * diaMs,
+            maxAt = agora + 31 * diaMs,
+            limit = 500L,
+        ) {
+                animeId,
+                fonteId,
+                animeUrl,
+                animeTitulo,
+                capa,
+                status,
+                ultimoEm,
+                ultimoNome,
+                ultimoNumero,
+                naoVistos,
+            ->
+            LancamentoAnimeSalvo(
+                animeId = animeId,
+                fonteId = fonteId,
+                animeUrl = animeUrl,
+                animeTitulo = animeTitulo,
+                capa = capa,
+                status = status,
+                ultimoEpisodioEm = ultimoEm ?: 0L,
+                ultimoEpisodioNome = ultimoNome,
+                ultimoEpisodioNumero = ultimoNumero,
+                naoVistos = naoVistos,
+            )
+        }.awaitAsList()
+            .filter { item ->
+                item.status == 1L ||
+                    AnimeMonitoramento.status(
+                        context,
+                        item.fonteId,
+                        item.animeUrl,
+                    ) == "assistindo"
+            }
+            .take(300)
+    }
+
+    // INKVERSE pacote 78: em andamento sem data conhecida.
+    suspend fun calendarioSemData(
+        context: Context,
+    ): List<LancamentoAnimeSalvo> {
+        return banco(context).animeQueries.getAnimeCalendarNoDate(
+            limit = 200L,
+        ) {
+                animeId,
+                fonteId,
+                animeUrl,
+                animeTitulo,
+                capa,
+                status,
+                naoVistos,
+            ->
+            LancamentoAnimeSalvo(
+                animeId = animeId,
+                fonteId = fonteId,
+                animeUrl = animeUrl,
+                animeTitulo = animeTitulo,
+                capa = capa,
+                status = status,
+                ultimoEpisodioEm = 0L,
+                ultimoEpisodioNome = null,
+                ultimoEpisodioNumero = null,
+                naoVistos = naoVistos,
+            )
+        }.awaitAsList()
+            .filter { item ->
+                item.status == 1L ||
+                    AnimeMonitoramento.status(
+                        context,
+                        item.fonteId,
+                        item.animeUrl,
+                    ) == "assistindo"
+            }
+            .take(100)
     }
 
     suspend fun removerHistorico(context: Context, animeId: Long) {
