@@ -688,6 +688,46 @@ object AnimeBanco {
         banco(context).animeQueries.deleteAllAnimeEpisodeUpdates()
     }
 
+    // INKVERSE pacote 77: fileira "Continuar assistindo" do
+    // Inicio. Consulta direta e limitada no banco, so os
+    // comecados e nao terminados mais recentes.
+    suspend fun continuarAssistindo(
+        context: Context,
+        limite: Long = 20,
+    ): List<HistoricoAnimeSalvo> {
+        return banco(context).animeQueries.getAnimeContinueWatching(limite) {
+                animeId,
+                fonteId,
+                animeUrl,
+                animeTitulo,
+                capa,
+                episodioId,
+                episodioUrl,
+                episodioNome,
+                episodioNumero,
+                episodioMiniatura,
+                posicao,
+                duracao,
+                assistidoEm,
+            ->
+            HistoricoAnimeSalvo(
+                animeId = animeId,
+                fonteId = fonteId,
+                animeUrl = animeUrl,
+                animeTitulo = animeTitulo,
+                capa = capa,
+                episodioId = episodioId,
+                episodioUrl = episodioUrl,
+                episodioNome = episodioNome,
+                episodioNumero = episodioNumero,
+                episodioMiniatura = episodioMiniatura,
+                posicaoMs = posicao,
+                duracaoMs = duracao,
+                assistidoEm = assistidoEm,
+            )
+        }.awaitAsList()
+    }
+
     suspend fun removerHistorico(context: Context, animeId: Long) {
         banco(context).animeQueries.deleteAnimeHistory(animeId)
     }

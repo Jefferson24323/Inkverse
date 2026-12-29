@@ -287,6 +287,24 @@ JOIN anime a ON a.id = h.anime_id
 JOIN anime_episode e ON e.id = h.episode_id
 ORDER BY h.watched_at DESC;
 
+-- INKVERSE pacote 77: continuar assistindo no Inicio. So os
+-- comecados e nao terminados mais recentes, direto no banco
+-- com limite, sem carregar a biblioteca inteira.
+getAnimeContinueWatching:
+SELECT
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
+    e.id, e.url, e.name, e.episode_number, e.preview_url,
+    h.position_ms, h.duration_ms, h.watched_at
+FROM anime_history h
+JOIN anime a ON a.id = h.anime_id
+JOIN anime_episode e ON e.id = h.episode_id
+WHERE h.position_ms > 0
+    AND e.seen = 0
+    AND (h.duration_ms <= 0 OR h.position_ms < h.duration_ms * 9 / 10)
+ORDER BY h.watched_at DESC
+LIMIT :limit;
+
 deleteAnimeHistory:
 DELETE FROM anime_history
 WHERE anime_id = :animeId;
