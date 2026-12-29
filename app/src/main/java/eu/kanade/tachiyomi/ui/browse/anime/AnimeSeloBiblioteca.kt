@@ -65,3 +65,31 @@ fun urlsNaBibliotecaAnime(
     }
     return resultado
 }
+
+// INKVERSE pacote 71: capa personalizada pra busca
+// global, Feed e tela da fonte, onde a capa vem do
+// SAnime e nao do banco. Consulta leve por capa (fonte
+// + url); falha ou ausencia devolve null e a tela usa
+// a capa da fonte. Voltar dos detalhes recarrega, pra
+// capa trocada la aparecer aqui sem reiniciar o app.
+@Composable
+fun capaPersonalizadaAnime(fonteId: Long, url: String): String? {
+    val context = LocalContext.current
+    var resultado by remember(fonteId, url) {
+        mutableStateOf<String?>(null)
+    }
+    var retomada by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        retomada++
+    }
+    LaunchedEffect(fonteId, url, retomada) {
+        resultado = try {
+            AnimeBanco.capaPersonalizada(context, fonteId, url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+    return resultado
+}

@@ -851,6 +851,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         animes.forEach { anime ->
                             item(key = anime.url) {
                                 ItemAnimeLista(
+                                    fonteId = fonteId,
                                     anime = anime,
                                     selecionado = anime.url in selecionados,
                                     naBiblioteca = anime.url in urlsBiblioteca,
@@ -912,6 +913,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     ) {
                         items(animes, key = { it.url }) { anime ->
                             ItemAnimeGrade(
+                                fonteId = fonteId,
                                 anime = anime,
                                 selecionado = anime.url in selecionados,
                                 naBiblioteca = anime.url in urlsBiblioteca,
@@ -1235,6 +1237,7 @@ private fun ChipListagemAnime(
 /** Capa arredondada com o titulo por cima, sobre degrade. */
 @Composable
 private fun ItemAnimeGrade(
+    fonteId: Long,
     anime: SAnime,
     selecionado: Boolean,
     naBiblioteca: Boolean,
@@ -1267,7 +1270,8 @@ private fun ItemAnimeGrade(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
-        val capa = anime.thumbnail_url
+        val capa = capaPersonalizadaAnime(fonteId, anime.url)
+            ?: anime.thumbnail_url
         if (!capa.isNullOrBlank()) {
             AsyncImage(
                 model = capa,
@@ -1326,6 +1330,7 @@ private fun ItemAnimeGrade(
 /** Mesmo anime em lista: cartao com capa pequena e titulo ao lado. */
 @Composable
 private fun ItemAnimeLista(
+    fonteId: Long,
     anime: SAnime,
     selecionado: Boolean,
     naBiblioteca: Boolean,
@@ -1358,7 +1363,8 @@ private fun ItemAnimeLista(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                val capa = anime.thumbnail_url
+                val capa = capaPersonalizadaAnime(fonteId, anime.url)
+                    ?: anime.thumbnail_url
                 if (!capa.isNullOrBlank()) {
                     AsyncImage(
                         model = capa,

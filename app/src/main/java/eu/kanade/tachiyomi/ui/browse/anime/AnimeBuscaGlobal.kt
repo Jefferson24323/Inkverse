@@ -551,6 +551,7 @@ private fun GrupoBuscaGlobal(
                         key = { it.url },
                     ) { anime ->
                         CapaBuscaGlobal(
+                            fonteId = fonte.id,
                             anime = anime,
                             naBiblioteca = anime.url in urlsBiblioteca,
                             onClick = { onAbrirAnime(anime) },
@@ -564,6 +565,7 @@ private fun GrupoBuscaGlobal(
 
 @Composable
 private fun CapaBuscaGlobal(
+    fonteId: Long,
     anime: SAnime,
     naBiblioteca: Boolean,
     onClick: () -> Unit,
@@ -583,7 +585,8 @@ private fun CapaBuscaGlobal(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val capa = anime.thumbnail_url
+        val capa = capaPersonalizadaAnime(fonteId, anime.url)
+            ?: anime.thumbnail_url
         if (!capa.isNullOrBlank()) {
             AsyncImage(
                 model = capa,

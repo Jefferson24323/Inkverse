@@ -126,7 +126,9 @@ import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.HourglassEmpty
+import mihon.icons.materialsymbols.rounded.Image
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.rounded.MoreVert
@@ -206,6 +208,15 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var categoriasIniciais by remember {
         mutableStateOf<Set<Long>>(emptySet())
     }
+    // INKVERSE pacote 71: pastas e capa personalizada.
+    var mostrarPastas by remember { mutableStateOf(false) }
+    var pastasIniciais by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var mostrarTrocarCapa by remember { mutableStateOf(false) }
+    var capaPersonalizada by remember {
+        mutableStateOf<String?>(null)
+    }
 
     fun abrirCategorias() {
         val atual = anime ?: return
@@ -224,6 +235,38 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 }
                 mostrarCategorias = true
             }
+        }
+    }
+
+    fun abrirPastas() {
+        val atual = anime ?: return
+        escopo.launch {
+            runCatching {
+                val id = AnimeBanco.sincronizar(
+                    context,
+                    fonteId,
+                    atual,
+                    emptyList(),
+                )
+                pastasIniciais = if (id >= 0) {
+                    AnimeBanco.pastasDoAnime(context, id)
+                } else {
+                    emptySet()
+                }
+                mostrarPastas = true
+            }
+        }
+    }
+
+    // Capa personalizada guardada no banco; sem ela, a
+    // tela usa a capa da fonte como antes.
+    LaunchedEffect(fonteId, animeUrl) {
+        capaPersonalizada = try {
+            AnimeBanco.capaPersonalizada(context, fonteId, animeUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
         }
     }
     var episodiosSalvos by remember {
@@ -989,6 +1032,32 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                         DropdownMenuItem(
+                            text = { Text("Pastas") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Folder,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuDetalhesAberto = false
+                                abrirPastas()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Trocar capa") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Image,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuDetalhesAberto = false
+                                mostrarTrocarCapa = true
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text("Migrar pra outra fonte") },
                             leadingIcon = {
                                 Icon(
@@ -1093,6 +1162,72 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             )
         }
 
+        if (mostrarPastas) {
+            DialogoPastasAnime(
+                iniciais = pastasIniciais,
+                onSalvar = { escolhidas ->
+                    val atual = anime
+                    if (atual != null) {
+                        escopo.launch {
+                            runCatching {
+                                val id = AnimeBanco.sincronizar(
+                                    context,
+                                    fonteId,
+                                    atual,
+                                    emptyList(),
+                                )
+                                if (id >= 0) {
+                                    AnimeBanco.definirPastas(
+                                        context,
+                                        id,
+                                        escolhidas,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                onFechar = { mostrarPastas = false },
+            )
+        }
+
+        if (mostrarTrocarCapa) {
+            DialogoTrocarCapaAnime(
+                capaAtualPersonalizada = capaPersonalizada,
+                onEscolher = { escolhida ->
+                    val atual = anime
+                    if (atual != null) {
+                        escopo.launch {
+                            runCatching {
+                                val id = AnimeBanco.sincronizar(
+                                    context,
+                                    fonteId,
+                                    atual,
+                                    emptyList(),
+                                )
+                                if (id >= 0) {
+                                    AnimeBanco.definirCapaPersonalizada(
+                                        context,
+                                        id,
+                                        escolhida,
+                                    )
+                                    capaPersonalizada = escolhida
+                                    context.toast(
+                                        if (escolhida == null) {
+                                            "Capa original de volta."
+                                        } else {
+                                            "Capa trocada."
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                onFechar = { mostrarTrocarCapa = false },
+            )
+        }
+
         if (mostrarMigracao) {
             val atualMigracao = anime
             if (atualMigracao != null) {
@@ -1131,6 +1266,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             anime?.let { atual ->
                 DialogoCapaAnime(
                     anime = atual,
+                    capaPersonalizada = capaPersonalizada,
                     onFechar = { mostrarCapa = false },
                 )
             }
@@ -1184,8 +1320,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             nomeFonte = carregada?.nome
                                 ?: "Fonte não instalada",
                             idiomaFonte = carregada?.idioma.orEmpty(),
+                            capaPersonalizada = capaPersonalizada,
                             onCapaClick = {
-                                if (!anime?.thumbnail_url
+                                if (!capaPersonalizada.isNullOrBlank() ||
+                                    !anime?.thumbnail_url
                                         .isNullOrBlank()
                                 ) {
                                     mostrarCapa = true
@@ -2060,11 +2198,14 @@ private fun CabecalhoAnime(
     anime: SAnime?,
     nomeFonte: String,
     idiomaFonte: String = "",
+    capaPersonalizada: String? = null,
     onCapaClick: () -> Unit,
 ) {
     if (anime == null) return
     Box(modifier = Modifier.fillMaxWidth()) {
-        val capa = anime.thumbnail_url
+        // A personalizada manda; a da fonte fica guardada
+        // no SAnime e no banco, sem ser sobrescrita.
+        val capa = capaPersonalizada ?: anime.thumbnail_url
         if (!capa.isNullOrBlank()) {
             val coresDegrade = listOf(
                 Color.Transparent,
@@ -2355,7 +2496,12 @@ private fun androidx.compose.foundation.layout.RowScope.AcaoDetalhesAnime(
 // embaixo com fechar de um lado e compartilhar/salvar do
 // outro. Editar capa nao existe no anime, fica de fora.
 @Composable
-private fun DialogoCapaAnime(anime: SAnime, onFechar: () -> Unit) {
+private fun DialogoCapaAnime(
+    anime: SAnime,
+    capaPersonalizada: String? = null,
+    onFechar: () -> Unit,
+) {
+    val capaExibida = capaPersonalizada ?: anime.thumbnail_url
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     var ocupado by remember { mutableStateOf(false) }
@@ -2372,7 +2518,7 @@ private fun DialogoCapaAnime(anime: SAnime, onFechar: () -> Unit) {
                 .background(Color.Black.copy(alpha = 0.92f)),
         ) {
             AsyncImage(
-                model = anime.thumbnail_url,
+                model = capaExibida,
                 contentDescription = anime.title,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -2404,6 +2550,7 @@ private fun DialogoCapaAnime(anime: SAnime, onFechar: () -> Unit) {
                                 val ok = compartilharCapaAnime(
                                     context,
                                     anime,
+                                    capaExibida,
                                 )
                                 ocupado = false
                                 if (!ok) {
@@ -2424,7 +2571,11 @@ private fun DialogoCapaAnime(anime: SAnime, onFechar: () -> Unit) {
                         onClick = {
                             ocupado = true
                             escopo.launch {
-                                val ok = salvarCapaAnime(context, anime)
+                                val ok = salvarCapaAnime(
+                                    context,
+                                    anime,
+                                    capaExibida,
+                                )
                                 ocupado = false
                                 context.toast(
                                     if (ok) {
@@ -2491,8 +2642,9 @@ private fun nomeArquivoCapa(anime: SAnime): String {
 private suspend fun salvarCapaAnime(
     context: Context,
     anime: SAnime,
+    capa: String?,
 ): Boolean {
-    val bitmap = bitmapDaCapa(context, anime.thumbnail_url)
+    val bitmap = bitmapDaCapa(context, capa)
         ?: return false
     return withContext(Dispatchers.IO) {
         runCatching {
@@ -2547,8 +2699,9 @@ private suspend fun salvarCapaAnime(
 private suspend fun compartilharCapaAnime(
     context: Context,
     anime: SAnime,
+    capa: String?,
 ): Boolean {
-    val bitmap = bitmapDaCapa(context, anime.thumbnail_url)
+    val bitmap = bitmapDaCapa(context, capa)
         ?: return false
     val arquivo = withContext(Dispatchers.IO) {
         runCatching {

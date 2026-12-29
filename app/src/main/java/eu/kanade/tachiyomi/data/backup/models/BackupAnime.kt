@@ -28,6 +28,11 @@ class BackupAnime(
     // INKVERSE pacote 25: nomes das categorias do anime. Nome, e
     // nao id: restaurando em outro aparelho, casa pelo nome.
     @ProtoNumber(16) var categories: List<String> = emptyList(),
+    // INKVERSE pacote 71: capa personalizada por link e
+    // nomes das pastas. Capa da galeria (arquivo local)
+    // nao entra: nao existiria no outro aparelho.
+    @ProtoNumber(17) var customThumbnailUrl: String? = null,
+    @ProtoNumber(18) var folders: List<String> = emptyList(),
 )
 
 @Serializable
@@ -55,6 +60,14 @@ class BackupAnimeHistory(
 
 @Serializable
 class BackupAnimeCategory(
+    @ProtoNumber(1) var name: String = "",
+    @ProtoNumber(2) var order: Long = 0,
+    @ProtoNumber(3) var flags: Long = 0,
+)
+
+// INKVERSE pacote 71: pasta de anime no backup.
+@Serializable
+class BackupAnimeFolder(
     @ProtoNumber(1) var name: String = "",
     @ProtoNumber(2) var order: Long = 0,
     @ProtoNumber(3) var flags: Long = 0,

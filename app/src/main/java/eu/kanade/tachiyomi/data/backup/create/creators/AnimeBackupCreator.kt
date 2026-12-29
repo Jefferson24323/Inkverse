@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeEpisode
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeFolder
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
 import org.json.JSONArray
@@ -28,6 +29,7 @@ class AnimeBackupCreator(
         val fixadas: List<String>,
         val ultimaFonte: Long? = null,
         val categorias: List<BackupAnimeCategory> = emptyList(),
+        val pastas: List<BackupAnimeFolder> = emptyList(),
     )
 
     suspend operator fun invoke(): Resultado {
@@ -43,6 +45,13 @@ class AnimeBackupCreator(
             .getAllAnimeCategoryLinksForBackup()
             .awaitAsList()
             .groupBy({ it.anime_id }, { it.category_id })
+        val pastasBanco = queries.getAllAnimeFoldersForBackup()
+            .awaitAsList()
+        val nomePasta = pastasBanco.associate { it.id to it.name }
+        val pastasPorAnime = queries
+            .getAllAnimeFolderLinksForBackup()
+            .awaitAsList()
+            .groupBy({ it.anime_id }, { it.folder_id })
         val animes = queries.getAllAnimeForBackup().awaitAsList().map { anime ->
             BackupAnime(
                 source = anime.source_id,
@@ -75,6 +84,12 @@ class AnimeBackupCreator(
                 },
                 categories = categoriasPorAnime[anime.id].orEmpty()
                     .mapNotNull { nomeCategoria[it] },
+                // So capa por link vai no backup; capa da
+                // galeria e arquivo deste aparelho.
+                customThumbnailUrl = anime.custom_thumbnail_url
+                    ?.takeIf { it.startsWith("http") },
+                folders = pastasPorAnime[anime.id].orEmpty()
+                    .mapNotNull { nomePasta[it] },
                 history = historicoPorAnime[anime.id]?.let { historico ->
                     BackupAnimeHistory(
                         episodeUrl = historico.url,
@@ -110,7 +125,21 @@ class AnimeBackupCreator(
                 flags = categoria.flags,
             )
         }
-        return Resultado(animes, repositorios, fixadas, ultimaFonte, categorias)
+        val pastas = pastasBanco.map { pasta ->
+            BackupAnimeFolder(
+                name = pasta.name,
+                order = pasta.sort_order,
+                flags = pasta.flags,
+            )
+        }
+        return Resultado(
+            animes,
+            repositorios,
+            fixadas,
+            ultimaFonte,
+            categorias,
+            pastas,
+        )
     }
 
     companion object {

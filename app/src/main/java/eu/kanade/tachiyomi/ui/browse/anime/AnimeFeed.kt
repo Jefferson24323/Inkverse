@@ -953,6 +953,7 @@ private fun GrupoFeed(
                 ) {
                     items(resultado.animes, key = { it.url }) { anime ->
                         CapaFeed(
+                            fonteId = salva.fonteId,
                             anime = anime,
                             naBiblioteca = anime.url in urlsBiblioteca,
                             onClick = { onAbrirAnime(anime) },
@@ -966,6 +967,7 @@ private fun GrupoFeed(
 
 @Composable
 private fun CapaFeed(
+    fonteId: Long,
     anime: SAnime,
     naBiblioteca: Boolean,
     onClick: () -> Unit,
@@ -985,7 +987,8 @@ private fun CapaFeed(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val capa = runCatching { anime.thumbnail_url }.getOrNull()
+        val capa = capaPersonalizadaAnime(fonteId, anime.url)
+            ?: runCatching { anime.thumbnail_url }.getOrNull()
         if (!capa.isNullOrBlank()) {
             AsyncImage(
                 model = capa,

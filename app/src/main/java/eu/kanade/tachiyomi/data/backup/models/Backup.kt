@@ -20,6 +20,9 @@ data class Backup(
     // INKVERSE pacote 25: categorias de anime (campo novo; backup
     // antigo restaura sem categorias e versao antiga ignora).
     @ProtoNumber(111) var backupAnimeCategories: List<BackupAnimeCategory> = emptyList(),
+    // INKVERSE pacote 71: pastas de anime (campo novo;
+    // backup antigo restaura sem pastas).
+    @ProtoNumber(112) var backupAnimeFolders: List<BackupAnimeFolder> = emptyList(),
     // INKVERSE: backup do AniZen/Aniyomi (so leitura; nunca escrevemos
     // nestes campos). Backup proprio nao os tem e restaura como antes.
     @ProtoNumber(501) var backupAniZenAnime: List<BackupAniZenAnime> = emptyList(),

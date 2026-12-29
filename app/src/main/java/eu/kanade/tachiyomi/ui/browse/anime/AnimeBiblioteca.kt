@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -229,12 +231,43 @@ private fun BibliotecaAnimesContent() {
     var animeParaCategorias by remember {
         mutableStateOf<AnimeSalvo?>(null)
     }
+    // INKVERSE pacote 71: pastas, no mesmo padrao das
+    // categorias. Segurar na capa/linha pergunta antes
+    // se e Categorias ou Pastas.
+    var pastas by remember {
+        mutableStateOf<List<PastaAnime>>(emptyList())
+    }
+    var atribuicoesPastas by remember {
+        mutableStateOf<Map<Long, Set<Long>>>(emptyMap())
+    }
+    var pastaSelecionada by remember {
+        mutableStateOf<Long?>(
+            context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
+                .getLong("bib_pasta", -1L)
+                .takeIf { it >= 0 },
+        )
+    }
+    var mostrarEditarPastas by remember { mutableStateOf(false) }
+    var animeParaPastas by remember {
+        mutableStateOf<AnimeSalvo?>(null)
+    }
+    var animeParaEscolher by remember {
+        mutableStateOf<AnimeSalvo?>(null)
+    }
 
     fun selecionarCategoria(categoriaId: Long?) {
         categoriaSelecionada = categoriaId
         context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
             .edit()
             .putLong("bib_categoria", categoriaId ?: -1L)
+            .apply()
+    }
+
+    fun selecionarPasta(pastaId: Long?) {
+        pastaSelecionada = pastaId
+        context.getSharedPreferences(PREFS_BIBLIOTECA, Context.MODE_PRIVATE)
+            .edit()
+            .putLong("bib_pasta", pastaId ?: -1L)
             .apply()
     }
 
@@ -249,6 +282,7 @@ private fun BibliotecaAnimesContent() {
     fun limparFiltros() {
         busca = ""
         selecionarCategoria(null)
+        selecionarPasta(null)
         atualizar(
             config.copy(
                 naoVisto = false,
@@ -310,6 +344,23 @@ private fun BibliotecaAnimesContent() {
             // Categoria nao esconde a biblioteca: sem elas a
             // lista continua aparecendo na aba Todas.
         }
+        try {
+            pastas = AnimeBanco.pastas(context)
+            atribuicoesPastas = AnimeBanco.atribuicoesPastas(context)
+            // Pasta excluida nao deixa a aba presa numa
+            // que sumiu.
+            val selecionada = pastaSelecionada
+            if (selecionada != null &&
+                pastas.none { it.id == selecionada }
+            ) {
+                selecionarPasta(null)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Pasta nao esconde a biblioteca: sem elas a
+            // lista continua aparecendo.
+        }
     }
     var retomouUmaVez by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -344,6 +395,8 @@ private fun BibliotecaAnimesContent() {
         sementeAleatoria,
         categoriaSelecionada,
         atribuicoes,
+        pastaSelecionada,
+        atribuicoesPastas,
         animesBaixados,
     ) {
         var lista = animes
@@ -351,6 +404,12 @@ private fun BibliotecaAnimesContent() {
         if (categoria != null) {
             lista = lista.filter {
                 categoria in atribuicoes[it.id].orEmpty()
+            }
+        }
+        val pasta = pastaSelecionada
+        if (pasta != null) {
+            lista = lista.filter {
+                pasta in atribuicoesPastas[it.id].orEmpty()
             }
         }
         if (busca.isNotBlank()) {
@@ -383,7 +442,7 @@ private fun BibliotecaAnimesContent() {
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
         config.concluidos || config.emAndamento || config.soBaixados ||
         config.fonteId >= 0 || busca.isNotBlank() ||
-        categoriaSelecionada != null
+        categoriaSelecionada != null || pastaSelecionada != null
 
     if (mostrarAtualizacoes) {
         AtualizacoesAnimesContent(
@@ -501,6 +560,13 @@ private fun BibliotecaAnimesContent() {
                             mostrarEditarCategorias = true
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text("Editar pastas") },
+                        onClick = {
+                            menuAberto = false
+                            mostrarEditarPastas = true
+                        },
+                    )
                 }
             }
         }
@@ -541,6 +607,30 @@ private fun BibliotecaAnimesContent() {
                         onClick = { selecionarCategoria(categoria.id) },
                         label = {
                             Text("${categoria.nome} (${categoria.total})")
+                        },
+                    )
+                }
+            }
+        }
+        if (pastas.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                FilterChip(
+                    selected = pastaSelecionada == null,
+                    onClick = { selecionarPasta(null) },
+                    label = { Text("Todas as pastas") },
+                )
+                pastas.forEach { pasta ->
+                    FilterChip(
+                        selected = pastaSelecionada == pasta.id,
+                        onClick = { selecionarPasta(pasta.id) },
+                        label = {
+                            Text("${pasta.nome} (${pasta.total})")
                         },
                     )
                 }
@@ -645,7 +735,7 @@ private fun BibliotecaAnimesContent() {
                             temBaixado = (anime.fonteId to anime.url) in
                                 animesBaixados,
                             onClick = { abrir(anime) },
-                            onLongClick = { animeParaCategorias = anime },
+                            onLongClick = { animeParaEscolher = anime },
                         )
                     }
                 }
@@ -682,7 +772,7 @@ private fun BibliotecaAnimesContent() {
                             temBaixado = (anime.fonteId to anime.url) in
                                 animesBaixados,
                             onClick = { abrir(anime) },
-                            onLongClick = { animeParaCategorias = anime },
+                            onLongClick = { animeParaEscolher = anime },
                         )
                     }
                 }
@@ -725,6 +815,66 @@ private fun BibliotecaAnimesContent() {
                 }
             },
             onFechar = { animeParaCategorias = null },
+        )
+    }
+
+    if (mostrarEditarPastas) {
+        EditarPastasAnime(
+            onMudou = { recarregar++ },
+            onFechar = { mostrarEditarPastas = false },
+        )
+    }
+
+    animeParaEscolher?.let { anime ->
+        AlertDialog(
+            onDismissRequest = { animeParaEscolher = null },
+            title = { Text(anime.titulo) },
+            text = {
+                Column {
+                    TextButton(
+                        onClick = {
+                            animeParaCategorias = anime
+                            animeParaEscolher = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Categorias")
+                    }
+                    TextButton(
+                        onClick = {
+                            animeParaPastas = anime
+                            animeParaEscolher = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Pastas")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { animeParaEscolher = null }) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
+
+    animeParaPastas?.let { anime ->
+        DialogoPastasAnime(
+            iniciais = atribuicoesPastas[anime.id].orEmpty(),
+            onSalvar = { escolhidas ->
+                escopo.launch {
+                    runCatching {
+                        AnimeBanco.definirPastas(
+                            context,
+                            anime.id,
+                            escolhidas,
+                        )
+                        recarregar++
+                    }
+                }
+            },
+            onFechar = { animeParaPastas = null },
         )
     }
 }

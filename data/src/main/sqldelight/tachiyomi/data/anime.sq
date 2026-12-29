@@ -18,6 +18,7 @@ CREATE TABLE anime(
     favorite_at INTEGER,
     last_update INTEGER NOT NULL DEFAULT 0,
     initialized INTEGER NOT NULL DEFAULT 0,
+    custom_thumbnail_url TEXT,
     UNIQUE(source_id, url)
 );
 
@@ -84,6 +85,32 @@ ON anime_categories(category_id);
 CREATE INDEX anime_categories_anime_id_index
 ON anime_categories(anime_id);
 
+-- INKVERSE pacote 71: pastas de anime (migracao 26.sqm),
+-- no mesmo padrao das categorias: pasta e um agrupamento
+-- a mais, sem misturar com categoria nem com manga.
+CREATE TABLE anime_folder(
+    id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL UNIQUE,
+    flags INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE anime_folders(
+    anime_id INTEGER NOT NULL,
+    folder_id INTEGER NOT NULL,
+    UNIQUE(anime_id, folder_id),
+    FOREIGN KEY(folder_id) REFERENCES anime_folder (id)
+    ON DELETE CASCADE,
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX anime_folders_folder_id_index
+ON anime_folders(folder_id);
+
+CREATE INDEX anime_folders_anime_id_index
+ON anime_folders(anime_id);
+
 getAnimeBySourceAndUrl:
 SELECT id, favorite
 FROM anime
@@ -94,7 +121,9 @@ WHERE source_id = :sourceId AND url = :url;
 -- fonte instalada.
 getAnimeSavedBySourceAndUrl:
 SELECT
-    id, title, thumbnail_url, author, artist,
+    id, title,
+    coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url,
+    author, artist,
     description, genre, status, favorite
 FROM anime
 WHERE source_id = :sourceId AND url = :url;
@@ -136,7 +165,9 @@ WHERE id = :id;
 
 getAnimeLibrary:
 SELECT
-    a.id, a.source_id, a.url, a.title, a.thumbnail_url, a.status,
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
+    a.status,
     a.favorite_at, a.last_update,
     (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id) AS total_episodes,
     (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 0)
@@ -160,8 +191,9 @@ ORDER BY a.title COLLATE NOCASE;
 -- contagens de episodios falhar.
 getAnimeLibrarySimple:
 SELECT
-    id, source_id, url, title, thumbnail_url, status,
-    favorite_at, last_update
+    id, source_id, url, title,
+    coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url,
+    status, favorite_at, last_update
 FROM anime
 WHERE favorite = 1
 ORDER BY title COLLATE NOCASE;
@@ -171,8 +203,9 @@ ORDER BY title COLLATE NOCASE;
 -- nao instalada sem carregar a biblioteca inteira.
 getAnimeLibraryBySource:
 SELECT
-    id, source_id, url, title, thumbnail_url, status,
-    favorite_at, last_update
+    id, source_id, url, title,
+    coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url,
+    status, favorite_at, last_update
 FROM anime
 WHERE favorite = 1 AND source_id = :sourceId
 ORDER BY title COLLATE NOCASE;
@@ -245,7 +278,8 @@ ON CONFLICT(anime_id) DO UPDATE SET
 
 getAnimeHistory:
 SELECT
-    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
     e.id, e.url, e.name, e.episode_number, e.preview_url,
     h.position_ms, h.duration_ms, h.watched_at
 FROM anime_history h
@@ -261,7 +295,7 @@ WHERE anime_id = :animeId;
 getAllAnimeForBackup:
 SELECT id, source_id, url, title, thumbnail_url, author, artist,
     description, genre, status, favorite, favorite_at, last_update,
-    initialized
+    initialized, custom_thumbnail_url
 FROM anime
 ORDER BY id;
 
@@ -353,6 +387,78 @@ getAllAnimeCategoryLinksForBackup:
 SELECT anime_id, category_id
 FROM anime_categories;
 
+-- INKVERSE pacote 71: pastas de anime, espelhando as
+-- consultas de categoria.
+getAnimeFolders:
+SELECT
+    f.id, f.name, f.sort_order, f.flags, count(a.id) AS total
+FROM anime_folder f
+LEFT JOIN anime_folders af ON af.folder_id = f.id
+LEFT JOIN anime a ON a.id = af.anime_id AND a.favorite = 1
+GROUP BY f.id
+ORDER BY f.sort_order;
+
+insertAnimeFolder:
+-- Posicao tirada dentro do insert, igual a categoria.
+INSERT INTO anime_folder(name, sort_order, flags)
+SELECT :name, coalesce(max(sort_order), -1) + 1, :flags
+FROM anime_folder;
+
+renameAnimeFolder:
+UPDATE anime_folder
+SET name = :name
+WHERE id = :id;
+
+deleteAnimeFolder:
+DELETE FROM anime_folder
+WHERE id = :id;
+
+updateAnimeFolderOrder:
+UPDATE anime_folder
+SET sort_order = :sortOrder
+WHERE id = :id;
+
+getFolderIdsForAnime:
+SELECT folder_id
+FROM anime_folders
+WHERE anime_id = :animeId;
+
+getAnimeFolderAssignments:
+SELECT af.anime_id, af.folder_id
+FROM anime_folders af
+JOIN anime a ON a.id = af.anime_id
+WHERE a.favorite = 1;
+
+insertAnimeFolderLink:
+INSERT INTO anime_folders(anime_id, folder_id)
+VALUES (:animeId, :folderId)
+ON CONFLICT(anime_id, folder_id) DO NOTHING;
+
+deleteAnimeFolderLinks:
+DELETE FROM anime_folders
+WHERE anime_id = :animeId;
+
+getAllAnimeFoldersForBackup:
+SELECT id, name, sort_order, flags
+FROM anime_folder
+ORDER BY sort_order;
+
+getAllAnimeFolderLinksForBackup:
+SELECT anime_id, folder_id
+FROM anime_folders;
+
+-- INKVERSE pacote 71: capa personalizada. Null volta
+-- pra capa original da fonte.
+setAnimeCustomCover:
+UPDATE anime
+SET custom_thumbnail_url = :customThumbnailUrl
+WHERE id = :id;
+
+getAnimeCustomCover:
+SELECT custom_thumbnail_url
+FROM anime
+WHERE source_id = :sourceId AND url = :url;
+
 -- INKVERSE auditoria 26: episódios novos encontrados ao
 -- atualizar a biblioteca de animes.
 CREATE TABLE anime_episode_update(
@@ -371,7 +477,8 @@ VALUES (:episodeId, :foundAt);
 
 getAnimeEpisodeUpdates:
 SELECT
-    a.id, a.source_id, a.url, a.title, a.thumbnail_url,
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
     e.id, e.url, e.name, e.episode_number, u.found_at
 FROM anime_episode_update u
 JOIN anime_episode e ON e.id = u.episode_id

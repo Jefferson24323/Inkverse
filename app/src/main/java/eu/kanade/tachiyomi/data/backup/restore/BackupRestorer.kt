@@ -313,6 +313,7 @@ class BackupRestorer(
                 backup.backupAnimeCategories + categoriasAniZen.map {
                     it.toBackupAnimeCategory()
                 },
+                backup.backupAnimeFolders,
             )
         } catch (e: Exception) {
             ensureActive()

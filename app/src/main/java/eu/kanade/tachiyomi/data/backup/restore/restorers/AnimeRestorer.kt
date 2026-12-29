@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeFolder
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,9 +32,11 @@ class AnimeRestorer(
         fixadas: List<String>,
         ultimaFonte: Long? = null,
         categorias: List<BackupAnimeCategory> = emptyList(),
+        pastas: List<BackupAnimeFolder> = emptyList(),
     ) {
         val queries = database.animeQueries
         val idCategoriaPorNome = restaurarCategorias(categorias)
+        val idPastaPorNome = restaurarPastas(pastas)
         for (anime in animes) {
             if (anime.url.isBlank()) continue
             queries.upsertAnime(
@@ -58,6 +61,24 @@ class AnimeRestorer(
                 if (categoriaId != null) {
                     queries.insertAnimeCategoryLink(salvo.id, categoriaId)
                 }
+            }
+            // Pastas somam as que ja estao no aparelho,
+            // igual as categorias.
+            for (nome in anime.folders) {
+                val pastaId = idPastaPorNome[nome.lowercase()]
+                if (pastaId != null) {
+                    queries.insertAnimeFolderLink(salvo.id, pastaId)
+                }
+            }
+            // Capa personalizada por link volta junto; a
+            // da galeria nao vai no backup.
+            val capaPersonalizada = anime.customThumbnailUrl
+                ?.takeIf { it.startsWith("http") }
+            if (capaPersonalizada != null) {
+                queries.setAnimeCustomCover(
+                    customThumbnailUrl = capaPersonalizada,
+                    id = salvo.id,
+                )
             }
             if (anime.favorite && salvo.favorite != 1L) {
                 queries.setAnimeFavorite(
@@ -126,6 +147,34 @@ class AnimeRestorer(
             if (nome.isEmpty() || nome.lowercase() in porNome) continue
             queries.insertAnimeCategory(name = nome, flags = categoria.flags)
             val criada = queries.getAllAnimeCategoriesForBackup()
+                .awaitAsList()
+                .firstOrNull { it.name.equals(nome, ignoreCase = true) }
+            if (criada != null) {
+                porNome[nome.lowercase()] = criada.id
+            }
+        }
+        return porNome
+    }
+
+    /**
+     * Cria as pastas do backup que ainda nao existem (casa
+     * pelo nome, sem diferenciar maiuscula) na ordem do
+     * backup, depois das que ja estao no aparelho. Devolve
+     * nome em minuscula -> id, pra atribuir os animes.
+     */
+    private suspend fun restaurarPastas(
+        pastas: List<BackupAnimeFolder>,
+    ): Map<String, Long> {
+        val queries = database.animeQueries
+        val porNome = queries.getAllAnimeFoldersForBackup()
+            .awaitAsList()
+            .associate { it.name.lowercase() to it.id }
+            .toMutableMap()
+        for (pasta in pastas.sortedBy { it.order }) {
+            val nome = pasta.name.trim()
+            if (nome.isEmpty() || nome.lowercase() in porNome) continue
+            queries.insertAnimeFolder(name = nome, flags = pasta.flags)
+            val criada = queries.getAllAnimeFoldersForBackup()
                 .awaitAsList()
                 .firstOrNull { it.name.equals(nome, ignoreCase = true) }
             if (criada != null) {

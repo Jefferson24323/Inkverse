@@ -72,6 +72,14 @@ data class CategoriaAnime(
     val total: Long,
 )
 
+// INKVERSE pacote 71: pasta da biblioteca de animes.
+data class PastaAnime(
+    val id: Long,
+    val nome: String,
+    val ordem: Long,
+    val total: Long,
+)
+
 data class HistoricoAnimeSalvo(
     val animeId: Long,
     val fonteId: Long,
@@ -810,6 +818,158 @@ object AnimeBanco {
             .awaitAsList()
             .groupBy({ it.anime_id }, { it.category_id })
             .mapValues { it.value.toSet() }
+    }
+
+    // INKVERSE pacote 71: pastas de anime, espelhando
+    // as funcoes de categoria acima.
+
+    /** Pastas na ordem do usuario, com a contagem da aba. */
+    suspend fun pastas(context: Context): List<PastaAnime> {
+        return banco(context).animeQueries.getAnimeFolders {
+                id,
+                nome,
+                ordem,
+                flags,
+                total,
+            ->
+            PastaAnime(
+                id = id,
+                nome = nome,
+                ordem = ordem,
+                total = total,
+            )
+        }.awaitAsList()
+    }
+
+    /** Cria se o nome estiver livre; devolve se criou. */
+    suspend fun criarPasta(context: Context, nome: String): Boolean {
+        val limpo = nome.trim()
+        if (limpo.isEmpty()) return false
+        val existe = pastas(context).any {
+            it.nome.equals(limpo, ignoreCase = true)
+        }
+        if (existe) return false
+        banco(context).animeQueries.insertAnimeFolder(
+            name = limpo,
+            flags = 0L,
+        )
+        return true
+    }
+
+    suspend fun renomearPasta(
+        context: Context,
+        pastaId: Long,
+        nome: String,
+    ): Boolean {
+        val limpo = nome.trim()
+        if (limpo.isEmpty()) return false
+        val existe = pastas(context).any {
+            it.id != pastaId && it.nome.equals(limpo, ignoreCase = true)
+        }
+        if (existe) return false
+        banco(context).animeQueries.renameAnimeFolder(
+            name = limpo,
+            id = pastaId,
+        )
+        return true
+    }
+
+    /** Exclui a pasta; os animes dela nao sao apagados. */
+    suspend fun excluirPasta(context: Context, pastaId: Long) {
+        banco(context).animeQueries.deleteAnimeFolder(pastaId)
+    }
+
+    /**
+     * Grava a nova ordem das pastas. Duas passadas (negativo,
+     * depois final) porque a posicao e unica no banco.
+     */
+    suspend fun reordenarPastas(
+        context: Context,
+        idsNaOrdem: List<Long>,
+    ) {
+        val queries = banco(context).animeQueries
+        idsNaOrdem.forEachIndexed { indice, id ->
+            queries.updateAnimeFolderOrder(
+                sortOrder = -(indice + 1).toLong(),
+                id = id,
+            )
+        }
+        idsNaOrdem.forEachIndexed { indice, id ->
+            queries.updateAnimeFolderOrder(
+                sortOrder = indice.toLong(),
+                id = id,
+            )
+        }
+    }
+
+    suspend fun pastasDoAnime(
+        context: Context,
+        animeId: Long,
+    ): Set<Long> {
+        if (animeId < 0) return emptySet()
+        return banco(context).animeQueries
+            .getFolderIdsForAnime(animeId)
+            .awaitAsList()
+            .toSet()
+    }
+
+    /** Define exatamente as pastas do anime (dialogo). */
+    suspend fun definirPastas(
+        context: Context,
+        animeId: Long,
+        pastaIds: Set<Long>,
+    ) {
+        if (animeId < 0) return
+        val queries = banco(context).animeQueries
+        queries.deleteAnimeFolderLinks(animeId)
+        pastaIds.forEach { pastaId ->
+            queries.insertAnimeFolderLink(animeId, pastaId)
+        }
+    }
+
+    /**
+     * Atribuicoes de pastas da biblioteca numa consulta so
+     * (so ids), pra filtrar em memoria sem consulta por capa.
+     */
+    suspend fun atribuicoesPastas(
+        context: Context,
+    ): Map<Long, Set<Long>> {
+        return banco(context).animeQueries
+            .getAnimeFolderAssignments()
+            .awaitAsList()
+            .groupBy({ it.anime_id }, { it.folder_id })
+            .mapValues { it.value.toSet() }
+    }
+
+    /**
+     * Capa personalizada do anime, se houver. Consulta leve
+     * pelo indice unico (fonte, url), fora da thread
+     * principal: a busca/Feed/fonte chama por capa.
+     */
+    suspend fun capaPersonalizada(
+        context: Context,
+        fonteId: Long,
+        url: String,
+    ): String? {
+        return withContext(Dispatchers.IO) {
+            banco(context).animeQueries
+                .getAnimeCustomCover(fonteId, url)
+                .awaitAsOneOrNull()
+                ?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    /** Grava a capa personalizada; null volta a original. */
+    suspend fun definirCapaPersonalizada(
+        context: Context,
+        animeId: Long,
+        capa: String?,
+    ) {
+        if (animeId < 0) return
+        banco(context).animeQueries.setAnimeCustomCover(
+            customThumbnailUrl = capa,
+            id = animeId,
+        )
     }
 
     /**
