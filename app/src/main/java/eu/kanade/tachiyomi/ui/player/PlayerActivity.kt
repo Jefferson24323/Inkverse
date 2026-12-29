@@ -423,6 +423,14 @@ internal fun PlayerInkverse(
     var modoNoiteVolume by remember {
         mutableStateOf(configPlayer.modoNoiteVolume)
     }
+    // INKVERSE (sugestoes 13): gravar trecho em GIF.
+    // gravandoGif trava outra gravacao ao mesmo tempo;
+    // trechoGifUri abre a oferta de compartilhar.
+    var gravandoGif by remember { mutableStateOf(false) }
+    var cancelarGif by remember { mutableStateOf(false) }
+    var trechoGifUri by remember {
+        mutableStateOf<Uri?>(null)
+    }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     // INKVERSE (sugestoes 4): video desligado so enquanto
@@ -1835,6 +1843,93 @@ internal fun PlayerInkverse(
             "Modo noite de volume desligado"
         }
         mostrarControles()
+    }
+
+    // INKVERSE (sugestoes 13): gravar os proximos
+    // segundos do episodio como GIF pra compartilhar.
+    // Os quadros vem da tela (com legenda), entao
+    // funciona em qualquer fonte; o episodio continua
+    // tocando e o trabalho pesado fica fora da tela.
+    fun gravarTrechoGif(segundos: Int) {
+        menuMaisAberto = false
+        if (destruido || gravandoGif) return
+        if (castAtivo) {
+            aviso = "Gravar trecho não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        if (videoDesligado) {
+            aviso = "Ligue o vídeo pra gravar o trecho"
+            mostrarControles()
+            return
+        }
+        val pausado = runCatching {
+            motor.getPropertyBoolean("pause")
+        }.getOrNull() == true
+        if (pausado) {
+            aviso = "Dê play no episódio pra gravar " +
+                "o trecho"
+            mostrarControles()
+            return
+        }
+        gravandoGif = true
+        cancelarGif = false
+        aviso = "Gravando trecho de " + segundos +
+            " segundos..."
+        mostrarControles()
+        escopoTroca.launch {
+            val arquivo = GravadorGifTrecho.gravar(
+                motor,
+                File(context.cacheDir, "trechos"),
+                segundos,
+                { cancelarGif || destruido },
+            ) { quadros ->
+                val restantes = segundos - quadros / 5
+                if (quadros % 5 == 0 && restantes > 0) {
+                    aviso = "Gravando trecho... " +
+                        "faltam " + restantes + "s"
+                }
+            }
+            gravandoGif = false
+            if (arquivo == null) {
+                aviso = "Não consegui gravar o trecho " +
+                    "agora"
+                mostrarControles()
+                return@launch
+            }
+            val endereco = withContext(Dispatchers.IO) {
+                GravadorGifTrecho.salvarNaGaleria(
+                    context,
+                    arquivo,
+                )
+            }
+            if (endereco == null) {
+                aviso = "Não consegui salvar o trecho " +
+                    "na galeria"
+            } else {
+                trechoGifUri = endereco
+                aviso = "Trecho salvo na galeria " +
+                    "(Pictures/INKVERSE)"
+            }
+            mostrarControles()
+        }
+    }
+
+    fun compartilharTrechoGif(endereco: Uri) {
+        val intencao = Intent(Intent.ACTION_SEND).apply {
+            type = "image/gif"
+            putExtra(Intent.EXTRA_STREAM, endereco)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(intencao, null),
+            )
+        }.onFailure {
+            aviso = "Nenhum app aceitou o trecho agora"
+            mostrarControles()
+        }
     }
 
     fun abrirMenuFaixas() {
@@ -3395,6 +3490,53 @@ internal fun PlayerInkverse(
                 },
             )
         }
+        // INKVERSE (sugestoes 13): trecho gravado e
+        // salvo; oferece compartilhar na hora.
+        val enderecoTrecho = trechoGifUri
+        if (enderecoTrecho != null) {
+            AlertDialog(
+                onDismissRequest = { trechoGifUri = null },
+                title = {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_trecho_salvo,
+                        ),
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_trecho_salvo_sub,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            trechoGifUri = null
+                            compartilharTrechoGif(enderecoTrecho)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_compartilhar,
+                            ),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { trechoGifUri = null },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_fechar,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
         if (erroTroca != null) {
             AlertDialog(
                 onDismissRequest = {
@@ -3726,6 +3868,55 @@ internal fun PlayerInkverse(
                         selecionada = modoNoiteVolume,
                         onClick = { alternarModoNoite() },
                     )
+                    Spacer(Modifier.height(16.dp))
+                    // INKVERSE (sugestoes 13): gravar
+                    // trecho em GIF pra compartilhar,
+                    // salvo em Pictures/INKVERSE.
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_gravar_trecho_gif,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_gravar_trecho_gif_sub,
+                        ),
+                        color = Color(0xFFB9BED6),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (gravandoGif) {
+                        LinhaFaixa(
+                            rotulo = stringResource(
+                                MR.strings.ink_parar_gravacao_gif,
+                            ),
+                            selecionada = true,
+                            onClick = {
+                                cancelarGif = true
+                                menuMaisAberto = false
+                                aviso = "Parando a gravação..."
+                                mostrarControles()
+                            },
+                        )
+                    } else {
+                        LinhaFaixa(
+                            rotulo = stringResource(
+                                MR.strings.ink_gravar_5_segundos,
+                            ),
+                            selecionada = false,
+                            onClick = { gravarTrechoGif(5) },
+                        )
+                        LinhaFaixa(
+                            rotulo = stringResource(
+                                MR.strings.ink_gravar_10_segundos,
+                            ),
+                            selecionada = false,
+                            onClick = { gravarTrechoGif(10) },
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = stringResource(MR.strings.ink_tela_e_video),

@@ -1642,4 +1642,11 @@
     <string name="ink_voltar_ao_retomar_sub">Volta alguns segundos ao retomar o episódio de onde parou</string>
     <string name="ink_modo_noite_volume">Modo noite de volume</string>
     <string name="ink_modo_noite_volume_sub">Iguala o som: explosão não acorda ninguém e a fala baixa continua ouvível</string>
+    <string name="ink_gravar_trecho_gif">Gravar trecho em GIF</string>
+    <string name="ink_gravar_trecho_gif_sub">Grava os próximos segundos do episódio, com legenda, e salva na galeria</string>
+    <string name="ink_gravar_5_segundos">Gravar 5 segundos</string>
+    <string name="ink_gravar_10_segundos">Gravar 10 segundos</string>
+    <string name="ink_parar_gravacao_gif">Parar a gravação e ficar com o trecho</string>
+    <string name="ink_trecho_salvo">Trecho salvo na galeria</string>
+    <string name="ink_trecho_salvo_sub">O GIF está em Pictures/INKVERSE. Quer compartilhar agora?</string>
 </resources>
