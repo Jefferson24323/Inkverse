@@ -32,6 +32,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,15 +87,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -833,6 +838,25 @@ private fun PlayerInkverse(
     var erroPlayer by remember { mutableStateOf<String?>(null) }
     var arrastandoBarra by remember { mutableStateOf(false) }
     var posicaoArrasto by remember { mutableFloatStateOf(0f) }
+    // INKVERSE (auditoria 65): miniatura do quadro ao
+    // arrastar a barra. caminhoPrevia so entra quando
+    // o video da pra prever (fora torrent, servidor
+    // local e DASH); sem ele, a previa e so o tempo.
+    var caminhoPrevia by remember(uri) {
+        mutableStateOf<String?>(null)
+    }
+    var miniaturaArrasto by remember(uri) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+    val extratorMiniatura = remember(uri) {
+        MiniaturaArrasto()
+    }
+    DisposableEffect(extratorMiniatura) {
+        onDispose {
+            Thread { extratorMiniatura.liberar() }
+                .apply { isDaemon = true }.start()
+        }
+    }
     var ultimaInteracao by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var destruido by remember { mutableStateOf(false) }
     var menuFaixasAberto by remember { mutableStateOf(false) }
@@ -1013,6 +1037,48 @@ private fun PlayerInkverse(
             throw e
         } catch (e: Throwable) {
             emptyList()
+        }
+    }
+
+    // INKVERSE (auditoria 65): quadro da miniatura ao
+    // arrastar. Um pedido por balde de tempo (no
+    // maximo uns 120 quadros por episodio), com respiro
+    // de 120ms e descarte do pedido velho dentro do
+    // extrator: arrastar rapido nao trava a tela nem o
+    // episodio tocando. Falha vira so o tempo na previa.
+    val tempoArrastoMs = if (arrastandoBarra) {
+        (posicaoArrasto * duracaoMs).toLong()
+    } else {
+        -1L
+    }
+    val baldeMiniatura = if (tempoArrastoMs >= 0 &&
+        duracaoMs > 0
+    ) {
+        tempoArrastoMs / maxOf(2_000L, duracaoMs / 120)
+    } else {
+        -1L
+    }
+    LaunchedEffect(arrastandoBarra, baldeMiniatura, caminhoPrevia) {
+        val caminho = caminhoPrevia
+        if (!arrastandoBarra || caminho == null ||
+            !configPlayer.miniaturaArrasto ||
+            baldeMiniatura < 0
+        ) {
+            return@LaunchedEffect
+        }
+        val pedido = extratorMiniatura.novoPedido()
+        delay(120)
+        val tempoPedido = tempoArrastoMs
+        val quadro = withContext(Dispatchers.IO) {
+            extratorMiniatura.quadro(
+                caminho,
+                headers,
+                tempoPedido,
+                pedido,
+            )
+        }
+        if (arrastandoBarra && quadro != null) {
+            miniaturaArrasto = quadro.asImageBitmap()
         }
     }
 
@@ -1220,6 +1286,11 @@ private fun PlayerInkverse(
         val resultadoAbertura = withContext(Dispatchers.IO) {
             val caminho = resolverCaminho(context, uriEfetiva)
                 ?: return@withContext 1
+            if (configPlayer.miniaturaArrasto &&
+                MiniaturaArrasto.podePrever(caminho)
+            ) {
+                caminhoPrevia = caminho
+            }
             val posicaoSalva = if (posicaoInicialMs >= 0) {
                 posicaoInicialMs
             } else {
@@ -2671,6 +2742,11 @@ private fun PlayerInkverse(
                                 },
                                 arrastando = arrastandoBarra,
                                 textoPrevia = formatarTempo(posicaoExibida),
+                                miniatura = if (arrastandoBarra) {
+                                    miniaturaArrasto
+                                } else {
+                                    null
+                                },
                                 onArrastar = { valor ->
                                     arrastandoBarra = true
                                     posicaoArrasto = valor
@@ -3449,6 +3525,7 @@ private fun BarraProgressoStreaming(
     fracao: Float,
     arrastando: Boolean,
     textoPrevia: String,
+    miniatura: ImageBitmap? = null,
     onArrastar: (Float) -> Unit,
     onSoltar: () -> Unit,
 ) {
@@ -3508,15 +3585,56 @@ private fun BarraProgressoStreaming(
                 .border(2.dp, Color.White, CircleShape),
         )
         if (arrastando) {
-            Box(
+            // INKVERSE (auditoria 65): previa acima da
+            // bolinha com a imagem do quadro e o tempo
+            // embaixo, igual a Netflix; sem imagem (torrent,
+            // servidor local, DASH ou fonte que nao
+            // entregou o quadro), so o tempo, como antes.
+            val larguraPrevia = if (miniatura != null) {
+                168.dp
+            } else {
+                64.dp
+            }
+            Column(
                 modifier = Modifier
                     .offset(
-                        x = (posicaoBolinha - 14.dp).coerceAtLeast(0.dp),
-                        y = (-30).dp,
+                        x = (
+                            posicaoBolinha -
+                                larguraPrevia / 2 + 9.dp
+                            )
+                            .coerceIn(
+                                0.dp,
+                                (largura - larguraPrevia)
+                                    .coerceAtLeast(0.dp),
+                            ),
+                        y = if (miniatura != null) {
+                            (-132).dp
+                        } else {
+                            (-30).dp
+                        },
                     )
-                    .background(Color(0xE6171B2B), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .background(
+                        Color(0xE6171B2B),
+                        RoundedCornerShape(10.dp),
+                    )
+                    .border(
+                        1.dp,
+                        Color(0x337C3AED),
+                        RoundedCornerShape(10.dp),
+                    )
+                    .padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (miniatura != null) {
+                    Image(
+                        bitmap = miniatura,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 160.dp, height = 90.dp)
+                            .clip(RoundedCornerShape(7.dp)),
+                    )
+                }
                 Text(
                     text = textoPrevia,
                     color = Color.White,

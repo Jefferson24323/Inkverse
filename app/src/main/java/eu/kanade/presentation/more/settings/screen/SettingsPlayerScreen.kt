@@ -107,6 +107,15 @@ data object SettingsPlayerScreen : SearchableSettings {
                             "e o botão volta a usar capítulo ou o avanço " +
                             "configurado acima",
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias.prefMiniaturaArrasto(context),
+                        title = "Miniatura ao arrastar a barra",
+                        subtitle = "Ao arrastar a barra de tempo, " +
+                            "mostra a imagem do quadro naquele " +
+                            "momento acima da bolinha, igual a " +
+                            "Netflix. Em torrent, servidor local " +
+                            "e DASH mostra so o tempo",
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

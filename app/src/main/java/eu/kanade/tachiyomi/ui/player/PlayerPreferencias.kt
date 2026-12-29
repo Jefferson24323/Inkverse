@@ -95,6 +95,9 @@ data class ConfigPlayer(
     val botaoVelocidade: Boolean = false,
     val mostrarPilula85: Boolean = false,
     val inputConf: String = "",
+    // INKVERSE (auditoria 65): miniatura do quadro
+    // ao arrastar a barra de tempo, ligado por padrao.
+    val miniaturaArrasto: Boolean = true,
 )
 
 object PlayerPreferencias {
@@ -213,6 +216,7 @@ object PlayerPreferencias {
             botaoVelocidade = guardado.getBoolean("botao_velocidade", false),
             mostrarPilula85 = guardado.getBoolean("mostrar_pilula_85", false),
             inputConf = (guardado.getString("input_conf", "") ?: ""),
+            miniaturaArrasto = guardado.getBoolean("miniatura_arrasto", true),
         )
     }
 
@@ -242,6 +246,10 @@ object PlayerPreferencias {
 
     fun prefAniSkip(context: Context): Preference<Boolean> {
         return prefInterruptor(context, "aniskip", true)
+    }
+
+    fun prefMiniaturaArrasto(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "miniatura_arrasto", true)
     }
 
     fun prefTamanhoLegenda(context: Context): Preference<Int> {
