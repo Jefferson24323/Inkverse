@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -439,7 +440,9 @@ fun AnimeBuscaGlobalContent(
                     }
                 }
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(if (naBiblioteca) 0.34f else 1f),
                     contentPadding = PaddingValues(
                         bottom = contentPadding
                             .calculateBottomPadding() + 16.dp,
@@ -482,6 +485,10 @@ private fun GrupoBuscaGlobal(
     onAbrirAnime: (SAnime) -> Unit,
 ) {
     val fonte = resultado.fonte
+    val urlsBiblioteca = urlsNaBibliotecaAnime(
+        fonteId = fonte.id,
+        animes = resultado.animes,
+    )
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -547,6 +554,7 @@ private fun GrupoBuscaGlobal(
                     ) { anime ->
                         CapaBuscaGlobal(
                             anime = anime,
+                            naBiblioteca = anime.url in urlsBiblioteca,
                             onClick = { onAbrirAnime(anime) },
                         )
                     }
@@ -557,7 +565,11 @@ private fun GrupoBuscaGlobal(
 }
 
 @Composable
-private fun CapaBuscaGlobal(anime: SAnime, onClick: () -> Unit) {
+private fun CapaBuscaGlobal(
+    anime: SAnime,
+    naBiblioteca: Boolean,
+    onClick: () -> Unit,
+) {
     val degradeTitulo = Brush.verticalGradient(
         colors = listOf(
             Color.Transparent,
@@ -607,6 +619,11 @@ private fun CapaBuscaGlobal(anime: SAnime, onClick: () -> Unit) {
                 .align(Alignment.BottomStart)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         )
+        if (naBiblioteca) {
+            SeloNaBibliotecaAnime(
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
     }
 }
 

@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -671,7 +672,9 @@ fun AnimeFeedContent(
                 }
             }
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (naBiblioteca) 0.34f else 1f),
                 contentPadding = PaddingValues(
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
@@ -806,6 +809,10 @@ private fun GrupoFeed(
     onAbrirAnime: (SAnime) -> Unit,
 ) {
     var menuAberto by remember { mutableStateOf(false) }
+    val urlsBiblioteca = urlsNaBibliotecaAnime(
+        fonteId = salva.fonteId,
+        animes = resultado?.animes ?: emptyList(),
+    )
     val descricao = when (salva.modo) {
         "popular" -> "Popular"
         "recentes" -> "Recentes"
@@ -949,6 +956,7 @@ private fun GrupoFeed(
                     items(resultado.animes, key = { it.url }) { anime ->
                         CapaFeed(
                             anime = anime,
+                            naBiblioteca = anime.url in urlsBiblioteca,
                             onClick = { onAbrirAnime(anime) },
                         )
                     }
@@ -959,7 +967,11 @@ private fun GrupoFeed(
 }
 
 @Composable
-private fun CapaFeed(anime: SAnime, onClick: () -> Unit) {
+private fun CapaFeed(
+    anime: SAnime,
+    naBiblioteca: Boolean,
+    onClick: () -> Unit,
+) {
     val degradeTitulo = Brush.verticalGradient(
         colors = listOf(
             Color.Transparent,
@@ -1009,6 +1021,11 @@ private fun CapaFeed(anime: SAnime, onClick: () -> Unit) {
                 .align(Alignment.BottomStart)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         )
+        if (naBiblioteca) {
+            SeloNaBibliotecaAnime(
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
     }
 }
 

@@ -1,0 +1,67 @@
+package eu.kanade.tachiyomi.ui.browse.anime
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import kotlinx.coroutines.CancellationException
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.CollectionsBookmark
+import tachiyomi.presentation.core.components.Badge
+import tachiyomi.presentation.core.components.BadgeGroup
+
+// INKVERSE (auditoria 63): selo "na biblioteca" nas capas
+// de anime, igual ao do manga (InLibraryBadge): mesmo
+// icone, mesmo fundo e mesmo respiro no canto superior
+// esquerdo. Quem chama posiciona com Modifier.align e
+// apaga a capa (alpha 0.34, igual ao manga) quando o
+// anime ja esta salvo.
+@Composable
+fun SeloNaBibliotecaAnime(modifier: Modifier = Modifier) {
+    BadgeGroup(modifier = modifier.padding(4.dp)) {
+        Badge(
+            imageVector = MaterialSymbols.Rounded.CollectionsBookmark,
+        )
+    }
+}
+
+// Quais destes animes ja estao na biblioteca nesta fonte.
+// Consulta leve so das urls da tela (AnimeBanco), fora da
+// thread principal. Voltar dos detalhes, onde da pra
+// salvar ou remover, recarrega; versao forca recarregar
+// depois de salvar a selecao na tela da fonte.
+@Composable
+fun urlsNaBibliotecaAnime(
+    fonteId: Long,
+    animes: List<SAnime>,
+    versao: Int = 0,
+): Set<String> {
+    val context = LocalContext.current
+    var resultado by remember(fonteId) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var retomada by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        retomada++
+    }
+    val urls = remember(animes) { animes.map { it.url } }
+    LaunchedEffect(fonteId, urls, versao, retomada) {
+        resultado = try {
+            AnimeBanco.urlsNaBiblioteca(context, fonteId, urls)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet()
+        }
+    }
+    return resultado
+}

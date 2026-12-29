@@ -1423,6 +1423,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             )
                             relacionados.forEach { (nomeGrupo, itens) ->
                                 GrupoRelacionados(
+                                    fonteId = fonteId,
                                     nome = nomeGrupo,
                                     itens = itens,
                                 ) { relacionado ->
@@ -1856,10 +1857,15 @@ private fun urlWebDoAnime(
 // capas, no mesmo padrao da busca global.
 @Composable
 private fun GrupoRelacionados(
+    fonteId: Long,
     nome: String,
     itens: List<SAnime>,
     onAbrir: (SAnime) -> Unit,
 ) {
+    val urlsBiblioteca = urlsNaBibliotecaAnime(
+        fonteId = fonteId,
+        animes = itens,
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1880,14 +1886,21 @@ private fun GrupoRelacionados(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itens.forEach { relacionado ->
-                CapaRelacionado(relacionado) { onAbrir(relacionado) }
+                CapaRelacionado(
+                    anime = relacionado,
+                    naBiblioteca = relacionado.url in urlsBiblioteca,
+                ) { onAbrir(relacionado) }
             }
         }
     }
 }
 
 @Composable
-private fun CapaRelacionado(anime: SAnime, onClick: () -> Unit) {
+private fun CapaRelacionado(
+    anime: SAnime,
+    naBiblioteca: Boolean,
+    onClick: () -> Unit,
+) {
     val degradeTitulo = Brush.verticalGradient(
         colors = listOf(
             Color.Transparent,
@@ -1909,7 +1922,9 @@ private fun CapaRelacionado(anime: SAnime, onClick: () -> Unit) {
                 model = capa,
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (naBiblioteca) 0.34f else 1f),
             )
         } else {
             Text(
@@ -1937,6 +1952,11 @@ private fun CapaRelacionado(anime: SAnime, onClick: () -> Unit) {
                 .align(Alignment.BottomStart)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         )
+        if (naBiblioteca) {
+            SeloNaBibliotecaAnime(
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
     }
 }
 

@@ -7,6 +7,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import tachiyomi.data.Database
 import java.text.Normalizer
@@ -191,6 +193,32 @@ object AnimeBanco {
             .getAnimeBySourceAndUrl(fonteId, url)
             .awaitAsOneOrNull()
         return salvo?.favorite == 1L
+    }
+
+    /**
+     * Quais destas urls ja estao na biblioteca nesta fonte.
+     * Consulta leve pelo indice unico (fonte, url), em
+     * lotes e fora da thread principal: nao carrega a
+     * biblioteca inteira (que passa de 94 mil itens) so
+     * pra desenhar o selo nas capas.
+     */
+    suspend fun urlsNaBiblioteca(
+        context: Context,
+        fonteId: Long,
+        urls: Collection<String>,
+    ): Set<String> {
+        val unicas = urls.filter { it.isNotBlank() }.distinct()
+        if (unicas.isEmpty()) return emptySet()
+        return withContext(Dispatchers.IO) {
+            val queries = banco(context).animeQueries
+            val achadas = mutableSetOf<String>()
+            unicas.chunked(400).forEach { lote ->
+                achadas += queries
+                    .getAnimeLibraryUrls(fonteId, lote)
+                    .awaitAsList()
+            }
+            achadas
+        }
     }
 
     /** Salva ou remove da biblioteca; devolve o novo estado. */

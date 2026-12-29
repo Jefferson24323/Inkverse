@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -180,6 +181,15 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         )
     }
     val modoSelecao = selecionados.isNotEmpty()
+    // INKVERSE (auditoria 63): selo "na biblioteca" nas
+    // capas, igual ao manga. versaoSelo sobe depois de
+    // salvar a selecao, pra o selo aparecer na hora.
+    var versaoSelo by remember { mutableStateOf(0) }
+    val urlsBiblioteca = urlsNaBibliotecaAnime(
+        fonteId = fonteId,
+        animes = animes,
+        versao = versaoSelo,
+    )
 
     fun alternarSelecao(anime: SAnime) {
         selecionados = if (anime.url in selecionados) {
@@ -232,6 +242,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     },
                 )
                 selecionados = emptySet()
+                versaoSelo++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -842,6 +853,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                                 ItemAnimeLista(
                                     anime = anime,
                                     selecionado = anime.url in selecionados,
+                                    naBiblioteca = anime.url in urlsBiblioteca,
                                     onClick = { abrirAnime(anime) },
                                     onLongClick = { alternarSelecao(anime) },
                                 )
@@ -902,6 +914,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             ItemAnimeGrade(
                                 anime = anime,
                                 selecionado = anime.url in selecionados,
+                                naBiblioteca = anime.url in urlsBiblioteca,
                                 onClick = { abrirAnime(anime) },
                                 onLongClick = { alternarSelecao(anime) },
                             )
@@ -1224,6 +1237,7 @@ private fun ChipListagemAnime(
 private fun ItemAnimeGrade(
     anime: SAnime,
     selecionado: Boolean,
+    naBiblioteca: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1259,7 +1273,9 @@ private fun ItemAnimeGrade(
                 model = capa,
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (naBiblioteca) 0.34f else 1f),
             )
         } else {
             Text(
@@ -1287,6 +1303,11 @@ private fun ItemAnimeGrade(
                 .align(Alignment.BottomStart)
                 .padding(horizontal = 10.dp, vertical = 10.dp),
         )
+        if (naBiblioteca) {
+            SeloNaBibliotecaAnime(
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
         if (selecionado) {
             Icon(
                 imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
@@ -1307,6 +1328,7 @@ private fun ItemAnimeGrade(
 private fun ItemAnimeLista(
     anime: SAnime,
     selecionado: Boolean,
+    naBiblioteca: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1342,7 +1364,9 @@ private fun ItemAnimeLista(
                         model = capa,
                         contentDescription = anime.title,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(if (naBiblioteca) 0.34f else 1f),
                     )
                 } else {
                     Text(
@@ -1350,6 +1374,11 @@ private fun ItemAnimeLista(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (naBiblioteca) {
+                    SeloNaBibliotecaAnime(
+                        modifier = Modifier.align(Alignment.TopStart),
                     )
                 }
             }

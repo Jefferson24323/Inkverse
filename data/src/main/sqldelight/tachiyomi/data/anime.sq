@@ -89,6 +89,16 @@ SELECT id, favorite
 FROM anime
 WHERE source_id = :sourceId AND url = :url;
 
+-- INKVERSE (auditoria 63): selo "na biblioteca" nas
+-- capas de anime, igual ao manga. So as urls pedidas,
+-- pelo indice unico (source_id, url).
+getAnimeLibraryUrls:
+SELECT url
+FROM anime
+WHERE source_id = :sourceId
+    AND favorite = 1
+    AND url IN :urls;
+
 -- Sincroniza os dados vindos da fonte sem mexer no favorito.
 upsertAnime:
 INSERT INTO anime(
