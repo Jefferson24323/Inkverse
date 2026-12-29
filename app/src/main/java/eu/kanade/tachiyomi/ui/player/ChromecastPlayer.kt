@@ -27,7 +27,6 @@ import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
-import android.graphics.Color as CorAndroid
 
 // INKVERSE (auditoria 67): Chromecast no player, no
 // padrao AniZen/Aniyomi e do Cast do Android. O
@@ -250,7 +249,8 @@ internal class ControladorChromecast(context: Context) {
         sessao?.let { registrarRetorno(it) }
     }
 
-    fun disponivel(): Boolean = castContext != null
+    fun disponivel(): Boolean =
+        castContext?.mergedSelector != null
 
     fun conectado(): Boolean = sessao?.isConnected == true
 
@@ -468,11 +468,17 @@ internal class ControladorChromecast(context: Context) {
     // Sem servicos do Google, devolve null e o
     // player nem mostra o botao.
     fun criarBotao(context: Context): MediaRouteButton? {
-        val contextoCast = castContext ?: return null
+        // O seletor pode vir vazio nas versoes do
+        // Cast declaradas no projeto; sem ele, o
+        // player nem mostra o botao. A cor do
+        // icone vem do tema da biblioteca
+        // (mediaRouteButtonTint): o botao do
+        // mediarouter 1.7.0 nao tem setColorFilter.
+        val seletor = castContext?.mergedSelector
+            ?: return null
         return runCatching {
             MediaRouteButton(context).apply {
-                routeSelector = contextoCast.mergedSelector
-                setColorFilter(CorAndroid.WHITE)
+                routeSelector = seletor
             }
         }.getOrNull()
     }
