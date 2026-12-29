@@ -248,7 +248,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var tarefaVideos by remember { mutableStateOf<Job?>(null) }
 
     fun carregar() {
-        val atual = carregada ?: return
+        val atual = carregada
+        if (atual == null) {
+            // INKVERSE (auditoria 69): detalhes salvos
+            // sem a fonte; recarregar pede a extensao.
+            context.toast(
+                "Fonte não instalada: instale a extensão " +
+                    "pra recarregar, ou migre pra outra " +
+                    "fonte no menu.",
+            )
+            return
+        }
         geracao++
         tarefa?.cancel()
         val minhaGeracao = geracao
@@ -544,7 +554,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     }
 
     fun buscarVideos(episodio: SEpisode, baixar: Boolean = false) {
-        val atual = carregada ?: return
+        val atual = carregada
+        if (atual == null) {
+            // INKVERSE (auditoria 69): episodio baixado
+            // toca offline; online pede a extensao.
+            context.toast(
+                "Fonte não instalada: instale a extensão " +
+                    "pra assistir online, ou migre pra " +
+                    "outra fonte no menu.",
+            )
+            return
+        }
         val animeAtual = anime ?: return
         modoFolhaBaixar = baixar
         // Episodio novo cancela a busca do anterior: video do
@@ -687,6 +707,73 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
+    // INKVERSE (auditoria 69): sem a extensao da
+    // fonte, os detalhes abrem com os dados salvos no
+    // banco (capa, sinopse, episodios, assistidos e
+    // posicao). Migrar pra outra fonte funciona pelo
+    // menu, sem instalar nada.
+    fun carregarSalvo() {
+        carregando = true
+        escopo.launch {
+            try {
+                val salvo = withContext(Dispatchers.IO) {
+                    AnimeBanco.animeDetalheSalvo(
+                        context,
+                        fonteId,
+                        animeUrl,
+                    )
+                }
+                if (salvo == null) {
+                    erro = "Esta fonte não está mais " +
+                        "carregada. Volte e abra de novo " +
+                        "pela aba Fontes."
+                } else {
+                    anime = SAnime.create().apply {
+                        url = animeUrl
+                        title = salvo.titulo
+                        thumbnail_url = salvo.capa
+                        author = salvo.autor
+                        artist = salvo.artista
+                        description = salvo.descricao
+                        genre = salvo.generos
+                        status = salvo.status.toInt()
+                        initialized = true
+                    }
+                    animeIdSalvo = salvo.id
+                    naBiblioteca = salvo.naBiblioteca
+                    val salvos = withContext(Dispatchers.IO) {
+                        AnimeBanco.episodiosSalvos(
+                            context,
+                            salvo.id,
+                        )
+                    }
+                    episodiosSalvos = salvos
+                    episodios = salvos.values.map { episodio ->
+                        SEpisode.create().apply {
+                            url = episodio.url
+                            name = episodio.nome
+                            episode_number =
+                                episodio.numero.toFloat()
+                        }
+                    }
+                    erro = "Fonte não instalada: mostrando " +
+                        "os dados salvos no aparelho. Pra " +
+                        "assistir online, instale a " +
+                        "extensão ou migre pra outra fonte " +
+                        "no menu."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                erro = "Esta fonte não está mais " +
+                    "carregada. Volte e abra de novo " +
+                    "pela aba Fontes."
+            } finally {
+                carregando = false
+            }
+        }
+    }
+
     LaunchedEffect(fonteId, animeUrl) {
         runCatching { AnimeDownloads.inicializar(context) }
         // Sempre passa pela carga: preferencia da fonte que
@@ -698,9 +785,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         if (carregada != null) {
             carregar()
         } else {
-            carregando = false
-            erro = "Esta fonte não está mais carregada. Volte e abra de novo " +
-                "pela aba Fontes."
+            carregarSalvo()
         }
     }
 
@@ -1013,7 +1098,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             if (atualMigracao != null) {
                 DialogoMigracaoAnime(
                     fonteAtualId = fonteId,
-                    fonteAtualNome = carregada?.nome ?: "fonte atual",
+                    fonteAtualNome = carregada?.nome
+                        ?: "Fonte não instalada",
                     animeAtual = atualMigracao,
                     animeAtualId = animeIdSalvo ?: -1L,
                     onFechar = { mostrarMigracao = false },
@@ -1056,7 +1142,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     CircularProgressIndicator()
                 }
             }
-            erro != null && episodios.isEmpty() && temporadas.isEmpty() -> {
+            erro != null && episodios.isEmpty() &&
+                temporadas.isEmpty() &&
+                anime?.title.isNullOrBlank() -> {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1093,7 +1181,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     item(key = "cabecalho") {
                         CabecalhoAnime(
                             anime = anime,
-                            nomeFonte = carregada?.nome.orEmpty(),
+                            nomeFonte = carregada?.nome
+                                ?: "Fonte não instalada",
                             idiomaFonte = carregada?.idioma.orEmpty(),
                             onCapaClick = {
                                 if (!anime?.thumbnail_url

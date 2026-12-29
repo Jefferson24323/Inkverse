@@ -89,6 +89,16 @@ SELECT id, favorite
 FROM anime
 WHERE source_id = :sourceId AND url = :url;
 
+-- INKVERSE (auditoria 69): detalhes salvos do anime,
+-- pra tela de detalhes abrir mesmo sem a extensao da
+-- fonte instalada.
+getAnimeSavedBySourceAndUrl:
+SELECT
+    id, title, thumbnail_url, author, artist,
+    description, genre, status, favorite
+FROM anime
+WHERE source_id = :sourceId AND url = :url;
+
 -- INKVERSE (auditoria 63): selo "na biblioteca" nas
 -- capas de anime, igual ao manga. So as urls pedidas,
 -- pelo indice unico (source_id, url).
@@ -154,6 +164,17 @@ SELECT
     favorite_at, last_update
 FROM anime
 WHERE favorite = 1
+ORDER BY title COLLATE NOCASE;
+
+-- INKVERSE (auditoria 69): animes da biblioteca de
+-- uma fonte so, pra aba Migrar abrir tambem a fonte
+-- nao instalada sem carregar a biblioteca inteira.
+getAnimeLibraryBySource:
+SELECT
+    id, source_id, url, title, thumbnail_url, status,
+    favorite_at, last_update
+FROM anime
+WHERE favorite = 1 AND source_id = :sourceId
 ORDER BY title COLLATE NOCASE;
 
 -- Sincroniza o episodio vindo da fonte preservando assistido,

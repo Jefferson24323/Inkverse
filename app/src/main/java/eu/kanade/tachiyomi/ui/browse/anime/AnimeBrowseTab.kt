@@ -88,6 +88,7 @@ import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Newspaper
 import mihon.icons.materialsymbols.rounded.Public
@@ -1297,11 +1298,15 @@ private fun AnimeMigrarContent(
         mutableStateOf<Map<Long, Long>>(emptyMap())
     }
     var ordenacao by remember { mutableStateOf(0) }
+    // INKVERSE (auditoria 69): fonte escolhida pelo
+    // id + nome, pra fonte nao instalada tambem abrir
+    // a lista dos animes salvos dela.
     var fonteEscolhida by remember {
-        mutableStateOf<FonteAnimeCarregada?>(null)
+        mutableStateOf<Pair<Long, String>?>(null)
     }
     var animes by remember { mutableStateOf<List<AnimeSalvo>>(emptyList()) }
     var carregandoAnimes by remember { mutableStateOf(false) }
+    var erroAnimes by remember { mutableStateOf(false) }
     var buscaAnime by remember { mutableStateOf("") }
     var escolhido by remember { mutableStateOf<AnimeSalvo?>(null) }
 
@@ -1403,10 +1408,15 @@ private fun AnimeMigrarContent(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = carregada != null) {
-                                    fonteEscolhida = carregada
+                                .clickable {
+                                    fonteEscolhida = fonteId to
+                                        (
+                                            carregada?.nome
+                                                ?: "Fonte não instalada"
+                                            )
                                     buscaAnime = ""
                                     animes = emptyList()
+                                    erroAnimes = false
                                     carregandoAnimes = true
                                     escopo.launch {
                                         try {
@@ -1414,15 +1424,10 @@ private fun AnimeMigrarContent(
                                                 Dispatchers.IO,
                                             ) {
                                                 AnimeBanco
-                                                    .biblioteca(context)
-                                                    .filter {
-                                                        it.fonteId ==
-                                                            fonteId
-                                                    }
-                                                    .sortedBy {
-                                                        it.titulo
-                                                            .lowercase()
-                                                    }
+                                                    .bibliotecaDaFonte(
+                                                        context,
+                                                        fonteId,
+                                                    )
                                             }
                                         } catch (
                                             e: CancellationException,
@@ -1430,6 +1435,7 @@ private fun AnimeMigrarContent(
                                             throw e
                                         } catch (e: Exception) {
                                             animes = emptyList()
+                                            erroAnimes = true
                                         }
                                         carregandoAnimes = false
                                     }
@@ -1461,17 +1467,13 @@ private fun AnimeMigrarContent(
                                     text = if (carregada != null) {
                                         rotuloIdioma(carregada.idioma)
                                     } else {
-                                        "Instale a extensão pra " +
-                                            "migrar estes animes"
+                                        "Toque pra ver e migrar " +
+                                            "estes animes"
                                     },
                                     style = MaterialTheme.typography
                                         .bodySmall,
-                                    color = if (carregada != null) {
-                                        MaterialTheme.colorScheme
-                                            .onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.error
-                                    },
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -1511,7 +1513,7 @@ private fun AnimeMigrarContent(
         }
         AlertDialog(
             onDismissRequest = { fonteEscolhida = null },
-            title = { Text("Migrar de " + fonte.nome) },
+            title = { Text("Migrar de " + fonte.second) },
             text = {
                 Column {
                     when {
@@ -1527,6 +1529,13 @@ private fun AnimeMigrarContent(
                                 Text("Lendo sua biblioteca...")
                             }
                         }
+                        erroAnimes -> {
+                            Text(
+                                text = "Não consegui ler os " +
+                                    "animes desta fonte. Feche " +
+                                    "e tente de novo.",
+                            )
+                        }
                         animes.isEmpty() -> {
                             Text(
                                 text = "Nenhum anime da biblioteca " +
@@ -1537,8 +1546,10 @@ private fun AnimeMigrarContent(
                             Text(
                                 text = animes.size.toString() +
                                     " anime(s) na biblioteca " +
-                                    "nesta fonte. Toque no que " +
-                                    "quer migrar pra outra fonte.",
+                                    "nesta fonte. Toque no anime " +
+                                    "pra migrar pra outra fonte, " +
+                                    "ou no i pra ver os detalhes " +
+                                    "salvos.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
@@ -1568,8 +1579,38 @@ private fun AnimeMigrarContent(
                                                 escolhido = anime
                                                 fonteEscolhida = null
                                             }
-                                            .padding(vertical = 10.dp),
+                                            .padding(vertical = 6.dp),
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(42.dp)
+                                                .height(60.dp)
+                                                .clip(
+                                                    RoundedCornerShape(
+                                                        6.dp,
+                                                    ),
+                                                )
+                                                .background(
+                                                    MaterialTheme
+                                                        .colorScheme
+                                                        .surfaceVariant,
+                                                ),
+                                        ) {
+                                            if (!anime.capa
+                                                    .isNullOrBlank()
+                                            ) {
+                                                AsyncImage(
+                                                    model = anime.capa,
+                                                    contentDescription =
+                                                    null,
+                                                    contentScale =
+                                                    ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .fillMaxSize(),
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(12.dp))
                                         Text(
                                             text = anime.titulo,
                                             style = MaterialTheme
@@ -1578,6 +1619,25 @@ private fun AnimeMigrarContent(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
+                                        IconButton(
+                                            onClick = {
+                                                fonteEscolhida = null
+                                                navigator.push(
+                                                    AnimeDetailsRoute(
+                                                        anime.fonteId,
+                                                        anime.url,
+                                                    ),
+                                                )
+                                            },
+                                        ) {
+                                            Icon(
+                                                imageVector =
+                                                MaterialSymbols.Rounded
+                                                    .Info,
+                                                contentDescription =
+                                                "Ver detalhes salvos",
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1608,7 +1668,7 @@ private fun AnimeMigrarContent(
             fonteAtualId = anime.fonteId,
             fonteAtualNome = estado.fontesCarregadas
                 .firstOrNull { it.id == anime.fonteId }?.nome
-                ?: "fonte atual",
+                ?: "Fonte não instalada",
             animeAtual = SAnime.create().apply {
                 url = anime.url
                 title = anime.titulo

@@ -40,6 +40,21 @@ data class AnimeSalvo(
     val ultimoEpisodioEm: Long = 0,
 )
 
+// INKVERSE (auditoria 69): detalhes salvos de um
+// anime, pra tela de detalhes abrir mesmo sem a
+// extensao da fonte instalada.
+data class AnimeDetalheSalvo(
+    val id: Long,
+    val titulo: String,
+    val capa: String?,
+    val autor: String?,
+    val artista: String?,
+    val descricao: String?,
+    val generos: String?,
+    val status: Long,
+    val naBiblioteca: Boolean,
+)
+
 data class EpisodioSalvo(
     val id: Long,
     val url: String,
@@ -350,6 +365,75 @@ object AnimeBanco {
             }
             .awaitAsList()
             .toMap()
+    }
+
+    // INKVERSE (auditoria 69): animes da biblioteca
+    // de uma fonte so, direto no banco, sem carregar
+    // a biblioteca inteira. Vale tambem pra fonte
+    // nao instalada: os dados salvos ficam no banco.
+    suspend fun bibliotecaDaFonte(
+        context: Context,
+        fonteId: Long,
+    ): List<AnimeSalvo> {
+        return banco(context).animeQueries
+            .getAnimeLibraryBySource(fonteId) {
+                    id,
+                    fonte,
+                    url,
+                    titulo,
+                    capa,
+                    status,
+                    incluidoEm,
+                    atualizadoEm,
+                ->
+                AnimeSalvo(
+                    id = id,
+                    fonteId = fonte,
+                    url = url,
+                    titulo = titulo,
+                    capa = capa,
+                    totalEpisodios = 0,
+                    naoAssistidos = 0,
+                    status = status,
+                    incluidoEm = incluidoEm ?: atualizadoEm,
+                )
+            }
+            .awaitAsList()
+    }
+
+    // INKVERSE (auditoria 69): detalhes salvos de um
+    // anime, pra tela de detalhes abrir mesmo sem a
+    // extensao da fonte instalada.
+    suspend fun animeDetalheSalvo(
+        context: Context,
+        fonteId: Long,
+        url: String,
+    ): AnimeDetalheSalvo? {
+        return banco(context).animeQueries
+            .getAnimeSavedBySourceAndUrl(fonteId, url) {
+                    id,
+                    titulo,
+                    capa,
+                    autor,
+                    artista,
+                    descricao,
+                    generos,
+                    status,
+                    favorito,
+                ->
+                AnimeDetalheSalvo(
+                    id = id,
+                    titulo = titulo,
+                    capa = capa,
+                    autor = autor,
+                    artista = artista,
+                    descricao = descricao,
+                    generos = generos,
+                    status = status,
+                    naBiblioteca = favorito == 1L,
+                )
+            }
+            .awaitAsOneOrNull()
     }
 
     /** Episódios salvos do anime, indexados pela url da fonte. */
