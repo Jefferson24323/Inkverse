@@ -37,6 +37,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -718,6 +720,8 @@ private fun PlayerInkverse(
     // INKVERSE (auditoria 37): folha Mais opcoes, proporcao
     // atual e temporizador pra dormir.
     var menuMaisAberto by remember { mutableStateOf(false) }
+    // INKVERSE (auditoria 46): zoom do pinch-to-zoom.
+    var zoomVideo by remember { mutableFloatStateOf(1f) }
     var proporcaoTela by remember {
         mutableStateOf(configPlayer.proporcaoTela)
     }
@@ -1814,11 +1818,26 @@ private fun PlayerInkverse(
                         }
                     },
                     onDoubleTap = { toque ->
+                        // INKVERSE (auditoria 46): acao do toque
+                        // duplo por terco da tela, configuravel
+                        // em Configuracoes -> Player -> Gestos.
                         if (!controlesTravados) {
-                            if (toque.x < size.width / 2) {
-                                pular(-configPlayer.doisToquesSegundos)
-                            } else {
-                                pular(configPlayer.doisToquesSegundos)
+                            val acao = when {
+                                toque.x < size.width / 3 ->
+                                    configPlayer.acaoDuploEsquerda
+                                toque.x > size.width * 2 / 3 ->
+                                    configPlayer.acaoDuploDireita
+                                else -> configPlayer.acaoDuploCentro
+                            }
+                            when (acao) {
+                                "voltar" -> pular(
+                                    -configPlayer.doisToquesSegundos,
+                                )
+                                "avancar" -> pular(
+                                    configPlayer.doisToquesSegundos,
+                                )
+                                "pausar" -> alternarPausa()
+                                else -> Unit
                             }
                         }
                     },
@@ -1859,6 +1878,11 @@ private fun PlayerInkverse(
                             inicio.x > size.width * 3 / 4 -> 1
                             else -> 0
                         }
+                        // INKVERSE (auditoria 46): lados
+                        // trocados se ele configurou assim.
+                        if (configPlayer.trocarLadosBrilhoVolume) {
+                            zonaLateral = -zonaLateral
+                        }
                     },
                     onDragEnd = { zonaLateral = 0 },
                     onDragCancel = { zonaLateral = 0 },
@@ -1873,8 +1897,11 @@ private fun PlayerInkverse(
                             ?: return@detectVerticalDragGestures
                         val atual = janela.attributes.screenBrightness
                             .takeIf { it >= 0f } ?: 0.5f
-                        val novo = (atual - arrasto / size.height)
-                            .coerceIn(0.01f, 1f)
+                        val fator = configPlayer.sensibilidadeArrasto / 100f
+                        val novo = (
+                            atual - arrasto * fator /
+                                size.height
+                            ).coerceIn(0.01f, 1f)
                         janela.attributes = janela.attributes.apply {
                             screenBrightness = novo
                         }
@@ -1898,11 +1925,84 @@ private fun PlayerInkverse(
                         )
                         aviso = "Volume " +
                             "${(novo * 100 / maximo.coerceAtLeast(1))}%"
+                        if (configPlayer.lembrarBrilhoVolume) {
+                            runCatching {
+                                context.getSharedPreferences(
+                                    "inkverse_player",
+                                    0,
+                                ).edit()
+                                    .putInt("volume_lembrado", novo)
+                                    .apply()
+                            }
+                        }
+                    }
+                }
+            }
+            .pointerInput(motor) {
+                // INKVERSE (auditoria 46): busca arrastando na
+                // horizontal, igual ao AniZen/Aniyomi. O aviso
+                // mostra quanto vai andar e o pulo so vale ao
+                // soltar o dedo. Desligado por padrao.
+                var acumuladoPx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { acumuladoPx = 0f },
+                    onDragEnd = {
+                        if (configPlayer.buscaHorizontal &&
+                            !controlesTravados
+                        ) {
+                            val segundos = (
+                                acumuladoPx / size.width *
+                                    configPlayer.sensibilidadeBuscaSeg
+                                )
+                                .toInt()
+                            if (segundos != 0) pular(segundos)
+                        }
+                        acumuladoPx = 0f
+                    },
+                    onDragCancel = { acumuladoPx = 0f },
+                ) { _, arrasto ->
+                    if (!configPlayer.buscaHorizontal ||
+                        controlesTravados
+                    ) {
+                        return@detectHorizontalDragGestures
+                    }
+                    acumuladoPx += arrasto
+                    val segundos = (
+                        acumuladoPx / size.width *
+                            configPlayer.sensibilidadeBuscaSeg
+                        ).toInt()
+                    aviso = if (segundos >= 0) {
+                        "+${segundos}s"
+                    } else {
+                        "${segundos}s"
+                    }
+                }
+            }
+            .pointerInput(motor) {
+                // INKVERSE (auditoria 46): pinch-to-zoom de
+                // dois dedos (1x a 3x). Desligado por padrao
+                // pra nao brigar com os gestos do pacote 45.
+                detectTransformGestures { _, _, zoom, _ ->
+                    if (configPlayer.pinchZoom &&
+                        !controlesTravados && zoom != 1f
+                    ) {
+                        zoomVideo = (zoomVideo * zoom)
+                            .coerceIn(1f, 3f)
+                        aviso = "Zoom " +
+                            "${(zoomVideo * 100).toInt()}%"
                     }
                 }
             },
     ) {
-        AndroidView(factory = { visaoMpv }, modifier = Modifier.fillMaxSize())
+        AndroidView(
+            factory = { visaoMpv },
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoomVideo
+                    scaleY = zoomVideo
+                },
+        )
 
         // INKVERSE streaming (auditoria 11): "Video desligado"
         // igual ao da Netflix - a faixa de video do MPV desliga
@@ -2134,6 +2234,36 @@ private fun PlayerInkverse(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
+                        // INKVERSE (auditoria 49): pilula +85s
+                        // igual aos prints, se ele ligou.
+                        if (configPlayer.mostrarPilula85) {
+                            Box(
+                                modifier = Modifier
+                                    .border(
+                                        1.dp,
+                                        Color(0xFF06B6D4),
+                                        RoundedCornerShape(50),
+                                    )
+                                    .background(
+                                        Color(0x66000000),
+                                        RoundedCornerShape(50),
+                                    )
+                                    .clickable { pular(85) }
+                                    .padding(
+                                        horizontal = 14.dp,
+                                        vertical = 7.dp,
+                                    ),
+                            ) {
+                                Text(
+                                    text = "+85s",
+                                    color = Color.White,
+                                    style = MaterialTheme
+                                        .typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
                         Box(
                             modifier = Modifier
                                 .border(1.dp, Color(0x80FFFFFF), RoundedCornerShape(4.dp))
@@ -2588,6 +2718,110 @@ private fun PlayerInkverse(
                         selecionada = false,
                         onClick = { abrirPlayerExterno() },
                     )
+                    // INKVERSE (auditoria 49): botoes
+                    // customizados e do input.conf, igual
+                    // aos prints. So aparece o que ele ligou.
+                    val botoesInput = InputConf.analisar(
+                        configPlayer.inputConf,
+                    )
+                    if (configPlayer.botaoPular85 ||
+                        configPlayer.botaoVoltar85 ||
+                        configPlayer.botaoLegenda ||
+                        configPlayer.botaoCaptura ||
+                        configPlayer.botaoVelocidade ||
+                        botoesInput.isNotEmpty()
+                    ) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = "Botões customizados",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF06B6D4),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        if (configPlayer.botaoPular85) {
+                            LinhaFaixa(
+                                rotulo = "+85s",
+                                selecionada = false,
+                                onClick = {
+                                    menuMaisAberto = false
+                                    pular(85)
+                                },
+                            )
+                        }
+                        if (configPlayer.botaoVoltar85) {
+                            LinhaFaixa(
+                                rotulo = "-85s",
+                                selecionada = false,
+                                onClick = {
+                                    menuMaisAberto = false
+                                    pular(-85)
+                                },
+                            )
+                        }
+                        if (configPlayer.botaoLegenda) {
+                            LinhaFaixa(
+                                rotulo = "Trocar/desligar legenda",
+                                selecionada = false,
+                                onClick = {
+                                    menuMaisAberto = false
+                                    if (!destruido) {
+                                        runCatching {
+                                            motor.command(
+                                                "cycle",
+                                                "sub",
+                                            )
+                                        }
+                                    }
+                                    aviso = "Legenda trocada"
+                                    mostrarControles()
+                                },
+                            )
+                        }
+                        if (configPlayer.botaoCaptura) {
+                            LinhaFaixa(
+                                rotulo = "Captura de tela",
+                                selecionada = false,
+                                onClick = { capturarTela() },
+                            )
+                        }
+                        if (configPlayer.botaoVelocidade) {
+                            LinhaFaixa(
+                                rotulo = "Velocidade (1x, 1,5x, 2x)",
+                                selecionada = false,
+                                onClick = {
+                                    velocidade = when (velocidade) {
+                                        1f -> 1.5f
+                                        1.5f -> 2f
+                                        else -> 1f
+                                    }
+                                    if (!destruido) {
+                                        runCatching {
+                                            motor.setPropertyDouble(
+                                                "speed",
+                                                velocidade.toDouble(),
+                                            )
+                                        }
+                                    }
+                                    aviso = "Velocidade " +
+                                        "${velocidade}x"
+                                    mostrarControles()
+                                },
+                            )
+                        }
+                        botoesInput.forEach { botao ->
+                            LinhaFaixa(
+                                rotulo = botao.tecla + " · " +
+                                    botao.comando,
+                                selecionada = false,
+                                onClick = {
+                                    menuMaisAberto = false
+                                    executarComandoInputConf(
+                                        botao.comando,
+                                    )
+                                },
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(20.dp))
                 }
             }

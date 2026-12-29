@@ -58,6 +58,14 @@ data class ConfigPlayer(
     // INKVERSE (auditoria 42): texto do editor mpv.conf.
     // Vazio = nenhuma opcao do usuario, comportamento atual.
     val mpvConf: String,
+    val trocarLadosBrilhoVolume: Boolean = false,
+    val sensibilidadeArrasto: Int = 100,
+    val buscaHorizontal: Boolean = false,
+    val sensibilidadeBuscaSeg: Int = 120,
+    val pinchZoom: Boolean = false,
+    val acaoDuploEsquerda: String = "voltar",
+    val acaoDuploCentro: String = "pausar",
+    val acaoDuploDireita: String = "avancar",
 )
 
 object PlayerPreferencias {
@@ -128,6 +136,19 @@ object PlayerPreferencias {
             // abertura do player.
             mpvConf = (guardado.getString("mpv_conf", "") ?: "")
                 .takeIf { MpvConf.validar(it) == null } ?: "",
+            trocarLadosBrilhoVolume = guardado.getBoolean("trocar_lados_brilho_volume", false),
+            sensibilidadeArrasto = guardado.getInt("sensibilidade_arrasto", 100)
+                .takeIf { it in SENSIBILIDADES_ARRASTO } ?: 100,
+            buscaHorizontal = guardado.getBoolean("busca_horizontal", false),
+            sensibilidadeBuscaSeg = guardado.getInt("sensibilidade_busca_seg", 120)
+                .takeIf { it in SENSIBILIDADES_BUSCA } ?: 120,
+            pinchZoom = guardado.getBoolean("pinch_zoom", false),
+            acaoDuploEsquerda = (guardado.getString("acao_duplo_esquerda", "voltar") ?: "voltar")
+                .takeIf { it in ACOES_DUPLO } ?: "voltar",
+            acaoDuploCentro = (guardado.getString("acao_duplo_centro", "pausar") ?: "pausar")
+                .takeIf { it in ACOES_DUPLO } ?: "pausar",
+            acaoDuploDireita = (guardado.getString("acao_duplo_direita", "avancar") ?: "avancar")
+                .takeIf { it in ACOES_DUPLO } ?: "avancar",
         )
     }
 
@@ -273,6 +294,38 @@ object PlayerPreferencias {
         return null
     }
 
+    fun prefTrocarLadosBrilhoVolume(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "trocar_lados_brilho_volume", false)
+    }
+
+    fun prefSensibilidadeArrasto(context: Context): Preference<Int> {
+        return prefInteiro(context, "sensibilidade_arrasto", 100)
+    }
+
+    fun prefBuscaHorizontal(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "busca_horizontal", false)
+    }
+
+    fun prefSensibilidadeBuscaSeg(context: Context): Preference<Int> {
+        return prefInteiro(context, "sensibilidade_busca_seg", 120)
+    }
+
+    fun prefPinchZoom(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "pinch_zoom", false)
+    }
+
+    fun prefAcaoDuploEsquerda(context: Context): Preference<String> {
+        return prefTexto(context, "acao_duplo_esquerda", "voltar")
+    }
+
+    fun prefAcaoDuploCentro(context: Context): Preference<String> {
+        return prefTexto(context, "acao_duplo_centro", "pausar")
+    }
+
+    fun prefAcaoDuploDireita(context: Context): Preference<String> {
+        return prefTexto(context, "acao_duplo_direita", "avancar")
+    }
+
     private val VELOCIDADES = setOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     private val VELOCIDADES_SEGURAR = setOf(1.5f, 2f, 2.5f, 3f)
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
@@ -297,6 +350,10 @@ object PlayerPreferencias {
     )
     private val FILTROS_IMAGEM = setOf(-50, -25, 0, 25, 50)
 
+    private val SENSIBILIDADES_ARRASTO = setOf(50, 100, 150, 200)
+    private val SENSIBILIDADES_BUSCA = setOf(60, 120, 240, 480)
+    private val ACOES_DUPLO =
+        setOf("voltar", "avancar", "pausar", "nada")
     private fun prefTexto(
         context: Context,
         chave: String,

@@ -354,6 +354,102 @@ data object SettingsPlayerScreen : SearchableSettings {
                     ),
                 ),
             ),
+            Preference.PreferenceGroup(
+                title = "Gestos (avançado)",
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefTrocarLadosBrilhoVolume(
+                            context,
+                        ),
+                        title = "Trocar lados de brilho e volume",
+                        subtitle = "Esquerda vira volume e direita " +
+                            "vira brilho ao arrastar",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefSensibilidadeArrasto(context),
+                        entries = mapOf(
+                            50 to "Suave (50%)",
+                            100 to "Normal (padrão)",
+                            150 to "Rápida (150%)",
+                            200 to "Muito rápida (200%)",
+                        ),
+                        title = "Sensibilidade do arrastar lateral",
+                        subtitle = "Quanto brilho/volume muda por " +
+                            "arrasto: %s",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefBuscaHorizontal(context),
+                        title = "Buscar arrastando na horizontal",
+                        subtitle = "Arrastar o dedo pro lado avança " +
+                            "ou volta no episódio; soltar confirma",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefSensibilidadeBuscaSeg(
+                            context,
+                        ),
+                        entries = mapOf(
+                            60 to "Precisa (1 min por tela)",
+                            120 to "Normal (2 min por tela)",
+                            240 to "Rápida (4 min por tela)",
+                            480 to "Muito rápida (8 min por tela)",
+                        ),
+                        title = "Sensibilidade da busca horizontal",
+                        subtitle = "Quanto um arrasto de tela " +
+                            "inteira anda: %s",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference =
+                        PlayerPreferencias.prefPinchZoom(context),
+                        title = "Pinch-to-zoom no vídeo",
+                        subtitle = "Dois dedos pra aproximar a " +
+                            "imagem (até 3x). Desligado por padrão " +
+                            "pra não brigar com os outros gestos",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefAcaoDuploEsquerda(context),
+                        entries = mapOf(
+                            "voltar" to "Voltar (padrão)",
+                            "avancar" to "Avançar",
+                            "pausar" to "Pausar/continuar",
+                            "nada" to "Nada",
+                        ),
+                        title = "Dois toques na esquerda",
+                        subtitle = "Ação do toque duplo no lado " +
+                            "esquerdo: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefAcaoDuploCentro(context),
+                        entries = mapOf(
+                            "pausar" to "Pausar/continuar (padrão)",
+                            "voltar" to "Voltar",
+                            "avancar" to "Avançar",
+                            "nada" to "Nada",
+                        ),
+                        title = "Dois toques no centro",
+                        subtitle = "Ação do toque duplo no meio " +
+                            "da tela: %s",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference =
+                        PlayerPreferencias.prefAcaoDuploDireita(context),
+                        entries = mapOf(
+                            "avancar" to "Avançar (padrão)",
+                            "voltar" to "Voltar",
+                            "pausar" to "Pausar/continuar",
+                            "nada" to "Nada",
+                        ),
+                        title = "Dois toques na direita",
+                        subtitle = "Ação do toque duplo no lado " +
+                            "direito: %s",
+                    ),
+                ),
+            ),
             // INKVERSE (auditoria 42): editor mpv.conf no fim,
             // igual ao AniZen/Aniyomi. So opcao com acao real:
             // salvar grava e o player aplica na abertura.
