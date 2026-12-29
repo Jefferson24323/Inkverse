@@ -1794,4 +1794,15 @@
     <string name="ink_pausar_ao_desconectar_fone_sub">Stops instead of playing loud on the speaker</string>
     <string name="ink_audio_com_tela_apagada">Audio with the screen off</string>
     <string name="ink_audio_com_tela_apagada_sub">Keeps listening when you turn the screen off or leave the app</string>
+    <string name="ink_testar_fontes">Test sources</string>
+    <string name="ink_testar_fontes_botao">Test installed anime sources</string>
+    <string name="ink_testar_fontes_cancelar">Cancel source test</string>
+    <string name="ink_testar_fontes_explicacao">Opens each installed anime source one by one. Hidden 18+ and disabled sources are skipped.</string>
+    <string name="ink_testar_fontes_progresso">Tested</string>
+    <string name="ink_testar_fontes_aguardando">Waiting</string>
+    <string name="ink_testar_fontes_testando">Testing...</string>
+    <string name="ink_testar_fontes_pegando">Working</string>
+    <string name="ink_testar_fontes_lenta">Working, but slow</string>
+    <string name="ink_testar_fontes_erro">Error</string>
+    <string name="ink_testar_fontes_cancelado">Canceled</string>
 </resources>
