@@ -77,6 +77,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -887,6 +888,20 @@ private fun PlayerInkverse(
     var modoAnime4k by remember {
         mutableStateOf(configPlayer.anime4k)
     }
+    // INKVERSE (auditoria 67): Chromecast. castAtivo
+    // ligado = o episodio toca na TV e os controles
+    // daqui (play, pausa, pulo, barra) mandam nela;
+    // o MPV fica pausado no celular. Ao desconectar,
+    // o episodio volta pro celular na mesma posicao.
+    var castAtivo by remember { mutableStateOf(false) }
+    var castNome by remember { mutableStateOf<String?>(null) }
+    val manterCastHolder = remember { booleanArrayOf(false) }
+    val controladorCast = remember {
+        ControladorChromecast(context)
+    }
+    DisposableEffect(controladorCast) {
+        onDispose { controladorCast.liberar() }
+    }
     var dormirAteMs by remember { mutableStateOf<Long?>(null) }
     var dormirFimEpisodio by remember { mutableStateOf(false) }
     var dormirRestanteSeg by remember { mutableLongStateOf(0L) }
@@ -945,14 +960,142 @@ private fun PlayerInkverse(
     }
 
     fun salvar() {
-        if (!destruido) {
-            runCatching { salvarPosicao(context, uri, motor, animeId, episodioId) }
+        if (destruido) return
+        if (castAtivo) {
+            // INKVERSE (auditoria 67): transmitindo, a
+            // posicao e a da TV, nao a do MPV pausado.
+            runCatching {
+                salvarPosicaoValores(
+                    context,
+                    uri,
+                    posicaoMs,
+                    duracaoMs,
+                    animeId,
+                    episodioId,
+                )
+            }
+        } else {
+            runCatching {
+                salvarPosicao(context, uri, motor, animeId, episodioId)
+            }
         }
     }
 
     fun mostrarControles() {
         controlesVisiveis = true
         ultimaInteracao = System.currentTimeMillis()
+    }
+
+    // INKVERSE (auditoria 67): comecar a transmitir o
+    // episodio atual pra TV conectada, na posicao em
+    // que ele esta no celular. Formato que a TV nao
+    // toca (torrent, servidor local, DASH, link
+    // protegido, arquivo baixado) avisa em portugues
+    // e desconecta, sem quebrar o player.
+    fun iniciarTransmissao(nome: String?) {
+        if (destruido || castAtivo) return
+        val motivo = motivoNaoTransmite(uri.toString(), headers)
+        if (motivo != null) {
+            aviso = motivo
+            mostrarControles()
+            controladorCast.encerrarSessao()
+            return
+        }
+        val estavaTocando = !pausado
+        runCatching { motor.setPropertyBoolean("pause", true) }
+        aviso = "Mandando pra TV..."
+        mostrarControles()
+        controladorCast.transmitir(
+            url = uri.toString(),
+            titulo = animeTitulo?.takeIf { it.isNotBlank() }
+                ?: titulo,
+            subtitulo = titulo?.takeIf {
+                it.isNotBlank() && it != animeTitulo
+            },
+            legendas = legendas,
+            posicaoMs = posicaoMs,
+        ) { ok, erro ->
+            if (destruido) return@transmitir
+            if (ok) {
+                castAtivo = true
+                castNome = nome ?: controladorCast.nomeAparelho()
+                pausado = false
+                PlayerActivity.tocandoAgora = true
+                aviso = "Transmitindo pra " +
+                    (castNome ?: "TV")
+            } else {
+                aviso = erro
+                if (estavaTocando) {
+                    runCatching {
+                        motor.setPropertyBoolean("pause", false)
+                    }
+                }
+            }
+            mostrarControles()
+        }
+    }
+
+    // Desconectou da TV: salva a posicao dela e o
+    // episodio volta pro celular no mesmo ponto.
+    fun encerrarTransmissaoLocal() {
+        if (!castAtivo) return
+        salvar()
+        castAtivo = false
+        castNome = null
+        if (!destruido) {
+            runCatching {
+                motor.setPropertyDouble(
+                    "time-pos",
+                    posicaoMs / 1000.0,
+                )
+                if (!pausado) {
+                    motor.setPropertyBoolean("pause", false)
+                }
+            }
+        }
+        aviso = "Transmissão encerrada; voltou pro celular"
+        mostrarControles()
+    }
+
+    // Buscar pra um tempo em segundos, na TV ou no
+    // celular, conforme onde o episodio esta tocando.
+    fun buscarParaSegundos(segundos: Double) {
+        if (castAtivo) {
+            controladorCast.buscar((segundos * 1000).toLong())
+        } else {
+            runCatching {
+                motor.setPropertyDouble("time-pos", segundos)
+            }
+        }
+    }
+
+    // Os retornos do Cast leem o estado atual da
+    // tela, entao sao renovados a cada recomposicao.
+    SideEffect {
+        controladorCast.onSessao = { conectado, nome ->
+            if (conectado) {
+                iniciarTransmissao(nome)
+            } else {
+                encerrarTransmissaoLocal()
+            }
+        }
+        controladorCast.onErro = { mensagem ->
+            if (!destruido) {
+                if (castAtivo) {
+                    encerrarTransmissaoLocal()
+                }
+                aviso = mensagem
+                mostrarControles()
+            }
+        }
+    }
+
+    // Trocar de episodio com a TV conectada: a sessao
+    // continua e o episodio novo ja vai pra TV.
+    LaunchedEffect(controladorCast) {
+        if (controladorCast.conectado()) {
+            iniciarTransmissao(controladorCast.nomeAparelho())
+        }
     }
 
     // Proximo/anterior (auditoria 6): a lista vem do banco de
@@ -1114,6 +1257,9 @@ private fun PlayerInkverse(
         mostrarControles()
         // Posicao/assistido do episodio atual ficam salvos antes
         // de sair dele (o dispose do player antigo salva de novo).
+        // INKVERSE (auditoria 67): trocando de episodio a
+        // sessao da TV continua; so sair do player encerra.
+        manterCastHolder[0] = castAtivo
         salvar()
         escopoTroca.launch {
             try {
@@ -1379,7 +1525,9 @@ private fun PlayerInkverse(
                     "0",
                     formatarOpcoes(opcoes),
                 )
-                motor.setPropertyBoolean("pause", false)
+                // INKVERSE (auditoria 67): transmitindo
+                // pra TV, o MPV do celular fica pausado.
+                motor.setPropertyBoolean("pause", castAtivo)
             }.isSuccess
             if (!abriu) {
                 limparMarcaQueda(context)
@@ -1405,6 +1553,12 @@ private fun PlayerInkverse(
     DisposableEffect(motor) {
         onDispose {
             salvar()
+            // INKVERSE (auditoria 67): sair do player
+            // encerra a transmissao; trocar de episodio
+            // mantem a sessao da TV.
+            if (castAtivo && !manterCastHolder[0]) {
+                controladorCast.encerrarSessao()
+            }
             limparMarcaQueda(context)
             PlayerActivity.tocandoAgora = false
             // Depois daqui ninguem le o MPV: polling, gestos e
@@ -1483,11 +1637,14 @@ private fun PlayerInkverse(
     // Saiu do app (sem PiP): pausa e salva. Voltou: retoma se
     // estava tocando. Em PiP o ON_STOP nao dispara.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        estavaTocandoAntesDeParar = !destruido && runCatching {
-            motor.getPropertyBoolean("pause") == false
-        }.getOrDefault(false)
+        estavaTocandoAntesDeParar = !destruido && !castAtivo &&
+            runCatching {
+                motor.getPropertyBoolean("pause") == false
+            }.getOrDefault(false)
         salvar()
-        if (!destruido) {
+        // INKVERSE (auditoria 67): transmitindo, sair
+        // do app nao pausa a TV; so o celular pausa.
+        if (!destruido && !castAtivo) {
             runCatching { motor.setPropertyBoolean("pause", true) }
         }
     }
@@ -1518,34 +1675,49 @@ private fun PlayerInkverse(
         while (!destruido) {
             delay(500)
             if (destruido) break
-            val leitura = withContext(Dispatchers.IO) {
-                if (destruido) {
-                    null
-                } else {
-                    runCatching {
-                        val duracaoLida =
-                            motor.getPropertyDouble("duration") ?: 0.0
-                        val precisaCapitulos = capitulos.isEmpty() &&
-                            duracaoLida > 0 && ciclosCapitulos + 1 >= 10
-                        LeituraMotorPlayer(
-                            duracaoSeg = duracaoLida,
-                            posicaoSeg = motor.getPropertyDouble("time-pos")
-                                ?: 0.0,
-                            pausado = motor.getPropertyBoolean("pause")
-                                ?: true,
-                            pausadoCache = motor.getPropertyBoolean(
-                                "paused-for-cache",
-                            ) ?: false,
-                            terminou = motor.getPropertyBoolean(
-                                "eof-reached",
-                            ) == true,
-                            capitulosLidos = if (precisaCapitulos) {
-                                lerCapitulos(motor)
-                            } else {
-                                null
-                            },
-                        )
-                    }.getOrNull()
+            // INKVERSE (auditoria 67): transmitindo, o
+            // estado (posicao, duracao, pausa, fim) vem
+            // da TV e o resto do ciclo fica igual,
+            // inclusive salvar historico e avancar.
+            val leitura = if (castAtivo) {
+                LeituraMotorPlayer(
+                    duracaoSeg = controladorCast.duracaoMs() / 1000.0,
+                    posicaoSeg = controladorCast.posicaoMs() / 1000.0,
+                    pausado = controladorCast.pausado(),
+                    pausadoCache = false,
+                    terminou = controladorCast.terminou(),
+                    capitulosLidos = null,
+                )
+            } else {
+                withContext(Dispatchers.IO) {
+                    if (destruido) {
+                        null
+                    } else {
+                        runCatching {
+                            val duracaoLida =
+                                motor.getPropertyDouble("duration") ?: 0.0
+                            val precisaCapitulos = capitulos.isEmpty() &&
+                                duracaoLida > 0 && ciclosCapitulos + 1 >= 10
+                            LeituraMotorPlayer(
+                                duracaoSeg = duracaoLida,
+                                posicaoSeg = motor.getPropertyDouble("time-pos")
+                                    ?: 0.0,
+                                pausado = motor.getPropertyBoolean("pause")
+                                    ?: true,
+                                pausadoCache = motor.getPropertyBoolean(
+                                    "paused-for-cache",
+                                ) ?: false,
+                                terminou = motor.getPropertyBoolean(
+                                    "eof-reached",
+                                ) == true,
+                                capitulosLidos = if (precisaCapitulos) {
+                                    lerCapitulos(motor)
+                                } else {
+                                    null
+                                },
+                            )
+                        }.getOrNull()
+                    }
                 }
             } ?: continue
             runCatching {
@@ -1569,7 +1741,7 @@ private fun PlayerInkverse(
                     // INKVERSE (auditoria 45): pulo pedido
                     // enquanto carregava vale agora que a
                     // duracao chegou (toque duplo no inicio).
-                    if (puloPendenteSeg != 0) {
+                    if (!castAtivo && puloPendenteSeg != 0) {
                         val pulo = puloPendenteSeg
                         puloPendenteSeg = 0
                         runCatching {
@@ -1580,7 +1752,7 @@ private fun PlayerInkverse(
                             )
                         }
                     }
-                } else if (preparando == null &&
+                } else if (!castAtivo && preparando == null &&
                     ++ciclosSemDuracao > 60 && erroPlayer == null
                 ) {
                     erroPlayer = "Não consegui tocar este vídeo. " +
@@ -1606,7 +1778,7 @@ private fun PlayerInkverse(
                 // pelos capitulos do video, uma vez por
                 // capitulo. Sem capitulo chamado assim, nada
                 // acontece.
-                if (configPlayer.pularFiller &&
+                if (!castAtivo && configPlayer.pularFiller &&
                     capitulos.isNotEmpty() && duracaoMs > 0
                 ) {
                     val indiceAtual = capituloAtualIndice(
@@ -1651,6 +1823,9 @@ private fun PlayerInkverse(
                 if (dormirFimEpisodio && terminouAgora) {
                     dormirFimEpisodio = false
                     avancoCancelado = true
+                    if (castAtivo) {
+                        controladorCast.pausar()
+                    }
                     runCatching {
                         motor.setPropertyBoolean("pause", true)
                     }
@@ -1711,6 +1886,13 @@ private fun PlayerInkverse(
 
     fun alternarPausa() {
         if (destruido) return
+        if (castAtivo) {
+            controladorCast.alternarPausa(pausado)
+            pausado = !pausado
+            PlayerActivity.tocandoAgora = !pausado
+            mostrarControles()
+            return
+        }
         val novo = runCatching {
             val estado = !(motor.getPropertyBoolean("pause") ?: true)
             motor.setPropertyBoolean("pause", estado)
@@ -1723,6 +1905,12 @@ private fun PlayerInkverse(
 
     fun pular(segundos: Int) {
         if (destruido) return
+        if (castAtivo) {
+            controladorCast.pular(segundos, posicaoMs, duracaoMs)
+            aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
+            mostrarControles()
+            return
+        }
         // INKVERSE (auditoria 45): enquanto o episodio ainda
         // carrega, o seek relativo do MPV se perde e o toque
         // duplo parecia nao ativar nada no inicio. O pulo fica
@@ -1774,7 +1962,7 @@ private fun PlayerInkverse(
         if (destruido) return
         menuCapitulosAberto = false
         runCatching {
-            motor.setPropertyDouble("time-pos", capitulo.tempoSeg)
+            buscarParaSegundos(capitulo.tempoSeg)
         }
         aviso = capitulo.titulo
         mostrarControles()
@@ -1797,12 +1985,7 @@ private fun PlayerInkverse(
             duracaoSeg,
         )
         if (destinoAniSkip != null) {
-            runCatching {
-                motor.setPropertyDouble(
-                    "time-pos",
-                    destinoAniSkip.first,
-                )
-            }
+            buscarParaSegundos(destinoAniSkip.first)
             aviso = if (destinoAniSkip.second == "encerramento") {
                 "Pulou o encerramento (AniSkip)"
             } else {
@@ -1820,12 +2003,7 @@ private fun PlayerInkverse(
             duracaoSeg,
         )
         if (destinoFonte != null) {
-            runCatching {
-                motor.setPropertyDouble(
-                    "time-pos",
-                    destinoFonte.first,
-                )
-            }
+            buscarParaSegundos(destinoFonte.first)
             aviso = if (destinoFonte.second == "encerramento") {
                 "Pulou o encerramento"
             } else {
@@ -1844,7 +2022,7 @@ private fun PlayerInkverse(
             return
         }
         runCatching {
-            motor.setPropertyDouble("time-pos", destino.first)
+            buscarParaSegundos(destino.first)
         }
         aviso = if (destino.second == "encerramento") {
             "Pulou o encerramento"
@@ -2496,6 +2674,45 @@ private fun PlayerInkverse(
         // INKVERSE (auditoria 45): sem camada de gesto aqui;
         // toque, toque duplo, segurar e arrastar lateral
         // moram na raiz da tela, acima do AndroidView.
+        // INKVERSE (auditoria 67): transmitindo, a
+        // tela do celular mostra pra onde foi o
+        // episodio; os controles continuam mandando
+        // na TV.
+        if (castAtivo && !videoDesligado && !carregando) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF171B2B),
+                                Color(0xFF090B12),
+                            ),
+                        ),
+                    )
+                    .padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = animeTitulo?.takeIf { it.isNotBlank() }
+                        ?: titulo.orEmpty(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Transmitindo pra " +
+                        (castNome ?: "TV"),
+                    color = Color(0xFF06B6D4),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
         if (carregando && erroPlayer == null) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -2605,7 +2822,18 @@ private fun PlayerInkverse(
                                 maxLines = 1,
                             )
                         }
+                        if (castAtivo) {
+                            Text(
+                                text = "Transmitindo pra " +
+                                    (castNome ?: "TV"),
+                                color = Color(0xFF06B6D4),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
                     }
+                    BotaoTransmitirTv(controladorCast)
                     AcaoPlayer(
                         texto = "Legendas",
                         icone = MaterialSymbols.Rounded.Schedule,
@@ -2771,12 +2999,9 @@ private fun PlayerInkverse(
                                 },
                                 onSoltar = {
                                     if (duracaoMs > 0 && !destruido) {
-                                        runCatching {
-                                            motor.setPropertyDouble(
-                                                "time-pos",
-                                                posicaoArrasto * duracaoMs / 1000.0,
-                                            )
-                                        }
+                                        buscarParaSegundos(
+                                            posicaoArrasto * duracaoMs / 1000.0,
+                                        )
                                     }
                                     arrastandoBarra = false
                                     mostrarControles()
@@ -2811,7 +3036,11 @@ private fun PlayerInkverse(
                                 2f -> 0.5f
                                 else -> 1f
                             }
-                            if (!destruido) {
+                            if (!destruido && castAtivo) {
+                                controladorCast.velocidade(
+                                    velocidade.toDouble(),
+                                )
+                            } else if (!destruido) {
                                 runCatching {
                                     motor.setPropertyDouble(
                                         "speed",
@@ -4199,6 +4428,44 @@ private fun destinoPuloTimestamps(
         return fim to rotulo
     }
     return null
+}
+
+// INKVERSE (auditoria 67): mesma gravacao de
+// historico/posicao do salvarPosicao, mas com os
+// valores ja lidos (os da TV ao transmitir).
+private fun salvarPosicaoValores(
+    context: Context,
+    uri: Uri,
+    posicaoMs: Long,
+    duracaoMs: Long,
+    animeId: Long = -1L,
+    episodioId: Long = -1L,
+) {
+    if (modoAnonimoAtivo(context)) return
+    if (duracaoMs <= 0) return
+    val terminou = posicaoMs >= duracaoMs - 5000
+    context.getSharedPreferences("inkverse_videos", 0).edit()
+        .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
+        .apply()
+    if (terminou && episodioId >= 0) {
+        runCatching {
+            AnimeDownloads.apagarSeAssistido(context, episodioId)
+        }
+    }
+    if (animeId >= 0 && episodioId >= 0) {
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                AnimeBanco.salvarProgresso(
+                    context = appContext,
+                    animeId = animeId,
+                    episodioId = episodioId,
+                    posicaoMs = posicaoMs,
+                    duracaoMs = duracaoMs,
+                )
+            }
+        }
+    }
 }
 
 private fun salvarPosicao(
