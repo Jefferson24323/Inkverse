@@ -179,6 +179,33 @@ data object SettingsPlayerScreen : SearchableSettings {
                             MR.strings.ink_lembrar_faixas_anime_sub,
                         ),
                     ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefVoltarAoRetomar(context),
+                        entries = mapOf(
+                            0 to stringResource(
+                                MR.strings.ink_desligado,
+                            ),
+                            5 to stringResource(
+                                MR.strings.ink_5_segundos,
+                            ),
+                            10 to stringResource(
+                                MR.strings.ink_10_segundos,
+                            ),
+                            15 to stringResource(
+                                MR.strings.ink_15_segundos,
+                            ),
+                            30 to stringResource(
+                                MR.strings.ink_30_segundos,
+                            ),
+                        ),
+                        title = stringResource(
+                            MR.strings.ink_voltar_ao_retomar,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_voltar_ao_retomar_sub,
+                        ),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

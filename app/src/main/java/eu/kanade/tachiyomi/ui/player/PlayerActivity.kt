@@ -968,8 +968,24 @@ internal fun PlayerInkverse(
             if (caminho.contains(".mpd", ignoreCase = true)) {
                 opcoes += "demuxer-lavf-format" to "dash"
             }
-            if (posicaoSalva > 0) {
-                opcoes += "start" to (posicaoSalva / 1000.0).toString()
+            // INKVERSE (sugestoes 11): voltar alguns
+            // segundos ao retomar, pra lembrar a cena.
+            // Nunca passa do comeco; posicao no inicio
+            // nao volta nada. Vale pra Historico,
+            // Continuar assistindo, detalhes e troca de
+            // episodio, que passam por aqui.
+            val posicaoRetomada = if (posicaoSalva > 0) {
+                (
+                    posicaoSalva -
+                        configPlayer.voltarAoRetomarSegundos * 1000L
+                    )
+                    .coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            if (posicaoRetomada > 0) {
+                opcoes += "start" to
+                    (posicaoRetomada / 1000.0).toString()
             }
             legendasEfetivas.forEach { (urlLegenda, _) ->
                 opcoes += "sub-files-append" to urlLegenda

@@ -125,6 +125,10 @@ data class ConfigPlayer(
     // nao muda nada; o ajuste no player fica lembrado
     // por anime e ganha deste padrao.
     val atrasoAudioMs: Int = 0,
+    // INKVERSE (sugestoes 11): voltar alguns segundos
+    // ao retomar um episodio de onde parou, pra
+    // lembrar a cena. 0 = desligado (padrao).
+    val voltarAoRetomarSegundos: Int = 0,
 )
 
 object PlayerPreferencias {
@@ -272,6 +276,10 @@ object PlayerPreferencias {
             ),
             atrasoAudioMs = guardado.getInt("atraso_audio", 0)
                 .takeIf { it in ATRASOS_AUDIO } ?: 0,
+            voltarAoRetomarSegundos = guardado.getInt(
+                "voltar_ao_retomar",
+                0,
+            ).takeIf { it in VOLTAR_RETOMAR } ?: 0,
         )
     }
 
@@ -339,6 +347,10 @@ object PlayerPreferencias {
 
     fun prefAtrasoAudio(context: Context): Preference<Int> {
         return prefInteiro(context, "atraso_audio", 0)
+    }
+
+    fun prefVoltarAoRetomar(context: Context): Preference<Int> {
+        return prefInteiro(context, "voltar_ao_retomar", 0)
     }
 
     // INKVERSE (sugestoes 8): memoria de faixa por anime.
@@ -744,6 +756,7 @@ object PlayerPreferencias {
     private val PULOS_ABERTURA = setOf(30, 60, 85, 90, 120)
     private val CONTAGENS = setOf(3, 5, 10, 15)
     private val PERGUNTAR_APOS = setOf(0, 2, 3, 4, 5)
+    private val VOLTAR_RETOMAR = setOf(0, 5, 10, 15, 30)
     private val TAMANHOS_LEGENDA = setOf(70, 85, 100, 115, 130, 150)
     private val ATRASOS_LEGENDA = setOf(-2000, -1000, -500, 0, 500, 1000, 2000)
     private val ATRASOS_AUDIO = (-2000..2000 step 100).toSet()

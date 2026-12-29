@@ -1638,4 +1638,6 @@
     <string name="ink_ainda_assistindo_antes">Você assistiu </string>
     <string name="ink_ainda_assistindo_depois"> episódios seguidos. Quer continuar pro próximo?</string>
     <string name="ink_parar_por_aqui">Parar por aqui</string>
+    <string name="ink_voltar_ao_retomar">Voltar ao retomar</string>
+    <string name="ink_voltar_ao_retomar_sub">Volta alguns segundos ao retomar o episódio de onde parou</string>
 </resources>
