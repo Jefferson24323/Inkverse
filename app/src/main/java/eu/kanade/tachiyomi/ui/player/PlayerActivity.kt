@@ -761,6 +761,17 @@ private class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         for (itemConf in MpvConf.analisar(config.mpvConf).opcoes) {
             opcao(itemConf.chave, itemConf.valor)
         }
+        // INKVERSE (auditoria 66): Anime4K interno por
+        // ultimo, depois dos padroes e do mpv.conf do
+        // usuario (que continua sem poder mandar
+        // glsl-shader). Desligado nao manda nada e a
+        // abertura fica a de antes. A escala de alta
+        // qualidade acompanha, igual ao preset oficial.
+        if (config.anime4k != "desligado") {
+            opcao("scale", "ewa_lanczossharp")
+            opcao("cscale", "ewa_lanczossoft")
+            Anime4k.aplicar(motor, context, config.anime4k)
+        }
     }
 }
 
@@ -869,6 +880,12 @@ private fun PlayerInkverse(
     var fillerPuladoIndice by remember { mutableStateOf(-1) }
     var proporcaoTela by remember {
         mutableStateOf(configPlayer.proporcaoTela)
+    }
+    // INKVERSE (auditoria 66): modo Anime4K atual,
+    // trocavel na hora em Mais opcoes sem reiniciar
+    // o episodio.
+    var modoAnime4k by remember {
+        mutableStateOf(configPlayer.anime4k)
     }
     var dormirAteMs by remember { mutableStateOf<Long?>(null) }
     var dormirFimEpisodio by remember { mutableStateOf(false) }
@@ -3160,6 +3177,45 @@ private fun PlayerInkverse(
                         selecionada = false,
                         onClick = { abrirPlayerExterno() },
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Anime4K (melhorar imagem)",
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    listOf(
+                        "desligado" to "Desligado",
+                        "rapido" to "Rápido (mais leve)",
+                        "equilibrado" to "Equilibrado",
+                        "qualidade" to "Qualidade (mais pesado)",
+                    ).forEach { (modo, rotulo) ->
+                        LinhaFaixa(
+                            rotulo = rotulo,
+                            selecionada = modoAnime4k == modo,
+                            onClick = {
+                                modoAnime4k = modo
+                                PlayerPreferencias.salvarAnime4k(
+                                    context,
+                                    modo,
+                                )
+                                val ligou = !destruido &&
+                                    Anime4k.aplicar(
+                                        motor,
+                                        context,
+                                        modo,
+                                    )
+                                menuMaisAberto = false
+                                aviso = if (ligou) {
+                                    "Anime4K: " + rotulo
+                                } else {
+                                    "Anime4K não ligou " +
+                                        "neste vídeo"
+                                }
+                                mostrarControles()
+                            },
+                        )
+                    }
                     // INKVERSE (auditoria 49): botoes
                     // customizados e do input.conf, igual
                     // aos prints. So aparece o que ele ligou.

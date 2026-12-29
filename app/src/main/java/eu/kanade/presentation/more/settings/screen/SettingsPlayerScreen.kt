@@ -314,6 +314,22 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Como o vídeo é decodificado: %s",
                     ),
                     Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefAnime4k(context),
+                        entries = mapOf(
+                            "desligado" to "Desligado (padrão)",
+                            "rapido" to "Rápido (mais leve)",
+                            "equilibrado" to "Equilibrado",
+                            "qualidade" to "Qualidade (mais pesado)",
+                        ),
+                        title = "Anime4K (melhorar imagem)",
+                        subtitle = "Amplia e limpa a imagem com " +
+                            "shaders Anime4K: %s. Usa mais " +
+                            "bateria e pode esquentar; se o " +
+                            "vídeo travar ou ficar preto, " +
+                            "desligue aqui ou em Mais opções " +
+                            "do player, sem reiniciar",
+                    ),
+                    Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefBrilhoImagem(context),
                         entries = mapOf(
                             -50 to "-50 (bem mais escuro)",

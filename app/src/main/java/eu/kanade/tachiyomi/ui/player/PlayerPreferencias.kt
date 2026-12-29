@@ -98,6 +98,10 @@ data class ConfigPlayer(
     // INKVERSE (auditoria 65): miniatura do quadro
     // ao arrastar a barra de tempo, ligado por padrao.
     val miniaturaArrasto: Boolean = true,
+    // INKVERSE (auditoria 66): Anime4K desligado por
+    // padrao; rapido/equilibrado/qualidade ligam a
+    // cadeia de shaders do modo (Anime4k.kt).
+    val anime4k: String = "desligado",
 )
 
 object PlayerPreferencias {
@@ -217,6 +221,8 @@ object PlayerPreferencias {
             mostrarPilula85 = guardado.getBoolean("mostrar_pilula_85", false),
             inputConf = (guardado.getString("input_conf", "") ?: ""),
             miniaturaArrasto = guardado.getBoolean("miniatura_arrasto", true),
+            anime4k = (guardado.getString("anime4k", "desligado") ?: "desligado")
+                .takeIf { it in Anime4k.MODOS } ?: "desligado",
         )
     }
 
@@ -250,6 +256,19 @@ object PlayerPreferencias {
 
     fun prefMiniaturaArrasto(context: Context): Preference<Boolean> {
         return prefInterruptor(context, "miniatura_arrasto", true)
+    }
+
+    fun prefAnime4k(context: Context): Preference<String> {
+        return prefTexto(context, "anime4k", "desligado")
+    }
+
+    // INKVERSE (auditoria 66): o atalho em Mais opcoes
+    // do player grava direto, pra lembrar na proxima
+    // abertura do episodio.
+    fun salvarAnime4k(context: Context, valor: String) {
+        if (valor in Anime4k.MODOS) {
+            prefs(context).edit().putString("anime4k", valor).apply()
+        }
     }
 
     fun prefTamanhoLegenda(context: Context): Preference<Int> {
