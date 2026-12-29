@@ -2,9 +2,9 @@
 // padrao AniZen/Aniyomi: local tracker completo (status,
 // nota e progresso) guardado no aparelho, e a lista de
 // trackers de fora com o site oficial de cada um. A
-// sincronizacao com MyAnimeList/AniList/etc exige a
-// conta do usuario; aqui fica a estrutura pronta e o
-// caminho pro login, sem fingir que ja sincroniza.
+// sincronizacao com AniList/MyAnimeList de verdade desde
+// o pacote 57 (AnimeTrackers.kt, mesmo login do manga);
+// os outros trackers abrem o site oficial por enquanto.
 package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Context
@@ -28,12 +28,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
+import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
+import eu.kanade.tachiyomi.util.system.openInBrowser
+import kotlinx.coroutines.launch
 
 object AnimeMonitoramento {
 
@@ -125,6 +130,13 @@ fun DialogoMonitoramentoAnime(
             AnimeMonitoramento.nota(context, fonteId, animeUrl),
         )
     }
+    val escopo = rememberCoroutineScope()
+    var aviso by remember { mutableStateOf("") }
+    var buscando by remember { mutableStateOf("") }
+    var resultados by remember {
+        mutableStateOf<List<ResultadoTrackerAnime>>(emptyList())
+    }
+    var vinculos by remember { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = onFechar,
         title = { Text(text = "Monitoramento") },
@@ -202,38 +214,391 @@ fun DialogoMonitoramentoAnime(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "Toque pra abrir o site oficial e " +
-                        "logar na sua conta. A sincronização " +
-                        "automática entra depois do seu login.",
+                    text = "AniList e MyAnimeList sincronizam " +
+                        "de verdade: o login e o mesmo do " +
+                        "lado manga. Os outros abrem o site " +
+                        "oficial por enquanto.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                AnimeMonitoramento.TRACKERS.forEach { (nome, site) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            site.toUri(),
+                if (aviso.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = aviso,
+                        style =
+                        MaterialTheme.typography.bodySmall,
+                        color =
+                        MaterialTheme.colorScheme.primary,
+                    )
+                }
+                // Forca reler os vinculos depois de vincular
+                // ou desvincular.
+                val releitura = vinculos
+                listOf(
+                    AnimeTrackers.ANILIST,
+                    AnimeTrackers.MAL,
+                ).forEach { servico ->
+                    val nome = AnimeTrackers
+                        .nomeServico(servico)
+                    val logado = AnimeTrackers
+                        .logado(context, servico)
+                    val remoteId = if (releitura >= 0) {
+                        AnimeTrackers.vinculo(
+                            context,
+                            servico,
+                            fonteId,
+                            animeUrl,
+                        )
+                    } else {
+                        0L
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = nome,
+                        fontWeight = FontWeight.Bold,
+                        style =
+                        MaterialTheme.typography.bodyLarge,
+                    )
+                    if (!logado) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val url =
+                                        if (
+                                            servico ==
+                                            AnimeTrackers.ANILIST
+                                        ) {
+                                            AnilistApi.authUrl()
+                                        } else {
+                                            MyAnimeListApi
+                                                .authUrl()
+                                        }
+                                    context.openInBrowser(
+                                        url,
+                                        forceDefaultBrowser =
+                                        true,
+                                    )
+                                    aviso = "Depois de logar " +
+                                        "no navegador, volte " +
+                                        "aqui e abra o " +
+                                        "Monitoramento de novo."
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Entrar na sua conta",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Entrar",
+                                color = MaterialTheme
+                                    .colorScheme.primary,
+                            )
+                        }
+                    } else if (remoteId <= 0L) {
+                        val usuario = AnimeTrackers
+                            .usuario(context, servico)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    buscando = servico
+                                    resultados = emptyList()
+                                    aviso = "Buscando no " +
+                                        nome + "..."
+                                    escopo.launch {
+                                        runCatching {
+                                            AnimeTrackers.buscar(
+                                                context,
+                                                servico,
+                                                titulo,
+                                            )
+                                        }.onSuccess { lista ->
+                                            resultados = lista
+                                            aviso = if (
+                                                lista.isEmpty()
+                                            ) {
+                                                "Nada encontrado " +
+                                                    "no " + nome +
+                                                    " com esse " +
+                                                    "titulo."
+                                            } else {
+                                                "Toque no " +
+                                                    "resultado " +
+                                                    "certo pra " +
+                                                    "vincular:"
+                                            }
+                                        }.onFailure { erro ->
+                                            aviso = erro.message
+                                                ?: "Nao deu pra " +
+                                                "buscar agora."
+                                        }
+                                    }
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Logado" +
+                                    if (usuario.isBlank()) {
+                                        ""
+                                    } else {
+                                        " como " + usuario
+                                    },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Buscar e vincular",
+                                color = MaterialTheme
+                                    .colorScheme.primary,
+                            )
+                        }
+                        if (buscando == servico) {
+                            resultados.forEach { resultado ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            escopo.launch {
+                                                runCatching {
+                                                    val remoto =
+                                                        AnimeTrackers
+                                                            .puxar(
+                                                                context,
+                                                                servico,
+                                                                resultado
+                                                                    .remoteId,
+                                                            )
+                                                    AnimeTrackers
+                                                        .salvarVinculo(
+                                                            context,
+                                                            servico,
+                                                            fonteId,
+                                                            animeUrl,
+                                                            resultado
+                                                                .remoteId,
+                                                            resultado
+                                                                .titulo,
+                                                        )
+                                                    if (
+                                                        remoto !=
+                                                        null
+                                                    ) {
+                                                        status =
+                                                            remoto
+                                                                .status
+                                                        nota =
+                                                            remoto
+                                                                .nota
+                                                        AnimeMonitoramento
+                                                            .salvar(
+                                                                context,
+                                                                fonteId,
+                                                                animeUrl,
+                                                                status,
+                                                                nota,
+                                                            )
+                                                        aviso =
+                                                            "Vinculado " +
+                                                            "ao " +
+                                                            nome +
+                                                            ": puxei " +
+                                                            "status, " +
+                                                            "nota e " +
+                                                            "progresso " +
+                                                            "da sua " +
+                                                            "conta (" +
+                                                            remoto
+                                                                .progresso +
+                                                            " episodios)."
+                                                    } else {
+                                                        AnimeTrackers
+                                                            .enviar(
+                                                                context,
+                                                                servico,
+                                                                resultado
+                                                                    .remoteId,
+                                                                status
+                                                                    .ifBlank {
+                                                                        "assistindo"
+                                                                    },
+                                                                nota,
+                                                                episodiosVistos,
+                                                            )
+                                                        aviso =
+                                                            "Vinculado " +
+                                                            "ao " +
+                                                            nome +
+                                                            " e ja " +
+                                                            "mandei " +
+                                                            "status, " +
+                                                            "nota e " +
+                                                            "progresso."
+                                                    }
+                                                    resultados =
+                                                        emptyList()
+                                                    buscando = ""
+                                                    vinculos++
+                                                }.onFailure { erro ->
+                                                    aviso =
+                                                        erro.message
+                                                            ?: "Nao " +
+                                                            "deu pra " +
+                                                            "vincular " +
+                                                            "agora."
+                                                }
+                                            }
+                                        }
+                                        .padding(
+                                            start = 12.dp,
+                                            top = 6.dp,
+                                            bottom = 6.dp,
                                         ),
+                                ) {
+                                    Text(
+                                        text = resultado.titulo +
+                                            if (
+                                                resultado
+                                                    .totalEpisodios >
+                                                0
+                                            ) {
+                                                " (" +
+                                                    resultado
+                                                        .totalEpisodios +
+                                                    " episodios)"
+                                            } else {
+                                                ""
+                                            },
+                                        style = MaterialTheme
+                                            .typography
+                                            .bodyMedium,
                                     )
                                 }
                             }
-                            .padding(vertical = 8.dp),
-                    ) {
+                        }
+                    } else {
+                        val tituloVinculo = AnimeTrackers
+                            .vinculoTitulo(
+                                context,
+                                servico,
+                                fonteId,
+                                animeUrl,
+                            )
                         Text(
-                            text = nome,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
+                            text = "Vinculado: " +
+                                tituloVinculo.ifBlank {
+                                    "id " + remoteId
+                                },
+                            style =
+                            MaterialTheme.typography
+                                .bodyMedium,
                         )
-                        Text(
-                            text = "Conectar",
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    escopo.launch {
+                                        runCatching {
+                                            AnimeMonitoramento
+                                                .salvar(
+                                                    context,
+                                                    fonteId,
+                                                    animeUrl,
+                                                    status,
+                                                    nota,
+                                                )
+                                            AnimeTrackers.enviar(
+                                                context,
+                                                servico,
+                                                remoteId,
+                                                status.ifBlank {
+                                                    "assistindo"
+                                                },
+                                                nota,
+                                                episodiosVistos,
+                                            )
+                                        }.onSuccess {
+                                            aviso = "Sincronizado " +
+                                                "com o " + nome +
+                                                "."
+                                        }.onFailure { erro ->
+                                            aviso = erro.message
+                                                ?: "Nao deu pra " +
+                                                "sincronizar agora."
+                                        }
+                                    }
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Sincronizar agora",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Enviar",
+                                color = MaterialTheme
+                                    .colorScheme.primary,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    AnimeTrackers
+                                        .removerVinculo(
+                                            context,
+                                            servico,
+                                            fonteId,
+                                            animeUrl,
+                                        )
+                                    vinculos++
+                                    aviso = "Desvinculado do " +
+                                        nome + ". Nada foi " +
+                                        "apagado na sua conta."
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Desvincular",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                AnimeMonitoramento.TRACKERS
+                    .filter { (nome, _) ->
+                        nome != "MyAnimeList" &&
+                            nome != "AniList"
+                    }
+                    .forEach { (nome, site) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                site.toUri(),
+                                            ),
+                                        )
+                                    }
+                                }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = nome,
+                                style = MaterialTheme
+                                    .typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Abrir site",
+                                color = MaterialTheme
+                                    .colorScheme.primary,
+                            )
+                        }
+                    }
             }
         },
         confirmButton = {
@@ -246,6 +611,41 @@ fun DialogoMonitoramentoAnime(
                         status,
                         nota,
                     )
+                    // INKVERSE (auditoria 57): salvar aqui
+                    // tambem manda pros trackers vinculados.
+                    listOf(
+                        AnimeTrackers.ANILIST,
+                        AnimeTrackers.MAL,
+                    ).forEach { servico ->
+                        val remoteId = AnimeTrackers.vinculo(
+                            context,
+                            servico,
+                            fonteId,
+                            animeUrl,
+                        )
+                        if (
+                            remoteId > 0L &&
+                            AnimeTrackers.logado(
+                                context,
+                                servico,
+                            )
+                        ) {
+                            escopo.launch {
+                                runCatching {
+                                    AnimeTrackers.enviar(
+                                        context,
+                                        servico,
+                                        remoteId,
+                                        status.ifBlank {
+                                            "assistindo"
+                                        },
+                                        nota,
+                                        episodiosVistos,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     onFechar()
                 },
             ) {

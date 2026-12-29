@@ -358,6 +358,44 @@ object AnimeBanco {
         } else {
             queries.markAnimeEpisodeUnseen(episodioId)
         }
+        // INKVERSE (auditoria 57): marcar assistido na mao
+        // tambem sincroniza AniList/MyAnimeList vinculados.
+        runCatching {
+            val animeId = queries.getAnimeIdByEpisode(episodioId)
+                .awaitAsOneOrNull()
+            if (animeId != null) {
+                sincronizarTrackers(context, animeId)
+            }
+        }
+    }
+
+    // INKVERSE (auditoria 57): manda o progresso pros
+    // trackers vinculados (so este anime, em segundo
+    // plano). Falha aqui nunca quebra assistir/marcar.
+    suspend fun sincronizarTrackers(
+        context: Context,
+        animeId: Long,
+    ) {
+        runCatching {
+            val queries = banco(context).animeQueries
+            val anime = queries.getAnimeById(animeId) {
+                    fonteId,
+                    url,
+                ->
+                fonteId to url
+            }.awaitAsOneOrNull() ?: return
+            val progresso = queries
+                .getAnimeSeenProgress(animeId) { maior, total ->
+                    maxOf(maior.toInt(), total.toInt())
+                }
+                .awaitAsOne()
+            AnimeTrackers.sincronizarDepoisDeAssistir(
+                context,
+                anime.first,
+                anime.second,
+                progresso,
+            )
+        }
     }
 
     /**
@@ -406,6 +444,11 @@ object AnimeBanco {
             durationMs = duracaoMs,
             watchedAt = agora,
         )
+        // INKVERSE (auditoria 57): terminou o episodio,
+        // sincroniza AniList/MyAnimeList vinculados.
+        if (terminou) {
+            sincronizarTrackers(context, animeId)
+        }
     }
 
     suspend fun historico(context: Context): List<HistoricoAnimeSalvo> {

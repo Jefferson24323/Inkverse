@@ -169,6 +169,21 @@ SELECT id, url, name, episode_number, seen, last_position_ms, duration_ms
 FROM anime_episode
 WHERE anime_id = :animeId;
 
+getAnimeById:
+SELECT source_id, url
+FROM anime
+WHERE id = :id;
+
+getAnimeIdByEpisode:
+SELECT anime_id
+FROM anime_episode
+WHERE id = :id;
+
+getAnimeSeenProgress:
+SELECT COALESCE(MAX(episode_number), 0) AS maior, COUNT(*) AS total
+FROM anime_episode
+WHERE anime_id = :animeId AND seen = 1;
+
 markAnimeEpisodeSeen:
 UPDATE anime_episode
 SET seen = 1, last_position_ms = 0
