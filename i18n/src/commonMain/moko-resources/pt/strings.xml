@@ -1531,6 +1531,8 @@
     <string name="ink_testar_fontes_cancelado">Cancelado</string>
     <string name="ink_perguntar_ainda_assistindo">Perguntar se ainda está assistindo</string>
     <string name="ink_perguntar_ainda_assistindo_sub">Depois de vários episódios seguidos, pergunta antes de abrir o próximo</string>
+    <string name="ink_lembrar_faixas_anime">Lembrar áudio e legenda por anime</string>
+    <string name="ink_lembrar_faixas_anime_sub">Mantém o mesmo áudio e legenda no próximo episódio do anime</string>
     <string name="ink_nunca">Nunca</string>
     <string name="ink_apos_2_episodios">Após 2 episódios seguidos</string>
     <string name="ink_apos_3_episodios">Após 3 episódios seguidos</string>

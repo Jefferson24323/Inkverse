@@ -116,6 +116,10 @@ data class ConfigPlayer(
     // assistindo?" depois de N episodios seguidos
     // avancando sozinho. 0 = nunca (padrao, desligado).
     val perguntarAposEpisodios: Int = 0,
+    // INKVERSE (sugestoes 8): lembrar a faixa de audio
+    // e a legenda escolhidas por anime. Ligado por
+    // padrao; desligado, vale so o idioma preferido.
+    val lembrarFaixasAnime: Boolean = true,
 )
 
 object PlayerPreferencias {
@@ -257,6 +261,10 @@ object PlayerPreferencias {
                 "perguntar_apos_episodios",
                 0,
             ).takeIf { it in PERGUNTAR_APOS } ?: 0,
+            lembrarFaixasAnime = guardado.getBoolean(
+                "lembrar_faixas_anime",
+                true,
+            ),
         )
     }
 
@@ -316,6 +324,70 @@ object PlayerPreferencias {
 
     fun prefPerguntarAposEpisodios(context: Context): Preference<Int> {
         return prefInteiro(context, "perguntar_apos_episodios", 0)
+    }
+
+    fun prefLembrarFaixasAnime(context: Context): Preference<Boolean> {
+        return prefInterruptor(context, "lembrar_faixas_anime", true)
+    }
+
+    // INKVERSE (sugestoes 8): memoria de faixa por anime.
+    // A chave e a fonte + endereco do anime (vale pra
+    // todos os episodios dele); sem endereco, o id do
+    // banco. Link/arquivo avulso nao tem chave e nao
+    // guarda nada. O valor guardado e idioma|nome da
+    // faixa, nunca o numero dela no episodio.
+    fun chaveFaixasAnime(
+        fonteId: Long,
+        animeUrl: String?,
+        animeId: Long,
+    ): String? {
+        val url = animeUrl?.trim().orEmpty()
+        return when {
+            fonteId >= 0 && url.isNotBlank() ->
+                "faixas:$fonteId:$url"
+            animeId >= 0 -> "faixas:id:$animeId"
+            else -> null
+        }
+    }
+
+    fun normalizarIdiomaFaixa(idioma: String?): String {
+        val limpo = idioma?.trim()?.lowercase()
+            ?.substringBefore("-").orEmpty()
+        return when (limpo) {
+            "por", "pob" -> "pt"
+            "eng" -> "en"
+            "jpn" -> "ja"
+            "spa" -> "es"
+            else -> limpo
+        }
+    }
+
+    fun valorFaixa(idioma: String?, titulo: String?): String {
+        val nome = titulo?.trim()?.lowercase()
+            ?.replace("|", " ").orEmpty()
+        return normalizarIdiomaFaixa(idioma) + "|" + nome
+    }
+
+    fun salvarFaixaAnime(
+        context: Context,
+        chave: String,
+        propriedade: String,
+        valor: String,
+    ) {
+        prefs(context).edit()
+            .putString(chave + ":" + propriedade, valor)
+            .apply()
+    }
+
+    // Devolve (audio guardado, legenda guardada); null
+    // = nenhuma escolha guardada pra aquela faixa.
+    fun lerFaixasAnime(
+        context: Context,
+        chave: String,
+    ): Pair<String?, String?> {
+        val guardado = prefs(context)
+        return guardado.getString(chave + ":aid", null) to
+            guardado.getString(chave + ":sid", null)
     }
 
     fun prefAnime4k(context: Context): Preference<String> {

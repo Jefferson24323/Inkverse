@@ -169,6 +169,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                             MR.strings.ink_audio_com_tela_apagada_sub,
                         ),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefLembrarFaixasAnime(context),
+                        title = stringResource(
+                            MR.strings.ink_lembrar_faixas_anime,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_lembrar_faixas_anime_sub,
+                        ),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

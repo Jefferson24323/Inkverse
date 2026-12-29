@@ -232,6 +232,11 @@ internal data class FaixaPlayer(
     val id: Int,
     val rotulo: String,
     val selecionada: Boolean,
+    // INKVERSE (sugestoes 8): idioma e nome crus da
+    // faixa, pra lembrar a escolha por anime sem
+    // depender do numero da faixa no episodio.
+    val idioma: String? = null,
+    val tituloFaixa: String? = null,
 )
 
 /**
@@ -262,11 +267,50 @@ internal fun lerFaixas(motor: MPV): Pair<List<FaixaPlayer>, List<FaixaPlayer>> {
                     if (tipo == "audio") "Áudio $id" else "Legenda $id"
                 }
             val rotulo = if (externa) "$nome (externa)" else nome
-            val faixa = FaixaPlayer(id, rotulo, selecionada)
+            val faixa = FaixaPlayer(
+                id,
+                rotulo,
+                selecionada,
+                idioma,
+                tituloFaixa,
+            )
             if (tipo == "audio") audios.add(faixa) else legendas.add(faixa)
         }
     }
     return audios to legendas
+}
+
+// INKVERSE (sugestoes 8): acha, nas faixas deste
+// episodio, a que corresponde a escolha guardada do
+// anime (idioma|nome). Prefere idioma e nome iguais,
+// depois so o idioma, depois so o nome. Sem igual,
+// devolve null e fica o padrao das Configuracoes.
+internal fun faixaGuardadaCorrespondente(
+    faixas: List<FaixaPlayer>,
+    guardado: String,
+): FaixaPlayer? {
+    val partes = guardado.split("|", limit = 2)
+    val idioma = partes.getOrNull(0).orEmpty()
+    val titulo = partes.getOrNull(1).orEmpty()
+    fun idiomaDaFaixa(faixa: FaixaPlayer): String {
+        return PlayerPreferencias
+            .normalizarIdiomaFaixa(faixa.idioma)
+    }
+    fun tituloDaFaixa(faixa: FaixaPlayer): String {
+        return faixa.tituloFaixa?.trim()?.lowercase()
+            .orEmpty()
+    }
+    return faixas.firstOrNull { faixa ->
+        idioma.isNotBlank() && titulo.isNotBlank() &&
+            idiomaDaFaixa(faixa) == idioma &&
+            tituloDaFaixa(faixa) == titulo
+    } ?: faixas.firstOrNull { faixa ->
+        idioma.isNotBlank() &&
+            idiomaDaFaixa(faixa) == idioma
+    } ?: faixas.firstOrNull { faixa ->
+        titulo.isNotBlank() &&
+            tituloDaFaixa(faixa) == titulo
+    }
 }
 
 /** Link colado so vale http/https com host, content:// ou file://. */

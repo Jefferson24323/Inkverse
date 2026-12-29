@@ -390,6 +390,17 @@ internal fun PlayerInkverse(
     var faixasAudio by remember { mutableStateOf<List<FaixaPlayer>>(emptyList()) }
     var faixasLegenda by remember { mutableStateOf<List<FaixaPlayer>>(emptyList()) }
     var legendaDesligada by remember { mutableStateOf(false) }
+    // INKVERSE (sugestoes 8): chave da memoria de faixa
+    // deste anime e marca de troca manual neste
+    // episodio (troca manual ganha da memoria).
+    val chaveFaixasAnime = remember(fonteId, animeUrl, animeId) {
+        PlayerPreferencias.chaveFaixasAnime(
+            fonteId,
+            animeUrl,
+            animeId,
+        )
+    }
+    var faixaManual by remember(uri) { mutableStateOf(false) }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     // INKVERSE (sugestoes 4): video desligado so enquanto
@@ -1510,6 +1521,96 @@ internal fun PlayerInkverse(
         )
     }
 
+    // INKVERSE (sugestoes 8): ao abrir o episodio,
+    // reaplica o audio e a legenda guardados deste
+    // anime assim que as faixas chegam, sem travar a
+    // abertura (leitura fora da thread da tela, igual
+    // ao ciclo de estado). Troca manual neste episodio
+    // cancela a reaplicacao; faixa guardada que nao
+    // existe aqui deixa o padrao das Configuracoes.
+    // Modo anonimo nao le a memoria.
+    LaunchedEffect(uri) {
+        if (!configPlayer.lembrarFaixasAnime ||
+            modoAnonimoAtivo(context)
+        ) {
+            return@LaunchedEffect
+        }
+        val chave = chaveFaixasAnime
+            ?: return@LaunchedEffect
+        val (audioGuardado, legendaGuardada) =
+            PlayerPreferencias.lerFaixasAnime(context, chave)
+        if (audioGuardado == null && legendaGuardada == null) {
+            return@LaunchedEffect
+        }
+        var audioAplicado = audioGuardado == null
+        var legendaAplicada = legendaGuardada == null
+        var ciclosComFaixas = 0
+        repeat(40) {
+            if (destruido || faixaManual || castAtivo) {
+                return@LaunchedEffect
+            }
+            if (audioAplicado && legendaAplicada) {
+                return@LaunchedEffect
+            }
+            delay(500)
+            val (audios, legendasFaixas) =
+                withContext(Dispatchers.IO) {
+                    if (destruido) {
+                        emptyList<FaixaPlayer>() to
+                            emptyList<FaixaPlayer>()
+                    } else {
+                        lerFaixas(motor)
+                    }
+                }
+            if (audios.isEmpty() && legendasFaixas.isEmpty()) {
+                return@repeat
+            }
+            ciclosComFaixas++
+            if (!audioAplicado && audioGuardado != null) {
+                val faixa = faixaGuardadaCorrespondente(
+                    audios,
+                    audioGuardado,
+                )
+                if (faixa != null) {
+                    runCatching {
+                        motor.setPropertyString(
+                            "aid",
+                            faixa.id.toString(),
+                        )
+                    }
+                    audioAplicado = true
+                }
+            }
+            if (!legendaAplicada && legendaGuardada != null) {
+                if (legendaGuardada == "desligada") {
+                    runCatching {
+                        motor.setPropertyString("sid", "no")
+                    }
+                    legendaDesligada = true
+                    legendaAplicada = true
+                } else {
+                    val faixa = faixaGuardadaCorrespondente(
+                        legendasFaixas,
+                        legendaGuardada,
+                    )
+                    if (faixa != null) {
+                        runCatching {
+                            motor.setPropertyString(
+                                "sid",
+                                faixa.id.toString(),
+                            )
+                        }
+                        legendaDesligada = false
+                        legendaAplicada = true
+                    }
+                }
+            }
+            if (ciclosComFaixas >= 6) {
+                return@LaunchedEffect
+            }
+        }
+    }
+
     fun abrirMenuFaixas() {
         if (destruido) return
         val (audios, legendasFaixas) = lerFaixas(motor)
@@ -1731,6 +1832,36 @@ internal fun PlayerInkverse(
     fun escolherFaixa(propriedade: String, id: Int?) {
         if (destruido) return
         runCatching { motor.setPropertyString(propriedade, id?.toString() ?: "no") }
+        // INKVERSE (sugestoes 8): a troca manual vira a
+        // escolha lembrada deste anime (modo anonimo
+        // nao grava).
+        faixaManual = true
+        if (configPlayer.lembrarFaixasAnime &&
+            !modoAnonimoAtivo(context)
+        ) {
+            val faixa = if (propriedade == "aid") {
+                faixasAudio.firstOrNull { it.id == id }
+            } else {
+                faixasLegenda.firstOrNull { it.id == id }
+            }
+            val valor = when {
+                id == null -> "desligada"
+                faixa != null -> PlayerPreferencias.valorFaixa(
+                    faixa.idioma,
+                    faixa.tituloFaixa,
+                )
+                else -> null
+            }
+            val chave = chaveFaixasAnime
+            if (valor != null && chave != null) {
+                PlayerPreferencias.salvarFaixaAnime(
+                    context,
+                    chave,
+                    propriedade,
+                    valor,
+                )
+            }
+        }
         if (propriedade == "sid") legendaDesligada = id == null
         aviso = when {
             propriedade == "aid" -> "Áudio trocado"
@@ -1953,6 +2084,48 @@ internal fun PlayerInkverse(
         }
     }
 
+    // INKVERSE (sugestoes 8): depois de alternar a
+    // faixa pelo botao customizado, guarda a faixa que
+    // ficou selecionada como escolha deste anime.
+    fun salvarFaixaAtual(propriedade: String) {
+        faixaManual = true
+        if (!configPlayer.lembrarFaixasAnime ||
+            modoAnonimoAtivo(context)
+        ) {
+            return
+        }
+        val chave = chaveFaixasAnime ?: return
+        if (propriedade == "sid" &&
+            runCatching { motor.getPropertyString("sid") }
+                .getOrNull() == "no"
+        ) {
+            legendaDesligada = true
+            PlayerPreferencias.salvarFaixaAnime(
+                context,
+                chave,
+                propriedade,
+                "desligada",
+            )
+            return
+        }
+        val (audios, legendasFaixas) = lerFaixas(motor)
+        val faixa = if (propriedade == "aid") {
+            audios.firstOrNull { it.selecionada }
+        } else {
+            legendasFaixas.firstOrNull { it.selecionada }
+        } ?: return
+        if (propriedade == "sid") legendaDesligada = false
+        PlayerPreferencias.salvarFaixaAnime(
+            context,
+            chave,
+            propriedade,
+            PlayerPreferencias.valorFaixa(
+                faixa.idioma,
+                faixa.tituloFaixa,
+            ),
+        )
+    }
+
     // INKVERSE (auditoria 49): executa comando seguro do
     // input.conf (ja validado ao salvar e ao ler).
     fun executarComandoInputConf(comando: String) {
@@ -1961,10 +2134,14 @@ internal fun PlayerInkverse(
         runCatching {
             when {
                 comando == "cycle pause" -> alternarPausa()
-                comando == "cycle sub" ->
+                comando == "cycle sub" -> {
                     motor.command("cycle", "sub")
-                comando == "cycle audio" ->
+                    salvarFaixaAtual("sid")
+                }
+                comando == "cycle audio" -> {
                     motor.command("cycle", "audio")
+                    salvarFaixaAtual("aid")
+                }
                 partes.firstOrNull() == "seek" -> {
                     val segundos = partes.getOrNull(1)
                         ?.toIntOrNull() ?: 0
