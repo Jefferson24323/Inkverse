@@ -1,0 +1,526 @@
+package eu.kanade.tachiyomi.ui.player
+
+import android.app.Activity
+import android.content.ContentValues
+import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import androidx.compose.foundation.layout.size
+import androidx.core.net.toUri
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
+import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
+import `is`.xyz.mpv.MPV
+import `is`.xyz.mpv.Utils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+internal fun Context.encontrarActivity(): Activity? {
+    var atual: Context? = this
+    while (atual is ContextWrapper) {
+        if (atual is Activity) return atual
+        atual = atual.baseContext
+    }
+    return atual as? Activity
+}
+
+// INKVERSE (auditoria 37): proporcao pelas propriedades do
+// MPV. Ajustar mantem a proporcao com tarjas; preencher usa
+// panscan pra cortar as bordas; esticar desliga o keepaspect
+// e deforma ate encher a tela.
+internal fun aplicarProporcao(motor: MPV, modo: String) {
+    runCatching {
+        when (modo) {
+            "preencher" -> {
+                motor.setPropertyString("keepaspect", "yes")
+                motor.setPropertyDouble("panscan", 1.0)
+            }
+            "esticar" -> {
+                motor.setPropertyString("keepaspect", "no")
+                motor.setPropertyDouble("panscan", 0.0)
+            }
+            else -> {
+                motor.setPropertyString("keepaspect", "yes")
+                motor.setPropertyDouble("panscan", 0.0)
+            }
+        }
+    }
+}
+
+internal fun rotuloProporcao(modo: String): String {
+    return when (modo) {
+        "preencher" -> "Preencher"
+        "esticar" -> "Esticar"
+        else -> "Ajustar"
+    }
+}
+
+// Captura vai pra Pictures/INKVERSE pelo MediaStore, sem
+// permissao ampla no Android atual; aparelho antigo guarda
+// na pasta do app (auditoria 37).
+internal fun salvarCapturaNaGaleria(context: Context, arquivo: File): Boolean {
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val valores = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, arquivo.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(
+                    MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/INKVERSE",
+                )
+            }
+            val destino = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                valores,
+            ) ?: return@runCatching false
+            context.contentResolver.openOutputStream(destino)?.use { saida ->
+                arquivo.inputStream().use { entrada ->
+                    entrada.copyTo(saida)
+                }
+            } ?: return@runCatching false
+            true
+        } else {
+            val pasta = File(
+                context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+                "INKVERSE",
+            )
+            pasta.mkdirs()
+            arquivo.copyTo(File(pasta, arquivo.name), overwrite = true)
+            true
+        }
+    }.getOrDefault(false)
+}
+
+// INKVERSE (auditoria 45): leitura do estado do motor de
+// uma vez so, feita fora da thread principal no ciclo de
+// estado do player. capitulosLidos so vem quando era hora
+// de ler os capitulos; null = nao leu neste ciclo.
+internal data class LeituraMotorPlayer(
+    val duracaoSeg: Double,
+    val posicaoSeg: Double,
+    val pausado: Boolean,
+    val pausadoCache: Boolean,
+    val terminou: Boolean,
+    val capitulosLidos: List<CapituloPlayer>?,
+)
+
+// INKVERSE (auditoria 38): capitulo do MPV, ja com o tipo
+// reconhecido pelo titulo ("abertura", "encerramento" ou
+// null quando o titulo nao indica nenhum dos dois).
+internal data class CapituloPlayer(
+    val indice: Int,
+    val titulo: String,
+    val tempoSeg: Double,
+    val tipo: String?,
+)
+
+// Le os capitulos de chapter-list/N/... , mesmo padrao de
+// track-list (a lib nao expoe node). Titulo vazio vira
+// "Capitulo N"; capitulo sem tempo e pulado, sem derrubar
+// a leitura dos outros.
+internal fun lerCapitulos(motor: MPV): List<CapituloPlayer> {
+    val capitulos = mutableListOf<CapituloPlayer>()
+    runCatching {
+        val total = (motor.getPropertyInt("chapter-list/count") ?: 0)
+            .coerceIn(0, 200)
+        for (indice in 0 until total) {
+            val tempo = motor.getPropertyDouble(
+                "chapter-list/$indice/time",
+            ) ?: continue
+            if (tempo < 0) continue
+            val tituloBruto = motor.getPropertyString(
+                "chapter-list/$indice/title",
+            )?.trim().orEmpty()
+            val titulo = tituloBruto.ifBlank {
+                "Capítulo " + (indice + 1)
+            }
+            capitulos.add(
+                CapituloPlayer(
+                    indice = indice,
+                    titulo = titulo,
+                    tempoSeg = tempo,
+                    tipo = tipoCapitulo(tituloBruto),
+                ),
+            )
+        }
+    }
+    return capitulos.sortedBy { it.tempoSeg }
+}
+
+// INKVERSE (auditoria 45): padroes do titulo de capitulo
+// compilados uma vez so, e nao a cada capitulo lido.
+internal val regexSeparadorCapitulo = Regex("[^a-z0-9]+")
+internal val regexAberturaCapitulo = Regex("op[0-9]*")
+internal val regexEncerramentoCapitulo = Regex("ed[0-9]*")
+
+// Reconhece abertura/encerramento pelo titulo, por palavra
+// inteira: OP, opening, intro e abertura; ED, ending e
+// encerramento (com numero colado, tipo OP1/ED2). Palavra
+// inteira evita falso positivo em titulo comum, tipo
+// "Episode" ou "Introducao" nao contam.
+internal fun tipoCapitulo(titulo: String): String? {
+    if (titulo.isBlank()) return null
+    val palavras = titulo.lowercase()
+        .split(regexSeparadorCapitulo)
+        .filter { it.isNotEmpty() }
+    val abertura = palavras.any { palavra ->
+        palavra in setOf("opening", "intro", "abertura") ||
+            palavra.matches(regexAberturaCapitulo)
+    }
+    if (abertura) return "abertura"
+    val encerramento = palavras.any { palavra ->
+        palavra in setOf("ending", "encerramento") ||
+            palavra.matches(regexEncerramentoCapitulo)
+    }
+    return if (encerramento) "encerramento" else null
+}
+
+// Posicao do capitulo atual na lista ordenada, ou -1 se a
+// reproducao ainda esta antes do primeiro capitulo.
+internal fun capituloAtualIndice(
+    capitulos: List<CapituloPlayer>,
+    posicaoSeg: Double,
+): Int {
+    var atual = -1
+    capitulos.forEachIndexed { posicao, capitulo ->
+        if (capitulo.tempoSeg <= posicaoSeg + 0.5) atual = posicao
+    }
+    return atual
+}
+
+// Destino do pulo por capitulo: fim do capitulo de
+// abertura/encerramento atual, ou do proximo se ele comeca
+// em ate 2 min (prologo antes da abertura). Encerramento como
+// ultimo capitulo pula pro fim do episodio. Sem capitulo
+// reconhecido devolve null e o botao usa o avanco
+// configurado, igual a antes do pacote.
+internal fun destinoPuloCapitulo(
+    capitulos: List<CapituloPlayer>,
+    posicaoSeg: Double,
+    duracaoSeg: Double,
+): Pair<Double, String>? {
+    if (capitulos.isEmpty()) return null
+    val atual = capituloAtualIndice(capitulos, posicaoSeg)
+    for (posicao in listOf(atual, atual + 1)) {
+        val capitulo = capitulos.getOrNull(posicao) ?: continue
+        val tipo = capitulo.tipo ?: continue
+        if (posicao == atual + 1 &&
+            capitulo.tempoSeg - posicaoSeg > 120.0
+        ) {
+            continue
+        }
+        val proximo = capitulos.getOrNull(posicao + 1)
+        val destino = proximo?.tempoSeg ?: when {
+            duracaoSeg > capitulo.tempoSeg + 2 -> duracaoSeg - 1
+            else -> return null
+        }
+        if (destino > posicaoSeg + 1) return destino to tipo
+    }
+    return null
+}
+
+/** Faixa de audio ou legenda do MPV, ja com rotulo pronto. */
+internal data class FaixaPlayer(
+    val id: Int,
+    val rotulo: String,
+    val selecionada: Boolean,
+)
+
+/**
+ * Le audio e legenda de track-list/N/... (a lib nao expoe node).
+ * Propriedade que some no meio da leitura so pula a faixa.
+ */
+internal fun lerFaixas(motor: MPV): Pair<List<FaixaPlayer>, List<FaixaPlayer>> {
+    val audios = mutableListOf<FaixaPlayer>()
+    val legendas = mutableListOf<FaixaPlayer>()
+    runCatching {
+        val total = motor.getPropertyInt("track-list/count") ?: 0
+        for (indice in 0 until total) {
+            val tipo = motor.getPropertyString("track-list/$indice/type")
+                ?: continue
+            if (tipo != "audio" && tipo != "sub") continue
+            val id = motor.getPropertyInt("track-list/$indice/id") ?: continue
+            val idioma = motor.getPropertyString("track-list/$indice/lang")
+                ?.takeIf { it.isNotBlank() }
+            val tituloFaixa = motor.getPropertyString("track-list/$indice/title")
+                ?.takeIf { it.isNotBlank() }
+            val externa =
+                motor.getPropertyBoolean("track-list/$indice/external") == true
+            val selecionada =
+                motor.getPropertyBoolean("track-list/$indice/selected") == true
+            val nome = listOfNotNull(tituloFaixa, idioma?.uppercase())
+                .joinToString(" · ")
+                .ifBlank {
+                    if (tipo == "audio") "Áudio $id" else "Legenda $id"
+                }
+            val rotulo = if (externa) "$nome (externa)" else nome
+            val faixa = FaixaPlayer(id, rotulo, selecionada)
+            if (tipo == "audio") audios.add(faixa) else legendas.add(faixa)
+        }
+    }
+    return audios to legendas
+}
+
+/** Link colado so vale http/https com host, content:// ou file://. */
+internal fun validarLinkVideo(link: String): Uri? {
+    val texto = link.trim()
+    if (texto.isEmpty() || texto.any { it.isWhitespace() }) return null
+    val uri = runCatching { texto.toUri() }.getOrNull() ?: return null
+    return when (uri.scheme?.lowercase()) {
+        "http", "https" -> uri.takeIf { !it.host.isNullOrBlank() }
+        "content", "file", "magnet" -> uri
+        else -> null
+    }
+}
+
+/** Link, arquivo ou content:// viram caminho que o MPV abre. */
+internal fun resolverCaminho(context: Context, uri: Uri): String? {
+    return when (uri.scheme?.lowercase()) {
+        "file" -> uri.path
+        "content" -> runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")
+                ?.detachFd()?.let { fd ->
+                    val caminhoReal = Utils.findRealPath(fd)
+                    if (caminhoReal != null && File(caminhoReal).canRead()) {
+                        ParcelFileDescriptor.adoptFd(fd).close()
+                        caminhoReal
+                    } else {
+                        "fd://$fd"
+                    }
+                }
+        }.getOrNull()
+        else -> uri.toString()
+    }
+}
+
+/** Opcoes do loadfile com escape por tamanho, igual ao AniZen. */
+internal fun formatarOpcoes(opcoes: List<Pair<String, String>>): String {
+    val simples = Regex("^[a-zA-Z0-9_.:/+-]*$")
+    return opcoes.joinToString(",") { (nome, valor) ->
+        if (simples.matches(valor)) {
+            "$nome=$valor"
+        } else {
+            "$nome=%${valor.toByteArray().size}%$valor"
+        }
+    }
+}
+
+internal fun formatarTempo(ms: Long): String {
+    if (ms <= 0) return "00:00"
+    val totalSegundos = ms / 1000
+    val horas = totalSegundos / 3600
+    val minutos = (totalSegundos % 3600) / 60
+    val segundos = totalSegundos % 60
+    return if (horas > 0) {
+        "%d:%02d:%02d".format(horas, minutos, segundos)
+    } else {
+        "%02d:%02d".format(minutos, segundos)
+    }
+}
+
+internal fun lerHeaders(json: String?): Map<String, String> {
+    if (json.isNullOrBlank()) return emptyMap()
+    return try {
+        val objeto = JSONObject(json)
+        objeto.keys().asSequence().associateWith { objeto.optString(it) }
+            .filterValues { it.isNotBlank() }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+}
+
+internal fun lerLegendas(json: String?): List<Pair<String, String>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice) ?: return@mapNotNull null
+            val url = item.optString("url")
+            if (url.isBlank()) null else url to item.optString("lang", "pt")
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+// INKVERSE (auditoria 52): leitura defensiva dos extras
+// que a fonte manda no video. Qualquer formato estranho
+// vira lista vazia e o episodio toca do jeito de antes;
+// nada daqui pode derrubar o player.
+internal fun lerMpvArgs(
+    json: String?,
+): List<Pair<String, String>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice)
+                ?: return@mapNotNull null
+            val chave = item.optString("chave")
+            if (chave.isBlank()) {
+                null
+            } else {
+                chave to item.optString("valor")
+            }
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+internal fun lerTimestamps(
+    json: String?,
+): List<Triple<Double, Double, String>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice)
+                ?: return@mapNotNull null
+            val inicio = item.optDouble("inicio", -1.0)
+            val fim = item.optDouble("fim", -1.0)
+            if (inicio < 0 || fim <= inicio) {
+                null
+            } else {
+                Triple(inicio, fim, item.optString("tipo"))
+            }
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+// Destino do pulo pelos tempos da fonte: so vale se a
+// posicao esta dentro do trecho de abertura ou
+// encerramento (com folga de 2s antes) e o destino nao
+// passa do fim do episodio.
+internal fun destinoPuloTimestamps(
+    timestamps: List<Triple<Double, Double, String>>,
+    posicaoSeg: Double,
+    duracaoSeg: Double,
+): Pair<Double, String>? {
+    for ((inicio, fim, tipo) in timestamps) {
+        val rotulo = when (tipo) {
+            "Opening", "MixedOp" -> "abertura"
+            "Ending" -> "encerramento"
+            else -> continue
+        }
+        if (posicaoSeg < inicio - 2.0 || posicaoSeg >= fim) {
+            continue
+        }
+        if (duracaoSeg > 0 && fim >= duracaoSeg) continue
+        return fim to rotulo
+    }
+    return null
+}
+
+// INKVERSE (auditoria 67): mesma gravacao de
+// historico/posicao do salvarPosicao, mas com os
+// valores ja lidos (os da TV ao transmitir).
+internal fun salvarPosicaoValores(
+    context: Context,
+    uri: Uri,
+    posicaoMs: Long,
+    duracaoMs: Long,
+    animeId: Long = -1L,
+    episodioId: Long = -1L,
+) {
+    if (modoAnonimoAtivo(context)) return
+    if (duracaoMs <= 0) return
+    val terminou = posicaoMs >= duracaoMs - 5000
+    context.getSharedPreferences("inkverse_videos", 0).edit()
+        .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
+        .apply()
+    if (terminou && episodioId >= 0) {
+        runCatching {
+            AnimeDownloads.apagarSeAssistido(context, episodioId)
+        }
+    }
+    if (animeId >= 0 && episodioId >= 0) {
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                AnimeBanco.salvarProgresso(
+                    context = appContext,
+                    animeId = animeId,
+                    episodioId = episodioId,
+                    posicaoMs = posicaoMs,
+                    duracaoMs = duracaoMs,
+                )
+            }
+        }
+    }
+}
+
+internal fun salvarPosicao(
+    context: Context,
+    uri: Uri,
+    motor: MPV,
+    animeId: Long = -1L,
+    episodioId: Long = -1L,
+) {
+    // Pacote 35: em modo anonimo nada daqui grava — nem a
+    // posicao do inkverse_videos, nem historico/assistido/
+    // posicao no banco, nem apagar o download ao terminar.
+    // O avanco automatico nao passa por aqui pra avancar (so
+    // chama salvar antes), entao ele continua avancando.
+    if (modoAnonimoAtivo(context)) return
+    val posicaoMs = (
+        runCatching {
+            motor.getPropertyDouble("time-pos")
+        }.getOrNull() ?: 0.0
+        ).let { (it * 1000).toLong() }
+    val duracaoMs = (
+        runCatching {
+            motor.getPropertyDouble("duration")
+        }.getOrNull() ?: 0.0
+        ).let { (it * 1000).toLong() }
+    if (duracaoMs <= 0) return
+    val terminou = posicaoMs >= duracaoMs - 5000
+    context.getSharedPreferences("inkverse_videos", 0).edit()
+        .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
+        .apply()
+    // Terminou de assistir: o motor apaga o download se a
+    // preferencia de apagar depois de assistir estiver ligada.
+    if (terminou && episodioId >= 0) {
+        runCatching {
+            AnimeDownloads.apagarSeAssistido(context, episodioId)
+        }
+    }
+    if (animeId >= 0 && episodioId >= 0) {
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                AnimeBanco.salvarProgresso(
+                    context = appContext,
+                    animeId = animeId,
+                    episodioId = episodioId,
+                    posicaoMs = posicaoMs,
+                    duracaoMs = duracaoMs,
+                )
+            }
+        }
+    }
+}
+
+/** URL da lib 17 esperando o servidor local da fonte subir. */
+internal fun usaPlaceholderLocal(url: String): Boolean {
+    return url.contains("localhost:1") || url.contains("127.0.0.1:1")
+}
+
+/** Troca o placeholder localhost:1 pela porta real do servidor. */
+internal fun trocarPlaceholderLocal(url: String, porta: Int): String {
+    return url
+        .replace("http://localhost:1", "http://localhost:$porta")
+        .replace("http://127.0.0.1:1", "http://127.0.0.1:$porta")
+        .replace("https://localhost:1", "http://localhost:$porta")
+        .replace("https://127.0.0.1:1", "http://127.0.0.1:$porta")
+}

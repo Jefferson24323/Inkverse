@@ -1,0 +1,503 @@
+package eu.kanade.tachiyomi.ui.browse.anime
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import mihon.core.navigation.AnimeSourcePreferencesRoute
+import mihon.core.navigation.AnimeSourceRoute
+import mihon.core.navigation.LocalNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.roundedfilled.Keep
+
+/** Fonte instalada já resolvida pra exibição (nome, idioma, ícone). */
+internal data class FonteAnime(
+    val pacote: String,
+    val nome: String,
+    val idioma: String,
+    val adulta: Boolean,
+    val iconeUrl: String?,
+    // Fase 2b: id da fonte carregada (null = extensao com erro).
+    val fonteId: Long? = null,
+    val erro: String? = null,
+    // Site da fonte no catalogo, pra tela de configuracoes
+    // do INKVERSE (auditoria 54).
+    val siteUrl: String? = null,
+    // Selo da referencia: "MIXED" (verde) ou "18+" (vermelho).
+    val aviso: String? = null,
+    val suportaRecentes: Boolean = true,
+    // Nome da extensao, quando difere do nome da fonte
+    // (subtitulo "Multiplos - Nyaa (Torrent) MIXED").
+    val nomeExtensao: String? = null,
+) {
+    val chave: String get() = pacote + "|" + (fonteId?.toString() ?: nome)
+    val chaveFixada: String get() = fonteId?.let { "fonte:" + it } ?: pacote
+}
+
+// INKVERSE (auditoria 51): observa instalacao/remocao de
+// extensao e o retorno pra tela (voltar do instalador do
+// Android), pra fonte nova aparecer em Instalada e em
+// Fontes sem reiniciar o app.
+@Composable
+internal fun ObservarInstalacoesAnime(estado: AnimeCatalogoState) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        estado.recarregarInstaladas(context, escopo)
+    }
+    DisposableEffect(context, estado) {
+        val receptor = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                estado.recarregarInstaladas(
+                    context,
+                    escopo,
+                    forcar = true,
+                )
+            }
+        }
+        val filtro = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        runCatching { context.registerReceiver(receptor, filtro) }
+        onDispose {
+            runCatching { context.unregisterReceiver(receptor) }
+        }
+    }
+}
+
+@Composable
+internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val navigator = LocalNavigator.current
+
+    // Fase 2b: tocar numa fonte abre a fonte; extensao com erro tenta
+    // carregar de novo.
+    fun abrirFonte(fonte: FonteAnime) {
+        val id = fonte.fonteId
+        if (id != null) {
+            if (!modoAnonimoAtivo(context)) estado.ultimaFonteId = id
+            AnimeFontes.registrarUltimaFonte(context, id)
+            navigator.push(AnimeSourceRoute(id))
+        } else {
+            estado.atualizar(context, escopo)
+        }
+    }
+
+    fun abrirFonteRecentes(fonte: FonteAnime) {
+        val id = fonte.fonteId
+        if (id != null) {
+            if (!modoAnonimoAtivo(context)) estado.ultimaFonteId = id
+            AnimeFontes.registrarUltimaFonte(context, id)
+            navigator.push(AnimeSourceRoute(id, recentes = true))
+        } else {
+            estado.atualizar(context, escopo)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!estado.iniciou) estado.atualizar(context, escopo)
+    }
+    ObservarInstalacoesAnime(estado)
+
+    // Fase 2b: fontes carregadas de verdade (nome/idioma da propria
+    // fonte) + extensoes que falharam, com o motivo.
+    val fontes = remember(
+        estado.fontesCarregadas,
+        estado.errosFontes,
+        estado.extensoes,
+        estado.instaladas,
+        estado.carregandoFontes,
+    ) {
+        val carregadas = estado.fontesCarregadas.map { carregada ->
+            val doCatalogo = estado.extensoes.firstOrNull { it.pacote == carregada.pacote }
+            FonteAnime(
+                pacote = carregada.pacote,
+                nome = carregada.nome,
+                idioma = carregada.idioma,
+                adulta = carregada.adulta || (doCatalogo?.adulta ?: false),
+                iconeUrl = doCatalogo?.iconeUrl,
+                fonteId = carregada.id,
+                siteUrl = doCatalogo?.siteUrl,
+                aviso = when {
+                    carregada.adulta || (doCatalogo?.adulta ?: false) -> "18+"
+                    avisoDoPacote(context, carregada.pacote) == 1 -> "MIXED"
+                    else -> null
+                },
+                suportaRecentes = carregada.suportaRecentes,
+                nomeExtensao = doCatalogo?.nome?.takeIf { it != carregada.nome },
+            )
+        }
+        val comErro = estado.errosFontes.map { falha ->
+            val doCatalogo = estado.extensoes.firstOrNull { it.pacote == falha.pacote }
+            FonteAnime(
+                pacote = falha.pacote,
+                nome = doCatalogo?.nome ?: falha.nome,
+                idioma = doCatalogo?.idioma ?: idiomaDoPacote(falha.pacote),
+                adulta = doCatalogo?.adulta ?: false,
+                iconeUrl = doCatalogo?.iconeUrl,
+                siteUrl = doCatalogo?.siteUrl,
+                erro = falha.motivo,
+                aviso = when {
+                    doCatalogo?.adulta ?: false -> "18+"
+                    avisoDoPacote(context, falha.pacote) == 1 -> "MIXED"
+                    else -> null
+                },
+                suportaRecentes = false,
+            )
+        }
+        // Nenhuma instalada some: se ela nao esta entre as
+        // carregadas nem entre as com erro (loja que nao leu,
+        // carregamento que falhou no meio), ela aparece com o
+        // aviso em vez de sumir da lista, que era o erro do AniZen.
+        val representados = (
+            carregadas.map { it.pacote } +
+                comErro.map { it.pacote }
+            ).toSet()
+        val naoCarregadas = if (estado.carregandoFontes) {
+            emptyList()
+        } else {
+            estado.instaladas.keys
+                .filter { it !in representados }
+                .map { pacote ->
+                    val aviso = avisoDoPacote(context, pacote)
+                    FonteAnime(
+                        pacote = pacote,
+                        nome = nomeInstalado(context, pacote),
+                        idioma = idiomaDoPacote(pacote),
+                        adulta = aviso == 2,
+                        iconeUrl = null,
+                        erro = "Instalada, mas não carregou.",
+                        aviso = when (aviso) {
+                            2 -> "18+"
+                            1 -> "MIXED"
+                            else -> null
+                        },
+                        suportaRecentes = false,
+                    )
+                }
+        }
+        (carregadas + comErro + naoCarregadas).sortedBy { it.nome.lowercase() }
+    }
+    val visiveis = fontes.filter { fonte ->
+        fonte.chaveFixada !in estado.fontesDesativadas &&
+            (!estado.soAdultasFontes || fonte.adulta) &&
+            (
+                estado.buscaFontes.isNullOrBlank() ||
+                    fonte.nome.contains(estado.buscaFontes.orEmpty(), ignoreCase = true)
+                )
+    }
+    // Ultima utilizada (igual ao manga): secao no topo com a
+    // fonte aberta por ultimo, sem tirar ela do lugar dela na
+    // lista (fixadas/idioma continuam mostrando a mesma fonte).
+    val ultimaUtilizada = visiveis.firstOrNull {
+        it.fonteId != null && it.fonteId == estado.ultimaFonteId
+    }
+    // Pin por id da fonte; pin antigo por pacote continua valendo.
+    val fixadas = visiveis.filter {
+        it.chaveFixada in estado.fixadas || it.pacote in estado.fixadas
+    }
+    val demais = visiveis.filter {
+        it.chaveFixada !in estado.fixadas && it.pacote !in estado.fixadas
+    }
+        .groupBy { it.idioma }
+        .entries
+        .sortedBy { prioridadeIdioma(it.key) }
+
+    if (estado.mostrarFiltroFontes) {
+        FiltroFontesAnimeContent(
+            estado = estado,
+            fontes = fontes,
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
+    if (estado.mostrarFeed) {
+        AnimeFeedContent(
+            estado = estado,
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
+    if (estado.mostrarBuscaGlobal) {
+        AnimeBuscaGlobalContent(
+            estado = estado,
+            contentPadding = contentPadding,
+        )
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (estado.carregandoFontes) {
+            Text(
+                text = "Carregando fontes instaladas...",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        estado.erro?.let { erro ->
+            Text(
+                text = erro,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        val ocultasPeloFiltro = fontes.count {
+            it.chaveFixada in estado.fontesDesativadas
+        }
+        if (ocultasPeloFiltro > 0) {
+            Text(
+                text = ocultasPeloFiltro.toString() +
+                    " fonte(s) oculta(s) pelo filtro de fontes. " +
+                    "Toque no funil aqui em cima para mostrar.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        when {
+            estado.carregando -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            fontes.isEmpty() -> {
+                Text(
+                    text = "Nenhuma fonte de anime instalada ainda. " +
+                        "Instale uma na aba Extensões, aqui do lado.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            visiveis.isEmpty() -> {
+                Text(
+                    text = "Nenhuma fonte encontrada com esse filtro.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        top = 8.dp,
+                        bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                    ),
+                ) {
+                    if (ultimaUtilizada != null) {
+                        item(key = "secao-ultima-utilizada") {
+                            TituloSecao("Última utilizada")
+                        }
+                        item(key = "ultima|" + ultimaUtilizada.chave) {
+                            ItemFonteAnime(
+                                fonte = ultimaUtilizada,
+                                fixada = ultimaUtilizada.chaveFixada in
+                                    estado.fixadas ||
+                                    ultimaUtilizada.pacote in estado.fixadas,
+                                onFixar = {
+                                    estado.alternarFixada(
+                                        context,
+                                        ultimaUtilizada.chaveFixada,
+                                    )
+                                },
+                                onClick = { abrirFonte(ultimaUtilizada) },
+                                onRecentes = {
+                                    abrirFonteRecentes(ultimaUtilizada)
+                                },
+                            )
+                        }
+                    }
+                    if (fixadas.isNotEmpty()) {
+                        item(key = "secao-fixadas") { TituloSecao("Fixadas") }
+                        items(fixadas, key = { it.chave }) { fonte ->
+                            ItemFonteAnime(
+                                fonte = fonte,
+                                fixada = true,
+                                onFixar = {
+                                    estado.alternarFixada(context, fonte.chaveFixada)
+                                },
+                                onClick = { abrirFonte(fonte) },
+                                onRecentes = { abrirFonteRecentes(fonte) },
+                            )
+                        }
+                    }
+                    for ((idioma, doIdioma) in demais) {
+                        item(key = "secao-" + idioma) {
+                            TituloSecao(rotuloIdioma(idioma))
+                        }
+                        items(doIdioma, key = { it.chave }) { fonte ->
+                            ItemFonteAnime(
+                                fonte = fonte,
+                                fixada = false,
+                                onFixar = {
+                                    estado.alternarFixada(context, fonte.chaveFixada)
+                                },
+                                onClick = { abrirFonte(fonte) },
+                                onRecentes = { abrirFonteRecentes(fonte) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ItemFonteAnime(
+    fonte: FonteAnime,
+    fixada: Boolean,
+    onFixar: () -> Unit,
+    onClick: () -> Unit = {},
+    onRecentes: () -> Unit = {},
+) {
+    val navigator = LocalNavigator.current
+    // Linha plana igual as fontes de manga: sem cartao em volta,
+    // icone quadrado arredondado, nome e idioma, Recentes e pin.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconeExtensao(
+            nome = fonte.nome,
+            iconeUrl = fonte.iconeUrl,
+            pacoteInstalado = fonte.pacote,
+        )
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .weight(1f),
+        ) {
+            Text(
+                text = fonte.nome,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // Subtitulo numa linha so: o texto encolhe com
+            // reticencias e o selo nunca quebra na vertical
+            // (era o cartao "Nyaa Sukebein" quebrado).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = rotuloIdioma(fonte.idioma) +
+                        (fonte.nomeExtensao?.let { " \u2022 " + it } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                fonte.aviso?.let { aviso ->
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = aviso,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (aviso == "MIXED") {
+                            Color(0xFF8FE388)
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            if (fonte.erro != null) {
+                Text(
+                    text = fonte.erro + " Toque para tentar de novo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        if (fonte.erro == null && fonte.suportaRecentes) {
+            TextButton(onClick = onRecentes) {
+                Text(
+                    text = "Recentes",
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        // INKVERSE (auditoria 54): engrenagem em toda fonte
+        // instalada, tenha ela configuracoes proprias ou nao.
+        IconButton(
+            onClick = {
+                navigator.push(
+                    AnimeSourcePreferencesRoute(
+                        sourceId = fonte.fonteId ?: 0L,
+                        pacote = fonte.pacote,
+                        nome = fonte.nome,
+                        siteUrl = fonte.siteUrl,
+                    ),
+                )
+            },
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Settings,
+                contentDescription = "Configurações da fonte",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onFixar) {
+            Icon(
+                imageVector = if (fixada) {
+                    MaterialSymbols.RoundedFilled.Keep
+                } else {
+                    MaterialSymbols.Rounded.Keep
+                },
+                contentDescription = if (fixada) "Desafixar" else "Fixar",
+                tint = if (fixada) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+}
