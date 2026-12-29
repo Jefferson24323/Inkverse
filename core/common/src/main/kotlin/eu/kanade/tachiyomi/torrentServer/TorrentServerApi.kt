@@ -136,7 +136,9 @@ object TorrentServerApi {
                                 it.startsWith("https://")
                         }
                     if (extras.isNotEmpty()) {
-                        torrServer.TorrServer.addTrackers(extras)
+                        torrServer.TorrServer.addTrackers(
+                            extras.joinToString(",\n"),
+                        )
                     }
                 }
                 return true
