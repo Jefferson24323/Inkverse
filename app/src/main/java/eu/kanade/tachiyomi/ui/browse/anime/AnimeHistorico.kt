@@ -75,7 +75,7 @@ import java.util.Locale
 
 @Composable
 fun HistoricoComAnimes() {
-    var midia by remember { mutableIntStateOf(0) }
+    var midia by lembrarMidiaDivisao("historico")
     Column(
         modifier = Modifier
             .fillMaxSize()

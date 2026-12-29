@@ -1,9 +1,11 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -44,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
@@ -867,6 +872,11 @@ class AnimeCatalogoState {
     var mensagemRepositorio by mutableStateOf<String?>(null)
     var iniciou = false
 
+    // INKVERSE (auditoria 51): evita conferir as instaladas
+    // duas vezes ao mesmo tempo (voltar do instalador dispara
+    // o aviso do Android e o retorno pra tela juntos).
+    var recarregandoInstaladas = false
+
     fun atualizar(context: Context, escopo: CoroutineScope) {
         iniciou = true
         carregando = true
@@ -988,6 +998,38 @@ class AnimeCatalogoState {
                     ". Confira a internet e toque em Atualizar."
             }
             carregando = false
+        }
+    }
+
+    // INKVERSE (auditoria 51): extensao recem-instalada nao
+    // aparecia em Instalada nem em Fontes. Causa: a lista de
+    // instaladas so era lida no primeiro atualizar() e nada
+    // recarregava ao voltar do instalador do Android; ela so
+    // surgia depois, ao reiniciar o app ou tocar em Atualizar.
+    // Agora, ao voltar pra tela ou ao Android avisar que um
+    // pacote foi instalado/removido/atualizado, confere de
+    // novo: se mudou, recarrega catalogo e fontes na hora.
+    fun recarregarInstaladas(
+        context: Context,
+        escopo: CoroutineScope,
+        forcar: Boolean = false,
+    ) {
+        if (!iniciou || carregando || recarregandoInstaladas) return
+        recarregandoInstaladas = true
+        escopo.launch {
+            try {
+                val lidas = withContext(Dispatchers.IO) {
+                    extensoesInstaladas(context)
+                }
+                if (forcar || lidas != instaladas) {
+                    atualizar(context, escopo)
+                }
+            } catch (e: Exception) {
+                // Conferir as instaladas nunca derruba a tela;
+                // o botao Atualizar continua valendo.
+            } finally {
+                recarregandoInstaladas = false
+            }
         }
     }
 
@@ -1242,6 +1284,40 @@ private data class FonteAnime(
     val chaveFixada: String get() = fonteId?.let { "fonte:" + it } ?: pacote
 }
 
+// INKVERSE (auditoria 51): observa instalacao/remocao de
+// extensao e o retorno pra tela (voltar do instalador do
+// Android), pra fonte nova aparecer em Instalada e em
+// Fontes sem reiniciar o app.
+@Composable
+private fun ObservarInstalacoesAnime(estado: AnimeCatalogoState) {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        estado.recarregarInstaladas(context, escopo)
+    }
+    DisposableEffect(context, estado) {
+        val receptor = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                estado.recarregarInstaladas(
+                    context,
+                    escopo,
+                    forcar = true,
+                )
+            }
+        }
+        val filtro = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        runCatching { context.registerReceiver(receptor, filtro) }
+        onDispose {
+            runCatching { context.unregisterReceiver(receptor) }
+        }
+    }
+}
+
 @Composable
 private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
     val context = LocalContext.current
@@ -1275,6 +1351,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
     LaunchedEffect(Unit) {
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
+    ObservarInstalacoesAnime(estado)
 
     // Fase 2b: fontes carregadas de verdade (nome/idioma da propria
     // fonte) + extensoes que falharam, com o motivo.
@@ -1643,6 +1720,7 @@ private fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: Pa
     LaunchedEffect(Unit) {
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
+    ObservarInstalacoesAnime(estado)
 
     if (estado.mostrarRepositorios) {
         RepositoriosAnimeContent(estado = estado, contentPadding = contentPadding)

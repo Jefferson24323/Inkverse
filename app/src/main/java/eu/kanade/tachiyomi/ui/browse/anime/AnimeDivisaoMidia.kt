@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -10,17 +11,48 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 // INKVERSE auditoria 18: barra unica Mangas | Animes, no padrao
 // AniZen. A mesma barra aparece na Biblioteca, no Historico e no
 // Navegar; a opcao selecionada fica no gradiente roxo/ciano.
+// INKVERSE (auditoria 51): a divisao Mangas | Animes lembra
+// a ultima escolhida em cada tela. Antes era so remember:
+// abrir uma fonte de anime e voltar recriava a tela com
+// Mangas selecionado, mesmo a pessoa estando em Animes.
+@Composable
+fun lembrarMidiaDivisao(chave: String): MutableState<Int> {
+    val context = LocalContext.current
+    val estado = remember(chave) {
+        mutableIntStateOf(
+            context.getSharedPreferences(
+                AnimeFontes.PREFS_ANIME,
+                Context.MODE_PRIVATE,
+            ).getInt("midia_divisao_" + chave, 0).coerceIn(0, 1),
+        )
+    }
+    LaunchedEffect(estado.intValue) {
+        context.getSharedPreferences(
+            AnimeFontes.PREFS_ANIME,
+            Context.MODE_PRIVATE,
+        ).edit()
+            .putInt("midia_divisao_" + chave, estado.intValue)
+            .apply()
+    }
+    return estado
+}
+
 @Composable
 fun DivisaoMangasAnimes(
     midia: Int,

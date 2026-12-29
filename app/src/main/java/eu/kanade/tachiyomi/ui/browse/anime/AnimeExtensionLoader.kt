@@ -180,7 +180,15 @@ object AnimeFontes {
             if (!ehAnime) return@mapNotNull null
             val appInfo = pacote.applicationInfo ?: return@mapNotNull null
             val meta = appInfo.metaData
-            val classes = meta?.getString("tachiyomi.animeextension.class")
+            // INKVERSE (auditoria 51): algumas extensoes
+            // publicam a classe com chave alternativa; sem
+            // ler essas, a extensao instalada nao carregava
+            // e sumia de Fontes.
+            val classes = listOf(
+                "tachiyomi.animeextension.class",
+                "aniyomix.animeextension.class",
+                "tachiyomix.animeextension.class",
+            ).firstNotNullOfOrNull { chave -> meta?.getString(chave) }
                 ?.split(";")
                 ?.map { it.trim() }
                 ?.filter { it.isNotEmpty() }
@@ -261,8 +269,26 @@ object AnimeFontes {
                 }
             }
         }
-        // Id repetido entre extensões: fica a primeira, pra navegação não confundir.
-        return fontes.distinctBy { it.id } to erros
+        // Id repetido entre extensoes: fica a primeira, pra
+        // navegacao nao confundir. INKVERSE (auditoria 51):
+        // a que ficou de fora nao some em silencio; aparece
+        // em Fontes com o motivo, igual as outras com erro.
+        val unicas = fontes.distinctBy { it.id }
+        val idsUnicos = unicas.map { it.id }.toSet()
+        val vistos = mutableSetOf<Long>()
+        for (fonte in fontes) {
+            if (!vistos.add(fonte.id) && fonte.id in idsUnicos) {
+                erros += ErroExtensaoAnime(
+                    pacote = fonte.pacote,
+                    nome = fonte.nome,
+                    motivo = "Outra extensão já usa o mesmo " +
+                        "identificador desta fonte, então ela " +
+                        "não foi aberta. Desinstale uma das " +
+                        "duas na aba Extensões.",
+                )
+            }
+        }
+        return unicas to erros
     }
 
     private fun instanciar(context: Context, pacote: PacoteAnime): List<FonteAnimeCarregada> {
@@ -430,9 +456,9 @@ fun mensagemErroFonte(e: Throwable): String {
  */
 suspend fun <T> chamarFonte(bloco: suspend () -> T): T {
     return try {
-        withTimeout(60_000) { bloco() }
+        withTimeout(90_000) { bloco() }
     } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-        throw java.util.concurrent.TimeoutException("Passou de 60 segundos")
+        throw java.util.concurrent.TimeoutException("Passou de 90 segundos")
     }
 }
 

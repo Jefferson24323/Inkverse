@@ -89,7 +89,7 @@ private const val PREFS_BIBLIOTECA = "inkverse_anime"
 
 @Composable
 fun BibliotecaComAnimes() {
-    var midia by remember { mutableIntStateOf(0) }
+    var midia by lembrarMidiaDivisao("biblioteca")
     Column(
         modifier = Modifier
             .fillMaxSize()

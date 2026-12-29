@@ -4,7 +4,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -16,6 +15,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeCatalogoState
 import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.animeExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.anime.animeSourcesTab
+import eu.kanade.tachiyomi.ui.browse.anime.lembrarMidiaDivisao
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
 import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
@@ -34,7 +34,7 @@ fun BrowseTab() {
     // INKVERSE: divisão Mangás | Animes no topo da aba Navegar,
     // como nos outros apps. Mangás mantém Fontes/Extensões/Migrar;
     // Animes tem Fontes/Extensões próprias (fase 2a).
-    var midia by remember { mutableIntStateOf(0) }
+    var midia by lembrarMidiaDivisao("navegar")
 
     // Hoisted for extensions tab's search bar
     val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
