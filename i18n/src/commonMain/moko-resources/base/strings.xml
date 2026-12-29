@@ -1370,6 +1370,12 @@
     <string name="ink_escolha_servidor_qualidade_pra_baixar">Choose the server and quality to download:</string>
     <string name="ink_escolha_uma_foto_da_galeria">Choose a photo from the gallery or paste an image link. A gallery cover stays only on this device and is not backed up; a cover from a link is backed up.</string>
     <string name="ink_escolher_da_galeria">Choose from gallery</string>
+    <string name="ink_espaco_por_anime">Space by anime</string>
+    <string name="ink_espaco_por_anime_explicacao">Largest first. Deleting an anime here frees its space right away.</string>
+    <string name="ink_apagar_downloads_do_anime">Delete downloads for this anime</string>
+    <string name="ink_apagar_downloads_do_anime_pergunta">Delete downloads for this anime?</string>
+    <string name="ink_todos_os_downloads_deste_anime_vao">All downloads for this anime will be deleted from the device, including queued and partial ones. To watch offline again, download again.</string>
+    <string name="ink_do_espaco_usado">of the space used</string>
     <string name="ink_espaco_livre_no_aparelho_nao">Free space on device: could not measure</string>
     <string name="ink_espanhol_primeiro">Spanish first</string>
     <string name="ink_espera_antes_do_proximo_episodio">Wait before the next episode: %s</string>

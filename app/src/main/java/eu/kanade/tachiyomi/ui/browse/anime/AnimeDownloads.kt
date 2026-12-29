@@ -95,6 +95,22 @@ data class DownloadAnimeItem(
     val criadoEm: Long,
 )
 
+// INKVERSE pacote 79 (item 34 do PDF de sugestoes): espaco
+// que os downloads de um anime ocupam no aparelho, somando
+// as pastas reais de cada episodio (video, segmentos HLS,
+// parcial e legendas), pra tela de Downloads mostrar do
+// maior pro menor e apagar tudo daquele anime de uma vez.
+data class EspacoAnimeDownload(
+    val fonteId: Long,
+    val animeUrl: String,
+    val animeTitulo: String,
+    val capa: String?,
+    val episodios: Int,
+    val concluidos: Int,
+    val bytes: Long,
+    val ids: List<String>,
+)
+
 // Registro interno: o item público mais o necessário pra baixar
 // (link, headers e legendas remotas), tudo persistido junto.
 private data class RegistroDownload(
@@ -508,6 +524,73 @@ object AnimeDownloads {
         val base = pastaBase(context.applicationContext)
         if (!base.exists()) return 0L
         return base.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    // INKVERSE pacote 79: espaco por anime, do maior pro
+    // menor. Soma a pasta real de cada download da fila
+    // (inclui parcial e segmentos), agrupado por fonte +
+    // anime. Quem chama roda fora da thread da tela; anime
+    // so na fila, sem byte no aparelho, nao entra na lista.
+    fun espacoPorAnime(context: Context): List<EspacoAnimeDownload> {
+        val app = context.applicationContext
+        inicializar(app)
+        val itens = synchronized(trava) {
+            registros.map { it.item }
+        }
+        return itens
+            .groupBy { item ->
+                item.fonteId to item.animeUrl.ifBlank { item.animeTitulo }
+            }
+            .mapNotNull { (_, doAnime) ->
+                val bytes = doAnime.sumOf { item ->
+                    val pasta = pastaItem(app, item.id)
+                    val noDisco = runCatching {
+                        if (pasta.exists()) {
+                            pasta.walkTopDown()
+                                .filter { it.isFile }
+                                .sumOf { arquivo ->
+                                    runCatching { arquivo.length() }
+                                        .getOrDefault(0L)
+                                }
+                        } else {
+                            0L
+                        }
+                    }.getOrDefault(0L)
+                    noDisco
+                }
+                if (bytes <= 0) {
+                    null
+                } else {
+                    val primeiro = doAnime.first()
+                    EspacoAnimeDownload(
+                        fonteId = primeiro.fonteId,
+                        animeUrl = primeiro.animeUrl,
+                        animeTitulo = primeiro.animeTitulo,
+                        capa = doAnime.firstNotNullOfOrNull {
+                            it.capa?.takeIf { capa -> capa.isNotBlank() }
+                        },
+                        episodios = doAnime.size,
+                        concluidos = doAnime.count {
+                            it.estado == EstadoDownloadAnime.CONCLUIDO
+                        },
+                        bytes = bytes,
+                        ids = doAnime.map { it.id },
+                    )
+                }
+            }
+            .sortedWith(
+                compareByDescending<EspacoAnimeDownload> { it.bytes }
+                    .thenBy { it.animeTitulo.lowercase() },
+            )
+    }
+
+    // INKVERSE pacote 79: apaga todos os downloads listados
+    // (os de um anime, na tela de espaco por anime), incluindo
+    // fila, parcial e o que estiver baixando, pelo mesmo
+    // caminho do apagar individual.
+    fun apagarDownloads(context: Context, ids: List<String>) {
+        val app = context.applicationContext
+        ids.forEach { id -> remover(app, id) }
     }
 
     // ---- Worker ----

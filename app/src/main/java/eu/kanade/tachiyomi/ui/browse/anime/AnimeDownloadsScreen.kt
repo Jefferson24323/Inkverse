@@ -47,9 +47,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.cantoCapa
+import eu.kanade.presentation.theme.cantoCartao
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
@@ -82,6 +87,12 @@ fun AnimeDownloadsScreen() {
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
     var paraApagar by remember { mutableStateOf<DownloadAnimeItem?>(null) }
+    var espacosPorAnime by remember {
+        mutableStateOf<List<EspacoAnimeDownload>>(emptyList())
+    }
+    var paraApagarAnime by remember {
+        mutableStateOf<EspacoAnimeDownload?>(null)
+    }
     var aviso by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -96,13 +107,33 @@ fun AnimeDownloadsScreen() {
             AnimeDownloads.limiteVelocidadeKbps(context)
         }.getOrDefault(0)
     }
-    LaunchedEffect(itens) {
-        espacoUsado = runCatching {
-            AnimeDownloads.espacoUsadoBytes(context)
-        }.getOrDefault(0L)
-        espacoLivre = runCatching {
-            AnimeDownloads.espacoLivreBytes(context)
-        }.getOrDefault(-1L)
+    // INKVERSE pacote 79: medir espaco (total, livre e por
+    // anime) fora da thread da tela, e so quando a fila muda
+    // de verdade - nao a cada atualizacao de progresso.
+    val chaveEspaco = itens.map { item ->
+        Triple(
+            item.id,
+            item.estado,
+            item.baixadosBytes / (10L * 1024 * 1024),
+        )
+    }
+    LaunchedEffect(chaveEspaco) {
+        val medido = withContext(Dispatchers.IO) {
+            Triple(
+                runCatching {
+                    AnimeDownloads.espacoUsadoBytes(context)
+                }.getOrDefault(0L),
+                runCatching {
+                    AnimeDownloads.espacoLivreBytes(context)
+                }.getOrDefault(-1L),
+                runCatching {
+                    AnimeDownloads.espacoPorAnime(context)
+                }.getOrDefault(emptyList()),
+            )
+        }
+        espacoUsado = medido.first
+        espacoLivre = medido.second
+        espacosPorAnime = medido.third
     }
 
     fun assistir(item: DownloadAnimeItem) {
@@ -197,6 +228,47 @@ fun AnimeDownloadsScreen() {
             },
             dismissButton = {
                 TextButton(onClick = { paraApagar = null }) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+    paraApagarAnime?.let { espaco ->
+        AlertDialog(
+            onDismissRequest = { paraApagarAnime = null },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_apagar_downloads_do_anime_pergunta,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    text = espaco.animeTitulo.ifBlank { "?" } +
+                        " - " + formatarBytesDownload(espaco.bytes) +
+                        "\n\n" +
+                        stringResource(
+                            MR.strings
+                                .ink_todos_os_downloads_deste_anime_vao,
+                        ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        AnimeDownloads.apagarDownloads(
+                            context,
+                            espaco.ids,
+                        )
+                        paraApagarAnime = null
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_apagar))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { paraApagarAnime = null }) {
                     Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
@@ -358,6 +430,49 @@ fun AnimeDownloadsScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (espacosPorAnime.isNotEmpty()) {
+                    item(key = "titulo-espaco-por-anime") {
+                        Column {
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_espaco_por_anime,
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(
+                                    start = 4.dp,
+                                    top = 6.dp,
+                                ),
+                            )
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_espaco_por_anime_explicacao,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme
+                                    .colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                        }
+                    }
+                    items(
+                        espacosPorAnime,
+                        key = { espaco ->
+                            "espaco-" + espaco.fonteId + "-" +
+                                espaco.animeUrl.ifBlank {
+                                    espaco.animeTitulo
+                                }
+                        },
+                    ) { espaco ->
+                        LinhaEspacoAnimeDownload(
+                            espaco = espaco,
+                            espacoUsado = espacoUsado,
+                            onApagar = { paraApagarAnime = espaco },
+                        )
+                    }
+                }
                 grupos.forEach { (tituloGrupo, itensGrupo) ->
                     item(key = "grupo-" + tituloGrupo) {
                         Text(
@@ -395,6 +510,121 @@ fun AnimeDownloadsScreen() {
                     }
                 }
             }
+        }
+    }
+}
+
+// INKVERSE pacote 79 (item 34 do PDF de sugestoes): linha
+// do espaco por anime - capa, titulo, tamanho, episodios e
+// fatia do espaco usado, com apagar tudo daquele anime.
+@Composable
+private fun LinhaEspacoAnimeDownload(
+    espaco: EspacoAnimeDownload,
+    espacoUsado: Long,
+    onApagar: () -> Unit,
+) {
+    val fracao = if (espacoUsado > 0) {
+        (espaco.bytes.toFloat() / espacoUsado.toFloat())
+            .coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(
+                RoundedCornerShape(
+                    LocalAppLayout.current.cantoCartao,
+                ),
+            )
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(width = 52.dp, height = 76.dp)
+                    .clip(
+                        RoundedCornerShape(
+                            LocalAppLayout.current.cantoCapa,
+                        ),
+                    )
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!espaco.capa.isNullOrBlank()) {
+                    AsyncImage(
+                        model = espaco.capa,
+                        contentDescription = espaco.animeTitulo,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = espaco.animeTitulo.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = TraducaoAutomatica.textoTraduzido(
+                        espaco.animeTitulo,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val contagemEpisodios =
+                    if (espaco.concluidos == espaco.episodios) {
+                        espaco.episodios.toString()
+                    } else {
+                        espaco.concluidos.toString() + "/" +
+                            espaco.episodios.toString()
+                    }
+                Text(
+                    text = formatarBytesDownload(espaco.bytes) +
+                        " - " + contagemEpisodios + " " +
+                        stringResource(MR.strings.ink_episodios)
+                            .lowercase(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (espacoUsado > 0) {
+                    Text(
+                        text = (fracao * 100).toInt().toString() +
+                            "% " +
+                            stringResource(
+                                MR.strings.ink_do_espaco_usado,
+                            ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme
+                            .colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            IconButton(onClick = onApagar) {
+                Icon(
+                    MaterialSymbols.Rounded.Delete,
+                    contentDescription = stringResource(
+                        MR.strings.ink_apagar_downloads_do_anime,
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (espacoUsado > 0) {
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { fracao },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
