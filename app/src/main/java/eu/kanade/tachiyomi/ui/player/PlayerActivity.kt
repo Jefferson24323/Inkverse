@@ -103,6 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -136,17 +137,12 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
 import mihon.icons.materialsymbols.rounded.Block
-import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.rounded.Check
-import mihon.icons.materialsymbols.rounded.Crop
-import mihon.icons.materialsymbols.rounded.MobileRotate
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.SkipNext
-import mihon.icons.materialsymbols.rounded.TabClose
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
-import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import mihon.icons.materialsymbols.roundedfilled.Warning
 import org.json.JSONArray
 import org.json.JSONObject
@@ -2753,15 +2749,17 @@ private fun PlayerInkverse(
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            // INKVERSE (auditoria 68): fundo escurecido
+            // por igual com os controles visiveis,
+            // igual a Netflix.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x66000000)),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0x99000000), Color.Transparent),
-                            ),
-                        )
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2783,6 +2781,8 @@ private fun PlayerInkverse(
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 12.dp),
+                        horizontalAlignment =
+                        Alignment.CenterHorizontally,
                     ) {
                         val tituloTopo = animeTitulo?.takeIf { it.isNotBlank() }
                             ?: titulo.orEmpty()
@@ -2801,6 +2801,7 @@ private fun PlayerInkverse(
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -2809,6 +2810,7 @@ private fun PlayerInkverse(
                                 text = subtituloTopo,
                                 color = Color(0xFFB9BED6),
                                 style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -2834,40 +2836,9 @@ private fun PlayerInkverse(
                         }
                     }
                     BotaoTransmitirTv(controladorCast)
-                    AcaoPlayer(
-                        texto = "Legendas",
-                        icone = MaterialSymbols.Rounded.Schedule,
-                    ) { abrirMenuFaixas() }
-                    AcaoPlayer(
-                        texto = "PiP",
-                        icone = MaterialSymbols.Rounded.TabClose,
-                    ) { entrarPip() }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clickable {
-                                rotacaoLivre = !rotacaoLivre
-                                activity?.requestedOrientation = if (rotacaoLivre) {
-                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR
-                                } else {
-                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                }
-                                aviso = if (rotacaoLivre) {
-                                    "Rotação livre"
-                                } else {
-                                    "Paisagem travada"
-                                }
-                                mostrarControles()
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.MobileRotate,
-                            contentDescription = "Girar tela",
-                            tint = if (rotacaoLivre) Color(0xFF06B6D4) else Color.White,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+                    // INKVERSE (auditoria 68): topo
+                    // enxuto igual a Netflix; PiP e
+                    // girar tela em Mais opcoes.
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -2878,7 +2849,7 @@ private fun PlayerInkverse(
                     BotaoPularDez(segundos = -configPlayer.doisToquesSegundos) {
                         pular(-configPlayer.doisToquesSegundos)
                     }
-                    Spacer(Modifier.size(56.dp))
+                    Spacer(Modifier.size(40.dp))
                     Box(
                         modifier = Modifier
                             .size(88.dp)
@@ -2893,10 +2864,10 @@ private fun PlayerInkverse(
                             },
                             contentDescription = if (pausado) "Tocar" else "Pausar",
                             tint = Color.White,
-                            modifier = Modifier.size(72.dp),
+                            modifier = Modifier.size(64.dp),
                         )
                     }
-                    Spacer(Modifier.size(56.dp))
+                    Spacer(Modifier.size(40.dp))
                     BotaoPularDez(segundos = configPlayer.doisToquesSegundos) {
                         pular(configPlayer.doisToquesSegundos)
                     }
@@ -2905,11 +2876,6 @@ private fun PlayerInkverse(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xB3000000)),
-                            ),
-                        )
                         .padding(horizontal = 20.dp, vertical = 6.dp),
                 ) {
                     Row(
@@ -2923,12 +2889,12 @@ private fun PlayerInkverse(
                                 modifier = Modifier
                                     .border(
                                         1.dp,
-                                        Color(0xFF06B6D4),
-                                        RoundedCornerShape(50),
+                                        Color(0x80FFFFFF),
+                                        RoundedCornerShape(4.dp),
                                     )
                                     .background(
                                         Color(0x66000000),
-                                        RoundedCornerShape(50),
+                                        RoundedCornerShape(4.dp),
                                     )
                                     .clickable { pular(85) }
                                     .padding(
@@ -2970,12 +2936,6 @@ private fun PlayerInkverse(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = formatarTempo(posicaoExibida),
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                        )
                         Box(modifier = Modifier.weight(1f)) {
                             BarraProgressoStreaming(
                                 fracao = if (arrastandoBarra) {
@@ -3012,8 +2972,9 @@ private fun PlayerInkverse(
                             text = "-" + formatarTempo(
                                 (duracaoMs - posicaoExibida).coerceAtLeast(0L),
                             ),
-                            color = Color(0xFFB9BED6),
+                            color = Color.White,
                             style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 8.dp),
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -3067,12 +3028,6 @@ private fun PlayerInkverse(
                                 mostrarControles()
                             }
                         }
-                        if (capitulos.isNotEmpty()) {
-                            AcaoPlayer(
-                                texto = "Capítulos",
-                                icone = MaterialSymbols.Rounded.Bookmark,
-                            ) { abrirMenuCapitulos() }
-                        }
                         AcaoPlayer(
                             texto = "Áudio e legendas",
                             icone = MaterialSymbols.Rounded.Schedule,
@@ -3086,11 +3041,6 @@ private fun PlayerInkverse(
                             }
                         }
                         AcaoPlayer(
-                            texto = "Tela: " +
-                                rotuloProporcao(proporcaoTela),
-                            icone = MaterialSymbols.Rounded.Crop,
-                        ) { alternarProporcao() }
-                        AcaoPlayer(
                             texto = "Mais opções",
                             icone = MaterialSymbols.Rounded.MoreVert,
                         ) {
@@ -3103,30 +3053,8 @@ private fun PlayerInkverse(
                             menuMaisAberto = true
                             mostrarControles()
                         }
-                        AcaoPlayer(
-                            texto = if (videoDesligado) {
-                                "Ligar vídeo"
-                            } else {
-                                "Vídeo desligado"
-                            },
-                            icone = MaterialSymbols.RoundedFilled.VisibilityOff,
-                        ) {
-                            videoDesligado = !videoDesligado
-                            if (!destruido) {
-                                runCatching {
-                                    motor.setPropertyString(
-                                        "vid",
-                                        if (videoDesligado) "no" else "auto",
-                                    )
-                                }
-                            }
-                            aviso = if (videoDesligado) {
-                                "Só o áudio tocando"
-                            } else {
-                                "Vídeo ligado"
-                            }
-                            mostrarControles()
-                        }
+                        // INKVERSE (auditoria 68): video
+                        // desligado em Mais opcoes.
                     }
                 }
             }
@@ -3389,6 +3317,75 @@ private fun PlayerInkverse(
                         color = Color(0xFF06B6D4),
                     )
                     Spacer(Modifier.height(6.dp))
+                    // INKVERSE (auditoria 68): o que saiu
+                    // do topo e da fileira mora aqui, sem
+                    // perder nenhuma funcao.
+                    LinhaFaixa(
+                        rotulo = "Proporção: " +
+                            rotuloProporcao(proporcaoTela),
+                        selecionada = false,
+                        onClick = { alternarProporcao() },
+                    )
+                    LinhaFaixa(
+                        rotulo = "Só áudio (desligar o vídeo)",
+                        selecionada = videoDesligado,
+                        onClick = {
+                            videoDesligado = !videoDesligado
+                            if (!destruido) {
+                                runCatching {
+                                    motor.setPropertyString(
+                                        "vid",
+                                        if (videoDesligado) {
+                                            "no"
+                                        } else {
+                                            "auto"
+                                        },
+                                    )
+                                }
+                            }
+                            aviso = if (videoDesligado) {
+                                "Só o áudio tocando"
+                            } else {
+                                "Vídeo ligado"
+                            }
+                            menuMaisAberto = false
+                            mostrarControles()
+                        },
+                    )
+                    LinhaFaixa(
+                        rotulo = "PiP (janela flutuante)",
+                        selecionada = false,
+                        onClick = {
+                            menuMaisAberto = false
+                            entrarPip()
+                        },
+                    )
+                    LinhaFaixa(
+                        rotulo = if (rotacaoLivre) {
+                            "Girar tela: livre"
+                        } else {
+                            "Girar tela: paisagem travada"
+                        },
+                        selecionada = rotacaoLivre,
+                        onClick = {
+                            rotacaoLivre = !rotacaoLivre
+                            activity?.requestedOrientation =
+                                if (rotacaoLivre) {
+                                    ActivityInfo
+                                        .SCREEN_ORIENTATION_SENSOR
+                                } else {
+                                    ActivityInfo
+                                        .SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                }
+                            aviso = if (rotacaoLivre) {
+                                "Rotação livre"
+                            } else {
+                                "Paisagem travada"
+                            }
+                            menuMaisAberto = false
+                            mostrarControles()
+                        },
+                    )
                     if (capitulos.isNotEmpty()) {
                         LinhaFaixa(
                             rotulo = "Capítulos do episódio",
@@ -3709,7 +3706,7 @@ private fun AcaoPlayer(
     Column(
         modifier = Modifier
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
