@@ -120,6 +120,11 @@ data class ConfigPlayer(
     // e a legenda escolhidas por anime. Ligado por
     // padrao; desligado, vale so o idioma preferido.
     val lembrarFaixasAnime: Boolean = true,
+    // INKVERSE (sugestoes 9): atraso padrao do audio
+    // em milissegundos, de -2000 a 2000. Zero (padrao)
+    // nao muda nada; o ajuste no player fica lembrado
+    // por anime e ganha deste padrao.
+    val atrasoAudioMs: Int = 0,
 )
 
 object PlayerPreferencias {
@@ -265,6 +270,8 @@ object PlayerPreferencias {
                 "lembrar_faixas_anime",
                 true,
             ),
+            atrasoAudioMs = guardado.getInt("atraso_audio", 0)
+                .takeIf { it in ATRASOS_AUDIO } ?: 0,
         )
     }
 
@@ -330,6 +337,10 @@ object PlayerPreferencias {
         return prefInterruptor(context, "lembrar_faixas_anime", true)
     }
 
+    fun prefAtrasoAudio(context: Context): Preference<Int> {
+        return prefInteiro(context, "atraso_audio", 0)
+    }
+
     // INKVERSE (sugestoes 8): memoria de faixa por anime.
     // A chave e a fonte + endereco do anime (vale pra
     // todos os episodios dele); sem endereco, o id do
@@ -388,6 +399,35 @@ object PlayerPreferencias {
         val guardado = prefs(context)
         return guardado.getString(chave + ":aid", null) to
             guardado.getString(chave + ":sid", null)
+    }
+
+    // INKVERSE (sugestoes 9): atraso do audio lembrado
+    // por anime, na mesma chave das faixas (84). Null =
+    // nenhum ajuste guardado, vale o padrao das
+    // Configuracoes.
+    fun salvarAtrasoAudioAnime(
+        context: Context,
+        chave: String,
+        atrasoMs: Int,
+    ) {
+        prefs(context).edit()
+            .putInt(
+                chave + ":audio-delay",
+                atrasoMs.coerceIn(-2000, 2000),
+            )
+            .apply()
+    }
+
+    fun lerAtrasoAudioAnime(
+        context: Context,
+        chave: String,
+    ): Int? {
+        val guardado = prefs(context)
+        if (!guardado.contains(chave + ":audio-delay")) {
+            return null
+        }
+        return guardado.getInt(chave + ":audio-delay", 0)
+            .takeIf { it in ATRASOS_AUDIO }
     }
 
     fun prefAnime4k(context: Context): Preference<String> {
@@ -706,6 +746,7 @@ object PlayerPreferencias {
     private val PERGUNTAR_APOS = setOf(0, 2, 3, 4, 5)
     private val TAMANHOS_LEGENDA = setOf(70, 85, 100, 115, 130, 150)
     private val ATRASOS_LEGENDA = setOf(-2000, -1000, -500, 0, 500, 1000, 2000)
+    private val ATRASOS_AUDIO = (-2000..2000 step 100).toSet()
     private val DOIS_TOQUES = setOf(5, 10, 15, 30)
     private val ORIENTACOES = setOf("paisagem", "livre", "retrato")
     private val CORES_LEGENDA =

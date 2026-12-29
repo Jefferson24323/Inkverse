@@ -1809,6 +1809,11 @@
     <string name="ink_perguntar_ainda_assistindo_sub">After several episodes in a row, asks before opening the next one</string>
     <string name="ink_lembrar_faixas_anime">Remember audio and subtitles per anime</string>
     <string name="ink_lembrar_faixas_anime_sub">Same audio and subtitle on the next episode of the anime</string>
+    <string name="ink_atraso_do_audio">Audio delay</string>
+    <string name="ink_atraso_do_audio_sub">Earlier or later than the video; remembered for this anime</string>
+    <string name="ink_zerar_atraso">Reset</string>
+    <string name="ink_atraso_padrao_do_audio">Default audio delay</string>
+    <string name="ink_pra_audio_fora_de_sincronia">For sound out of sync with the video</string>
     <string name="ink_nunca">Never</string>
     <string name="ink_apos_2_episodios">After 2 episodes in a row</string>
     <string name="ink_apos_3_episodios">After 3 episodes in a row</string>

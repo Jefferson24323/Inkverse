@@ -1533,6 +1533,11 @@
     <string name="ink_perguntar_ainda_assistindo_sub">Depois de vários episódios seguidos, pergunta antes de abrir o próximo</string>
     <string name="ink_lembrar_faixas_anime">Lembrar áudio e legenda por anime</string>
     <string name="ink_lembrar_faixas_anime_sub">Mantém o mesmo áudio e legenda no próximo episódio do anime</string>
+    <string name="ink_atraso_do_audio">Atraso do áudio</string>
+    <string name="ink_atraso_do_audio_sub">Adianta ou atrasa o som; fica lembrado pra este anime</string>
+    <string name="ink_zerar_atraso">Zerar</string>
+    <string name="ink_atraso_padrao_do_audio">Atraso padrão do áudio</string>
+    <string name="ink_pra_audio_fora_de_sincronia">Pra som fora de sincronia com o vídeo</string>
     <string name="ink_nunca">Nunca</string>
     <string name="ink_apos_2_episodios">Após 2 episódios seguidos</string>
     <string name="ink_apos_3_episodios">Após 3 episódios seguidos</string>

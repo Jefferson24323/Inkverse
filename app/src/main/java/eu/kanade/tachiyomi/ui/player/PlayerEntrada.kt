@@ -355,6 +355,13 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
             "sub-delay",
             (config.atrasoLegendaMs / 1000.0).toString(),
         )
+        // INKVERSE (sugestoes 9): atraso padrao do
+        // audio; o ajuste lembrado por anime entra
+        // por cima assim que o episodio abre.
+        opcao(
+            "audio-delay",
+            (config.atrasoAudioMs / 1000.0).toString(),
+        )
         // INKVERSE (auditoria 37): aparencia da legenda pelas
         // propriedades do MPV (sub-color, sub-border-size,
         // sub-back-color, sub-font, sub-pos), igual ao

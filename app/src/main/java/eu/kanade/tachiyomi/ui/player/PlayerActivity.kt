@@ -401,6 +401,13 @@ internal fun PlayerInkverse(
         )
     }
     var faixaManual by remember(uri) { mutableStateOf(false) }
+    // INKVERSE (sugestoes 9): atraso do audio deste
+    // episodio, em milissegundos; comeca no padrao
+    // das Configuracoes e o lembrado do anime entra
+    // por cima ao abrir.
+    var atrasoAudioMs by remember(uri) {
+        mutableStateOf(configPlayer.atrasoAudioMs)
+    }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     // INKVERSE (sugestoes 4): video desligado so enquanto
@@ -1611,6 +1618,35 @@ internal fun PlayerInkverse(
         }
     }
 
+    // INKVERSE (sugestoes 9): ao abrir o episodio,
+    // reaplica o atraso do audio guardado deste
+    // anime; sem ajuste guardado, volta pro padrao
+    // das Configuracoes (o motor e o mesmo ao trocar
+    // de episodio, entao o atraso do anterior nao
+    // pode vazar). Modo anonimo nao le a memoria.
+    LaunchedEffect(uri) {
+        val guardado = if (modoAnonimoAtivo(context)) {
+            null
+        } else {
+            chaveFaixasAnime?.let { chave ->
+                PlayerPreferencias.lerAtrasoAudioAnime(
+                    context,
+                    chave,
+                )
+            }
+        }
+        val valor = guardado ?: configPlayer.atrasoAudioMs
+        atrasoAudioMs = valor
+        if (!castAtivo) {
+            runCatching {
+                motor.setPropertyDouble(
+                    "audio-delay",
+                    valor / 1000.0,
+                )
+            }
+        }
+    }
+
     fun abrirMenuFaixas() {
         if (destruido) return
         val (audios, legendasFaixas) = lerFaixas(motor)
@@ -1872,6 +1908,34 @@ internal fun PlayerInkverse(
         val (audios, legendasFaixas) = lerFaixas(motor)
         faixasAudio = audios
         faixasLegenda = legendasFaixas
+        mostrarControles()
+    }
+
+    // INKVERSE (sugestoes 9): adianta/atrasa o som
+    // em relacao ao video, valendo na hora, e guarda
+    // o ajuste pra este anime (modo anonimo nao
+    // grava). Link/arquivo avulso nao tem chave e o
+    // ajuste vale so neste episodio.
+    fun ajustarAtrasoAudio(novoMs: Int) {
+        if (destruido) return
+        val valor = novoMs.coerceIn(-2000, 2000)
+        atrasoAudioMs = valor
+        runCatching {
+            motor.setPropertyDouble(
+                "audio-delay",
+                valor / 1000.0,
+            )
+        }
+        if (!modoAnonimoAtivo(context)) {
+            val chave = chaveFaixasAnime
+            if (chave != null) {
+                PlayerPreferencias.salvarAtrasoAudioAnime(
+                    context,
+                    chave,
+                    valor,
+                )
+            }
+        }
         mostrarControles()
     }
 
@@ -3162,6 +3226,77 @@ internal fun PlayerInkverse(
                             selecionada = faixa.selecionada,
                             onClick = { escolherFaixa("aid", faixa.id) },
                         )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    // INKVERSE (sugestoes 9): atraso do
+                    // audio em passos de 0,1s, de -2s a
+                    // +2s, valendo na hora.
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_atraso_do_audio,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_atraso_do_audio_sub,
+                        ),
+                        color = Color(0xFFB9BED6),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val atrasoAbsMs = if (atrasoAudioMs >= 0) {
+                        atrasoAudioMs
+                    } else {
+                        -atrasoAudioMs
+                    }
+                    val atrasoTexto = when {
+                        atrasoAudioMs > 0 -> "+"
+                        atrasoAudioMs < 0 -> "-"
+                        else -> ""
+                    } + (atrasoAbsMs / 1000) + "," +
+                        ((atrasoAbsMs % 1000) / 100) + "s"
+                    Row(
+                        verticalAlignment =
+                        Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                ajustarAtrasoAudio(
+                                    atrasoAudioMs - 100,
+                                )
+                            },
+                            enabled = atrasoAudioMs > -2000,
+                        ) {
+                            Text(text = "-0,1s")
+                        }
+                        Text(
+                            text = atrasoTexto,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                        TextButton(
+                            onClick = {
+                                ajustarAtrasoAudio(
+                                    atrasoAudioMs + 100,
+                                )
+                            },
+                            enabled = atrasoAudioMs < 2000,
+                        ) {
+                            Text(text = "+0,1s")
+                        }
+                        TextButton(
+                            onClick = { ajustarAtrasoAudio(0) },
+                            enabled = atrasoAudioMs != 0,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_zerar_atraso,
+                                ),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(

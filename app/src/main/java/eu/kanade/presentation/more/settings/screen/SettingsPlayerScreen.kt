@@ -211,6 +211,24 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_pra_legenda_fora_de_sincronia),
                     ),
                     Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefAtrasoAudio(context),
+                        entries = mapOf(
+                            -2000 to stringResource(MR.strings.ink_2_segundos_antes),
+                            -1000 to stringResource(MR.strings.ink_1_segundo_antes),
+                            -500 to stringResource(MR.strings.ink_meio_segundo_antes),
+                            0 to stringResource(MR.strings.ink_sem_atraso_padrao),
+                            500 to stringResource(MR.strings.ink_meio_segundo_depois),
+                            1000 to stringResource(MR.strings.ink_1_segundo_depois),
+                            2000 to stringResource(MR.strings.ink_2_segundos_depois),
+                        ),
+                        title = stringResource(
+                            MR.strings.ink_atraso_padrao_do_audio,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_pra_audio_fora_de_sincronia,
+                        ),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefCorLegenda(context),
                         entries = mapOf(
                             "padrao" to stringResource(MR.strings.ink_padrao_do_video),
