@@ -48,6 +48,7 @@ import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.core.navigation.ClearDatabaseRoute
 import mihon.core.navigation.DebugInfoRoute
+import mihon.core.navigation.DiagnosticoRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.OnboardingRoute
 import okhttp3.Headers
@@ -104,6 +105,13 @@ data object SettingsAdvancedScreen : SearchableSettings {
                     context.toast(MR.strings.requires_app_restart)
                     true
                 },
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(MR.strings.ink_diagnostico),
+                subtitle = stringResource(
+                    MR.strings.ink_diagnostico_explicacao,
+                ),
+                onClick = { navigator.push(DiagnosticoRoute) },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(MR.strings.pref_debug_info),

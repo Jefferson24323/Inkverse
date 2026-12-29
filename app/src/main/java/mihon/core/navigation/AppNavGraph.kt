@@ -27,6 +27,7 @@ import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloadsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
+import eu.kanade.tachiyomi.ui.browse.anime.DiagnosticoScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
@@ -188,6 +189,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<DebugInfoRoute> {
         DebugInfoScreen()
+    }
+    entry<DiagnosticoRoute> {
+        DiagnosticoScreen()
     }
     entry<ExtensionStoresRoute> {
         ExtensionStoresScreen()

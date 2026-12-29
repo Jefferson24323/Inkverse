@@ -155,6 +155,11 @@ data object CreateBackupRoute : NavKey
 @Serializable
 data object DebugInfoRoute : NavKey
 
+// INKVERSE pacote 81: tela de diagnostico (item 43 do PDF
+// de sugestoes), em Configuracoes -> Avancado.
+@Serializable
+data object DiagnosticoRoute : NavKey
+
 @Serializable
 data object ExtensionStoresRoute : NavKey
 
