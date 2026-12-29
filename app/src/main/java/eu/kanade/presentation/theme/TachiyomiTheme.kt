@@ -2,15 +2,14 @@ package eu.kanade.presentation.theme
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CatppuccinColorScheme
@@ -35,6 +34,7 @@ import eu.kanade.presentation.theme.colorscheme.TokyoNightColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import mihon.app.di.appGraph
+import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
 fun TachiyomiTheme(
@@ -44,22 +44,19 @@ fun TachiyomiTheme(
 ) {
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
+    val appLayout by uiPreferences.appLayout.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme.get(),
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get(),
         content = {
-            MaterialTheme(
-                colorScheme = MaterialTheme.colorScheme,
-                typography = MaterialTheme.typography,
-                shapes = Shapes(
-                    extraSmall = RoundedCornerShape(8.dp),
-                    small = RoundedCornerShape(12.dp),
-                    medium = RoundedCornerShape(16.dp),
-                    large = RoundedCornerShape(24.dp),
-                    extraLarge = RoundedCornerShape(32.dp),
-                ),
-                content = content,
-            )
+            CompositionLocalProvider(LocalAppLayout provides appLayout) {
+                MaterialTheme(
+                    colorScheme = MaterialTheme.colorScheme,
+                    typography = MaterialTheme.typography,
+                    shapes = appLayout.formas(),
+                    content = content,
+                )
+            }
         },
     )
 }

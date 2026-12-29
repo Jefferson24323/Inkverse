@@ -45,9 +45,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.history.HistoryUiModel
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.cantoCartao
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
@@ -68,6 +71,7 @@ import java.util.Locale
 
 @Composable
 fun InicioTab() {
+    val layout = LocalAppLayout.current
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val context = LocalContext.current
@@ -186,16 +190,20 @@ fun InicioTab() {
             if (destaque != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(layout.cantoCartao),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                        ),
-                    ),
+                    border = if (layout == AppLayout.INKVERSE) {
+                        BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.horizontalGradient(
+                                listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                            ),
+                        )
+                    } else {
+                        null
+                    },
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -326,16 +334,20 @@ fun InicioTab() {
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(layout.cantoCartao),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
-                border = BorderStroke(
-                    width = 1.dp,
-                    brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                    ),
-                ),
+                border = if (layout == AppLayout.INKVERSE) {
+                    BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                        ),
+                    )
+                } else {
+                    null
+                },
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),

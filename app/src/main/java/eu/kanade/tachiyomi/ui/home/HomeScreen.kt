@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
@@ -59,6 +61,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.barraFlutuante
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
@@ -174,6 +179,7 @@ sealed interface TopLevelRoute : NavKey {
 @Composable
 fun HomeScreen() {
     val tabNavigator = rememberNavigator(TopLevelRoute.Inicio)
+    val layout = LocalAppLayout.current
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
@@ -214,7 +220,12 @@ fun HomeScreen() {
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val tabStateHolder = rememberSaveableStateHolder()
-            Box(modifier = Modifier.padding(bottom = if (tabletUi) 0.dp else 92.dp)) {
+            val respiroBarra = when {
+                tabletUi -> 0.dp
+                layout.barraFlutuante -> 92.dp
+                else -> 72.dp
+            }
+            Box(modifier = Modifier.padding(bottom = respiroBarra)) {
                 NavigatorDisplay(
                     navigator = tabNavigator,
                     entryDecorators = listOf(
@@ -424,22 +435,59 @@ private fun BarraFlutuanteInkverse(
     modifier: Modifier = Modifier,
 ) {
     val resultEventBus = LocalResultEventBus.current
+    val layout = LocalAppLayout.current
     val gradiente = Brush.horizontalGradient(
         listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
     )
+    val flutuante = layout.barraFlutuante
+    val formaBarra = when (layout) {
+        AppLayout.INKVERSE -> RoundedCornerShape(28.dp)
+        AppLayout.KOTOTORO -> RoundedCornerShape(32.dp)
+        AppLayout.DISNEY -> RoundedCornerShape(24.dp)
+        else -> RoundedCornerShape(0.dp)
+    }
+    val formaAba = when (layout) {
+        AppLayout.INKVERSE -> RoundedCornerShape(20.dp)
+        AppLayout.KOTOTORO -> RoundedCornerShape(24.dp)
+        AppLayout.DISNEY, AppLayout.PRIME_VIDEO -> RoundedCornerShape(50)
+        AppLayout.CRUNCHYROLL -> RoundedCornerShape(12.dp)
+        AppLayout.NETFLIX -> RoundedCornerShape(0.dp)
+    }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
-            .border(width = 1.dp, brush = gradiente, shape = RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f),
+            .padding(
+                horizontal = if (flutuante) 16.dp else 0.dp,
+                vertical = if (flutuante) 12.dp else 0.dp,
+            )
+            .then(
+                if (flutuante) {
+                    Modifier.shadow(elevation = 12.dp, shape = formaBarra)
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (layout == AppLayout.INKVERSE) {
+                    Modifier.border(width = 1.dp, brush = gradiente, shape = formaBarra)
+                } else {
+                    Modifier
+                },
+            ),
+        shape = formaBarra,
+        color = when (layout) {
+            AppLayout.NETFLIX -> Color.Black
+            AppLayout.KOTOTORO -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
+        },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.padding(
+                horizontal = 8.dp,
+                vertical = if (flutuante) 8.dp else 6.dp,
+            ),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -447,16 +495,32 @@ private fun BarraFlutuanteInkverse(
                 val selected = tabNavigator.current == tab
                 val options = tab.options(selected)
                 val badge = tabBadge(tab)
+                val corEscolhida = when (layout) {
+                    AppLayout.INKVERSE, AppLayout.PRIME_VIDEO, AppLayout.DISNEY -> Color.White
+                    AppLayout.NETFLIX -> Color.White
+                    AppLayout.CRUNCHYROLL -> MaterialTheme.colorScheme.primary
+                    AppLayout.KOTOTORO -> MaterialTheme.colorScheme.onPrimaryContainer
+                }
+                val corNormal = if (layout == AppLayout.NETFLIX) {
+                    Color(0xFFB3B3B3)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(formaAba)
                         .then(
-                            if (selected) {
-                                Modifier.background(brush = gradiente)
-                            } else {
-                                Modifier
+                            when {
+                                !selected -> Modifier
+                                layout == AppLayout.INKVERSE -> Modifier.background(brush = gradiente)
+                                layout == AppLayout.KOTOTORO -> Modifier.background(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                )
+                                layout == AppLayout.PRIME_VIDEO || layout == AppLayout.DISNEY ->
+                                    Modifier.background(MaterialTheme.colorScheme.primary)
+                                else -> Modifier
                             },
                         )
                         .clickable {
@@ -473,26 +537,33 @@ private fun BarraFlutuanteInkverse(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    if (layout == AppLayout.CRUNCHYROLL) {
+                        Box(
+                            modifier = Modifier
+                                .width(24.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                ),
+                        )
+                    }
                     Box(contentAlignment = Alignment.TopEnd) {
                         Icon(
                             painter = options.icon,
                             contentDescription = options.title,
-                            tint = if (selected) {
-                                Color.White
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            tint = if (selected) corEscolhida else corNormal,
                         )
                         badge?.invoke()
                     }
                     Text(
                         text = options.title,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        color = if (selected) corEscolhida else corNormal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

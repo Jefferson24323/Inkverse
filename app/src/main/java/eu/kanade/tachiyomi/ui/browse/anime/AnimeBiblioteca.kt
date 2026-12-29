@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
@@ -1158,7 +1160,7 @@ private fun CapaAnimeBiblioteca(
         Box(
             modifier = Modifier
                 .aspectRatio(0.68f)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(LocalAppLayout.current.cantoCapa))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (!anime.capa.isNullOrBlank()) {

@@ -12,6 +12,7 @@ import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.TimeFormat
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.widget.AppLayoutPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemePreferenceWidget
 import eu.kanade.presentation.util.rememberIs24HourSystem
@@ -42,6 +43,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
 
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
+            getLayoutGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
         )
     }
@@ -83,6 +85,28 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_dark_theme_pure_black),
                     visible = themeMode != ThemeMode.LIGHT,
                 ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getLayoutGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val appLayoutPref = uiPreferences.appLayout
+        val appLayout by appLayoutPref.collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = "Layout do app",
+            preferenceItems = listOf(
+                Preference.PreferenceItem.CustomPreference(
+                    title = "Estilo das telas",
+                ) {
+                    AppLayoutPreferenceWidget(
+                        value = appLayout,
+                        onItemClick = { appLayoutPref.set(it) },
+                    )
+                },
             ),
         )
     }

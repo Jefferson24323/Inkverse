@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
@@ -34,6 +35,13 @@ class UiPreferences(
     )
 
     val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
+
+    // Layout do app (INKVERSE, Netflix, Crunchyroll, Kototoro...).
+    // So a cara das telas; o tema de cor continua valendo por cima.
+    val appLayout: Preference<AppLayout> = preferenceStore.getEnum(
+        "pref_app_layout",
+        AppLayout.INKVERSE,
+    )
 
     val relativeTime: Preference<Boolean> = preferenceStore.getBoolean("relative_time_v2", true)
 

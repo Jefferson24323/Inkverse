@@ -11,8 +11,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
 
@@ -26,7 +27,7 @@ enum class MangaCover(val ratio: Float) {
         data: Any?,
         modifier: Modifier = Modifier,
         contentDescription: String = "",
-        shape: Shape = RoundedCornerShape(12.dp),
+        shape: Shape? = null,
         onClick: (() -> Unit)? = null,
     ) {
         AsyncImage(
@@ -36,7 +37,7 @@ enum class MangaCover(val ratio: Float) {
             contentDescription = contentDescription,
             modifier = modifier
                 .aspectRatio(ratio)
-                .clip(shape)
+                .clip(shape ?: RoundedCornerShape(LocalAppLayout.current.cantoCapa))
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(
