@@ -137,7 +137,10 @@ fun HistoricoAnimesContent() {
                 val escolhido = escolherVideoAutomatico(
                     videos = buscarVideosEpisodio(carregada, anime, episodio),
                     servidorPreferido = null,
-                    qualidadePreferida = null,
+                    qualidadePreferida = qualidadePreferidaDaFonte(
+                        context,
+                        carregada.pacote,
+                    ),
                     evitarLocal = true,
                 ) ?: throw IllegalStateException(
                     "Nenhum servidor devolveu vídeo pra este episódio. " +

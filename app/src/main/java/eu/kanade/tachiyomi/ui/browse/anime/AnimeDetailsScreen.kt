@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
-import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
@@ -583,7 +582,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             var entraram = 0
             var falharam = 0
             try {
-                val (servidor, qualidade) = escolhaVideoLembrada(context)
+                val (servidor, qualidade) =
+                    escolhaVideoLembrada(context, atual.pacote)
                 for (episodio in proximos) {
                     try {
                         val existente = runCatching {
@@ -893,23 +893,28 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             mostrarMonitoramento = true
                         },
                     )
-                    if (carregada?.fonte is ConfigurableAnimeSource) {
-                        DropdownMenuItem(
-                            text = { Text("Configurações da fonte") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Settings,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                menuDetalhesAberto = false
-                                navigator.push(
-                                    AnimeSourcePreferencesRoute(fonteId),
-                                )
-                            },
-                        )
-                    }
+                    // INKVERSE (auditoria 54): configuracoes
+                    // sempre no menu, com tela do INKVERSE
+                    // quando a fonte nao tem a propria.
+                    DropdownMenuItem(
+                        text = { Text("Configurações da fonte") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Settings,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuDetalhesAberto = false
+                            navigator.push(
+                                AnimeSourcePreferencesRoute(
+                                    sourceId = fonteId,
+                                    pacote = carregada?.pacote,
+                                    nome = carregada?.nome,
+                                ),
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -2330,6 +2335,7 @@ private fun lembrarEscolhaVideo(
 
 private fun escolhaVideoLembrada(
     context: Context,
+    pacoteFonte: String? = null,
 ): Pair<String?, Int?> {
     val prefs = context.getSharedPreferences(
         "inkverse_anime",
@@ -2337,8 +2343,11 @@ private fun escolhaVideoLembrada(
     )
     val servidor = prefs.getString("download_servidor", null)
         ?: prefs.getString("assistir_servidor", null)
-    val qualidade = prefs.getInt("download_qualidade", -1)
-        .takeIf { it > 0 }
+    // INKVERSE (auditoria 54): qualidade preferida desta
+    // fonte (engrenagem) manda na escolha automatica.
+    val qualidade = qualidadePreferidaDaFonte(context, pacoteFonte)
+        ?: prefs.getInt("download_qualidade", -1)
+            .takeIf { it > 0 }
         ?: prefs.getInt("assistir_qualidade", -1).takeIf { it > 0 }
         // INKVERSE (auditoria 48): qualidade preferida
         // padrao (480p/720p/1080p) quando nao ha lembrada.

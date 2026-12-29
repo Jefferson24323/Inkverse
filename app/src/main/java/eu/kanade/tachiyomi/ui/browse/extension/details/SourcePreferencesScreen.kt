@@ -2,17 +2,31 @@ package eu.kanade.tachiyomi.ui.browse.extension.details
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.CookieManager
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.appcompat.widget.AppCompatButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,11 +70,13 @@ import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.preference.SharedPreferencesDataStore
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.displayName
 import eu.kanade.tachiyomi.source.sourcePreferences
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
+import eu.kanade.tachiyomi.ui.browse.anime.FonteAnimeCarregada
 import eu.kanade.tachiyomi.util.view.setIncognito
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -99,23 +115,54 @@ fun SourcePreferencesScreen(sourceId: Long) {
  * por padrão é o `source_<id>` da API de anime).
  */
 @Composable
-fun AnimeSourcePreferencesScreen(sourceId: Long) {
+fun AnimeSourcePreferencesScreen(
+    sourceId: Long,
+    pacote: String? = null,
+    nome: String? = null,
+    siteUrl: String? = null,
+) {
     val context = LocalContext.current
-    ExtensionPreferencesContent { savedDialogKey ->
-        if (AnimeFontes.fonte(sourceId) == null) {
-            AnimeFontes.carregar(context)
+    var carregada by remember { mutableStateOf<FonteAnimeCarregada?>(null) }
+    var carregou by remember { mutableStateOf(false) }
+    LaunchedEffect(sourceId, pacote) {
+        carregada = withContext(Dispatchers.IO) {
+            if (AnimeFontes.fonte(sourceId) == null) {
+                AnimeFontes.carregar(context)
+            }
+            AnimeFontes.fonte(sourceId)
+                ?: pacote?.let { pacoteFonte ->
+                    AnimeFontes.fontes.firstOrNull { it.pacote == pacoteFonte }
+                }
         }
-        val carregada = AnimeFontes.fonte(sourceId)
-            ?: throw IllegalStateException("Fonte de anime não carregada.")
-        val fonte = carregada.fonte as? ConfigurableAnimeSource
-            ?: throw IllegalStateException("Esta fonte não tem configurações próprias.")
+        carregou = true
+    }
+    if (!carregou) {
+        LoadingScreen()
+        return
+    }
+    val atual = carregada
+    val fonte = atual?.fonte as? ConfigurableAnimeSource
+    if (atual == null || fonte == null) {
+        // INKVERSE (auditoria 54): fonte sem configuracoes
+        // proprias (ou que nem carregou) ganha a tela do
+        // INKVERSE em vez de erro, pra engrenagem existir em
+        // toda extensao instalada.
+        AnimeSourcePreferencesInkverse(
+            titulo = atual?.nome ?: nome ?: pacote ?: "Fonte de anime",
+            pacote = atual?.pacote ?: pacote,
+            siteUrl = siteUrl
+                ?: (atual?.fonte as? AnimeHttpSource)?.baseUrl,
+        )
+        return
+    }
+    ExtensionPreferencesContent { savedDialogKey ->
         // Reading a value loads the file, which shouldn't happen on the main thread
         val sourcePreferences = withContext(Dispatchers.IO) {
             fonte.getSourcePreferences().apply { all }
         }
         ExtensionPreferenceScreen(
             context = context,
-            title = carregada.nome,
+            title = atual.nome,
             sourcePreferences = sourcePreferences,
             dialogKey = savedDialogKey,
             setup = { screen -> fonte.setupPreferenceScreen(screen) },
@@ -124,6 +171,193 @@ fun AnimeSourcePreferencesScreen(sourceId: Long) {
             // entao ela e recriada na proxima abertura da fonte.
             aoMudarPreferencia = { AnimeFontes.invalidar() },
         )
+    }
+}
+
+// INKVERSE (auditoria 54): ajustes do app pra fonte que nao
+// oferece tela propria. So acao real: qualidade preferida
+// desta fonte, site da fonte, cookies dela e desinstalar.
+@Composable
+private fun AnimeSourcePreferencesInkverse(
+    titulo: String,
+    pacote: String?,
+    siteUrl: String?,
+) {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val prefs = remember {
+        context.getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+    }
+    val chaveQualidade = "qualidade_fonte_" + (pacote ?: titulo)
+    var qualidade by remember {
+        mutableIntStateOf(prefs.getInt(chaveQualidade, 0))
+    }
+    var confirmarDesinstalar by remember { mutableStateOf(false) }
+    val motivoErro = pacote?.let { pacoteFonte ->
+        AnimeFontes.erros.firstOrNull { it.pacote == pacoteFonte }?.motivo
+    }
+
+    Scaffold(
+        topBar = {
+            AppBar(
+                title = titulo,
+                navigateUp = navigator::pop,
+                scrollBehavior = it,
+            )
+        },
+    ) { contentPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text(
+                text = "Esta fonte não tem configurações próprias. " +
+                    "Aqui ficam os ajustes do INKVERSE pra ela.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (motivoErro != null) {
+                Text(
+                    text = motivoErro,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                PreferenceGroupHeader(title = "Qualidade preferida desta fonte")
+            }
+            Text(
+                text = "Usada quando o app escolhe a qualidade sozinho " +
+                    "nesta fonte, como em baixar próximos e retomar " +
+                    "do histórico.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            val opcoes = listOf(
+                0 to "Automática",
+                480 to "480p",
+                720 to "720p",
+                1080 to "1080p",
+            )
+            for ((valor, rotulo) in opcoes) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            qualidade = valor
+                            prefs.edit().putInt(chaveQualidade, valor).apply()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    RadioButton(
+                        selected = qualidade == valor,
+                        onClick = {
+                            qualidade = valor
+                            prefs.edit().putInt(chaveQualidade, valor).apply()
+                        },
+                    )
+                    Text(
+                        text = rotulo,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+            if (!siteUrl.isNullOrBlank()) {
+                PreferenceGroupHeader(title = "Site da fonte")
+                TextPreferenceWidget(
+                    title = "Abrir site da fonte",
+                    subtitle = siteUrl,
+                    onPreferenceClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(siteUrl)),
+                            )
+                        }
+                    },
+                )
+                TextPreferenceWidget(
+                    title = "Limpar cookies desta fonte",
+                    subtitle = "Útil quando o site pede login ou " +
+                        "verificação de novo",
+                    onPreferenceClick = {
+                        limparCookiesFonte(siteUrl)
+                        Toast.makeText(
+                            context,
+                            "Cookies desta fonte limpos.",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
+            }
+            if (pacote != null) {
+                PreferenceGroupHeader(title = "Extensão")
+                TextPreferenceWidget(
+                    title = "Desinstalar extensão",
+                    subtitle = pacote,
+                    onPreferenceClick = { confirmarDesinstalar = true },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (confirmarDesinstalar && pacote != null) {
+        AlertDialog(
+            onDismissRequest = { confirmarDesinstalar = false },
+            title = { Text("Desinstalar extensão?") },
+            text = {
+                Text(
+                    "A fonte some do app. Animes salvos dela " +
+                        "continuam na biblioteca.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarDesinstalar = false
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_DELETE,
+                                    Uri.parse("package:" + pacote),
+                                ),
+                            )
+                        }
+                    },
+                ) {
+                    Text("Desinstalar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarDesinstalar = false }) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
+}
+
+private fun limparCookiesFonte(siteUrl: String) {
+    runCatching {
+        val manager = CookieManager.getInstance()
+        val cookies = manager.getCookie(siteUrl) ?: return
+        cookies.split(";").forEach { parte ->
+            val nomeCookie = parte.substringBefore("=").trim()
+            if (nomeCookie.isNotEmpty()) {
+                manager.setCookie(
+                    siteUrl,
+                    nomeCookie +
+                        "=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/",
+                )
+            }
+        }
+        manager.flush()
     }
 }
 

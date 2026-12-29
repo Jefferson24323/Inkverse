@@ -109,7 +109,12 @@ fun EntryProviderScope<NavKey>.appEntries() {
         AnimeDownloadsScreen()
     }
     entry<AnimeSourcePreferencesRoute> { route ->
-        AnimeSourcePreferencesScreen(route.sourceId)
+        AnimeSourcePreferencesScreen(
+            sourceId = route.sourceId,
+            pacote = route.pacote,
+            nome = route.nome,
+            siteUrl = route.siteUrl,
+        )
     }
     entry<ExtensionDetailsRoute> { route ->
         ExtensionDetailsScreen(route.pkgName)

@@ -79,7 +79,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -639,21 +638,28 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             carregarPagina(proxima = false)
                         },
                     )
-                    if (carregada?.fonte is ConfigurableAnimeSource) {
-                        DropdownMenuItem(
-                            text = { Text("Configurações da fonte") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Settings,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                menuFonteAberto = false
-                                navigator.push(AnimeSourcePreferencesRoute(fonteId))
-                            },
-                        )
-                    }
+                    // INKVERSE (auditoria 54): configuracoes
+                    // sempre no menu, com tela do INKVERSE
+                    // quando a fonte nao tem a propria.
+                    DropdownMenuItem(
+                        text = { Text("Configurações da fonte") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Settings,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuFonteAberto = false
+                            navigator.push(
+                                AnimeSourcePreferencesRoute(
+                                    sourceId = fonteId,
+                                    pacote = carregada?.pacote,
+                                    nome = carregada?.nome,
+                                ),
+                            )
+                        },
+                    )
                 }
             }
         }

@@ -179,6 +179,17 @@ private fun usaServidorLocal(escolhivel: VideoEscolhivel): Boolean {
  * depois o recomendado da fonte. Com evitarLocal, video de
  * servidor local da fonte so entra se nao houver outro.
  */
+// INKVERSE (auditoria 54): qualidade preferida guardada
+// na tela de configuracoes da fonte (engrenagem). Zero ou
+// ausente = automatica, sem preferencia da fonte.
+fun qualidadePreferidaDaFonte(context: Context, pacote: String?): Int? {
+    if (pacote.isNullOrBlank()) return null
+    return context
+        .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+        .getInt("qualidade_fonte_" + pacote, 0)
+        .takeIf { it > 0 }
+}
+
 fun escolherVideoAutomatico(
     videos: List<VideoEscolhivel>,
     servidorPreferido: String?,

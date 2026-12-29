@@ -70,7 +70,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
-import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,7 +90,6 @@ import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.TravelExplore
-import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
@@ -1271,8 +1269,9 @@ private data class FonteAnime(
     // Fase 2b: id da fonte carregada (null = extensao com erro).
     val fonteId: Long? = null,
     val erro: String? = null,
-    // Engrenagem só aparece se a fonte tiver configurações próprias.
-    val configuravel: Boolean = false,
+    // Site da fonte no catalogo, pra tela de configuracoes
+    // do INKVERSE (auditoria 54).
+    val siteUrl: String? = null,
     // Selo da referencia: "MIXED" (verde) ou "18+" (vermelho).
     val aviso: String? = null,
     val suportaRecentes: Boolean = true,
@@ -1371,7 +1370,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 adulta = carregada.adulta || (doCatalogo?.adulta ?: false),
                 iconeUrl = doCatalogo?.iconeUrl,
                 fonteId = carregada.id,
-                configuravel = carregada.fonte is ConfigurableAnimeSource,
+                siteUrl = doCatalogo?.siteUrl,
                 aviso = when {
                     carregada.adulta || (doCatalogo?.adulta ?: false) -> "18+"
                     avisoDoPacote(context, carregada.pacote) == 1 -> "MIXED"
@@ -1389,6 +1388,7 @@ private fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Paddi
                 idioma = doCatalogo?.idioma ?: idiomaDoPacote(falha.pacote),
                 adulta = doCatalogo?.adulta ?: false,
                 iconeUrl = doCatalogo?.iconeUrl,
+                siteUrl = doCatalogo?.siteUrl,
                 erro = falha.motivo,
                 aviso = when {
                     doCatalogo?.adulta ?: false -> "18+"
@@ -1679,20 +1679,25 @@ private fun ItemFonteAnime(
                 )
             }
         }
-        if (fonte.configuravel) {
-            IconButton(
-                onClick = {
-                    fonte.fonteId?.let { id ->
-                        navigator.push(AnimeSourcePreferencesRoute(id))
-                    }
-                },
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Settings,
-                    contentDescription = "Configurações da fonte",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        // INKVERSE (auditoria 54): engrenagem em toda fonte
+        // instalada, tenha ela configuracoes proprias ou nao.
+        IconButton(
+            onClick = {
+                navigator.push(
+                    AnimeSourcePreferencesRoute(
+                        sourceId = fonte.fonteId ?: 0L,
+                        pacote = fonte.pacote,
+                        nome = fonte.nome,
+                        siteUrl = fonte.siteUrl,
+                    ),
                 )
-            }
+            },
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Settings,
+                contentDescription = "Configurações da fonte",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         IconButton(onClick = onFixar) {
             Icon(
@@ -2047,18 +2052,49 @@ private fun ItemExtensaoAnime(
                 }
             }
             versaoInstalada != null && !temAtualizacao -> {
-                // Instalada: engrenagem de configuracoes da
-                // fonte, igual ao manga; sem configuracoes,
-                // o check de instalada.
-                val configuravel = estado.fontesCarregadas.firstOrNull {
-                    it.pacote == extensao.pacote &&
-                        it.fonte is ConfigurableAnimeSource
+                // INKVERSE (auditoria 54): instalada sempre com
+                // engrenagem, igual as outras; fonte sem
+                // configuracoes proprias abre a tela do
+                // INKVERSE em vez da bolinha de check.
+                val carregada = estado.fontesCarregadas.firstOrNull {
+                    it.pacote == extensao.pacote
                 }
-                if (configuravel != null) {
+                IconButton(
+                    onClick = {
+                        navigator.push(
+                            AnimeSourcePreferencesRoute(
+                                sourceId = carregada?.id ?: 0L,
+                                pacote = extensao.pacote,
+                                nome = extensao.nome,
+                                siteUrl = extensao.siteUrl,
+                            ),
+                        )
+                    },
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Settings,
+                        contentDescription = "Configurações da fonte",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            else -> {
+                // INKVERSE (auditoria 54): instalada com
+                // atualizacao esperando mantem a engrenagem
+                // do lado do botao de atualizar.
+                if (versaoInstalada != null) {
+                    val carregada = estado.fontesCarregadas.firstOrNull {
+                        it.pacote == extensao.pacote
+                    }
                     IconButton(
                         onClick = {
                             navigator.push(
-                                AnimeSourcePreferencesRoute(configuravel.id),
+                                AnimeSourcePreferencesRoute(
+                                    sourceId = carregada?.id ?: 0L,
+                                    pacote = extensao.pacote,
+                                    nome = extensao.nome,
+                                    siteUrl = extensao.siteUrl,
+                                ),
                             )
                         },
                     ) {
@@ -2068,20 +2104,7 @@ private fun ItemExtensaoAnime(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                } else {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                            contentDescription = "Instalada",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
                 }
-            }
-            else -> {
                 IconButton(
                     onClick = {
                         if (temAtualizacao && extensao.conflitoAssinatura) {

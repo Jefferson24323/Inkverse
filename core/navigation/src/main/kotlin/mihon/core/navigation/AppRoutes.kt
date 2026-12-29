@@ -64,9 +64,17 @@ data class AnimeDetailsRoute(
 @Serializable
 data object AnimeDownloadsRoute : NavKey
 
-// INKVERSE: configurações de uma fonte de anime (engrenagem em Fontes).
+// INKVERSE: configurações de uma fonte de anime (engrenagem em
+// Fontes e Extensões). Pacote, nome e site acompanham pra tela
+// funcionar mesmo quando a extensão não oferece configurações
+// próprias ou nem carregou (auditoria 54).
 @Serializable
-data class AnimeSourcePreferencesRoute(val sourceId: Long) : NavKey
+data class AnimeSourcePreferencesRoute(
+    val sourceId: Long,
+    val pacote: String? = null,
+    val nome: String? = null,
+    val siteUrl: String? = null,
+) : NavKey
 
 @Serializable
 data class ExtensionDetailsRoute(val pkgName: String) : NavKey
