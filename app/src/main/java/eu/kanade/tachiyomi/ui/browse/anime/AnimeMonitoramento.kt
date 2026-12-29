@@ -1,10 +1,12 @@
-// INKVERSE (auditoria 50) - Monitoramento do anime, no
-// padrao AniZen/Aniyomi: local tracker completo (status,
-// nota e progresso) guardado no aparelho, e a lista de
-// trackers de fora com o site oficial de cada um. A
-// sincronizacao com AniList/MyAnimeList de verdade desde
-// o pacote 57 (AnimeTrackers.kt, mesmo login do manga);
-// os outros trackers abrem o site oficial por enquanto.
+// INKVERSE (auditoria 50 + 57 + 64) - Monitoramento do
+// anime, no padrao AniZen/Aniyomi: local tracker completo
+// (status, nota e progresso) guardado no aparelho, e os
+// trackers de fora sincronizando de verdade: AniList,
+// MyAnimeList, Kitsu, Shikimori e Bangumi com o mesmo
+// login do lado manga, e o Simkl com o client_id do app
+// do proprio usuario e codigo PIN (AnimeTrackers.kt).
+// Trakt, TMDB, Jellyfin e Discord abrem o site oficial
+// por enquanto.
 package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Context
@@ -21,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,11 +36,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
+import eu.kanade.tachiyomi.data.track.bangumi.BangumiApi
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
+import eu.kanade.tachiyomi.data.track.shikimori.ShikimoriApi
 import eu.kanade.tachiyomi.util.system.openInBrowser
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object AnimeMonitoramento {
@@ -137,6 +144,12 @@ fun DialogoMonitoramentoAnime(
         mutableStateOf<List<ResultadoTrackerAnime>>(emptyList())
     }
     var vinculos by remember { mutableStateOf(0) }
+    var kitsuUsuario by remember { mutableStateOf("") }
+    var kitsuSenha by remember { mutableStateOf("") }
+    var simklClientId by remember {
+        mutableStateOf(AnimeTrackers.simklClientId(context))
+    }
+    var simklPin by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onFechar,
         title = { Text(text = "Monitoramento") },
@@ -214,10 +227,12 @@ fun DialogoMonitoramentoAnime(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "AniList e MyAnimeList sincronizam " +
-                        "de verdade: o login e o mesmo do " +
-                        "lado manga. Os outros abrem o site " +
-                        "oficial por enquanto.",
+                    text = "AniList, MyAnimeList, Kitsu, " +
+                        "Shikimori e Bangumi sincronizam de " +
+                        "verdade: o login e o mesmo do lado " +
+                        "manga. O Simkl entra com o " +
+                        "client_id do seu app e codigo PIN. " +
+                        "Os outros abrem o site oficial.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (aviso.isNotBlank()) {
@@ -233,10 +248,7 @@ fun DialogoMonitoramentoAnime(
                 // Forca reler os vinculos depois de vincular
                 // ou desvincular.
                 val releitura = vinculos
-                listOf(
-                    AnimeTrackers.ANILIST,
-                    AnimeTrackers.MAL,
-                ).forEach { servico ->
+                AnimeTrackers.TODOS.forEach { servico ->
                     val nome = AnimeTrackers
                         .nomeServico(servico)
                     val logado = AnimeTrackers
@@ -259,41 +271,258 @@ fun DialogoMonitoramentoAnime(
                         MaterialTheme.typography.bodyLarge,
                     )
                     if (!logado) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val url =
-                                        if (
-                                            servico ==
-                                            AnimeTrackers.ANILIST
-                                        ) {
-                                            AnilistApi.authUrl()
-                                        } else {
-                                            MyAnimeListApi
-                                                .authUrl()
+                        if (servico == AnimeTrackers.KITSU) {
+                            Text(
+                                text = "Entre com seu usuario " +
+                                    "e senha do Kitsu (o " +
+                                    "mesmo login do lado " +
+                                    "manga).",
+                                style = MaterialTheme
+                                    .typography.bodySmall,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = kitsuUsuario,
+                                onValueChange = {
+                                    kitsuUsuario = it
+                                },
+                                label = {
+                                    Text("Usuario do Kitsu")
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = kitsuSenha,
+                                onValueChange = {
+                                    kitsuSenha = it
+                                },
+                                label = { Text("Senha") },
+                                singleLine = true,
+                                visualTransformation =
+                                PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        aviso = "Entrando " +
+                                            "no Kitsu..."
+                                        escopo.launch {
+                                            runCatching {
+                                                AnimeTrackers
+                                                    .entrarKitsu(
+                                                        context,
+                                                        kitsuUsuario,
+                                                        kitsuSenha,
+                                                    )
+                                            }.onSuccess {
+                                                kitsuSenha = ""
+                                                aviso = "Logado " +
+                                                    "no Kitsu."
+                                                vinculos++
+                                            }.onFailure { erro ->
+                                                aviso =
+                                                    "Nao deu pra " +
+                                                    "entrar no " +
+                                                    "Kitsu. " +
+                                                    "Confira " +
+                                                    "usuario e " +
+                                                    "senha."
+                                            }
                                         }
-                                    context.openInBrowser(
-                                        url,
-                                        forceDefaultBrowser =
-                                        true,
-                                    )
-                                    aviso = "Depois de logar " +
-                                        "no navegador, volte " +
-                                        "aqui e abra o " +
-                                        "Monitoramento de novo."
-                                }
-                                .padding(vertical = 8.dp),
+                                    }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = "Entrar no Kitsu",
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "Entrar",
+                                    color = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
+                        } else if (
+                            servico == AnimeTrackers.SIMKL
                         ) {
                             Text(
-                                text = "Entrar na sua conta",
-                                modifier = Modifier.weight(1f),
+                                text = "O Simkl pede um app " +
+                                    "proprio: crie o seu em " +
+                                    "simkl.com/settings/" +
+                                    "developer, cole o " +
+                                    "client_id aqui e toque " +
+                                    "em Entrar pra receber " +
+                                    "o codigo PIN.",
+                                style = MaterialTheme
+                                    .typography.bodySmall,
                             )
-                            Text(
-                                text = "Entrar",
-                                color = MaterialTheme
-                                    .colorScheme.primary,
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = simklClientId,
+                                onValueChange = {
+                                    simklClientId = it
+                                },
+                                label = {
+                                    Text("client_id do Simkl")
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
                             )
+                            if (simklPin.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "Codigo: " +
+                                        simklPin,
+                                    fontWeight =
+                                    FontWeight.Bold,
+                                    style = MaterialTheme
+                                        .typography.bodyLarge,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        AnimeTrackers
+                                            .salvarSimklClientId(
+                                                context,
+                                                simklClientId,
+                                            )
+                                        aviso = "Pedindo o " +
+                                            "codigo PIN pro " +
+                                            "Simkl..."
+                                        escopo.launch {
+                                            runCatching {
+                                                AnimeTrackers
+                                                    .pedirPinSimkl(
+                                                        context,
+                                                    )
+                                            }.onSuccess { pin ->
+                                                simklPin =
+                                                    pin.codigo
+                                                aviso = "Codigo " +
+                                                    pin.codigo +
+                                                    ": digite em " +
+                                                    pin.url +
+                                                    " e confirme. " +
+                                                    "Esperando " +
+                                                    "voce..."
+                                                context
+                                                    .openInBrowser(
+                                                        pin.url,
+                                                        forceDefaultBrowser =
+                                                        true,
+                                                    )
+                                                var tentativas = 0
+                                                val maxTentativas =
+                                                    (
+                                                        pin.expiraSegundos /
+                                                            pin.intervaloSegundos
+                                                        )
+                                                        .coerceAtMost(
+                                                            180,
+                                                        )
+                                                var entrou = false
+                                                while (
+                                                    !entrou &&
+                                                    tentativas <
+                                                    maxTentativas
+                                                ) {
+                                                    delay(
+                                                        pin.intervaloSegundos *
+                                                            1000L,
+                                                    )
+                                                    tentativas++
+                                                    entrou =
+                                                        runCatching {
+                                                            AnimeTrackers
+                                                                .verificarPinSimkl(
+                                                                    context,
+                                                                    pin.codigo,
+                                                                )
+                                                        }.getOrDefault(
+                                                            false,
+                                                        )
+                                                }
+                                                if (entrou) {
+                                                    simklPin = ""
+                                                    aviso =
+                                                        "Logado " +
+                                                        "no Simkl."
+                                                    vinculos++
+                                                } else {
+                                                    aviso = "O " +
+                                                        "codigo do " +
+                                                        "Simkl " +
+                                                        "expirou. " +
+                                                        "Toque em " +
+                                                        "Entrar pra " +
+                                                        "gerar outro."
+                                                }
+                                            }.onFailure { erro ->
+                                                aviso = erro.message
+                                                    ?: "Nao deu " +
+                                                    "pra pedir o " +
+                                                    "codigo PIN."
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = "Entrar com " +
+                                        "codigo PIN",
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "Entrar",
+                                    color = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val url = when (servico) {
+                                            AnimeTrackers.ANILIST ->
+                                                AnilistApi.authUrl()
+                                            AnimeTrackers.MAL ->
+                                                MyAnimeListApi
+                                                    .authUrl()
+                                            AnimeTrackers.SHIKIMORI ->
+                                                ShikimoriApi
+                                                    .authUrl()
+                                            else ->
+                                                BangumiApi.authUrl()
+                                        }
+                                        context.openInBrowser(
+                                            url,
+                                            forceDefaultBrowser =
+                                            true,
+                                        )
+                                        aviso = "Depois de logar " +
+                                            "no navegador, volte " +
+                                            "aqui e abra o " +
+                                            "Monitoramento de novo."
+                                    }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = "Entrar na sua conta",
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "Entrar",
+                                    color = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
                         }
                     } else if (remoteId <= 0L) {
                         val usuario = AnimeTrackers
@@ -568,7 +797,11 @@ fun DialogoMonitoramentoAnime(
                 AnimeMonitoramento.TRACKERS
                     .filter { (nome, _) ->
                         nome != "MyAnimeList" &&
-                            nome != "AniList"
+                            nome != "AniList" &&
+                            nome != "Kitsu" &&
+                            nome != "Shikimori" &&
+                            nome != "Bangumi" &&
+                            nome != "Simkl"
                     }
                     .forEach { (nome, site) ->
                         Row(
@@ -613,10 +846,7 @@ fun DialogoMonitoramentoAnime(
                     )
                     // INKVERSE (auditoria 57): salvar aqui
                     // tambem manda pros trackers vinculados.
-                    listOf(
-                        AnimeTrackers.ANILIST,
-                        AnimeTrackers.MAL,
-                    ).forEach { servico ->
+                    AnimeTrackers.TODOS.forEach { servico ->
                         val remoteId = AnimeTrackers.vinculo(
                             context,
                             servico,
