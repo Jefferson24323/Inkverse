@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -300,7 +302,7 @@ internal fun LinhaEpisodioPlayer(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = episodio.nome.ifBlank { "Episódio" },
+                    text = episodio.nome.ifBlank { stringResource(MR.strings.ink_episodio) },
                     color = if (atual) Color(0xFF06B6D4) else Color.White,
                     fontWeight = if (atual) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 2,
@@ -308,11 +310,11 @@ internal fun LinhaEpisodioPlayer(
                 )
                 Text(
                     text = when {
-                        atual -> "Tocando agora"
-                        episodio.assistido -> "Assistido"
+                        atual -> stringResource(MR.strings.ink_tocando_agora)
+                        episodio.assistido -> stringResource(MR.strings.ink_assistido)
                         episodio.posicaoMs > 0 ->
                             "Continuar de " + formatarTempo(episodio.posicaoMs)
-                        else -> "Não assistido"
+                        else -> stringResource(MR.strings.ink_nao_assistido)
                     },
                     color = Color(0xFFB9BED6),
                     style = MaterialTheme.typography.bodySmall,
@@ -321,7 +323,7 @@ internal fun LinhaEpisodioPlayer(
             if (episodio.assistido) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Check,
-                    contentDescription = "Assistido",
+                    contentDescription = stringResource(MR.strings.ink_assistido),
                     tint = Color(0xFF06B6D4),
                     modifier = Modifier.size(22.dp),
                 )
@@ -372,7 +374,7 @@ internal fun LinhaFaixa(rotulo: String, selecionada: Boolean, onClick: () -> Uni
         if (selecionada) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.Check,
-                contentDescription = "Selecionada",
+                contentDescription = stringResource(MR.strings.ink_selecionada),
                 tint = Color(0xFF06B6D4),
                 modifier = Modifier.size(22.dp),
             )

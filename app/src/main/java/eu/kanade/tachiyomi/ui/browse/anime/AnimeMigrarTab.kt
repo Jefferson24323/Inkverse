@@ -52,6 +52,8 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Info
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun AnimeMigrarContent(
@@ -118,7 +120,7 @@ internal fun AnimeMigrarContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            text = "Selecione uma fonte da qual migrar",
+            text = stringResource(MR.strings.ink_selecione_fonte_da_qual_migrar),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(
                 horizontal = 16.dp,
@@ -132,12 +134,12 @@ internal fun AnimeMigrarContent(
             FilterChip(
                 selected = ordenacao == 0,
                 onClick = { ordenacao = 0 },
-                label = { Text("Mais animes") },
+                label = { Text(stringResource(MR.strings.ink_mais_animes)) },
             )
             FilterChip(
                 selected = ordenacao == 1,
                 onClick = { ordenacao = 1 },
-                label = { Text("Nome (A-Z)") },
+                label = { Text(stringResource(MR.strings.ink_nome_a_z)) },
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -152,9 +154,7 @@ internal fun AnimeMigrarContent(
             }
             linhas.isEmpty() -> {
                 Text(
-                    text = "Nenhuma fonte com animes na " +
-                        "biblioteca ainda. Salve animes na " +
-                        "biblioteca pra poder migrar.",
+                    text = stringResource(MR.strings.ink_nenhuma_fonte_animes_biblioteca_migrar),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -225,7 +225,7 @@ internal fun AnimeMigrarContent(
                             ) {
                                 Text(
                                     text = carregada?.nome
-                                        ?: "Fonte não instalada",
+                                        ?: stringResource(MR.strings.ink_fonte_nao_instalada),
                                     style = MaterialTheme.typography
                                         .bodyMedium,
                                     maxLines = 1,
@@ -294,20 +294,17 @@ internal fun AnimeMigrarContent(
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                Text("Lendo sua biblioteca...")
+                                Text(stringResource(MR.strings.ink_lendo_sua_biblioteca))
                             }
                         }
                         erroAnimes -> {
                             Text(
-                                text = "Não consegui ler os " +
-                                    "animes desta fonte. Feche " +
-                                    "e tente de novo.",
+                                text = stringResource(MR.strings.ink_nao_consegui_ler_animes_desta_fonte),
                             )
                         }
                         animes.isEmpty() -> {
                             Text(
-                                text = "Nenhum anime da biblioteca " +
-                                    "esta nesta fonte.",
+                                text = stringResource(MR.strings.ink_nenhum_anime_biblioteca_nesta_fonte),
                             )
                         }
                         else -> {
@@ -326,7 +323,7 @@ internal fun AnimeMigrarContent(
                             OutlinedTextField(
                                 value = buscaAnime,
                                 onValueChange = { buscaAnime = it },
-                                label = { Text("Buscar pelo titulo") },
+                                label = { Text(stringResource(MR.strings.ink_buscar_pelo_titulo)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -403,7 +400,7 @@ internal fun AnimeMigrarContent(
                                                 MaterialSymbols.Rounded
                                                     .Info,
                                                 contentDescription =
-                                                "Ver detalhes salvos",
+                                                stringResource(MR.strings.ink_ver_detalhes_salvos),
                                             )
                                         }
                                     }
@@ -411,9 +408,7 @@ internal fun AnimeMigrarContent(
                             }
                             if (visiveis.size > 200) {
                                 Text(
-                                    text = "Mostrando os primeiros " +
-                                        "200. Use a busca pra achar " +
-                                        "o anime.",
+                                    text = stringResource(MR.strings.ink_mostrando_primeiros_200_busca),
                                     style = MaterialTheme.typography
                                         .bodySmall,
                                     color = MaterialTheme.colorScheme
@@ -426,7 +421,7 @@ internal fun AnimeMigrarContent(
             },
             confirmButton = {
                 TextButton(onClick = { fonteEscolhida = null }) {
-                    Text("Fechar")
+                    Text(stringResource(MR.strings.ink_fechar))
                 }
             },
         )

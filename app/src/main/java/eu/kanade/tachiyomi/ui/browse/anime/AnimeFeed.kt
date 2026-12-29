@@ -79,6 +79,8 @@ import mihon.icons.materialsymbols.rounded.Newspaper
 import mihon.icons.materialsymbols.rounded.Refresh
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE - Feed de buscas salvas (auditoria 40).
 //
@@ -569,18 +571,18 @@ fun AnimeFeedContent(
             IconButton(onClick = { voltar() }) {
                 Icon(
                     imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = "Voltar",
+                    contentDescription = stringResource(MR.strings.ink_voltar),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Feed",
+                    text = stringResource(MR.strings.ink_feed),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Novidades das suas buscas salvas",
+                    text = stringResource(MR.strings.ink_novidades_das_buscas_salvas),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -594,7 +596,7 @@ fun AnimeFeedContent(
             ) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Refresh,
-                    contentDescription = "Atualizar o Feed",
+                    contentDescription = stringResource(MR.strings.ink_atualizar_o_feed),
                 )
             }
         }
@@ -614,26 +616,20 @@ fun AnimeFeedContent(
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "Nenhuma busca salva ainda",
+                    text = stringResource(MR.strings.ink_nenhuma_busca_salva_ainda),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Abra uma fonte, monte a listagem que " +
-                        "você quer acompanhar (Popular, Recentes " +
-                        "ou uma busca com filtros) e toque em " +
-                        "Salvar no Feed no menu da fonte, ou no " +
-                        "ícone de salvar da folha de filtros. " +
-                        "As novidades de cada busca salva " +
-                        "aparecem aqui.",
+                    text = stringResource(MR.strings.ink_abra_fonte_salvar_no_feed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { voltar() }) {
-                    Text("Ver fontes pra salvar a primeira")
+                    Text(stringResource(MR.strings.ink_ver_fontes_salvar_primeira))
                 }
             }
         } else {
@@ -667,7 +663,7 @@ fun AnimeFeedContent(
                             }
                         },
                     ) {
-                        Text("Cancelar")
+                        Text(stringResource(MR.strings.ink_cancelar))
                     }
                 }
             }
@@ -735,7 +731,7 @@ fun AnimeFeedContent(
     excluindo?.let { salva ->
         AlertDialog(
             onDismissRequest = { excluindo = null },
-            title = { Text("Excluir busca salva?") },
+            title = { Text(stringResource(MR.strings.ink_excluir_busca_salva)) },
             text = {
                 Text(
                     "\"" + salva.nome + "\" sai do Feed. A fonte e " +
@@ -751,12 +747,12 @@ fun AnimeFeedContent(
                         excluindo = null
                     },
                 ) {
-                    Text("Excluir")
+                    Text(stringResource(MR.strings.ink_excluir))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { excluindo = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -851,7 +847,7 @@ private fun GrupoFeed(
                 IconButton(onClick = { menuAberto = true }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.MoreVert,
-                        contentDescription = "Opções da busca salva",
+                        contentDescription = stringResource(MR.strings.ink_opcoes_da_busca_salva),
                     )
                 }
                 DropdownMenu(
@@ -860,7 +856,7 @@ private fun GrupoFeed(
                 ) {
                     if (fonte != null) {
                         DropdownMenuItem(
-                            text = { Text("Abrir fonte") },
+                            text = { Text(stringResource(MR.strings.ink_abrir_fonte)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = MaterialSymbols.Rounded.Newspaper,
@@ -874,7 +870,7 @@ private fun GrupoFeed(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Renomear") },
+                        text = { Text(stringResource(MR.strings.ink_renomear)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Edit,
@@ -887,7 +883,7 @@ private fun GrupoFeed(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Excluir do Feed") },
+                        text = { Text(stringResource(MR.strings.ink_excluir_do_feed)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Delete,
@@ -910,7 +906,7 @@ private fun GrupoFeed(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "Buscando novidades...",
+                        text = stringResource(MR.strings.ink_buscando_novidades),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -923,19 +919,19 @@ private fun GrupoFeed(
                     color = MaterialTheme.colorScheme.error,
                 )
                 TextButton(onClick = onTentarDeNovo) {
-                    Text("Tentar de novo")
+                    Text(stringResource(MR.strings.ink_tentar_de_novo))
                 }
             }
             resultado.animes.isEmpty() -> {
                 Text(
                     text = resultado.aviso
-                        ?: "Nenhum anime nesta busca agora.",
+                        ?: stringResource(MR.strings.ink_nenhum_anime_nesta_busca_agora),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (podeLiberar) {
                     TextButton(onClick = onLiberar) {
-                        Text("Mostrar mesmo assim")
+                        Text(stringResource(MR.strings.ink_mostrar_mesmo_assim))
                     }
                 }
             }
@@ -1060,7 +1056,7 @@ fun DialogoNomeBuscaFeed(
                 OutlinedTextField(
                     value = nome,
                     onValueChange = { nome = it },
-                    label = { Text("Nome no Feed") },
+                    label = { Text(stringResource(MR.strings.ink_nome_no_feed)) },
                     leadingIcon = {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.BookmarkAdd,
@@ -1082,7 +1078,7 @@ fun DialogoNomeBuscaFeed(
         },
         dismissButton = {
             TextButton(onClick = onFechar) {
-                Text("Cancelar")
+                Text(stringResource(MR.strings.ink_cancelar))
             }
         },
     )

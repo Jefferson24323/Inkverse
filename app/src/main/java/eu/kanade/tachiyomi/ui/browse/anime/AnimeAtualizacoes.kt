@@ -71,6 +71,8 @@ import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
 import mihon.icons.materialsymbols.rounded.Refresh
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.text.SimpleDateFormat
 import java.util.Collections
 import java.util.Date
@@ -311,7 +313,7 @@ fun BannerAtualizacaoAnimes() {
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { AnimeAtualizador.cancelar() }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -337,7 +339,7 @@ fun BannerAtualizacaoAnimes() {
                 ) {
                     Icon(
                         MaterialSymbols.Rounded.Close,
-                        contentDescription = "Fechar aviso",
+                        contentDescription = stringResource(MR.strings.ink_fechar_aviso),
                     )
                 }
             }
@@ -370,12 +372,11 @@ fun DialogoAtualizarBibliotecaAnimes(
     val verificados = minOf(limite, disponiveis)
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Atualizar biblioteca") },
+        title = { Text(stringResource(MR.strings.ink_atualizar_biblioteca)) },
         text = {
             Column {
                 Text(
-                    text = "Buscar episódios novos nas fontes dos " +
-                        "animes salvos.",
+                    text = stringResource(MR.strings.ink_buscar_episodios_novos_nas_fontes),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -383,17 +384,17 @@ fun DialogoAtualizarBibliotecaAnimes(
                     FilterChip(
                         selected = somenteAssistindo,
                         onClick = { somenteAssistindo = true },
-                        label = { Text("Que estou assistindo") },
+                        label = { Text(stringResource(MR.strings.ink_que_estou_assistindo)) },
                     )
                     FilterChip(
                         selected = !somenteAssistindo,
                         onClick = { somenteAssistindo = false },
-                        label = { Text("Biblioteca toda") },
+                        label = { Text(stringResource(MR.strings.ink_biblioteca_toda)) },
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Limite desta vez",
+                    text = stringResource(MR.strings.ink_limite_desta_vez),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -411,11 +412,9 @@ fun DialogoAtualizarBibliotecaAnimes(
                 Text(
                     text = when {
                         disponiveis == 0 && somenteAssistindo ->
-                            "Você ainda não começou nenhum anime da " +
-                                "biblioteca. Escolha Biblioteca toda " +
-                                "ou assista um episódio primeiro."
+                            stringResource(MR.strings.ink_voce_ainda_nao_comecou_nenhum)
                         disponiveis == 0 ->
-                            "Sua biblioteca de animes está vazia."
+                            stringResource(MR.strings.ink_sua_biblioteca_de_animes_esta)
                         somenteAssistindo ->
                             "Vão ser verificados " + verificados +
                                 " de " + disponiveis + " animes que " +
@@ -433,9 +432,7 @@ fun DialogoAtualizarBibliotecaAnimes(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Anime cuja fonte não está instalada e " +
-                        "pulado com aviso. Da pra cancelar no meio; " +
-                        "o que já foi encontrado fica salvo.",
+                    text = stringResource(MR.strings.ink_anime_cuja_fonte_nao_esta),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -446,12 +443,12 @@ fun DialogoAtualizarBibliotecaAnimes(
                 onClick = { onConfirmar(somenteAssistindo, limite) },
                 enabled = verificados > 0,
             ) {
-                Text("Atualizar agora")
+                Text(stringResource(MR.strings.ink_atualizar_agora))
             }
         },
         dismissButton = {
             TextButton(onClick = onFechar) {
-                Text("Agora não")
+                Text(stringResource(MR.strings.ink_agora_nao))
             }
         },
     )
@@ -468,12 +465,12 @@ fun HistoricoEAtualizacoesAnimes() {
             FilterChip(
                 selected = aba == 0,
                 onClick = { aba = 0 },
-                label = { Text("Histórico") },
+                label = { Text(stringResource(MR.strings.ink_historico)) },
             )
             FilterChip(
                 selected = aba == 1,
                 onClick = { aba = 1 },
-                label = { Text("Atualizações") },
+                label = { Text(stringResource(MR.strings.ink_atualizacoes)) },
             )
         }
         Box(modifier = Modifier.weight(1f)) {
@@ -537,12 +534,12 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
                 IconButton(onClick = onVoltar) {
                     Icon(
                         MaterialSymbols.Rounded.KeyboardArrowLeft,
-                        contentDescription = "Voltar pra biblioteca",
+                        contentDescription = stringResource(MR.strings.ink_voltar_pra_biblioteca),
                     )
                 }
             }
             Text(
-                text = "Atualizações",
+                text = stringResource(MR.strings.ink_atualizacoes),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp),
@@ -559,7 +556,7 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
                         }
                     },
                 ) {
-                    Text("Limpar tudo")
+                    Text(stringResource(MR.strings.ink_limpar_tudo))
                 }
             }
             IconButton(
@@ -578,7 +575,7 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
             ) {
                 Icon(
                     MaterialSymbols.Rounded.Refresh,
-                    contentDescription = "Atualizar biblioteca",
+                    contentDescription = stringResource(MR.strings.ink_atualizar_biblioteca),
                 )
             }
         }
@@ -591,10 +588,7 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Nenhum episódio novo por aqui ainda.\n\n" +
-                        "Toque no ícone de atualizar acima (ou em " +
-                        "Biblioteca -> Animes -> menu -> Atualizar " +
-                        "biblioteca) pra buscar episódios novos.",
+                    text = stringResource(MR.strings.ink_nenhum_episodio_novo_por_aqui),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -707,7 +701,7 @@ private fun LinhaAtualizacaoAnime(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = item.episodioNome.ifBlank { "Episódio novo" },
+                text = item.episodioNome.ifBlank { stringResource(MR.strings.ink_episodio_novo) },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
@@ -723,14 +717,14 @@ private fun LinhaAtualizacaoAnime(
         IconButton(onClick = onMarcarVisto) {
             Icon(
                 MaterialSymbols.Rounded.Check,
-                contentDescription = "Marcar como assistido",
+                contentDescription = stringResource(MR.strings.ink_marcar_como_assistido),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
         IconButton(onClick = onRemover) {
             Icon(
                 MaterialSymbols.Rounded.Delete,
-                contentDescription = "Tirar das atualizações",
+                contentDescription = stringResource(MR.strings.ink_tirar_das_atualizacoes),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

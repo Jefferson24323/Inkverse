@@ -117,6 +117,8 @@ import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 /**
  * INKVERSE - Tela da fonte de anime (fase 2b).
@@ -543,14 +545,14 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
             ) {
                 Icon(
                     imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = "Voltar",
+                    contentDescription = stringResource(MR.strings.ink_voltar),
                 )
             }
             Text(
                 text = if (modoSelecao) {
                     selecionados.size.toString()
                 } else {
-                    carregada?.nome ?: "Fonte de anime"
+                    carregada?.nome ?: stringResource(MR.strings.ink_fonte_de_anime)
                 },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
@@ -567,7 +569,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 ) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.SelectAll,
-                        contentDescription = "Selecionar tudo",
+                        contentDescription = stringResource(MR.strings.ink_selecionar_tudo),
                     )
                 }
                 IconButton(
@@ -578,7 +580,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 ) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.FlipToBack,
-                        contentDescription = "Inverter seleção",
+                        contentDescription = stringResource(MR.strings.ink_inverter_selecao),
                     )
                 }
             }
@@ -586,9 +588,9 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Search,
                     contentDescription = if (mostrarBusca) {
-                        "Fechar busca"
+                        stringResource(MR.strings.ink_fechar_busca)
                     } else {
-                        "Buscar nesta fonte"
+                        stringResource(MR.strings.ink_buscar_nesta_fonte)
                     },
                     tint = if (mostrarBusca || listagem == ListagemAnime.BUSCA) {
                         MaterialTheme.colorScheme.primary
@@ -605,9 +607,9 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         MaterialSymbols.AutoMirroredRoundedFilled.ViewList
                     },
                     contentDescription = if (modoLista) {
-                        "Ver em grade"
+                        stringResource(MR.strings.ink_ver_em_grade)
                     } else {
-                        "Ver em lista"
+                        stringResource(MR.strings.ink_ver_em_lista)
                     },
                 )
             }
@@ -618,7 +620,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 IconButton(onClick = { menuFonteAberto = true }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.MoreVert,
-                        contentDescription = "Mais opções",
+                        contentDescription = stringResource(MR.strings.ink_mais_opcoes),
                     )
                 }
                 DropdownMenu(
@@ -626,7 +628,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     onDismissRequest = { menuFonteAberto = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Salvar no Feed") },
+                        text = { Text(stringResource(MR.strings.ink_salvar_no_feed)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.BookmarkAdd,
@@ -639,7 +641,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Atualizar") },
+                        text = { Text(stringResource(MR.strings.ink_atualizar)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Refresh,
@@ -655,7 +657,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     // sempre no menu, com tela do INKVERSE
                     // quando a fonte nao tem a propria.
                     DropdownMenuItem(
-                        text = { Text("Configurações da fonte") },
+                        text = { Text(stringResource(MR.strings.ink_configuracoes_da_fonte)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Settings,
@@ -679,8 +681,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
 
         if (carregada == null && !carregando) {
             Text(
-                text = "Esta fonte não está mais carregada. Volte e abra de novo " +
-                    "pela aba Fontes.",
+                text = stringResource(MR.strings.ink_esta_fonte_nao_esta_mais),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
@@ -698,7 +699,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 OutlinedTextField(
                     value = busca,
                     onValueChange = { busca = it },
-                    placeholder = { Text("Buscar nesta fonte...") },
+                    placeholder = { Text(stringResource(MR.strings.ink_buscar_nesta_fonte_reticencias)) },
                     leadingIcon = {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Search,
@@ -710,7 +711,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             IconButton(onClick = { busca = "" }) {
                                 Icon(
                                     imageVector = MaterialSymbols.Rounded.Close,
-                                    contentDescription = "Limpar busca",
+                                    contentDescription = stringResource(MR.strings.ink_limpar_busca),
                                 )
                             }
                         }
@@ -725,7 +726,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { executarBusca() }) {
-                    Text("Buscar")
+                    Text(stringResource(MR.strings.ink_buscar))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -740,7 +741,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ChipListagemAnime(
-                rotulo = "Popular",
+                rotulo = stringResource(MR.strings.ink_popular),
                 icone = MaterialSymbols.RoundedFilled.Favorite,
                 selecionado = listagem == ListagemAnime.POPULARES,
                 onClick = {
@@ -750,7 +751,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
             )
             if (carregada?.suportaRecentes == true) {
                 ChipListagemAnime(
-                    rotulo = "Recentes",
+                    rotulo = stringResource(MR.strings.ink_recentes),
                     icone = MaterialSymbols.Rounded.Schedule,
                     selecionado = listagem == ListagemAnime.RECENTES,
                     onClick = {
@@ -760,7 +761,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 )
             }
             ChipListagemAnime(
-                rotulo = "Filtrar",
+                rotulo = stringResource(MR.strings.ink_filtrar),
                 icone = MaterialSymbols.Rounded.FilterList,
                 selecionado = listagem == ListagemAnime.BUSCA,
                 onClick = { abrirFiltros() },
@@ -810,7 +811,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     )
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { carregarPagina(proxima = false) }) {
-                        Text("Tentar de novo")
+                        Text(stringResource(MR.strings.ink_tentar_de_novo))
                     }
                 }
             }
@@ -823,9 +824,9 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 ) {
                     Text(
                         text = if (listagem == ListagemAnime.BUSCA) {
-                            "Nenhum anime encontrado com essa busca."
+                            stringResource(MR.strings.ink_nenhum_anime_encontrado_com_essa)
                         } else {
-                            "A fonte não devolveu nenhum anime."
+                            stringResource(MR.strings.ink_a_fonte_nao_devolveu_nenhum)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -889,7 +890,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                                     Button(
                                         onClick = { carregarPagina(proxima = true) },
                                     ) {
-                                        Text("Tentar de novo")
+                                        Text(stringResource(MR.strings.ink_tentar_de_novo))
                                     }
                                 }
                             }
@@ -953,7 +954,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                                     Button(
                                         onClick = { carregarPagina(proxima = true) },
                                     ) {
-                                        Text("Tentar de novo")
+                                        Text(stringResource(MR.strings.ink_tentar_de_novo))
                                     }
                                 }
                             }
@@ -1019,7 +1020,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Categorias",
+                            text = stringResource(MR.strings.ink_categorias),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -1030,13 +1031,13 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
 
         if (mostrarSalvarFeed) {
             DialogoNomeBuscaFeed(
-                titulo = "Salvar no Feed",
+                titulo = stringResource(MR.strings.ink_salvar_no_feed),
                 nomeInicial = AnimeFeed.nomeAutomatico(
                     fonteNome = carregada?.nome,
                     modo = modoAtualFeed(),
                     termo = busca.trim(),
                 ),
-                textoConfirmar = "Salvar",
+                textoConfirmar = stringResource(MR.strings.ink_salvar),
                 descricao = descricaoSalvarFeed(),
                 onSalvar = { nome ->
                     mostrarSalvarFeed = false
@@ -1101,9 +1102,9 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         )
                         Text(
                             text = if (expandida) {
-                                "Arraste para baixo para recolher"
+                                stringResource(MR.strings.ink_arraste_para_baixo_para_recolher)
                             } else {
-                                "Arraste para cima para ver todos os filtros"
+                                stringResource(MR.strings.ink_arraste_para_cima_para_ver)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1155,7 +1156,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             versaoFiltros++
                         },
                     ) {
-                        Text("Redefinir")
+                        Text(stringResource(MR.strings.ink_redefinir))
                     }
                     Spacer(Modifier.weight(1f))
                     IconButton(
@@ -1168,7 +1169,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     ) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Save,
-                            contentDescription = "Salvar busca no Feed",
+                            contentDescription = stringResource(MR.strings.ink_salvar_busca_no_feed),
                         )
                     }
                     Button(
@@ -1180,7 +1181,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                         },
                         shape = RoundedCornerShape(50),
                     ) {
-                        Text("Filtrar")
+                        Text(stringResource(MR.strings.ink_filtrar))
                     }
                 }
                 HorizontalDivider()
@@ -1193,7 +1194,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                 ) {
                     if (lista.isNullOrEmpty()) {
                         Text(
-                            text = "Esta fonte não oferece filtros.",
+                            text = stringResource(MR.strings.ink_esta_fonte_nao_oferece_filtros),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1315,7 +1316,7 @@ private fun ItemAnimeGrade(
         if (selecionado) {
             Icon(
                 imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                contentDescription = "Selecionado",
+                contentDescription = stringResource(MR.strings.ink_selecionado),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -1401,7 +1402,7 @@ private fun ItemAnimeLista(
                 Spacer(Modifier.width(8.dp))
                 Icon(
                     imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                    contentDescription = "Selecionado",
+                    contentDescription = stringResource(MR.strings.ink_selecionado),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -1688,10 +1689,10 @@ private fun LinhaFiltro(
                         ?.let {
                             t(it) + if (atual.ascending) " \u2191" else " \u2193"
                         }
-                } ?: "Padrão da fonte",
+                } ?: stringResource(MR.strings.ink_padrao_da_fonte),
                 aberto = aberto,
                 onAlternar = { aberto = !aberto },
-                opcoes = listOf("Padrão da fonte") +
+                opcoes = listOf(stringResource(MR.strings.ink_padrao_da_fonte)) +
                     filtro.values.mapIndexed { indice, valor ->
                         t(valor) + when {
                             selecao?.index != indice -> ""

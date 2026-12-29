@@ -38,6 +38,8 @@ import `is`.xyz.mpv.BaseMPVView
 import `is`.xyz.mpv.MPV
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 
 /** Episodio em exibicao no player (auditoria 6). */
@@ -120,15 +122,13 @@ internal fun TelaPlayerInkverse(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "O motor de vídeo não carregou neste " +
-                    "aparelho. Atualize o INKVERSE para a " +
-                    "versão mais recente e tente de novo.",
+                text = stringResource(MR.strings.ink_o_motor_de_video_nao_carregou_neste),
                 color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(16.dp))
             Button(onClick = onVoltar) {
-                Text("Voltar")
+                Text(stringResource(MR.strings.ink_voltar))
             }
         }
         return
@@ -201,13 +201,13 @@ internal fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Un
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Player de vídeo",
+            text = stringResource(MR.strings.ink_player_de_video),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,
         )
         Text(
-            text = "Cole o link direto de um vídeo ou abra um arquivo do celular.",
+            text = stringResource(MR.strings.ink_cole_o_link_direto_de_um_video),
             style = MaterialTheme.typography.bodyMedium,
             color = Color(0xFFB9BED6),
         )
@@ -218,7 +218,7 @@ internal fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Un
                 link = it
                 erroLink = null
             },
-            label = { Text("Link do vídeo") },
+            label = { Text(stringResource(MR.strings.ink_link_do_video)) },
             placeholder = { Text("https://.../video.mp4") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -253,17 +253,17 @@ internal fun EscolherVideoInkverse(onAssistir: (Uri) -> Unit, onVoltar: () -> Un
                     shape = RoundedCornerShape(50),
                 ),
         ) {
-            Text(text = "Assistir", color = Color.White)
+            Text(text = stringResource(MR.strings.ink_assistir), color = Color.White)
         }
         Spacer(Modifier.height(8.dp))
         TextButton(
             onClick = { seletorArquivo.launch(arrayOf("video/*")) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(text = "Abrir arquivo do celular")
+            Text(text = stringResource(MR.strings.ink_abrir_arquivo_do_celular))
         }
         TextButton(onClick = onVoltar, modifier = Modifier.fillMaxWidth()) {
-            Text(text = "Voltar")
+            Text(text = stringResource(MR.strings.ink_voltar))
         }
     }
 }

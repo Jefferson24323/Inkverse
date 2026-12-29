@@ -81,6 +81,8 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 import kotlin.random.Random
 
@@ -481,7 +483,7 @@ private fun BibliotecaAnimesContent() {
                 .padding(start = 16.dp, end = 4.dp, top = 8.dp),
         ) {
             Text(
-                text = "Biblioteca",
+                text = stringResource(MR.strings.ink_biblioteca),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -505,12 +507,12 @@ private fun BibliotecaAnimesContent() {
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { buscaAberta = !buscaAberta }) {
-                Icon(MaterialSymbols.Rounded.Search, contentDescription = "Buscar")
+                Icon(MaterialSymbols.Rounded.Search, contentDescription = stringResource(MR.strings.ink_buscar))
             }
             IconButton(onClick = { mostrarFolha = true }) {
                 Icon(
                     MaterialSymbols.Rounded.FilterList,
-                    contentDescription = "Filtrar, ordenar e visualizar",
+                    contentDescription = stringResource(MR.strings.ink_filtrar_ordenar_e_visualizar),
                     tint = if (filtroAtivo) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -520,35 +522,38 @@ private fun BibliotecaAnimesContent() {
             }
             Box {
                 IconButton(onClick = { menuAberto = true }) {
-                    Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = "Mais opções")
+                    Icon(
+                        MaterialSymbols.Rounded.MoreVert,
+                        contentDescription = stringResource(MR.strings.ink_mais_opcoes),
+                    )
                 }
                 DropdownMenu(
                     expanded = menuAberto,
                     onDismissRequest = { menuAberto = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Atualizar biblioteca") },
+                        text = { Text(stringResource(MR.strings.ink_atualizar_biblioteca)) },
                         onClick = {
                             menuAberto = false
                             mostrarDialogoAtualizar = true
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Ver atualizações") },
+                        text = { Text(stringResource(MR.strings.ink_ver_atualizacoes)) },
                         onClick = {
                             menuAberto = false
                             mostrarAtualizacoes = true
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Abrir um item aleatório") },
+                        text = { Text(stringResource(MR.strings.ink_abrir_um_item_aleatorio)) },
                         onClick = {
                             menuAberto = false
                             filtrados.randomOrNull()?.let { abrir(it) }
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Embaralhar ordem") },
+                        text = { Text(stringResource(MR.strings.ink_embaralhar_ordem)) },
                         onClick = {
                             menuAberto = false
                             sementeAleatoria = System.nanoTime()
@@ -556,14 +561,14 @@ private fun BibliotecaAnimesContent() {
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Editar categorias") },
+                        text = { Text(stringResource(MR.strings.ink_editar_categorias)) },
                         onClick = {
                             menuAberto = false
                             mostrarEditarCategorias = true
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Editar pastas") },
+                        text = { Text(stringResource(MR.strings.ink_editar_pastas)) },
                         onClick = {
                             menuAberto = false
                             mostrarEditarPastas = true
@@ -576,12 +581,15 @@ private fun BibliotecaAnimesContent() {
             OutlinedTextField(
                 value = busca,
                 onValueChange = { busca = it },
-                placeholder = { Text("Pesquisar na biblioteca...") },
+                placeholder = { Text(stringResource(MR.strings.ink_pesquisar_na_biblioteca)) },
                 singleLine = true,
                 trailingIcon = {
                     if (busca.isNotEmpty()) {
                         IconButton(onClick = { busca = "" }) {
-                            Icon(MaterialSymbols.Rounded.Close, contentDescription = "Limpar")
+                            Icon(
+                                MaterialSymbols.Rounded.Close,
+                                contentDescription = stringResource(MR.strings.ink_limpar),
+                            )
                         }
                     }
                 },
@@ -625,7 +633,7 @@ private fun BibliotecaAnimesContent() {
                 FilterChip(
                     selected = pastaSelecionada == null,
                     onClick = { selecionarPasta(null) },
-                    label = { Text("Todas as pastas") },
+                    label = { Text(stringResource(MR.strings.ink_todas_as_pastas)) },
                 )
                 pastas.forEach { pasta ->
                     FilterChip(
@@ -652,7 +660,7 @@ private fun BibliotecaAnimesContent() {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Carregando sua biblioteca...",
+                        text = stringResource(MR.strings.ink_carregando_sua_biblioteca),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -676,7 +684,7 @@ private fun BibliotecaAnimesContent() {
                     )
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { recarregar++ }) {
-                        Text("Tentar de novo")
+                        Text(stringResource(MR.strings.ink_tentar_de_novo))
                     }
                 }
             }
@@ -690,17 +698,11 @@ private fun BibliotecaAnimesContent() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = if (animes.isEmpty()) {
-                            "Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e " +
-                                "toque em \"Salvar na biblioteca\" pra ele aparecer aqui."
+                            stringResource(MR.strings.ink_nenhum_anime_salvo_ainda_abra)
                         } else if (config.soBaixados) {
-                            "Nenhum anime com episódio baixado offline.\n\n" +
-                                "Baixe um episódio nos detalhes do anime ou " +
-                                "desligue \"Só baixados\" no filtro acima."
+                            stringResource(MR.strings.ink_nenhum_anime_com_episodio_baixado)
                         } else {
-                            "Nenhum anime com esses filtros.\n\n" +
-                                "Sua biblioteca continua salva; é o " +
-                                "filtro, a busca ou a categoria que " +
-                                "não achou nada."
+                            stringResource(MR.strings.ink_nenhum_anime_com_esses_filtros)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -708,7 +710,7 @@ private fun BibliotecaAnimesContent() {
                     if (animes.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = { limparFiltros() }) {
-                            Text("Limpar filtros e busca")
+                            Text(stringResource(MR.strings.ink_limpar_filtros_e_busca))
                         }
                     }
                 }
@@ -840,7 +842,7 @@ private fun BibliotecaAnimesContent() {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Categorias")
+                        Text(stringResource(MR.strings.ink_categorias))
                     }
                     TextButton(
                         onClick = {
@@ -849,13 +851,13 @@ private fun BibliotecaAnimesContent() {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Pastas")
+                        Text(stringResource(MR.strings.ink_pastas))
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { animeParaEscolher = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -937,7 +939,12 @@ private fun FolhaConfigBiblioteca(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Filtrar", "Ordenar", "Visualizar", "Grupo")
+            listOf(
+                stringResource(MR.strings.ink_filtrar),
+                stringResource(MR.strings.ink_ordenar),
+                stringResource(MR.strings.ink_visualizar),
+                stringResource(MR.strings.ink_grupo),
+            )
                 .forEachIndexed { indice, rotulo ->
                     FilterChip(
                         selected = aba == indice,
@@ -955,28 +962,28 @@ private fun FolhaConfigBiblioteca(
         ) {
             when (aba) {
                 0 -> {
-                    LinhaAlternar("Não visto", config.naoVisto) {
+                    LinhaAlternar(stringResource(MR.strings.ink_nao_visto), config.naoVisto) {
                         onMudar(config.copy(naoVisto = it))
                     }
-                    LinhaAlternar("Iniciados", config.iniciados) {
+                    LinhaAlternar(stringResource(MR.strings.ink_iniciados), config.iniciados) {
                         onMudar(config.copy(iniciados = it))
                     }
-                    LinhaAlternar("Continuar assistindo", config.continuar) {
+                    LinhaAlternar(stringResource(MR.strings.ink_continuar_assistindo), config.continuar) {
                         onMudar(config.copy(continuar = it))
                     }
-                    LinhaAlternar("Concluído", config.concluidos) {
+                    LinhaAlternar(stringResource(MR.strings.ink_concluido), config.concluidos) {
                         onMudar(config.copy(concluidos = it))
                     }
-                    LinhaAlternar("Em andamento", config.emAndamento) {
+                    LinhaAlternar(stringResource(MR.strings.ink_em_andamento), config.emAndamento) {
                         onMudar(config.copy(emAndamento = it))
                     }
-                    LinhaAlternar("Só baixados", config.soBaixados) {
+                    LinhaAlternar(stringResource(MR.strings.ink_so_baixados), config.soBaixados) {
                         onMudar(config.copy(soBaixados = it))
                     }
                     if (fontes.size > 1) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "Fonte",
+                            text = stringResource(MR.strings.ink_fonte),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                         )
@@ -985,7 +992,7 @@ private fun FolhaConfigBiblioteca(
                             FilterChip(
                                 selected = config.fonteId < 0,
                                 onClick = { onMudar(config.copy(fonteId = -1L)) },
-                                label = { Text("Todas") },
+                                label = { Text(stringResource(MR.strings.ink_todas)) },
                             )
                         }
                         fontes.forEach { (id, nome) ->
@@ -1013,13 +1020,13 @@ private fun FolhaConfigBiblioteca(
                 }
                 1 -> {
                     val ordens = listOf(
-                        "Alfabeticamente",
-                        "Total de episódios",
-                        "Visto da última vez",
-                        "Contagem de não vistos",
-                        "Último episódio",
-                        "Data de inclusão",
-                        "Aleatório",
+                        stringResource(MR.strings.ink_alfabeticamente),
+                        stringResource(MR.strings.ink_total_de_episodios),
+                        stringResource(MR.strings.ink_visto_da_ultima_vez),
+                        stringResource(MR.strings.ink_contagem_de_nao_vistos),
+                        stringResource(MR.strings.ink_ultimo_episodio),
+                        stringResource(MR.strings.ink_data_de_inclusao),
+                        stringResource(MR.strings.ink_aleatorio),
                     )
                     ordens.forEachIndexed { indice, rotulo ->
                         Row(
@@ -1052,23 +1059,23 @@ private fun FolhaConfigBiblioteca(
                         }
                     }
                     Text(
-                        text = "Toque de novo na ordem escolhida pra inverter.",
+                        text = stringResource(MR.strings.ink_toque_de_novo_na_ordem),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 2 -> {
                     Text(
-                        text = "Modo de visualização",
+                        text = stringResource(MR.strings.ink_modo_de_visualizacao),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(8.dp))
                     val modos = listOf(
-                        "Grade compacta",
-                        "Grade confortável",
-                        "Lista",
-                        "Grade somente com capas",
+                        stringResource(MR.strings.ink_grade_compacta),
+                        stringResource(MR.strings.ink_grade_confortavel),
+                        stringResource(MR.strings.ink_lista),
+                        stringResource(MR.strings.ink_grade_somente_com_capas),
                     )
                     modos.forEachIndexed { indice, rotulo ->
                         FilterChip(
@@ -1080,7 +1087,7 @@ private fun FolhaConfigBiblioteca(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Tamanho da grade",
+                        text = stringResource(MR.strings.ink_tamanho_da_grade),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -1089,7 +1096,7 @@ private fun FolhaConfigBiblioteca(
                         FilterChip(
                             selected = config.colunas == 0,
                             onClick = { onMudar(config.copy(colunas = 0)) },
-                            label = { Text("Padrão") },
+                            label = { Text(stringResource(MR.strings.ink_padrao)) },
                         )
                         listOf(2, 3, 4, 5).forEach { colunas ->
                             FilterChip(
@@ -1100,12 +1107,17 @@ private fun FolhaConfigBiblioteca(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    LinhaAlternar("Selo de não vistos", config.seloNaoVistos) {
+                    LinhaAlternar(stringResource(MR.strings.ink_selo_de_nao_vistos), config.seloNaoVistos) {
                         onMudar(config.copy(seloNaoVistos = it))
                     }
                 }
                 else -> {
-                    val grupos = listOf("Nenhum", "Fontes", "Estado", "Categorias")
+                    val grupos = listOf(
+                        stringResource(MR.strings.ink_nenhum),
+                        stringResource(MR.strings.ink_fontes),
+                        stringResource(MR.strings.ink_estado),
+                        stringResource(MR.strings.ink_categorias),
+                    )
                     grupos.forEachIndexed { indice, rotulo ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1182,7 +1194,7 @@ private fun CapaAnimeBiblioteca(
             if (temBaixado) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Download,
-                    contentDescription = "Tem episódio baixado",
+                    contentDescription = stringResource(MR.strings.ink_tem_episodio_baixado),
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -1289,7 +1301,7 @@ private fun LinhaAnimeBiblioteca(
             if (temBaixado) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Download,
-                    contentDescription = "Tem episódio baixado",
+                    contentDescription = stringResource(MR.strings.ink_tem_episodio_baixado),
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

@@ -43,6 +43,8 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.Keep
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 /** Fonte instalada já resolvida pra exibição (nome, idioma, ícone). */
 internal data class FonteAnime(
@@ -269,7 +271,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
     Column(modifier = Modifier.fillMaxSize()) {
         if (estado.carregandoFontes) {
             Text(
-                text = "Carregando fontes instaladas...",
+                text = stringResource(MR.strings.ink_carregando_fontes_instaladas),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -303,8 +305,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
             }
             fontes.isEmpty() -> {
                 Text(
-                    text = "Nenhuma fonte de anime instalada ainda. " +
-                        "Instale uma na aba Extensões, aqui do lado.",
+                    text = stringResource(MR.strings.ink_nenhuma_fonte_anime_instalada_extensoes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -312,7 +313,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
             }
             visiveis.isEmpty() -> {
                 Text(
-                    text = "Nenhuma fonte encontrada com esse filtro.",
+                    text = stringResource(MR.strings.ink_nenhuma_fonte_encontrada_filtro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -459,7 +460,7 @@ internal fun ItemFonteAnime(
         if (fonte.erro == null && fonte.suportaRecentes) {
             TextButton(onClick = onRecentes) {
                 Text(
-                    text = "Recentes",
+                    text = stringResource(MR.strings.ink_recentes),
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -480,7 +481,7 @@ internal fun ItemFonteAnime(
         ) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.Settings,
-                contentDescription = "Configurações da fonte",
+                contentDescription = stringResource(MR.strings.ink_configuracoes_da_fonte),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -491,7 +492,11 @@ internal fun ItemFonteAnime(
                 } else {
                     MaterialSymbols.Rounded.Keep
                 },
-                contentDescription = if (fixada) "Desafixar" else "Fixar",
+                contentDescription = if (fixada) {
+                    stringResource(MR.strings.ink_desafixar)
+                } else {
+                    stringResource(MR.strings.ink_fixar)
+                },
                 tint = if (fixada) {
                     MaterialTheme.colorScheme.primary
                 } else {

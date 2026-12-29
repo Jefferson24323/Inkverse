@@ -47,6 +47,8 @@ import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
@@ -70,11 +72,11 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
                 IconButton(onClick = { estado.mostrarRepositorios = false }) {
                     Icon(
                         imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                        contentDescription = "Voltar",
+                        contentDescription = stringResource(MR.strings.ink_voltar),
                     )
                 }
                 Text(
-                    text = "Lojas de extensões",
+                    text = stringResource(MR.strings.ink_lojas_de_extensoes),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -82,17 +84,14 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
                 IconButton(onClick = { estado.atualizar(context, escopo) }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.Refresh,
-                        contentDescription = "Atualizar",
+                        contentDescription = stringResource(MR.strings.ink_atualizar),
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
             if (mostrarFormulario) {
                 Text(
-                    text = "Cole o endereço do índice do repositório (terminando em " +
-                        "index.pb ou index.min.json), igual ao cadastro dos " +
-                        "repositórios de mangá. O app lê o índice antes de " +
-                        "salvar, pra confirmar que é de anime.",
+                    text = stringResource(MR.strings.ink_cole_endereco_indice_repositorio),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -100,7 +99,7 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
                 OutlinedTextField(
                     value = entrada,
                     onValueChange = { entrada = it },
-                    label = { Text("Endereço do repositório") },
+                    label = { Text(stringResource(MR.strings.ink_endereco_do_repositorio)) },
                     placeholder = { Text("https://.../index.pb") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -127,9 +126,9 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
                 ) {
                     Text(
                         text = if (estado.adicionandoRepositorio) {
-                            "Lendo o índice..."
+                            stringResource(MR.strings.ink_lendo_o_indice)
                         } else {
-                            "Adicionar repositório"
+                            stringResource(MR.strings.ink_adicionar_repositorio)
                         },
                         color = Color.White,
                     )
@@ -146,8 +145,7 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
             }
             if (estado.repositorios.isEmpty()) {
                 Text(
-                    text = "Nenhum repositório cadastrado. Adicione um aqui em cima " +
-                        "pra ver as extensões dele na aba Extensões.",
+                    text = stringResource(MR.strings.ink_nenhum_repositorio_cadastrado),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -180,7 +178,7 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
                 contentDescription = null,
             )
             Spacer(Modifier.width(8.dp))
-            Text(text = "Adicionar")
+            Text(text = stringResource(MR.strings.ink_adicionar))
         }
     }
 }
@@ -261,14 +259,14 @@ internal fun CartaoRepositorioAnime(
                 IconButton(onClick = { abrirSite(context, site) }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.Public,
-                        contentDescription = "Abrir site do repositório",
+                        contentDescription = stringResource(MR.strings.ink_abrir_site_do_repositorio),
                     )
                 }
             }
             IconButton(onClick = { copiarTexto(context, repositorio.indiceUrl) }) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.ContentCopy,
-                    contentDescription = "Copiar endereço",
+                    contentDescription = stringResource(MR.strings.ink_copiar_endereco),
                 )
             }
             IconButton(
@@ -281,9 +279,9 @@ internal fun CartaoRepositorioAnime(
                         MaterialSymbols.RoundedFilled.Visibility
                     },
                     contentDescription = if (oculto) {
-                        "Mostrar no catálogo"
+                        stringResource(MR.strings.ink_mostrar_no_catalogo)
                     } else {
-                        "Ocultar do catálogo"
+                        stringResource(MR.strings.ink_ocultar_do_catalogo)
                     },
                 )
             }
@@ -292,7 +290,7 @@ internal fun CartaoRepositorioAnime(
             ) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Delete,
-                    contentDescription = "Remover repositório",
+                    contentDescription = stringResource(MR.strings.ink_remover_repositorio),
                 )
             }
         }

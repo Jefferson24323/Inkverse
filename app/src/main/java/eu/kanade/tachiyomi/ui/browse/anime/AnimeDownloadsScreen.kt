@@ -61,6 +61,8 @@ import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 import java.util.Locale
 
@@ -173,7 +175,7 @@ fun AnimeDownloadsScreen() {
     paraApagar?.let { item ->
         AlertDialog(
             onDismissRequest = { paraApagar = null },
-            title = { Text("Apagar download?") },
+            title = { Text(stringResource(MR.strings.ink_apagar_download_pergunta)) },
             text = {
                 Text(
                     text = "O episódio baixado de " +
@@ -190,12 +192,12 @@ fun AnimeDownloadsScreen() {
                         paraApagar = null
                     },
                 ) {
-                    Text("Apagar")
+                    Text(stringResource(MR.strings.ink_apagar))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { paraApagar = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -203,11 +205,11 @@ fun AnimeDownloadsScreen() {
     aviso?.let { texto ->
         AlertDialog(
             onDismissRequest = { aviso = null },
-            title = { Text("Downloads de anime") },
+            title = { Text(stringResource(MR.strings.ink_downloads_de_anime)) },
             text = { Text(texto) },
             confirmButton = {
                 TextButton(onClick = { aviso = null }) {
-                    Text("Entendi")
+                    Text(stringResource(MR.strings.ink_entendi))
                 }
             },
         )
@@ -227,11 +229,11 @@ fun AnimeDownloadsScreen() {
             IconButton(onClick = { navigator.pop() }) {
                 Icon(
                     MaterialSymbols.Rounded.KeyboardArrowLeft,
-                    contentDescription = "Voltar",
+                    contentDescription = stringResource(MR.strings.ink_voltar),
                 )
             }
             Text(
-                text = "Downloads de anime",
+                text = stringResource(MR.strings.ink_downloads_de_anime),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -258,15 +260,15 @@ fun AnimeDownloadsScreen() {
                     "Espaço livre no aparelho: " +
                         formatarBytesDownload(espacoLivre)
                 } else {
-                    "Espaço livre no aparelho: não consegui medir"
+                    stringResource(MR.strings.ink_espaco_livre_no_aparelho_nao)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             LinhaOpcaoDownload(
-                titulo = "Baixar só no Wi-Fi",
-                subtitulo = "Sem Wi-Fi, o download fica aguardando",
+                titulo = stringResource(MR.strings.ink_baixar_so_no_wi_fi),
+                subtitulo = stringResource(MR.strings.ink_sem_wi_fi_o_download),
                 marcado = somenteWifi,
                 onMudar = { valor ->
                     somenteWifi = valor
@@ -294,12 +296,12 @@ fun AnimeDownloadsScreen() {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Limite de velocidade",
+                        text = stringResource(MR.strings.ink_limite_de_velocidade),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
                         text = if (limiteKbps == 0) {
-                            "Sem limite. Toque pra limitar"
+                            stringResource(MR.strings.ink_sem_limite_toque_pra_limitar)
                         } else {
                             "Até $limiteKbps KB/s. Toque pra mudar"
                         },
@@ -310,8 +312,8 @@ fun AnimeDownloadsScreen() {
                 }
             }
             LinhaOpcaoDownload(
-                titulo = "Apagar depois de assistir",
-                subtitulo = "O episódio sai do aparelho ao terminar",
+                titulo = stringResource(MR.strings.ink_apagar_depois_de_assistir),
+                subtitulo = stringResource(MR.strings.ink_o_episodio_sai_do_aparelho),
                 marcado = apagarDepoisAssistir,
                 onMudar = { valor ->
                     apagarDepoisAssistir = valor
@@ -338,12 +340,7 @@ fun AnimeDownloadsScreen() {
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Nenhum episódio baixado ainda.\n\n" +
-                            "Abra um anime e toque no ícone de " +
-                            "baixar do episódio que você quer " +
-                            "assistir sem internet. Ele aparece " +
-                            "aqui enquanto baixa e fica guardado " +
-                            "pra assistir offline.",
+                        text = stringResource(MR.strings.ink_nenhum_episodio_baixado_ainda_abra),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -522,13 +519,13 @@ private fun LinhaDownloadAnime(
                         IconButton(onClick = onPausar) {
                             Icon(
                                 MaterialSymbols.RoundedFilled.Pause,
-                                contentDescription = "Pausar download",
+                                contentDescription = stringResource(MR.strings.ink_pausar_download),
                             )
                         }
                         IconButton(onClick = onCancelar) {
                             Icon(
                                 MaterialSymbols.Rounded.Close,
-                                contentDescription = "Cancelar download",
+                                contentDescription = stringResource(MR.strings.ink_cancelar_download),
                                 tint = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
                             )
@@ -538,14 +535,14 @@ private fun LinhaDownloadAnime(
                         IconButton(onClick = onRetomar) {
                             Icon(
                                 MaterialSymbols.RoundedFilled.PlayArrow,
-                                contentDescription = "Retomar download",
+                                contentDescription = stringResource(MR.strings.ink_retomar_download),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                         IconButton(onClick = onCancelar) {
                             Icon(
                                 MaterialSymbols.Rounded.Close,
-                                contentDescription = "Cancelar download",
+                                contentDescription = stringResource(MR.strings.ink_cancelar_download),
                                 tint = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
                             )
@@ -555,14 +552,14 @@ private fun LinhaDownloadAnime(
                         IconButton(onClick = onTentarDeNovo) {
                             Icon(
                                 MaterialSymbols.Rounded.Refresh,
-                                contentDescription = "Tentar de novo",
+                                contentDescription = stringResource(MR.strings.ink_tentar_de_novo),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                         IconButton(onClick = onCancelar) {
                             Icon(
                                 MaterialSymbols.Rounded.Close,
-                                contentDescription = "Cancelar download",
+                                contentDescription = stringResource(MR.strings.ink_cancelar_download),
                                 tint = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
                             )
@@ -572,14 +569,14 @@ private fun LinhaDownloadAnime(
                         IconButton(onClick = onAssistir) {
                             Icon(
                                 MaterialSymbols.RoundedFilled.PlayArrow,
-                                contentDescription = "Assistir offline",
+                                contentDescription = stringResource(MR.strings.ink_assistir_offline),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                         IconButton(onClick = onApagar) {
                             Icon(
                                 MaterialSymbols.Rounded.Delete,
-                                contentDescription = "Apagar download",
+                                contentDescription = stringResource(MR.strings.ink_apagar_download),
                                 tint = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
                             )

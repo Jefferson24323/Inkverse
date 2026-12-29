@@ -394,7 +394,7 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
             // icone pra nao mexer na barra unica Mangas|Animes
             // nem nas abas Fontes/Extensoes.
             AppBar.Action(
-                title = "Feed de buscas salvas",
+                title = stringResource(MR.strings.ink_feed_de_buscas_salvas),
                 icon = MaterialSymbols.Rounded.Newspaper,
                 onClick = { estado.mostrarFeed = true },
             ),
@@ -410,14 +410,14 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
             ),
             AppBar.OverflowAction(
                 title = if (estado.soAdultasFontes) {
-                    "Mostrar todas as fontes"
+                    stringResource(MR.strings.ink_mostrar_todas_as_fontes)
                 } else {
-                    "Mostrar só 18+"
+                    stringResource(MR.strings.ink_mostrar_so_18)
                 },
                 onClick = { estado.soAdultasFontes = !estado.soAdultasFontes },
             ),
             AppBar.OverflowAction(
-                title = "Atualizar",
+                title = stringResource(MR.strings.ink_atualizar),
                 onClick = { estado.atualizar(context, escopo) },
             ),
         ),
@@ -445,14 +445,14 @@ fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
             ),
             AppBar.OverflowAction(
                 title = if (estado.mostrarAdultas) {
-                    "Ocultar extensões 18+"
+                    stringResource(MR.strings.ink_ocultar_extensoes_18)
                 } else {
-                    "Mostrar extensões 18+"
+                    stringResource(MR.strings.ink_mostrar_extensoes_18)
                 },
                 onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
             ),
             AppBar.OverflowAction(
-                title = "Atualizar",
+                title = stringResource(MR.strings.ink_atualizar),
                 onClick = { estado.atualizar(context, escopo) },
             ),
         ),

@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.ui.player.MpvConf
 import eu.kanade.tachiyomi.ui.player.PlayerPreferencias
 import kotlinx.serialization.Serializable
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE (auditoria 27) - Configuracoes -> Player, no padrao
 // AniZen/Aniyomi. So preferencia com acao real no player atual;
@@ -44,384 +45,356 @@ data object SettingsPlayerScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val idiomas = mapOf(
-            "pt,por,pob,en" to "Português primeiro (padrão)",
-            "en,eng,pt,por,pob" to "Inglês primeiro",
-            "ja,jpn,pt,por,pob,en" to "Japonês primeiro",
-            "es,spa,pt,por,pob,en" to "Espanhol primeiro",
+            "pt,por,pob,en" to stringResource(MR.strings.ink_portugues_primeiro_padrao),
+            "en,eng,pt,por,pob" to stringResource(MR.strings.ink_ingles_primeiro),
+            "ja,jpn,pt,por,pob,en" to stringResource(MR.strings.ink_japones_primeiro),
+            "es,spa,pt,por,pob,en" to stringResource(MR.strings.ink_espanhol_primeiro),
         )
         return listOf(
             Preference.PreferenceItem.InfoPreference(
-                "As mudanças valem na próxima vez que abrir um episódio.",
+                stringResource(MR.strings.ink_as_mudancas_valem_na_proxima_vez_que),
             ),
             Preference.PreferenceGroup(
-                title = "Reprodução",
+                title = stringResource(MR.strings.ink_reproducao),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefVelocidadePadrao(context),
                         entries = mapOf(
                             "0.5" to "0,5x",
                             "0.75" to "0,75x",
-                            "1" to "1x (padrão)",
+                            "1" to stringResource(MR.strings.ink_1x_padrao),
                             "1.25" to "1,25x",
                             "1.5" to "1,5x",
                             "2" to "2x",
                         ),
-                        title = "Velocidade padrão",
-                        subtitle = "Velocidade ao abrir o episódio: %s",
+                        title = stringResource(MR.strings.ink_velocidade_padrao),
+                        subtitle = stringResource(MR.strings.ink_velocidade_ao_abrir_o_episodio),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefPularAbertura(context),
                         entries = mapOf(
-                            30 to "30 segundos",
-                            60 to "60 segundos",
-                            85 to "85 segundos (padrão)",
-                            90 to "90 segundos",
-                            120 to "120 segundos",
+                            30 to stringResource(MR.strings.ink_30_segundos),
+                            60 to stringResource(MR.strings.ink_60_segundos),
+                            85 to stringResource(MR.strings.ink_85_segundos_padrao),
+                            90 to stringResource(MR.strings.ink_90_segundos),
+                            120 to stringResource(MR.strings.ink_120_segundos),
                         ),
-                        title = "Pular abertura",
-                        subtitle = "Quanto o botão \"Pular abertura\" avança: %s",
+                        title = stringResource(MR.strings.ink_pular_abertura),
+                        subtitle = stringResource(MR.strings.ink_quanto_o_botao_pular_abertura_avanca),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefAvancoAutomatico(context),
-                        title = "Próximo episódio automático",
-                        subtitle = "Ao terminar, conta e abre o próximo episódio sozinho",
+                        title = stringResource(MR.strings.ink_proximo_episodio_automatico),
+                        subtitle = stringResource(MR.strings.ink_ao_terminar_conta_e_abre_o_proximo),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefContagemProximo(context),
                         entries = mapOf(
-                            3 to "3 segundos",
-                            5 to "5 segundos (padrão)",
-                            10 to "10 segundos",
-                            15 to "15 segundos",
+                            3 to stringResource(MR.strings.ink_3_segundos),
+                            5 to stringResource(MR.strings.ink_5_segundos_padrao),
+                            10 to stringResource(MR.strings.ink_10_segundos),
+                            15 to stringResource(MR.strings.ink_15_segundos),
                         ),
-                        title = "Tempo da contagem",
-                        subtitle = "Espera antes do próximo episódio: %s",
+                        title = stringResource(MR.strings.ink_tempo_da_contagem),
+                        subtitle = stringResource(MR.strings.ink_espera_antes_do_proximo_episodio),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefAniSkip(context),
-                        title = "AniSkip (pular abertura/encerramento)",
-                        subtitle = "Busca os tempos exatos de abertura e " +
-                            "encerramento na comunidade AniSkip. Pra achar " +
-                            "o anime, envia só o título dele e o número " +
-                            "do episódio. Desligado, nada sai do aparelho " +
-                            "e o botão volta a usar capítulo ou o avanço " +
-                            "configurado acima",
+                        title = stringResource(MR.strings.ink_aniskip_pular_abertura_encerramento),
+                        subtitle = stringResource(MR.strings.ink_busca_os_tempos_exatos_de_abertura_e),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefPularInteligente(context),
-                        title = "Pular abertura inteligente",
-                        subtitle = "O botão só aparece durante a " +
-                            "abertura e o encerramento, pelos " +
-                            "tempos do AniSkip, da fonte ou dos " +
-                            "capítulos. Sem tempo conhecido, " +
-                            "estima pelo começo e pelo fim do " +
-                            "episódio. Desligado, o botão " +
-                            "aparece sempre",
+                        title = stringResource(MR.strings.ink_pular_abertura_inteligente),
+                        subtitle = stringResource(MR.strings.ink_o_botao_so_aparece_durante_a_abertura),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefMiniaturaArrasto(context),
-                        title = "Miniatura ao arrastar a barra",
-                        subtitle = "Ao arrastar a barra de tempo, " +
-                            "mostra a imagem do quadro naquele " +
-                            "momento acima da bolinha, igual a " +
-                            "Netflix. Em torrent, servidor local " +
-                            "e DASH mostra so o tempo",
+                        title = stringResource(MR.strings.ink_miniatura_ao_arrastar_a_barra),
+                        subtitle = stringResource(MR.strings.ink_ao_arrastar_a_barra_de_tempo_mostra),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Legendas e áudio",
+                title = stringResource(MR.strings.ink_legendas_e_audio),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefTamanhoLegenda(context),
                         entries = mapOf(
-                            70 to "Menor (70%)",
+                            70 to stringResource(MR.strings.ink_menor_70),
                             85 to "85%",
-                            100 to "Normal (padrão)",
+                            100 to stringResource(MR.strings.ink_normal_padrao),
                             115 to "115%",
                             130 to "130%",
-                            150 to "Maior (150%)",
+                            150 to stringResource(MR.strings.ink_maior_150),
                         ),
-                        title = "Tamanho da legenda",
+                        title = stringResource(MR.strings.ink_tamanho_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefAtrasoLegenda(context),
                         entries = mapOf(
-                            -2000 to "2 segundos antes",
-                            -1000 to "1 segundo antes",
-                            -500 to "Meio segundo antes",
-                            0 to "Sem atraso (padrão)",
-                            500 to "Meio segundo depois",
-                            1000 to "1 segundo depois",
-                            2000 to "2 segundos depois",
+                            -2000 to stringResource(MR.strings.ink_2_segundos_antes),
+                            -1000 to stringResource(MR.strings.ink_1_segundo_antes),
+                            -500 to stringResource(MR.strings.ink_meio_segundo_antes),
+                            0 to stringResource(MR.strings.ink_sem_atraso_padrao),
+                            500 to stringResource(MR.strings.ink_meio_segundo_depois),
+                            1000 to stringResource(MR.strings.ink_1_segundo_depois),
+                            2000 to stringResource(MR.strings.ink_2_segundos_depois),
                         ),
-                        title = "Atraso padrão da legenda",
-                        subtitle = "Pra legenda fora de sincronia: %s",
+                        title = stringResource(MR.strings.ink_atraso_padrao_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_pra_legenda_fora_de_sincronia),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefCorLegenda(context),
                         entries = mapOf(
-                            "padrao" to "Padrão do vídeo",
-                            "branco" to "Branco",
-                            "amarelo" to "Amarelo",
-                            "ciano" to "Ciano",
-                            "verde" to "Verde",
-                            "rosa" to "Rosa",
+                            "padrao" to stringResource(MR.strings.ink_padrao_do_video),
+                            "branco" to stringResource(MR.strings.ink_branco),
+                            "amarelo" to stringResource(MR.strings.ink_amarelo),
+                            "ciano" to stringResource(MR.strings.ink_ciano),
+                            "verde" to stringResource(MR.strings.ink_verde),
+                            "rosa" to stringResource(MR.strings.ink_rosa),
                         ),
-                        title = "Cor da legenda",
-                        subtitle = "Cor do texto da legenda: %s",
+                        title = stringResource(MR.strings.ink_cor_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_cor_do_texto_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefBordaLegenda(context),
                         entries = mapOf(
-                            "padrao" to "Padrão do vídeo",
-                            "sem" to "Sem borda",
-                            "fina" to "Borda fina",
-                            "normal" to "Borda normal",
-                            "grossa" to "Borda grossa",
+                            "padrao" to stringResource(MR.strings.ink_padrao_do_video),
+                            "sem" to stringResource(MR.strings.ink_sem_borda),
+                            "fina" to stringResource(MR.strings.ink_borda_fina),
+                            "normal" to stringResource(MR.strings.ink_borda_normal),
+                            "grossa" to stringResource(MR.strings.ink_borda_grossa),
                         ),
-                        title = "Borda da legenda",
-                        subtitle = "Contorno em volta das letras: %s",
+                        title = stringResource(MR.strings.ink_borda_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_contorno_em_volta_das_letras),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefFundoLegenda(context),
                         entries = mapOf(
-                            "padrao" to "Padrão do vídeo",
-                            "sem" to "Sem fundo",
-                            "fundo" to "Fundo escuro atrás do texto",
+                            "padrao" to stringResource(MR.strings.ink_padrao_do_video),
+                            "sem" to stringResource(MR.strings.ink_sem_fundo),
+                            "fundo" to stringResource(MR.strings.ink_fundo_escuro_atras_do_texto),
                         ),
-                        title = "Fundo da legenda",
-                        subtitle = "Caixa escura atrás da legenda: %s",
+                        title = stringResource(MR.strings.ink_fundo_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_caixa_escura_atras_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefFonteLegenda(context),
                         entries = mapOf(
-                            "padrao" to "Padrão do vídeo",
-                            "sans" to "Sem serifa (limpa)",
-                            "serif" to "Com serifa (clássica)",
-                            "mono" to "Monoespaçada",
+                            "padrao" to stringResource(MR.strings.ink_padrao_do_video),
+                            "sans" to stringResource(MR.strings.ink_sem_serifa_limpa),
+                            "serif" to stringResource(MR.strings.ink_com_serifa_classica),
+                            "mono" to stringResource(MR.strings.ink_monoespacada),
                         ),
-                        title = "Fonte da legenda",
-                        subtitle = "Letra da legenda: %s",
+                        title = stringResource(MR.strings.ink_fonte_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_letra_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefPosicaoLegenda(context),
                         entries = mapOf(
-                            100 to "Embaixo (padrão)",
-                            95 to "Um pouco acima",
-                            90 to "Acima",
-                            85 to "Bem acima",
-                            80 to "Perto do meio",
+                            100 to stringResource(MR.strings.ink_embaixo_padrao),
+                            95 to stringResource(MR.strings.ink_um_pouco_acima),
+                            90 to stringResource(MR.strings.ink_acima),
+                            85 to stringResource(MR.strings.ink_bem_acima),
+                            80 to stringResource(MR.strings.ink_perto_do_meio),
                         ),
-                        title = "Posição da legenda",
-                        subtitle = "Altura da legenda na tela: %s",
+                        title = stringResource(MR.strings.ink_posicao_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_altura_da_legenda_na_tela),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefIdiomaLegenda(context),
                         entries = idiomas,
-                        title = "Idioma preferido da legenda",
-                        subtitle = "Quando o episódio tem várias legendas: %s",
+                        title = stringResource(MR.strings.ink_idioma_preferido_da_legenda),
+                        subtitle = stringResource(MR.strings.ink_quando_o_episodio_tem_varias_legendas),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefIdiomaAudio(context),
                         entries = idiomas,
-                        title = "Idioma preferido do áudio",
-                        subtitle = "Quando o episódio tem vários áudios: %s",
+                        title = stringResource(MR.strings.ink_idioma_preferido_do_audio),
+                        subtitle = stringResource(MR.strings.ink_quando_o_episodio_tem_varios_audios),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Gestos",
+                title = stringResource(MR.strings.ink_gestos),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefDoisToques(context),
                         entries = mapOf(
-                            5 to "5 segundos",
-                            10 to "10 segundos (padrão)",
-                            15 to "15 segundos",
-                            30 to "30 segundos",
+                            5 to stringResource(MR.strings.ink_5_segundos),
+                            10 to stringResource(MR.strings.ink_10_segundos_padrao),
+                            15 to stringResource(MR.strings.ink_15_segundos),
+                            30 to stringResource(MR.strings.ink_30_segundos),
                         ),
-                        title = "Dois toques pra pular",
-                        subtitle = "Também muda os botões do centro: %s",
+                        title = stringResource(MR.strings.ink_dois_toques_pra_pular),
+                        subtitle = stringResource(MR.strings.ink_tambem_muda_os_botoes_do_centro),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefSegurarAcelera(context),
-                        title = "Segurar pra acelerar",
-                        subtitle = "Segurar o dedo na tela acelera enquanto segura",
+                        title = stringResource(MR.strings.ink_segurar_pra_acelerar),
+                        subtitle = stringResource(MR.strings.ink_segurar_o_dedo_na_tela_acelera_enquanto),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefVelocidadeSegurar(context),
                         entries = mapOf(
                             "1.5" to "1,5x",
-                            "2" to "2x (padrão)",
+                            "2" to stringResource(MR.strings.ink_2x_padrao),
                             "2.5" to "2,5x",
                             "3" to "3x",
                         ),
-                        title = "Velocidade ao segurar",
+                        title = stringResource(MR.strings.ink_velocidade_ao_segurar),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefArrastarBrilhoVolume(context),
-                        title = "Arrastar pra brilho e volume",
-                        subtitle = "Lado esquerdo ajusta o brilho, direito o volume",
+                        title = stringResource(MR.strings.ink_arrastar_pra_brilho_e_volume),
+                        subtitle = stringResource(MR.strings.ink_lado_esquerdo_ajusta_o_brilho_direito_o),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Tela",
+                title = stringResource(MR.strings.ink_tela),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefManterTelaLigada(context),
-                        title = "Manter a tela ligada",
-                        subtitle = "A tela não apaga enquanto o episódio toca",
+                        title = stringResource(MR.strings.ink_manter_a_tela_ligada),
+                        subtitle = stringResource(MR.strings.ink_a_tela_nao_apaga_enquanto_o_episodio),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefOrientacao(context),
                         entries = mapOf(
-                            "paisagem" to "Paisagem (padrão)",
-                            "livre" to "Livre, gira com o aparelho",
-                            "retrato" to "Retrato",
+                            "paisagem" to stringResource(MR.strings.ink_paisagem_padrao),
+                            "livre" to stringResource(MR.strings.ink_livre_gira_com_o_aparelho),
+                            "retrato" to stringResource(MR.strings.ink_retrato),
                         ),
-                        title = "Orientação preferida",
+                        title = stringResource(MR.strings.ink_orientacao_preferida),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefProporcaoTela(context),
                         entries = mapOf(
-                            "ajustar" to "Ajustar (padrão, sem cortar)",
-                            "preencher" to "Preencher (corta as bordas)",
-                            "esticar" to "Esticar (deforma a imagem)",
+                            "ajustar" to stringResource(MR.strings.ink_ajustar_padrao_sem_cortar),
+                            "preencher" to stringResource(MR.strings.ink_preencher_corta_as_bordas),
+                            "esticar" to stringResource(MR.strings.ink_esticar_deforma_a_imagem),
                         ),
-                        title = "Proporção da tela",
-                        subtitle = "Também muda no botão Tela do player: %s",
+                        title = stringResource(MR.strings.ink_proporcao_da_tela),
+                        subtitle = stringResource(MR.strings.ink_tambem_muda_no_botao_tela_do_player),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefPipAutomatico(context),
-                        title = "PiP automático ao sair",
-                        subtitle = "Sair do app com o episódio tocando abre a " +
-                            "janelinha flutuante (PiP)",
+                        title = stringResource(MR.strings.ink_pip_automatico_ao_sair),
+                        subtitle = stringResource(MR.strings.ink_sair_do_app_com_o_episodio_tocando),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Imagem e decodificador",
+                title = stringResource(MR.strings.ink_imagem_e_decodificador),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(
-                        "Decodificador e filtros valem na próxima " +
-                            "abertura do episódio. O decodificador por " +
-                            "software pode gastar mais bateria e esquentar " +
-                            "o aparelho; use só se a imagem travar ou " +
-                            "ficar preta.",
+                        stringResource(MR.strings.ink_decodificador_e_filtros_valem_na_proxima),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefDecodificador(context),
                         entries = mapOf(
-                            "automatico" to "Automático (padrão)",
-                            "hardware" to "Hardware",
+                            "automatico" to stringResource(MR.strings.ink_automatico_padrao),
+                            "hardware" to stringResource(MR.strings.ink_hardware),
                             "hardware_direto" to
-                                "Hardware direto (pode falhar em alguns vídeos)",
+                                stringResource(MR.strings.ink_hardware_direto_pode_falhar_em_alguns_videos),
                             "software" to
-                                "Software (pode gastar mais bateria)",
+                                stringResource(MR.strings.ink_software_pode_gastar_mais_bateria),
                         ),
-                        title = "Decodificador de vídeo",
-                        subtitle = "Como o vídeo é decodificado: %s",
+                        title = stringResource(MR.strings.ink_decodificador_de_video),
+                        subtitle = stringResource(MR.strings.ink_como_o_video_e_decodificado),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefAnime4k(context),
                         entries = mapOf(
-                            "desligado" to "Desligado (padrão)",
-                            "rapido" to "Rápido (mais leve)",
-                            "equilibrado" to "Equilibrado",
-                            "qualidade" to "Qualidade (mais pesado)",
+                            "desligado" to stringResource(MR.strings.ink_desligado_padrao),
+                            "rapido" to stringResource(MR.strings.ink_rapido_mais_leve),
+                            "equilibrado" to stringResource(MR.strings.ink_equilibrado),
+                            "qualidade" to stringResource(MR.strings.ink_qualidade_mais_pesado),
                         ),
-                        title = "Anime4K (melhorar imagem)",
-                        subtitle = "Amplia e limpa a imagem com " +
-                            "shaders Anime4K: %s. Usa mais " +
-                            "bateria e pode esquentar; se o " +
-                            "vídeo travar ou ficar preto, " +
-                            "desligue aqui ou em Mais opções " +
-                            "do player, sem reiniciar",
+                        title = stringResource(MR.strings.ink_anime4k_melhorar_imagem),
+                        subtitle = stringResource(MR.strings.ink_amplia_e_limpa_a_imagem_com_shaders),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefBrilhoImagem(context),
                         entries = mapOf(
-                            -50 to "-50 (bem mais escuro)",
-                            -25 to "-25 (mais escuro)",
-                            0 to "Normal (padrão)",
-                            25 to "+25 (mais claro)",
-                            50 to "+50 (bem mais claro)",
+                            -50 to stringResource(MR.strings.ink_menos50_bem_mais_escuro),
+                            -25 to stringResource(MR.strings.ink_menos25_mais_escuro),
+                            0 to stringResource(MR.strings.ink_normal_padrao),
+                            25 to stringResource(MR.strings.ink_mais25_mais_claro),
+                            50 to stringResource(MR.strings.ink_mais50_bem_mais_claro),
                         ),
-                        title = "Brilho da imagem",
-                        subtitle = "Brilho do vídeo: %s",
+                        title = stringResource(MR.strings.ink_brilho_da_imagem),
+                        subtitle = stringResource(MR.strings.ink_brilho_do_video),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefContrasteImagem(context),
                         entries = mapOf(
-                            -50 to "-50 (bem menos contraste)",
-                            -25 to "-25 (menos contraste)",
-                            0 to "Normal (padrão)",
-                            25 to "+25 (mais contraste)",
-                            50 to "+50 (bem mais contraste)",
+                            -50 to stringResource(MR.strings.ink_menos50_bem_menos_contraste),
+                            -25 to stringResource(MR.strings.ink_menos25_menos_contraste),
+                            0 to stringResource(MR.strings.ink_normal_padrao),
+                            25 to stringResource(MR.strings.ink_mais25_mais_contraste),
+                            50 to stringResource(MR.strings.ink_mais50_bem_mais_contraste),
                         ),
-                        title = "Contraste da imagem",
-                        subtitle = "Contraste do vídeo: %s",
+                        title = stringResource(MR.strings.ink_contraste_da_imagem),
+                        subtitle = stringResource(MR.strings.ink_contraste_do_video),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefSaturacaoImagem(context),
                         entries = mapOf(
-                            -50 to "-50 (cores bem apagadas)",
-                            -25 to "-25 (cores apagadas)",
-                            0 to "Normal (padrão)",
-                            25 to "+25 (cores mais vivas)",
-                            50 to "+50 (cores bem vivas)",
+                            -50 to stringResource(MR.strings.ink_menos50_cores_bem_apagadas),
+                            -25 to stringResource(MR.strings.ink_menos25_cores_apagadas),
+                            0 to stringResource(MR.strings.ink_normal_padrao),
+                            25 to stringResource(MR.strings.ink_mais25_cores_mais_vivas),
+                            50 to stringResource(MR.strings.ink_mais50_cores_bem_vivas),
                         ),
-                        title = "Saturação da imagem",
-                        subtitle = "Força das cores do vídeo: %s",
+                        title = stringResource(MR.strings.ink_saturacao_da_imagem),
+                        subtitle = stringResource(MR.strings.ink_forca_das_cores_do_video),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefGamaImagem(context),
                         entries = mapOf(
-                            -50 to "-50 (sombras bem mais escuras)",
-                            -25 to "-25 (sombras mais escuras)",
-                            0 to "Normal (padrão)",
-                            25 to "+25 (sombras mais claras)",
-                            50 to "+50 (sombras bem mais claras)",
+                            -50 to stringResource(MR.strings.ink_menos50_sombras_bem_mais_escuras),
+                            -25 to stringResource(MR.strings.ink_menos25_sombras_mais_escuras),
+                            0 to stringResource(MR.strings.ink_normal_padrao),
+                            25 to stringResource(MR.strings.ink_mais25_sombras_mais_claras),
+                            50 to stringResource(MR.strings.ink_mais50_sombras_bem_mais_claras),
                         ),
-                        title = "Gama da imagem",
-                        subtitle = "Clareia ou escurece as sombras: %s",
+                        title = stringResource(MR.strings.ink_gama_da_imagem),
+                        subtitle = stringResource(MR.strings.ink_clareia_ou_escurece_as_sombras),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Gestos (avançado)",
+                title = stringResource(MR.strings.ink_gestos_avancado),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefTrocarLadosBrilhoVolume(
                             context,
                         ),
-                        title = "Trocar lados de brilho e volume",
-                        subtitle = "Esquerda vira volume e direita " +
-                            "vira brilho ao arrastar",
+                        title = stringResource(MR.strings.ink_trocar_lados_de_brilho_e_volume),
+                        subtitle = stringResource(MR.strings.ink_esquerda_vira_volume_e_direita_vira_brilho),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefSensibilidadeArrasto(context),
                         entries = mapOf(
-                            50 to "Suave (50%)",
-                            100 to "Normal (padrão)",
-                            150 to "Rápida (150%)",
-                            200 to "Muito rápida (200%)",
+                            50 to stringResource(MR.strings.ink_suave_50),
+                            100 to stringResource(MR.strings.ink_normal_padrao),
+                            150 to stringResource(MR.strings.ink_rapida_150),
+                            200 to stringResource(MR.strings.ink_muito_rapida_200),
                         ),
-                        title = "Sensibilidade do arrastar lateral",
-                        subtitle = "Quanto brilho/volume muda por " +
-                            "arrasto: %s",
+                        title = stringResource(MR.strings.ink_sensibilidade_do_arrastar_lateral),
+                        subtitle = stringResource(MR.strings.ink_quanto_brilho_volume_muda_por_arrasto),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefBuscaHorizontal(context),
-                        title = "Buscar arrastando na horizontal",
-                        subtitle = "Arrastar o dedo pro lado avança " +
-                            "ou volta no episódio; soltar confirma",
+                        title = stringResource(MR.strings.ink_buscar_arrastando_na_horizontal),
+                        subtitle = stringResource(MR.strings.ink_arrastar_o_dedo_pro_lado_avanca_ou),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
@@ -429,341 +402,302 @@ data object SettingsPlayerScreen : SearchableSettings {
                             context,
                         ),
                         entries = mapOf(
-                            60 to "Precisa (1 min por tela)",
-                            120 to "Normal (2 min por tela)",
-                            240 to "Rápida (4 min por tela)",
-                            480 to "Muito rápida (8 min por tela)",
+                            60 to stringResource(MR.strings.ink_precisa_1_min_por_tela),
+                            120 to stringResource(MR.strings.ink_normal_2_min_por_tela),
+                            240 to stringResource(MR.strings.ink_rapida_4_min_por_tela),
+                            480 to stringResource(MR.strings.ink_muito_rapida_8_min_por_tela),
                         ),
-                        title = "Sensibilidade da busca horizontal",
-                        subtitle = "Quanto um arrasto de tela " +
-                            "inteira anda: %s",
+                        title = stringResource(MR.strings.ink_sensibilidade_da_busca_horizontal),
+                        subtitle = stringResource(MR.strings.ink_quanto_um_arrasto_de_tela_inteira_anda),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefPinchZoom(context),
-                        title = "Pinch-to-zoom no vídeo",
-                        subtitle = "Dois dedos pra aproximar a " +
-                            "imagem (até 3x). Desligado por padrão " +
-                            "pra não brigar com os outros gestos",
+                        title = stringResource(MR.strings.ink_pinch_to_zoom_no_video),
+                        subtitle = stringResource(MR.strings.ink_dois_dedos_pra_aproximar_a_imagem_ate),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefAcaoDuploEsquerda(context),
                         entries = mapOf(
-                            "voltar" to "Voltar (padrão)",
-                            "avancar" to "Avançar",
-                            "pausar" to "Pausar/continuar",
-                            "nada" to "Nada",
+                            "voltar" to stringResource(MR.strings.ink_voltar_padrao),
+                            "avancar" to stringResource(MR.strings.ink_avancar),
+                            "pausar" to stringResource(MR.strings.ink_pausar_continuar),
+                            "nada" to stringResource(MR.strings.ink_nada),
                         ),
-                        title = "Dois toques na esquerda",
-                        subtitle = "Ação do toque duplo no lado " +
-                            "esquerdo: %s",
+                        title = stringResource(MR.strings.ink_dois_toques_na_esquerda),
+                        subtitle = stringResource(MR.strings.ink_acao_do_toque_duplo_no_lado_esquerdo),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefAcaoDuploCentro(context),
                         entries = mapOf(
-                            "pausar" to "Pausar/continuar (padrão)",
-                            "voltar" to "Voltar",
-                            "avancar" to "Avançar",
-                            "nada" to "Nada",
+                            "pausar" to stringResource(MR.strings.ink_pausar_continuar_padrao),
+                            "voltar" to stringResource(MR.strings.ink_voltar),
+                            "avancar" to stringResource(MR.strings.ink_avancar),
+                            "nada" to stringResource(MR.strings.ink_nada),
                         ),
-                        title = "Dois toques no centro",
-                        subtitle = "Ação do toque duplo no meio " +
-                            "da tela: %s",
+                        title = stringResource(MR.strings.ink_dois_toques_no_centro),
+                        subtitle = stringResource(MR.strings.ink_acao_do_toque_duplo_no_meio_da),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefAcaoDuploDireita(context),
                         entries = mapOf(
-                            "avancar" to "Avançar (padrão)",
-                            "voltar" to "Voltar",
-                            "pausar" to "Pausar/continuar",
-                            "nada" to "Nada",
+                            "avancar" to stringResource(MR.strings.ink_avancar_padrao),
+                            "voltar" to stringResource(MR.strings.ink_voltar),
+                            "pausar" to stringResource(MR.strings.ink_pausar_continuar),
+                            "nada" to stringResource(MR.strings.ink_nada),
                         ),
-                        title = "Dois toques na direita",
-                        subtitle = "Ação do toque duplo no lado " +
-                            "direito: %s",
+                        title = stringResource(MR.strings.ink_dois_toques_na_direita),
+                        subtitle = stringResource(MR.strings.ink_acao_do_toque_duplo_no_lado_direito),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Decodificador (avançado)",
+                title = stringResource(MR.strings.ink_decodificador_avancado),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefGpuNext(context),
                         title = "gpu-next",
-                        subtitle = "Motor de imagem novo do MPV. " +
-                            "Se o vídeo ficar preto, desligue",
+                        subtitle = stringResource(MR.strings.ink_motor_de_imagem_novo_do_mpv_se),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefDebandar(context),
-                        title = "Debandar (deband)",
-                        subtitle = "Suaviza faixas de cor em " +
-                            "céu e sombras; usa mais bateria",
+                        title = stringResource(MR.strings.ink_debandar_deband),
+                        subtitle = stringResource(MR.strings.ink_suaviza_faixas_de_cor_em_ceu_e),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefEscalaAltaQualidade(context),
-                        title = "Escala de alta qualidade",
-                        subtitle = "Imagem mais nítida ao ampliar " +
-                            "(ewa_lanczos); usa mais bateria",
+                        title = stringResource(MR.strings.ink_escala_de_alta_qualidade),
+                        subtitle = stringResource(MR.strings.ink_imagem_mais_nitida_ao_ampliar_ewa_lanczos),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefSuavizarMovimento(context),
-                        title = "Suavizar movimento",
-                        subtitle = "display-resample: movimento " +
-                            "mais liso em telas de 60/120 Hz",
+                        title = stringResource(MR.strings.ink_suavizar_movimento),
+                        subtitle = stringResource(MR.strings.ink_display_resample_movimento_mais_liso_em),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefYuv420p(context),
                         title = "YUV420P",
-                        subtitle = "Força o formato de cor " +
-                            "YUV420P (ajuda em alguns aparelhos)",
+                        subtitle = stringResource(MR.strings.ink_forca_o_formato_de_cor_yuv420p_ajuda),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Áudio (avançado)",
+                title = stringResource(MR.strings.ink_audio_avancado),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefCorrecaoTom(context),
-                        title = "Correção de tom",
-                        subtitle = "Mudar a velocidade sem deixar " +
-                            "a voz fina ou grossa",
+                        title = stringResource(MR.strings.ink_correcao_de_tom),
+                        subtitle = stringResource(MR.strings.ink_mudar_a_velocidade_sem_deixar_a_voz),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefCanaisAudio(context),
                         entries = mapOf(
-                            "padrao" to "Padrão do episódio",
-                            "estereo" to "Estéreo (2 canais)",
-                            "mono" to "Mono (1 canal)",
-                            "51" to "5.1 (6 canais)",
+                            "padrao" to stringResource(MR.strings.ink_padrao_do_episodio),
+                            "estereo" to stringResource(MR.strings.ink_estereo_2_canais),
+                            "mono" to stringResource(MR.strings.ink_mono_1_canal),
+                            "51" to stringResource(MR.strings.ink_5_1_6_canais),
                         ),
-                        title = "Canais de áudio",
-                        subtitle = "Saída de som: %s",
+                        title = stringResource(MR.strings.ink_canais_de_audio),
+                        subtitle = stringResource(MR.strings.ink_saida_de_som),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefBoostAudio(context),
                         entries = mapOf(
-                            0 to "Sem boost (padrão)",
+                            0 to stringResource(MR.strings.ink_sem_boost_padrao),
                             50 to "+50%",
                             100 to "+100%",
                             150 to "+150%",
                         ),
-                        title = "Boost de volume",
-                        subtitle = "Volume inicial acima do " +
-                            "normal, pra episódio baixinho: %s",
+                        title = stringResource(MR.strings.ink_boost_de_volume),
+                        subtitle = stringResource(MR.strings.ink_volume_inicial_acima_do_normal_pra_episodio),
                     ),
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Legendas (avançado)",
+                title = stringResource(MR.strings.ink_legendas_avancado),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefLegendaAutomatica(context),
-                        title = "Selecionar legenda automática",
-                        subtitle = "Desligado, o episódio abre " +
-                            "sem legenda e você escolhe na mão",
+                        title = stringResource(MR.strings.ink_selecionar_legenda_automatica),
+                        subtitle = stringResource(MR.strings.ink_desligado_o_episodio_abre_sem_legenda_e),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefLegendaBarrasPretas(context),
-                        title = "Legenda nas barras pretas",
-                        subtitle = "Renderiza a legenda na faixa " +
-                            "preta embaixo do vídeo, quando houver",
+                        title = stringResource(MR.strings.ink_legenda_nas_barras_pretas),
+                        subtitle = stringResource(MR.strings.ink_renderiza_a_legenda_na_faixa_preta_embaixo),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefLegendaFontesSistema(context),
-                        title = "Usar fontes do sistema",
-                        subtitle = "Letras instaladas no aparelho " +
-                            "pra legenda",
+                        title = stringResource(MR.strings.ink_usar_fontes_do_sistema),
+                        subtitle = stringResource(MR.strings.ink_letras_instaladas_no_aparelho_pra_legenda),
                     ),
                     Preference.PreferenceItem.CustomPreference(
-                        title = "Palavras bloqueadas na legenda",
+                        title = stringResource(MR.strings.ink_palavras_bloqueadas_na_legenda),
                     ) {
                         EditorTextoPlayer(
-                            titulo = "Palavras bloqueadas",
+                            titulo = stringResource(MR.strings.ink_palavras_bloqueadas),
                             chave = "legenda_bloqueadas",
-                            ajuda = "Uma palavra ou frase por " +
-                                "linha. Linha da legenda que " +
-                                "tiver uma delas some da tela.",
+                            ajuda = stringResource(MR.strings.ink_uma_palavra_ou_frase_por_linha_linha),
                         )
                     },
                     Preference.PreferenceItem.CustomPreference(
-                        title = "Palavras permitidas na legenda",
+                        title = stringResource(MR.strings.ink_palavras_permitidas_na_legenda),
                     ) {
                         EditorTextoPlayer(
-                            titulo = "Palavras permitidas",
+                            titulo = stringResource(MR.strings.ink_palavras_permitidas),
                             chave = "legenda_permitidas",
-                            ajuda = "Uma palavra ou frase por " +
-                                "linha. Só aparece linha da " +
-                                "legenda que tiver uma delas. " +
-                                "Vazio = mostrar tudo.",
+                            ajuda = stringResource(MR.strings.ink_uma_palavra_ou_frase_por_linha_so),
                         )
                     },
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Player interno",
+                title = stringResource(MR.strings.ink_player_interno),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias
                             .prefPontoVistoPercento(context),
                         entries = mapOf(
-                            70 to "70% assistido",
-                            80 to "80% assistido",
-                            85 to "85% assistido",
-                            90 to "90% assistido (padrão)",
-                            95 to "95% assistido",
+                            70 to stringResource(MR.strings.ink_70_assistido),
+                            80 to stringResource(MR.strings.ink_80_assistido),
+                            85 to stringResource(MR.strings.ink_85_assistido),
+                            90 to stringResource(MR.strings.ink_90_assistido_padrao),
+                            95 to stringResource(MR.strings.ink_95_assistido),
                         ),
-                        title = "Marcar como visto em",
-                        subtitle = "Episódio conta como visto " +
-                            "ao passar de: %s",
+                        title = stringResource(MR.strings.ink_marcar_como_visto_em),
+                        subtitle = stringResource(MR.strings.ink_episodio_conta_como_visto_ao_passar_de),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefLembrarBrilhoVolume(context),
-                        title = "Lembrar brilho e volume",
-                        subtitle = "O próximo episódio abre com " +
-                            "o brilho/volume que você deixou",
+                        title = stringResource(MR.strings.ink_lembrar_brilho_e_volume),
+                        subtitle = stringResource(MR.strings.ink_o_proximo_episodio_abre_com_o_brilho),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefCacheMb(context),
                         entries = mapOf(
-                            32 to "32 MB (economiza dados)",
-                            64 to "64 MB (padrão)",
+                            32 to stringResource(MR.strings.ink_32_mb_economiza_dados),
+                            64 to stringResource(MR.strings.ink_64_mb_padrao),
                             128 to "128 MB",
-                            256 to "256 MB (mais fluido)",
+                            256 to stringResource(MR.strings.ink_256_mb_mais_fluido),
                         ),
-                        title = "Cache do stream",
-                        subtitle = "Quanto o player guarda à " +
-                            "frente: %s",
+                        title = stringResource(MR.strings.ink_cache_do_stream),
+                        subtitle = stringResource(MR.strings.ink_quanto_o_player_guarda_a_frente),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference =
                         PlayerPreferencias.prefPreloadSeg(context),
                         entries = mapOf(
-                            0 to "Desligado (padrão)",
-                            30 to "30 segundos",
-                            60 to "1 minuto",
-                            120 to "2 minutos",
+                            0 to stringResource(MR.strings.ink_desligado_padrao),
+                            30 to stringResource(MR.strings.ink_30_segundos),
+                            60 to stringResource(MR.strings.ink_1_minuto),
+                            120 to stringResource(MR.strings.ink_2_minutos),
                         ),
-                        title = "Pré-carregar à frente",
-                        subtitle = "Baixar à frente pra não " +
-                            "travar: %s",
+                        title = stringResource(MR.strings.ink_pre_carregar_a_frente),
+                        subtitle = stringResource(MR.strings.ink_baixar_a_frente_pra_nao_travar),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias
                             .prefQualidadePreferidaPadrao(context),
                         entries = mapOf(
-                            0 to "Automática (maior disponível)",
-                            480 to "480p (economiza dados)",
+                            0 to stringResource(MR.strings.ink_automatica_maior_disponivel),
+                            480 to stringResource(MR.strings.ink_480p_economiza_dados),
                             720 to "720p",
                             1080 to "1080p",
                         ),
-                        title = "Qualidade preferida",
-                        subtitle = "Quando não há qualidade " +
-                            "lembrada daquele servidor: %s",
+                        title = stringResource(MR.strings.ink_qualidade_preferida),
+                        subtitle = stringResource(MR.strings.ink_quando_nao_ha_qualidade_lembrada_daquele),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefExternoSempre(context),
-                        title = "Sempre abrir em player externo",
-                        subtitle = "Episódio abre direto no VLC/" +
-                            "MX. Torrent e servidor local " +
-                            "continuam no player do app",
+                        title = stringResource(MR.strings.ink_sempre_abrir_em_player_externo),
+                        subtitle = stringResource(MR.strings.ink_episodio_abre_direto_no_vlc_mx_torrent),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefMostrarRelogio(context),
-                        title = "Mostrar relógio",
-                        subtitle = "Hora atual no canto da tela " +
-                            "com os controles abertos",
+                        title = stringResource(MR.strings.ink_mostrar_relogio),
+                        subtitle = stringResource(MR.strings.ink_hora_atual_no_canto_da_tela_com),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefPularFiller(context),
-                        title = "Pular filler e recap",
-                        subtitle = "Capítulo chamado filler/recap " +
-                            "é pulado sozinho, quando o vídeo " +
-                            "traz capítulos",
+                        title = stringResource(MR.strings.ink_pular_filler_e_recap),
+                        subtitle = stringResource(MR.strings.ink_capitulo_chamado_filler_recap_e_pulado),
                     ),
                     Preference.PreferenceItem.CustomPreference(
-                        title = "Trackers extras do torrent",
+                        title = stringResource(MR.strings.ink_trackers_extras_do_torrent),
                     ) {
                         EditorTextoPlayer(
-                            titulo = "Trackers extras",
+                            titulo = stringResource(MR.strings.ink_trackers_extras),
                             chave = "trackers_torrent",
-                            ajuda = "Um tracker por linha " +
-                                "(udp:// ou http://). Somam aos " +
-                                "trackers padrão do TorrServer " +
-                                "na próxima abertura do motor.",
+                            ajuda = stringResource(MR.strings.ink_um_tracker_por_linha_udp_ou_http),
                         )
                     },
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Botões customizados e layout",
+                title = stringResource(MR.strings.ink_botoes_customizados_e_layout),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefMostrarPilula85(context),
-                        title = "Pílula +85s na tela",
-                        subtitle = "Botão +85s do lado do Pular " +
-                            "abertura, igual aos prints",
+                        title = stringResource(MR.strings.ink_pilula_mais85s_na_tela),
+                        subtitle = stringResource(MR.strings.ink_botao_mais85s_do_lado_do_pular_abertura),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefBotaoPular85(context),
-                        title = "Botão +85s em Mais opções",
-                        subtitle = "Avança 85 segundos",
+                        title = stringResource(MR.strings.ink_botao_mais85s_em_mais_opcoes),
+                        subtitle = stringResource(MR.strings.ink_avanca_85_segundos),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefBotaoVoltar85(context),
-                        title = "Botão -85s em Mais opções",
-                        subtitle = "Volta 85 segundos",
+                        title = stringResource(MR.strings.ink_botao_menos85s_em_mais_opcoes),
+                        subtitle = stringResource(MR.strings.ink_volta_85_segundos),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefBotaoLegenda(context),
-                        title = "Botão de legenda em Mais opções",
-                        subtitle = "Troca/desliga a legenda",
+                        title = stringResource(MR.strings.ink_botao_de_legenda_em_mais_opcoes),
+                        subtitle = stringResource(MR.strings.ink_troca_desliga_a_legenda),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefBotaoCaptura(context),
-                        title = "Botão de captura em Mais opções",
-                        subtitle = "Salva a tela na galeria",
+                        title = stringResource(MR.strings.ink_botao_de_captura_em_mais_opcoes),
+                        subtitle = stringResource(MR.strings.ink_salva_a_tela_na_galeria),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
                             .prefBotaoVelocidade(context),
-                        title = "Botão de velocidade em Mais opções",
-                        subtitle = "Alterna 1x, 1,5x, 2x",
+                        title = stringResource(MR.strings.ink_botao_de_velocidade_em_mais_opcoes),
+                        subtitle = stringResource(MR.strings.ink_alterna_1x_1_5x_2x),
                     ),
                     Preference.PreferenceItem.CustomPreference(
-                        title = "Editar input.conf",
+                        title = stringResource(MR.strings.ink_editar_input_conf),
                     ) {
                         EditorTextoPlayer(
                             titulo = "input.conf",
                             chave = "input_conf",
-                            ajuda = "Uma linha por botão: tecla " +
-                                "comando. Exemplos: x seek 85, " +
-                                "c cycle sub, p cycle pause. " +
-                                "Cada linha vira um botão em " +
-                                "Mais opções do player.",
+                            ajuda = stringResource(MR.strings.ink_uma_linha_por_botao_tecla_comando_exemplos),
                             validarInputConf = true,
                         )
                     },
@@ -773,20 +707,13 @@ data object SettingsPlayerScreen : SearchableSettings {
             // igual ao AniZen/Aniyomi. So opcao com acao real:
             // salvar grava e o player aplica na abertura.
             Preference.PreferenceGroup(
-                title = "Avançado (mpv.conf)",
+                title = stringResource(MR.strings.ink_avancado_mpv_conf),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(
-                        "Pra quem sabe o que está fazendo: opções " +
-                            "do motor MPV, uma por linha, tipo " +
-                            "cache=yes. Opção errada pode deixar o " +
-                            "vídeo preto ou sem som. Vale na próxima " +
-                            "abertura do episódio, e apagar tudo e " +
-                            "salvar volta ao padrão do app. Perfis " +
-                            "[nome] e opções que carregam código ou " +
-                            "arquivo não são aceitos.",
+                        stringResource(MR.strings.ink_pra_quem_sabe_o_que_esta_fazendo),
                     ),
                     Preference.PreferenceItem.CustomPreference(
-                        title = "Editar mpv.conf",
+                        title = stringResource(MR.strings.ink_editar_mpv_conf),
                     ) {
                         EditorMpvConf()
                     },
@@ -817,8 +744,8 @@ private fun EditorTextoPlayer(
     TextPreferenceWidget(
         title = titulo,
         subtitle = when (linhas) {
-            0 -> "Vazio"
-            1 -> "1 linha guardada"
+            0 -> stringResource(MR.strings.ink_vazio)
+            1 -> stringResource(MR.strings.ink_1_linha_guardada)
             else -> "$linhas linhas guardadas"
         },
         onPreferenceClick = {
@@ -861,7 +788,7 @@ private fun EditorTextoPlayer(
                             erro = null
                         },
                     ) {
-                        Text(text = "Limpar")
+                        Text(text = stringResource(MR.strings.ink_limpar))
                     }
                     TextButton(
                         onClick = {
@@ -884,13 +811,13 @@ private fun EditorTextoPlayer(
                             }
                         },
                     ) {
-                        Text(text = "Salvar")
+                        Text(text = stringResource(MR.strings.ink_salvar))
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { aberto = false }) {
-                    Text(text = "Cancelar")
+                    Text(text = stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -912,10 +839,10 @@ private fun EditorMpvConf() {
     var erro by remember { mutableStateOf<String?>(null) }
     val quantidade = MpvConf.analisar(atual).opcoes.size
     TextPreferenceWidget(
-        title = "Editar mpv.conf",
+        title = stringResource(MR.strings.ink_editar_mpv_conf),
         subtitle = when (quantidade) {
-            0 -> "Vazio: vale o padrão do app"
-            1 -> "1 opção sua valendo na abertura do episódio"
+            0 -> stringResource(MR.strings.ink_vazio_vale_o_padrao_do_app)
+            1 -> stringResource(MR.strings.ink_1_opcao_sua_valendo_na_abertura_do)
             else -> "$quantidade opções suas valendo na abertura"
         },
         onPreferenceClick = {
@@ -963,7 +890,7 @@ private fun EditorMpvConf() {
                             erro = null
                         },
                     ) {
-                        Text(text = "Limpar")
+                        Text(text = stringResource(MR.strings.ink_limpar))
                     }
                     TextButton(
                         onClick = {
@@ -980,13 +907,13 @@ private fun EditorMpvConf() {
                             }
                         },
                     ) {
-                        Text(text = "Salvar")
+                        Text(text = stringResource(MR.strings.ink_salvar))
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { aberto = false }) {
-                    Text(text = "Cancelar")
+                    Text(text = stringResource(MR.strings.ink_cancelar))
                 }
             },
         )

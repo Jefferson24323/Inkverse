@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -16,6 +17,7 @@ import eu.kanade.presentation.more.settings.widget.AppLayoutPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemePreferenceWidget
 import eu.kanade.presentation.util.rememberIs24HourSystem
+import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDateTime
@@ -97,10 +99,10 @@ data object SettingsAppearanceScreen : SearchableSettings {
         val appLayout by appLayoutPref.collectAsState()
 
         return Preference.PreferenceGroup(
-            title = "Layout do app",
+            title = stringResource(MR.strings.ink_layout_do_app),
             preferenceItems = listOf(
                 Preference.PreferenceItem.CustomPreference(
-                    title = "Estilo das telas",
+                    title = stringResource(MR.strings.ink_estilo_das_telas),
                 ) {
                     AppLayoutPreferenceWidget(
                         value = appLayout,
@@ -132,6 +134,9 @@ data object SettingsAppearanceScreen : SearchableSettings {
             preferenceItems = listOf(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_app_language),
+                    subtitle = AppCompatDelegate.getApplicationLocales().get(0)
+                        ?.let { LocaleHelper.getLocalizedDisplayName(it.toLanguageTag()) }
+                        ?: stringResource(MR.strings.ink_idioma_automatico),
                     onClick = { navigator.push(AppLanguageRoute) },
                 ),
                 Preference.PreferenceItem.ListPreference(

@@ -45,6 +45,8 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Settings
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
@@ -129,11 +131,11 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
         if (estado.mostrarFiltroExtensoes) {
             AlertDialog(
                 onDismissRequest = { estado.mostrarFiltroExtensoes = false },
-                title = { Text("Filtrar") },
+                title = { Text(stringResource(MR.strings.ink_filtrar)) },
                 text = {
                     Column {
                         Text(
-                            text = "Idioma",
+                            text = stringResource(MR.strings.ink_idioma),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -158,7 +160,7 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Mostrar extensões 18+",
+                                text = stringResource(MR.strings.ink_mostrar_extensoes_18),
                                 modifier = Modifier.weight(1f),
                             )
                             Switch(
@@ -172,7 +174,7 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                     TextButton(
                         onClick = { estado.mostrarFiltroExtensoes = false },
                     ) {
-                        Text("Pronto")
+                        Text(stringResource(MR.strings.ink_pronto))
                     }
                 },
             )
@@ -192,10 +194,7 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
             }
             estado.repositorios.isEmpty() -> {
                 Text(
-                    text = "Nenhuma loja de extensões de anime cadastrada ainda. Toque em " +
-                        "\"Lojas de extensões\" no menu e cole o endereço do índice " +
-                        "(terminando em index.pb ou index.min.json), igual ao " +
-                        "cadastro dos repositórios de mangá.",
+                    text = stringResource(MR.strings.ink_nenhuma_loja_extensoes_cadastrada),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -248,7 +247,7 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                                         estado.filtroIdioma = "todas"
                                     },
                                 ) {
-                                    Text("Mostrar todas as extensões")
+                                    Text(stringResource(MR.strings.ink_mostrar_todas_as_extensoes))
                                 }
                             }
                         }
@@ -284,8 +283,7 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                     if (instaladasVisiveis.isEmpty() && demais.isEmpty()) {
                         item(key = "vazio") {
                             Text(
-                                text = "Nenhuma extensão encontrada com esse filtro. " +
-                                    "Tente \"Todas\" ou mostrar as 18+ no menu.",
+                                text = stringResource(MR.strings.ink_nenhuma_extensao_encontrada_filtro),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(
@@ -317,7 +315,7 @@ internal fun ItemExtensaoAnime(
     if (mostrarConflito) {
         AlertDialog(
             onDismissRequest = { mostrarConflito = false },
-            title = { Text("Atualização de outra loja") },
+            title = { Text(stringResource(MR.strings.ink_atualizacao_de_outra_loja)) },
             text = {
                 Text(
                     text = "A versão " + extensao.versao + " de " +
@@ -348,12 +346,12 @@ internal fun ItemExtensaoAnime(
                         }
                     },
                 ) {
-                    Text("Desinstalar")
+                    Text(stringResource(MR.strings.ink_desinstalar))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { mostrarConflito = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -427,7 +425,7 @@ internal fun ItemExtensaoAnime(
                 IconButton(onClick = { abrirSite(context, site) }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.Public,
-                        contentDescription = "Abrir site da fonte",
+                        contentDescription = stringResource(MR.strings.ink_abrir_site_da_fonte),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -464,7 +462,7 @@ internal fun ItemExtensaoAnime(
                 ) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.Settings,
-                        contentDescription = "Configurações da fonte",
+                        contentDescription = stringResource(MR.strings.ink_configuracoes_da_fonte),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -491,7 +489,7 @@ internal fun ItemExtensaoAnime(
                     ) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Settings,
-                            contentDescription = "Configurações da fonte",
+                            contentDescription = stringResource(MR.strings.ink_configuracoes_da_fonte),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -508,9 +506,9 @@ internal fun ItemExtensaoAnime(
                     Icon(
                         imageVector = MaterialSymbols.Rounded.Download,
                         contentDescription = if (temAtualizacao) {
-                            "Atualizar extensão"
+                            stringResource(MR.strings.ink_atualizar_extensao)
                         } else {
-                            "Instalar extensão"
+                            stringResource(MR.strings.ink_instalar_extensao)
                         },
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

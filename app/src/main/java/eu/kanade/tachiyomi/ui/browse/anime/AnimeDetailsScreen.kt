@@ -148,6 +148,8 @@ import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import java.io.File
 import java.text.SimpleDateFormat
@@ -911,11 +913,11 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             IconButton(onClick = { navigator.pop() }) {
                 Icon(
                     imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = "Voltar",
+                    contentDescription = stringResource(MR.strings.ink_voltar),
                 )
             }
             Text(
-                text = anime?.title?.takeIf { it.isNotBlank() } ?: "Anime",
+                text = anime?.title?.takeIf { it.isNotBlank() } ?: stringResource(MR.strings.ink_anime),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -927,7 +929,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 IconButton(onClick = { menuDetalhesAberto = true }) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.MoreVert,
-                        contentDescription = "Mais opções",
+                        contentDescription = stringResource(MR.strings.ink_mais_opcoes),
                     )
                 }
                 DropdownMenu(
@@ -935,7 +937,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     onDismissRequest = { menuDetalhesAberto = false },
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Recarregar") },
+                        text = { Text(stringResource(MR.strings.ink_recarregar)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Refresh,
@@ -948,7 +950,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Compartilhar") },
+                        text = { Text(stringResource(MR.strings.ink_compartilhar)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Share,
@@ -981,7 +983,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Baixar próximos episódios") },
+                        text = { Text(stringResource(MR.strings.ink_baixar_proximos_episodios)) },
                         leadingIcon = {
                             if (baixandoProximos) {
                                 CircularProgressIndicator(
@@ -1004,7 +1006,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Downloads de anime") },
+                        text = { Text(stringResource(MR.strings.ink_downloads_de_anime)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols
@@ -1019,7 +1021,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     )
                     if (naBiblioteca) {
                         DropdownMenuItem(
-                            text = { Text("Categorias") },
+                            text = { Text(stringResource(MR.strings.ink_categorias)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = MaterialSymbols.Rounded.Edit,
@@ -1032,7 +1034,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Pastas") },
+                            text = { Text(stringResource(MR.strings.ink_pastas)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = MaterialSymbols.Rounded.Folder,
@@ -1045,7 +1047,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Trocar capa") },
+                            text = { Text(stringResource(MR.strings.ink_trocar_capa)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = MaterialSymbols.Rounded.Image,
@@ -1058,7 +1060,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Migrar pra outra fonte") },
+                            text = { Text(stringResource(MR.strings.ink_migrar_pra_outra_fonte)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = MaterialSymbols
@@ -1073,7 +1075,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Monitoramento") },
+                        text = { Text(stringResource(MR.strings.ink_monitoramento)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols
@@ -1090,7 +1092,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     // sempre no menu, com tela do INKVERSE
                     // quando a fonte nao tem a propria.
                     DropdownMenuItem(
-                        text = { Text("Configurações da fonte") },
+                        text = { Text(stringResource(MR.strings.ink_configuracoes_da_fonte)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Settings,
@@ -1125,8 +1127,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "Buscando servidores pra baixar os " +
-                        "próximos episódios...",
+                    text = stringResource(MR.strings.ink_buscando_servidores_pra_baixar_os),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1234,7 +1235,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 DialogoMigracaoAnime(
                     fonteAtualId = fonteId,
                     fonteAtualNome = carregada?.nome
-                        ?: "Fonte não instalada",
+                        ?: stringResource(MR.strings.ink_fonte_nao_instalada),
                     animeAtual = atualMigracao,
                     animeAtualId = animeIdSalvo ?: -1L,
                     onFechar = { mostrarMigracao = false },
@@ -1254,7 +1255,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 fonteId = fonteId,
                 animeUrl = animeUrl,
                 titulo = anime?.title.orEmpty()
-                    .ifBlank { "Anime" },
+                    .ifBlank { stringResource(MR.strings.ink_anime) },
                 episodiosVistos = episodiosSalvos.values
                     .count { it.assistido },
                 episodiosTotal = episodios.size,
@@ -1300,7 +1301,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             relacionadosBuscados = false
                         },
                     ) {
-                        Text("Tentar de novo")
+                        Text(stringResource(MR.strings.ink_tentar_de_novo))
                     }
                 }
             }
@@ -1318,7 +1319,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         CabecalhoAnime(
                             anime = anime,
                             nomeFonte = carregada?.nome
-                                ?: "Fonte não instalada",
+                                ?: stringResource(MR.strings.ink_fonte_nao_instalada),
                             idiomaFonte = carregada?.idioma.orEmpty(),
                             capaPersonalizada = capaPersonalizada,
                             onCapaClick = {
@@ -1347,9 +1348,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             ) {
                                 AcaoDetalhesAnime(
                                     rotulo = if (naBiblioteca) {
-                                        "Na Biblioteca"
+                                        stringResource(MR.strings.ink_na_biblioteca)
                                     } else {
-                                        "Adicionar à biblioteca"
+                                        stringResource(MR.strings.ink_adicionar_a_biblioteca)
                                     },
                                     icone = if (naBiblioteca) {
                                         MaterialSymbols
@@ -1387,7 +1388,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     },
                                 )
                                 AcaoDetalhesAnime(
-                                    rotulo = "Monitoramento",
+                                    rotulo = stringResource(MR.strings.ink_monitoramento),
                                     icone = MaterialSymbols.Rounded.Sync,
                                     ativo = false,
                                     onClick = {
@@ -1406,7 +1407,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     carregada?.fonte as? AnimeHttpSource
                                 if (fonteHttp != null) {
                                     AcaoDetalhesAnime(
-                                        rotulo = "WebView",
+                                        rotulo = stringResource(MR.strings.ink_webview),
                                         icone = MaterialSymbols.Rounded.Public,
                                         ativo = false,
                                         onClick = {
@@ -1559,13 +1560,13 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         imageVector = MaterialSymbols
                                             .Rounded.FilterList,
                                         contentDescription =
-                                        "Filtrar, ordenar e visualizar episódios",
+                                        stringResource(MR.strings.ink_filtrar_ordenar_e_visualizar_episodios),
                                     )
                                 }
                             }
                             if (!carregando && episodios.isEmpty()) {
                                 Text(
-                                    text = "A fonte não listou nenhum episódio.",
+                                    text = stringResource(MR.strings.ink_a_fonte_nao_listou_nenhum),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(
@@ -1641,7 +1642,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         item(key = "relacionados") {
                             Spacer(Modifier.height(16.dp))
                             Text(
-                                text = "Relacionados",
+                                text = stringResource(MR.strings.ink_relacionados),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(
@@ -1703,7 +1704,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             imageVector = MaterialSymbols.AutoMirroredRounded
                                 .FormatListBulleted,
                             contentDescription =
-                            "Filtrar, ordenar e visualizar episódios",
+                            stringResource(MR.strings.ink_filtrar_ordenar_e_visualizar_episodios),
                             tint = MaterialTheme.colorScheme
                                 .onSurfaceVariant,
                         )
@@ -1731,9 +1732,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = if (temProgresso) {
-                                    "Continuar"
+                                    stringResource(MR.strings.ink_continuar)
                                 } else {
-                                    "Iniciar"
+                                    stringResource(MR.strings.ink_iniciar)
                                 },
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontWeight = FontWeight.SemiBold,
@@ -1748,7 +1749,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     dialogoBaixado?.let { (episodio, item) ->
         AlertDialog(
             onDismissRequest = { dialogoBaixado = null },
-            title = { Text("Episódio baixado") },
+            title = { Text(stringResource(MR.strings.ink_episodio_baixado)) },
             text = {
                 Column {
                     Text(
@@ -1774,7 +1775,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Apagar download",
+                            text = stringResource(MR.strings.ink_apagar_download),
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -1787,12 +1788,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         tocarOffline(episodio, item)
                     },
                 ) {
-                    Text("Assistir offline")
+                    Text(stringResource(MR.strings.ink_assistir_offline))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { dialogoBaixado = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -1809,7 +1810,11 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Filtrar", "Ordenar", "Visualizar")
+                    listOf(
+                        stringResource(MR.strings.ink_filtrar),
+                        stringResource(MR.strings.ink_ordenar),
+                        stringResource(MR.strings.ink_visualizar),
+                    )
                         .forEachIndexed { indice, rotulo ->
                             FilterChip(
                                 selected = abaFolha == indice,
@@ -1824,12 +1829,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         // So opcoes com acao real: offline e favorito
                         // de episodio nao existem ainda.
                         LinhaAlternarEpisodios(
-                            rotulo = "Não visto",
+                            rotulo = stringResource(MR.strings.ink_nao_visto),
                             marcado = somenteNaoVistos,
                             onAlternar = { somenteNaoVistos = it },
                         )
                         LinhaAlternarEpisodios(
-                            rotulo = "Preenchido",
+                            rotulo = stringResource(MR.strings.ink_preenchido),
                             marcado = somenteFiller,
                             onAlternar = { somenteFiller = it },
                         )
@@ -1843,7 +1848,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         if (scanners.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Scanner",
+                                text = stringResource(MR.strings.ink_scanner),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -1858,7 +1863,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 FilterChip(
                                     selected = scannerFiltro == null,
                                     onClick = { scannerFiltro = null },
-                                    label = { Text("Todos") },
+                                    label = { Text(stringResource(MR.strings.ink_todos)) },
                                 )
                                 scanners.forEach { scanner ->
                                     FilterChip(
@@ -1872,24 +1877,24 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     }
                     1 -> {
                         LinhaOrdemEpisodios(
-                            rotulo = "Do primeiro ao último",
+                            rotulo = stringResource(MR.strings.ink_do_primeiro_ao_ultimo),
                             selecionado = ordemCrescente,
                             onClick = { ordemCrescente = true },
                         )
                         LinhaOrdemEpisodios(
-                            rotulo = "Do último ao primeiro",
+                            rotulo = stringResource(MR.strings.ink_do_ultimo_ao_primeiro),
                             selecionado = !ordemCrescente,
                             onClick = { ordemCrescente = false },
                         )
                     }
                     else -> {
                         LinhaOrdemEpisodios(
-                            rotulo = "Lista simples",
+                            rotulo = stringResource(MR.strings.ink_lista_simples),
                             selecionado = listaSimples,
                             onClick = { listaSimples = true },
                         )
                         LinhaOrdemEpisodios(
-                            rotulo = "Com miniatura",
+                            rotulo = stringResource(MR.strings.ink_com_miniatura),
                             selecionado = !listaSimples,
                             onClick = { listaSimples = false },
                         )
@@ -1917,7 +1922,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     text = if (modoFolhaBaixar) {
                         "Baixar " + (episodioEscolhido?.name ?: "episódio")
                     } else {
-                        episodioEscolhido?.name ?: "Episódio"
+                        episodioEscolhido?.name ?: stringResource(MR.strings.ink_episodio)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -1927,9 +1932,9 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (modoFolhaBaixar) {
-                        "Escolha o servidor e a qualidade pra baixar:"
+                        stringResource(MR.strings.ink_escolha_servidor_qualidade_pra_baixar)
                     } else {
-                        "Escolha o servidor e a qualidade:"
+                        stringResource(MR.strings.ink_escolha_o_servidor_e_a_qualidade)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2022,19 +2027,19 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = escolhivel.video.videoTitle
-                                                    .ifBlank { "Vídeo" },
+                                                    .ifBlank { stringResource(MR.strings.ink_video) },
                                                 style = MaterialTheme.typography.bodyMedium,
                                             )
                                             val extras = listOfNotNull(
                                                 escolhivel.video.resolution
                                                     ?.let { it.toString() + "p" },
                                                 if (escolhivel.video.subtitleTracks.isNotEmpty()) {
-                                                    "com legenda"
+                                                    stringResource(MR.strings.ink_com_legenda)
                                                 } else {
                                                     null
                                                 },
                                                 if (escolhivel.video.preferred) {
-                                                    "recomendado"
+                                                    stringResource(MR.strings.ink_recomendado)
                                                 } else {
                                                     null
                                                 },
@@ -2241,7 +2246,7 @@ private fun CabecalhoAnime(
                     .sizeIn(maxWidth = 100.dp)
                     .align(Alignment.Top),
                 data = capa,
-                contentDescription = "Capa do anime",
+                contentDescription = stringResource(MR.strings.ink_capa_do_anime),
                 onClick = onCapaClick,
             )
             Column(
@@ -2249,7 +2254,7 @@ private fun CabecalhoAnime(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = anime.title.ifBlank { "Anime" },
+                    text = anime.title.ifBlank { stringResource(MR.strings.ink_anime) },
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -2265,7 +2270,7 @@ private fun CabecalhoAnime(
                     )
                     Text(
                         text = anime.author?.takeIf { it.isNotBlank() }
-                            ?: "Autor desconhecido",
+                            ?: stringResource(MR.strings.ink_autor_desconhecido),
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
@@ -2351,7 +2356,7 @@ private fun DescricaoAnime(anime: SAnime) {
     val context = LocalContext.current
     var expandida by remember(anime.url) { mutableStateOf(false) }
     val descricao = anime.description?.takeIf { it.isNotBlank() }
-        ?: "Sem descrição."
+        ?: stringResource(MR.strings.ink_sem_descricao)
     val generos = runCatching { anime.getGenres() }.getOrNull().orEmpty()
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -2387,9 +2392,9 @@ private fun DescricaoAnime(anime: SAnime) {
                     MaterialSymbols.Rounded.KeyboardArrowDown
                 },
                 contentDescription = if (expandida) {
-                    "Recolher sinopse"
+                    stringResource(MR.strings.ink_recolher_sinopse)
                 } else {
-                    "Expandir sinopse"
+                    stringResource(MR.strings.ink_expandir_sinopse)
                 },
                 tint = MaterialTheme.colorScheme.onBackground,
             )
@@ -2536,7 +2541,7 @@ private fun DialogoCapaAnime(
                     IconButton(onClick = onFechar) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Close,
-                            contentDescription = "Fechar",
+                            contentDescription = stringResource(MR.strings.ink_fechar),
                         )
                     }
                 }
@@ -2563,7 +2568,7 @@ private fun DialogoCapaAnime(
                     ) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Share,
-                            contentDescription = "Compartilhar capa",
+                            contentDescription = stringResource(MR.strings.ink_compartilhar_capa),
                         )
                     }
                     IconButton(
@@ -2589,7 +2594,7 @@ private fun DialogoCapaAnime(
                     ) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Save,
-                            contentDescription = "Salvar capa",
+                            contentDescription = stringResource(MR.strings.ink_salvar_capa),
                         )
                     }
                 }
@@ -2826,7 +2831,7 @@ private fun ItemEpisodio(
                         if (episodio.episode_number > 0) {
                             "Episódio " + formatarNumero(episodio.episode_number)
                         } else {
-                            "Episódio"
+                            stringResource(MR.strings.ink_episodio)
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -2838,12 +2843,12 @@ private fun ItemEpisodio(
                     episodio.date_upload.takeIf { it > 0 }
                         ?.let { formatarData(it) },
                     episodio.scanlator?.takeIf { it.isNotBlank() },
-                    if (episodio.fillermark) "filler" else null,
+                    if (episodio.fillermark) stringResource(MR.strings.ink_filler) else null,
                     rotuloDownload(download),
                     if (assistido) {
-                        "Assistido"
+                        stringResource(MR.strings.ink_assistido)
                     } else if (salvo != null && salvo.posicaoMs > 0) {
-                        "Continuar de onde parou"
+                        stringResource(MR.strings.ink_continuar_de_onde_parou)
                     } else {
                         null
                     },
@@ -2867,9 +2872,9 @@ private fun ItemEpisodio(
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Check,
                     contentDescription = if (assistido) {
-                        "Marcar como não assistido"
+                        stringResource(MR.strings.ink_marcar_como_nao_assistido)
                     } else {
-                        "Marcar como assistido"
+                        stringResource(MR.strings.ink_marcar_como_assistido)
                     },
                     tint = if (assistido) {
                         MaterialTheme.colorScheme.primary
@@ -2930,7 +2935,7 @@ private fun ItemEpisodio(
                         if (episodio.episode_number > 0) {
                             "Episódio " + formatarNumero(episodio.episode_number)
                         } else {
-                            "Episódio"
+                            stringResource(MR.strings.ink_episodio)
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -2941,7 +2946,7 @@ private fun ItemEpisodio(
                 val detalhes = listOfNotNull(
                     episodio.date_upload.takeIf { it > 0 }?.let { formatarData(it) },
                     episodio.scanlator?.takeIf { it.isNotBlank() },
-                    if (episodio.fillermark) "filler" else null,
+                    if (episodio.fillermark) stringResource(MR.strings.ink_filler) else null,
                 )
                 if (detalhes.isNotEmpty()) {
                     Spacer(Modifier.height(2.dp))
@@ -2969,7 +2974,7 @@ private fun ItemEpisodio(
                 if (assistido) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Assistido",
+                        text = stringResource(MR.strings.ink_assistido),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -2977,7 +2982,7 @@ private fun ItemEpisodio(
                 } else if (salvo != null && salvo.posicaoMs > 0) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Continuar de onde parou",
+                        text = stringResource(MR.strings.ink_continuar_de_onde_parou),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -3003,9 +3008,9 @@ private fun ItemEpisodio(
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Check,
                     contentDescription = if (assistido) {
-                        "Marcar como não assistido"
+                        stringResource(MR.strings.ink_marcar_como_nao_assistido)
                     } else {
-                        "Marcar como assistido"
+                        stringResource(MR.strings.ink_marcar_como_assistido)
                     },
                     tint = if (assistido) {
                         MaterialTheme.colorScheme.primary
@@ -3024,7 +3029,7 @@ private fun ItemEpisodio(
             ) {
                 Icon(
                     imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                    contentDescription = "Assistir",
+                    contentDescription = stringResource(MR.strings.ink_assistir),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
@@ -3057,14 +3062,13 @@ private fun BotaoDownloadEpisodio(
             null -> Icon(
                 imageVector = CustomMaterialSymbols.Rounded
                     .DownloadCircle,
-                contentDescription = "Baixar episódio",
+                contentDescription = stringResource(MR.strings.ink_baixar_episodio),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(28.dp),
             )
             EstadoDownloadAnime.NA_FILA -> Icon(
                 imageVector = MaterialSymbols.Rounded.Schedule,
-                contentDescription = "Na fila pra baixar. " +
-                    "Toque pra ver os downloads",
+                contentDescription = stringResource(MR.strings.ink_na_fila_pra_baixar_toque),
                 tint = MaterialTheme.colorScheme.primary,
             )
             EstadoDownloadAnime.BAIXANDO -> Box(
@@ -3093,26 +3097,22 @@ private fun BotaoDownloadEpisodio(
             }
             EstadoDownloadAnime.PAUSADO -> Icon(
                 imageVector = MaterialSymbols.RoundedFilled.Pause,
-                contentDescription = "Download pausado. " +
-                    "Toque pra ver os downloads",
+                contentDescription = stringResource(MR.strings.ink_download_pausado_toque_pra_ver),
                 tint = MaterialTheme.colorScheme.primary,
             )
             EstadoDownloadAnime.AGUARDANDO_WIFI -> Icon(
                 imageVector = MaterialSymbols.Rounded.Schedule,
-                contentDescription = "Aguardando Wi-Fi pra baixar. " +
-                    "Toque pra ver os downloads",
+                contentDescription = stringResource(MR.strings.ink_aguardando_wi_fi_pra_baixar),
                 tint = MaterialTheme.colorScheme.tertiary,
             )
             EstadoDownloadAnime.CONCLUIDO -> Icon(
                 imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
-                contentDescription = "Baixado. Toque pra assistir " +
-                    "offline ou apagar o download",
+                contentDescription = stringResource(MR.strings.ink_baixado_toque_pra_assistir_offline),
                 tint = MaterialTheme.colorScheme.primary,
             )
             EstadoDownloadAnime.ERRO -> Icon(
                 imageVector = MaterialSymbols.Rounded.Error,
-                contentDescription = "Erro no download. " +
-                    "Toque pra ver os downloads",
+                contentDescription = stringResource(MR.strings.ink_erro_no_download_toque_pra),
                 tint = MaterialTheme.colorScheme.error,
             )
         }

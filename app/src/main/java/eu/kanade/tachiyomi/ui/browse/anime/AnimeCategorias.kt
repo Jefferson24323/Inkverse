@@ -39,6 +39,8 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE pacote 25: categorias de anime, no padrao do manga:
 // dialogo com checkbox pra atribuir (detalhes, segurar na capa
@@ -55,7 +57,7 @@ private fun CampoNovaCategoria(onCriar: (String) -> Unit) {
         OutlinedTextField(
             value = nome,
             onValueChange = { nome = it },
-            placeholder = { Text("Nova categoria") },
+            placeholder = { Text(stringResource(MR.strings.ink_nova_categoria)) },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
@@ -70,7 +72,7 @@ private fun CampoNovaCategoria(onCriar: (String) -> Unit) {
         ) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.Add,
-                contentDescription = "Criar categoria",
+                contentDescription = stringResource(MR.strings.ink_criar_categoria),
             )
         }
     }
@@ -115,15 +117,14 @@ fun DialogoCategoriasAnime(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Categorias") },
+        title = { Text(stringResource(MR.strings.ink_categorias)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (categorias.isEmpty()) {
                     Text(
-                        text = "Nenhuma categoria ainda. " +
-                            "Crie a primeira aqui embaixo.",
+                        text = stringResource(MR.strings.ink_nenhuma_categoria_ainda_crie_a),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -171,12 +172,12 @@ fun DialogoCategoriasAnime(
                     onFechar()
                 },
             ) {
-                Text("Salvar")
+                Text(stringResource(MR.strings.ink_salvar))
             }
         },
         dismissButton = {
             TextButton(onClick = onFechar) {
-                Text("Cancelar")
+                Text(stringResource(MR.strings.ink_cancelar))
             }
         },
     )
@@ -222,15 +223,14 @@ fun EditarCategoriasAnime(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Editar categorias") },
+        title = { Text(stringResource(MR.strings.ink_editar_categorias)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (categorias.isEmpty()) {
                     Text(
-                        text = "Nenhuma categoria ainda. " +
-                            "Crie a primeira aqui embaixo.",
+                        text = stringResource(MR.strings.ink_nenhuma_categoria_ainda_crie_a),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -255,7 +255,7 @@ fun EditarCategoriasAnime(
                             Icon(
                                 imageVector = MaterialSymbols.Rounded
                                     .KeyboardArrowUp,
-                                contentDescription = "Subir",
+                                contentDescription = stringResource(MR.strings.ink_subir),
                             )
                         }
                         IconButton(
@@ -265,19 +265,19 @@ fun EditarCategoriasAnime(
                             Icon(
                                 imageVector = MaterialSymbols.Rounded
                                     .KeyboardArrowDown,
-                                contentDescription = "Descer",
+                                contentDescription = stringResource(MR.strings.ink_descer),
                             )
                         }
                         IconButton(onClick = { renomear = categoria }) {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Edit,
-                                contentDescription = "Renomear",
+                                contentDescription = stringResource(MR.strings.ink_renomear),
                             )
                         }
                         IconButton(onClick = { excluir = categoria }) {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Delete,
-                                contentDescription = "Excluir",
+                                contentDescription = stringResource(MR.strings.ink_excluir),
                             )
                         }
                     }
@@ -307,7 +307,7 @@ fun EditarCategoriasAnime(
         },
         confirmButton = {
             TextButton(onClick = onFechar) {
-                Text("Fechar")
+                Text(stringResource(MR.strings.ink_fechar))
             }
         },
     )
@@ -318,7 +318,7 @@ fun EditarCategoriasAnime(
         }
         AlertDialog(
             onDismissRequest = { renomear = null },
-            title = { Text("Renomear categoria") },
+            title = { Text(stringResource(MR.strings.ink_renomear_categoria)) },
             text = {
                 OutlinedTextField(
                     value = nome,
@@ -350,12 +350,12 @@ fun EditarCategoriasAnime(
                         renomear = null
                     },
                 ) {
-                    Text("Salvar")
+                    Text(stringResource(MR.strings.ink_salvar))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renomear = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -364,7 +364,7 @@ fun EditarCategoriasAnime(
     excluir?.let { categoria ->
         AlertDialog(
             onDismissRequest = { excluir = null },
-            title = { Text("Excluir categoria") },
+            title = { Text(stringResource(MR.strings.ink_excluir_categoria)) },
             text = {
                 Text(
                     "Excluir \"${categoria.nome}\"? Os animes dela " +
@@ -386,12 +386,12 @@ fun EditarCategoriasAnime(
                         excluir = null
                     },
                 ) {
-                    Text("Excluir")
+                    Text(stringResource(MR.strings.ink_excluir))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { excluir = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )

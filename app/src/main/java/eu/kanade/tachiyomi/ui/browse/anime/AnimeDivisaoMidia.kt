@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE auditoria 18: barra unica Mangas | Animes, no padrao
 // AniZen. A mesma barra aparece na Biblioteca, no Historico e no
@@ -68,13 +70,13 @@ fun DivisaoMangasAnimes(
             .padding(4.dp),
     ) {
         OpcaoDivisao(
-            texto = "Mangás",
+            texto = stringResource(MR.strings.ink_mangas),
             selecionada = midia == 0,
             onClick = { onMudar(0) },
             modifier = Modifier.weight(1f),
         )
         OpcaoDivisao(
-            texto = "Animes",
+            texto = stringResource(MR.strings.ink_animes),
             selecionada = midia == 1,
             onClick = { onMudar(1) },
             modifier = Modifier.weight(1f),

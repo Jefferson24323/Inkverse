@@ -46,6 +46,8 @@ import eu.kanade.tachiyomi.data.track.shikimori.ShikimoriApi
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 object AnimeMonitoramento {
 
@@ -152,7 +154,7 @@ fun DialogoMonitoramentoAnime(
     var simklPin by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text(text = "Monitoramento") },
+        title = { Text(text = stringResource(MR.strings.ink_monitoramento)) },
         text = {
             Column(
                 modifier = Modifier
@@ -172,7 +174,7 @@ fun DialogoMonitoramentoAnime(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Status (local, no aparelho)",
+                    text = stringResource(MR.strings.ink_status_local_no_aparelho),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -222,17 +224,12 @@ fun DialogoMonitoramentoAnime(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Trackers de fora",
+                    text = stringResource(MR.strings.ink_trackers_de_fora),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "AniList, MyAnimeList, Kitsu, " +
-                        "Shikimori e Bangumi sincronizam de " +
-                        "verdade: o login e o mesmo do lado " +
-                        "manga. O Simkl entra com o " +
-                        "client_id do seu app e codigo PIN. " +
-                        "Os outros abrem o site oficial.",
+                    text = stringResource(MR.strings.ink_trackers_sincronizam_login_manga),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (aviso.isNotBlank()) {
@@ -273,10 +270,7 @@ fun DialogoMonitoramentoAnime(
                     if (!logado) {
                         if (servico == AnimeTrackers.KITSU) {
                             Text(
-                                text = "Entre com seu usuario " +
-                                    "e senha do Kitsu (o " +
-                                    "mesmo login do lado " +
-                                    "manga).",
+                                text = stringResource(MR.strings.ink_entre_usuario_senha_kitsu),
                                 style = MaterialTheme
                                     .typography.bodySmall,
                             )
@@ -287,7 +281,7 @@ fun DialogoMonitoramentoAnime(
                                     kitsuUsuario = it
                                 },
                                 label = {
-                                    Text("Usuario do Kitsu")
+                                    Text(stringResource(MR.strings.ink_usuario_do_kitsu))
                                 },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
@@ -298,7 +292,7 @@ fun DialogoMonitoramentoAnime(
                                 onValueChange = {
                                     kitsuSenha = it
                                 },
-                                label = { Text("Senha") },
+                                label = { Text(stringResource(MR.strings.ink_senha)) },
                                 singleLine = true,
                                 visualTransformation =
                                 PasswordVisualTransformation(),
@@ -337,11 +331,11 @@ fun DialogoMonitoramentoAnime(
                                     .padding(vertical = 8.dp),
                             ) {
                                 Text(
-                                    text = "Entrar no Kitsu",
+                                    text = stringResource(MR.strings.ink_entrar_no_kitsu),
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = "Entrar",
+                                    text = stringResource(MR.strings.ink_entrar),
                                     color = MaterialTheme
                                         .colorScheme.primary,
                                 )
@@ -350,13 +344,7 @@ fun DialogoMonitoramentoAnime(
                             servico == AnimeTrackers.SIMKL
                         ) {
                             Text(
-                                text = "O Simkl pede um app " +
-                                    "proprio: crie o seu em " +
-                                    "simkl.com/settings/" +
-                                    "developer, cole o " +
-                                    "client_id aqui e toque " +
-                                    "em Entrar pra receber " +
-                                    "o codigo PIN.",
+                                text = stringResource(MR.strings.ink_simkl_pede_app_proprio),
                                 style = MaterialTheme
                                     .typography.bodySmall,
                             )
@@ -367,7 +355,7 @@ fun DialogoMonitoramentoAnime(
                                     simklClientId = it
                                 },
                                 label = {
-                                    Text("client_id do Simkl")
+                                    Text(stringResource(MR.strings.ink_client_id_do_simkl))
                                 },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
@@ -474,12 +462,11 @@ fun DialogoMonitoramentoAnime(
                                     .padding(vertical = 8.dp),
                             ) {
                                 Text(
-                                    text = "Entrar com " +
-                                        "codigo PIN",
+                                    text = stringResource(MR.strings.ink_entrar_com_codigo_pin),
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = "Entrar",
+                                    text = stringResource(MR.strings.ink_entrar),
                                     color = MaterialTheme
                                         .colorScheme.primary,
                                 )
@@ -514,11 +501,11 @@ fun DialogoMonitoramentoAnime(
                                     .padding(vertical = 8.dp),
                             ) {
                                 Text(
-                                    text = "Entrar na sua conta",
+                                    text = stringResource(MR.strings.ink_entrar_na_sua_conta),
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = "Entrar",
+                                    text = stringResource(MR.strings.ink_entrar),
                                     color = MaterialTheme
                                         .colorScheme.primary,
                                 )
@@ -576,7 +563,7 @@ fun DialogoMonitoramentoAnime(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "Buscar e vincular",
+                                text = stringResource(MR.strings.ink_buscar_e_vincular),
                                 color = MaterialTheme
                                     .colorScheme.primary,
                             )
@@ -759,11 +746,11 @@ fun DialogoMonitoramentoAnime(
                                 .padding(vertical = 8.dp),
                         ) {
                             Text(
-                                text = "Sincronizar agora",
+                                text = stringResource(MR.strings.ink_sincronizar_agora),
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "Enviar",
+                                text = stringResource(MR.strings.ink_enviar),
                                 color = MaterialTheme
                                     .colorScheme.primary,
                             )
@@ -787,7 +774,7 @@ fun DialogoMonitoramentoAnime(
                                 .padding(vertical = 8.dp),
                         ) {
                             Text(
-                                text = "Desvincular",
+                                text = stringResource(MR.strings.ink_desvincular),
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -826,7 +813,7 @@ fun DialogoMonitoramentoAnime(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "Abrir site",
+                                text = stringResource(MR.strings.ink_abrir_site),
                                 color = MaterialTheme
                                     .colorScheme.primary,
                             )
@@ -879,12 +866,12 @@ fun DialogoMonitoramentoAnime(
                     onFechar()
                 },
             ) {
-                Text(text = "Salvar")
+                Text(text = stringResource(MR.strings.ink_salvar))
             }
         },
         dismissButton = {
             TextButton(onClick = onFechar) {
-                Text(text = "Cancelar")
+                Text(text = stringResource(MR.strings.ink_cancelar))
             }
         },
     )

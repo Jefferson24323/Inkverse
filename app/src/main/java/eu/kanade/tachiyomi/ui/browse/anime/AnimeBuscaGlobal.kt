@@ -76,6 +76,8 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Search
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE - Busca global de animes (auditoria 31).
 //
@@ -259,18 +261,18 @@ fun AnimeBuscaGlobalContent(
             IconButton(onClick = { voltar() }) {
                 Icon(
                     imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = "Voltar",
+                    contentDescription = stringResource(MR.strings.ink_voltar),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Busca global",
+                    text = stringResource(MR.strings.ink_busca_global),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Em todas as fontes de anime instaladas",
+                    text = stringResource(MR.strings.ink_em_todas_fontes_anime_instaladas),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -281,7 +283,7 @@ fun AnimeBuscaGlobalContent(
             OutlinedTextField(
                 value = busca,
                 onValueChange = { busca = it },
-                placeholder = { Text("Nome do anime...") },
+                placeholder = { Text(stringResource(MR.strings.ink_nome_do_anime)) },
                 leadingIcon = {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.Search,
@@ -293,7 +295,7 @@ fun AnimeBuscaGlobalContent(
                         IconButton(onClick = { busca = "" }) {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Close,
-                                contentDescription = "Limpar",
+                                contentDescription = stringResource(MR.strings.ink_limpar),
                             )
                         }
                     }
@@ -326,7 +328,7 @@ fun AnimeBuscaGlobalContent(
                     shape = RoundedCornerShape(50),
                 ),
             ) {
-                Text(text = "Buscar", color = Color.White)
+                Text(text = stringResource(MR.strings.ink_buscar), color = Color.White)
             }
         }
         Row(
@@ -334,7 +336,7 @@ fun AnimeBuscaGlobalContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Incluir fontes 18+",
+                text = stringResource(MR.strings.ink_incluir_fontes_18),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
@@ -359,7 +361,7 @@ fun AnimeBuscaGlobalContent(
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "Carregando fontes instaladas...",
+                        text = stringResource(MR.strings.ink_carregando_fontes_instaladas),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -368,9 +370,7 @@ fun AnimeBuscaGlobalContent(
             estado.fontesCarregadas.isEmpty() -> {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "Nenhuma fonte de anime instalada ainda. " +
-                        "Instale uma na aba Extensões, aqui do lado, " +
-                        "e volte pra buscar em todas de uma vez.",
+                    text = stringResource(MR.strings.ink_nenhuma_fonte_anime_instalada_buscar),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -391,10 +391,7 @@ fun AnimeBuscaGlobalContent(
             resultados.isEmpty() -> {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "Nenhuma fonte entrou nesta busca: as " +
-                        "instaladas estão ocultas pelo filtro de " +
-                        "fontes ou são 18+ com o interruptor " +
-                        "desligado.",
+                    text = stringResource(MR.strings.ink_nenhuma_fonte_entrou_nesta_busca),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -435,7 +432,7 @@ fun AnimeBuscaGlobalContent(
                                 }
                             },
                         ) {
-                            Text("Cancelar")
+                            Text(stringResource(MR.strings.ink_cancelar))
                         }
                     }
                 }
@@ -511,7 +508,7 @@ private fun GrupoBuscaGlobal(
                 )
             }
             TextButton(onClick = onAbrirFonte) {
-                Text("Abrir fonte")
+                Text(stringResource(MR.strings.ink_abrir_fonte))
             }
         }
         when {
@@ -522,7 +519,7 @@ private fun GrupoBuscaGlobal(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "Buscando nesta fonte...",
+                        text = stringResource(MR.strings.ink_buscando_nesta_fonte),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -537,7 +534,7 @@ private fun GrupoBuscaGlobal(
             }
             resultado.animes.isEmpty() -> {
                 Text(
-                    text = "Nenhum resultado nesta fonte.",
+                    text = stringResource(MR.strings.ink_nenhum_resultado_nesta_fonte),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

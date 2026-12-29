@@ -50,6 +50,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE pacote 32: migracao de anime entre fontes (item 9
 // da lista de paridade AniZen/Aniyomi, Apache 2.0; fluxo
@@ -412,11 +414,11 @@ fun DialogoMigracaoAnime(
         title = {
             Text(
                 when (etapa) {
-                    EtapaMigracao.FONTES -> "Migrar pra outra fonte"
+                    EtapaMigracao.FONTES -> stringResource(MR.strings.ink_migrar_pra_outra_fonte)
                     EtapaMigracao.RESULTADOS ->
                         "Escolher em ${fonteDestino?.nome ?: "outra fonte"}"
-                    EtapaMigracao.CONFIRMAR -> "Confirmar migração"
-                    EtapaMigracao.CONCLUIDO -> "Migração concluída"
+                    EtapaMigracao.CONFIRMAR -> stringResource(MR.strings.ink_confirmar_migracao)
+                    EtapaMigracao.CONCLUIDO -> stringResource(MR.strings.ink_migracao_concluida)
                 },
             )
         },
@@ -439,16 +441,13 @@ fun DialogoMigracaoAnime(
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text = "Carregando as fontes instaladas...",
+                                text = stringResource(MR.strings.ink_carregando_as_fontes_instaladas),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     } else if (fontes.isEmpty()) {
                         Text(
-                            text = "Nenhuma outra fonte de anime " +
-                                "instalada e carregada. Instale uma " +
-                                "extensão em Navegar, aba Animes, e " +
-                                "tente de novo.",
+                            text = stringResource(MR.strings.ink_nenhuma_outra_fonte_anime_instalada),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -456,7 +455,7 @@ fun DialogoMigracaoAnime(
                         OutlinedTextField(
                             value = filtroFonte,
                             onValueChange = { filtroFonte = it },
-                            label = { Text("Buscar fonte") },
+                            label = { Text(stringResource(MR.strings.ink_buscar_fonte)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -515,7 +514,7 @@ fun DialogoMigracaoAnime(
                         }
                         if (fontesFiltradas.isEmpty()) {
                             Text(
-                                text = "Nenhuma fonte com esse nome.",
+                                text = stringResource(MR.strings.ink_nenhuma_fonte_com_esse_nome),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
@@ -529,7 +528,7 @@ fun DialogoMigracaoAnime(
                         OutlinedTextField(
                             value = consulta,
                             onValueChange = { consulta = it },
-                            label = { Text("Título pra buscar") },
+                            label = { Text(stringResource(MR.strings.ink_titulo_pra_buscar)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -540,7 +539,7 @@ fun DialogoMigracaoAnime(
                             },
                             enabled = !buscando && !preparando,
                         ) {
-                            Text("Buscar")
+                            Text(stringResource(MR.strings.ink_buscar))
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -572,18 +571,14 @@ fun DialogoMigracaoAnime(
                         )
                         else -> {
                             Text(
-                                text = "Toque no resultado certo pra " +
-                                    "conferir o que será mantido antes " +
-                                    "de migrar.",
+                                text = stringResource(MR.strings.ink_toque_resultado_certo_conferir_migrar),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
                             )
                             if (temProximaPagina) {
                                 Text(
-                                    text = "Mostrando os primeiros " +
-                                        "resultados; refine o título se " +
-                                        "não achar.",
+                                    text = stringResource(MR.strings.ink_mostrando_primeiros_resultados_refine_titulo),
                                     style = MaterialTheme.typography
                                         .bodySmall,
                                     color = MaterialTheme.colorScheme
@@ -663,10 +658,7 @@ fun DialogoMigracaoAnime(
                                         )
                                         if (achado.url in jaNaBiblioteca) {
                                             Text(
-                                                text = "Já está na " +
-                                                    "biblioteca: a " +
-                                                    "migração mescla " +
-                                                    "sem duplicar.",
+                                                text = stringResource(MR.strings.ink_ja_esta_na_biblioteca_mescla),
                                                 style = MaterialTheme
                                                     .typography.bodySmall,
                                                 color = MaterialTheme
@@ -744,13 +736,9 @@ fun DialogoMigracaoAnime(
                         if (previaAtual.temHistorico) {
                             Text(
                                 text = if (previaAtual.historicoCasado) {
-                                    "• Histórico: vai junto, com a " +
-                                        "data original."
+                                    stringResource(MR.strings.ink_historico_vai_junto_data_original)
                                 } else {
-                                    "• Histórico: o episódio do " +
-                                        "histórico não tem " +
-                                        "correspondente no destino, " +
-                                        "então ele fica no anime antigo."
+                                    stringResource(MR.strings.ink_historico_sem_correspondente_destino)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -789,10 +777,7 @@ fun DialogoMigracaoAnime(
                         )
                     }
                     Text(
-                        text = "O anime antigo só sai da biblioteca " +
-                            "depois que tudo estiver gravado no " +
-                            "destino. Se der erro antes, ele continua " +
-                            "como está.",
+                        text = stringResource(MR.strings.ink_anime_antigo_so_sai_depois_gravado),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -805,7 +790,7 @@ fun DialogoMigracaoAnime(
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text = "Migrando...",
+                                text = stringResource(MR.strings.ink_migrando),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -860,9 +845,7 @@ fun DialogoMigracaoAnime(
                     if (downloadsDoAnime.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Os downloads offline continuam no " +
-                                "anime antigo, na tela Downloads de " +
-                                "anime.",
+                            text = stringResource(MR.strings.ink_downloads_offline_continuam_anime_antigo),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -872,7 +855,7 @@ fun DialogoMigracaoAnime(
         confirmButton = {
             when (etapa) {
                 EtapaMigracao.FONTES -> TextButton(onClick = onFechar) {
-                    Text("Fechar")
+                    Text(stringResource(MR.strings.ink_fechar))
                 }
                 EtapaMigracao.RESULTADOS -> TextButton(
                     onClick = {
@@ -880,13 +863,13 @@ fun DialogoMigracaoAnime(
                         onFechar()
                     },
                 ) {
-                    Text("Fechar")
+                    Text(stringResource(MR.strings.ink_fechar))
                 }
                 EtapaMigracao.CONFIRMAR -> TextButton(
                     onClick = { migrar() },
                     enabled = !migrando && previa != null,
                 ) {
-                    Text("Migrar")
+                    Text(stringResource(MR.strings.ink_migrar))
                 }
                 EtapaMigracao.CONCLUIDO -> TextButton(
                     onClick = {
@@ -899,7 +882,7 @@ fun DialogoMigracaoAnime(
                         }
                     },
                 ) {
-                    Text("Abrir na nova fonte")
+                    Text(stringResource(MR.strings.ink_abrir_na_nova_fonte))
                 }
             }
         },
@@ -915,16 +898,16 @@ fun DialogoMigracaoAnime(
                     },
                     enabled = !preparando,
                 ) {
-                    Text("Voltar")
+                    Text(stringResource(MR.strings.ink_voltar))
                 }
                 EtapaMigracao.CONFIRMAR -> TextButton(
                     onClick = { etapa = EtapaMigracao.RESULTADOS },
                     enabled = !migrando,
                 ) {
-                    Text("Voltar")
+                    Text(stringResource(MR.strings.ink_voltar))
                 }
                 EtapaMigracao.CONCLUIDO -> TextButton(onClick = onFechar) {
-                    Text("Fechar")
+                    Text(stringResource(MR.strings.ink_fechar))
                 }
             }
         },

@@ -65,6 +65,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -135,9 +136,9 @@ fun InicioTab() {
             val agora = remember { Calendar.getInstance() }
 
             val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
-                in 5..11 -> "Bom dia"
-                in 12..17 -> "Boa tarde"
-                else -> "Boa noite"
+                in 5..11 -> stringResource(MR.strings.ink_bom_dia)
+                in 12..17 -> stringResource(MR.strings.ink_boa_tarde)
+                else -> stringResource(MR.strings.ink_boa_noite)
             }
 
             val dataHoje = remember {
@@ -160,28 +161,28 @@ fun InicioTab() {
                     OutlinedButton(
                         onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
                     ) {
-                        Text("Biblioteca")
+                        Text(stringResource(MR.strings.ink_biblioteca))
                     }
                 }
                 item {
                     OutlinedButton(
                         onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.History) },
                     ) {
-                        Text("Histórico")
+                        Text(stringResource(MR.strings.ink_historico))
                     }
                 }
                 item {
                     OutlinedButton(
                         onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },
                     ) {
-                        Text("Navegar")
+                        Text(stringResource(MR.strings.ink_navegar))
                     }
                 }
                 item {
                     OutlinedButton(
                         onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
                     ) {
-                        Text("Atualizações")
+                        Text(stringResource(MR.strings.ink_atualizacoes))
                     }
                 }
             }
@@ -217,7 +218,7 @@ fun InicioTab() {
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                text = "Última leitura",
+                                text = stringResource(MR.strings.ink_ultima_leitura),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -247,7 +248,7 @@ fun InicioTab() {
                                 ),
                             ) {
                                 Text(
-                                    text = "Continuar",
+                                    text = stringResource(MR.strings.ink_continuar),
                                     color = Color.White,
                                     modifier = Modifier.padding(
                                         horizontal = 20.dp,
@@ -259,7 +260,7 @@ fun InicioTab() {
                     }
                 }
                 if ((recentes?.size ?: 0) > 1) {
-                    Text("Continue lendo", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(MR.strings.ink_continue_lendo), style = MaterialTheme.typography.titleMedium)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(recentes.orEmpty().drop(1), key = { it.mangaId }) { item ->
                             Column(modifier = Modifier.width(110.dp)) {
@@ -279,29 +280,31 @@ fun InicioTab() {
                     }
                 }
             } else if (recentes != null) {
-                Text("Seu próximo universo começa aqui", style = MaterialTheme.typography.headlineMedium)
-                Text("Leia um quadrinho e ele aparece nesta tela.")
+                Text(
+                    stringResource(MR.strings.ink_seu_proximo_universo_comeca_aqui),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(stringResource(MR.strings.ink_leia_um_quadrinho_e_ele))
                 Button(onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) }) {
-                    Text("Abrir a Biblioteca")
+                    Text(stringResource(MR.strings.ink_abrir_a_biblioteca))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Novidades pra você",
+                    text = stringResource(MR.strings.ink_novidades_pra_voce),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
                     onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
                 ) {
-                    Text("Ver tudo")
+                    Text(stringResource(MR.strings.ink_ver_tudo))
                 }
             }
 
             if (novidades.isEmpty()) {
                 Text(
-                    text = "Nenhum capítulo novo por aqui ainda. " +
-                        "Quando sair capítulo das suas obras, ele aparece nesta tela.",
+                    text = stringResource(MR.strings.ink_nenhum_capitulo_novo_por_aqui),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -354,7 +357,7 @@ fun InicioTab() {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "Seu universo",
+                        text = stringResource(MR.strings.ink_seu_universo),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )

@@ -59,6 +59,8 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -218,8 +220,7 @@ fun HistoricoAnimesContent() {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Nada por aqui ainda.\n\nQuando você assistir um episódio, " +
-                    "ele aparece aqui pra continuar de onde parou.",
+                text = stringResource(MR.strings.ink_nada_por_aqui_ainda_quando),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -234,7 +235,7 @@ fun HistoricoAnimesContent() {
     ) {
         item(key = "titulo") {
             Text(
-                text = "Histórico",
+                text = stringResource(MR.strings.ink_historico),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -333,7 +334,7 @@ private fun ItemHistoricoAnime(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = item.episodioNome.ifBlank { "Episódio" },
+                    text = item.episodioNome.ifBlank { stringResource(MR.strings.ink_episodio) },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -374,7 +375,7 @@ private fun ItemHistoricoAnime(
                 ) {
                     Icon(
                         imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                        contentDescription = "Continuar assistindo",
+                        contentDescription = stringResource(MR.strings.ink_continuar_assistindo),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
@@ -382,7 +383,7 @@ private fun ItemHistoricoAnime(
             IconButton(onClick = onRemover) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Delete,
-                    contentDescription = "Remover do histórico",
+                    contentDescription = stringResource(MR.strings.ink_remover_do_historico),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

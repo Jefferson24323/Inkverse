@@ -107,7 +107,14 @@ private fun getLangs(context: Context): List<Language> = buildList {
     }
 
     sortBy { it.displayName }
-    add(0, Language("", context.stringResource(MR.strings.label_default), null))
+    add(
+        0,
+        Language(
+            "",
+            context.stringResource(MR.strings.ink_idioma_automatico),
+            LocaleHelper.getLocalizedDisplayName(""),
+        ),
+    )
 }
 
 private data class Language(

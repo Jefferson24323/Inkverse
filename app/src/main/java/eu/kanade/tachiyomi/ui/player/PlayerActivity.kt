@@ -115,6 +115,8 @@ import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.Warning
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 
 /**
@@ -2199,7 +2201,7 @@ internal fun PlayerInkverse(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Vídeo desligado - só o áudio tocando",
+                    text = stringResource(MR.strings.ink_video_desligado_so_o_audio_tocando),
                     color = Color(0xFF06B6D4),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -2260,7 +2262,7 @@ internal fun PlayerInkverse(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = preparando ?: "Carregando...",
+                    text = preparando ?: stringResource(MR.strings.ink_carregando),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                 )
@@ -2345,7 +2347,7 @@ internal fun PlayerInkverse(
                     ) {
                         Icon(
                             imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                            contentDescription = "Voltar",
+                            contentDescription = stringResource(MR.strings.ink_voltar),
                             tint = Color.White,
                             modifier = Modifier.size(28.dp),
                         )
@@ -2390,7 +2392,7 @@ internal fun PlayerInkverse(
                         }
                         if (modoAnonimo) {
                             Text(
-                                text = "Modo anônimo — não grava histórico",
+                                text = stringResource(MR.strings.ink_modo_anonimo_nao_grava_historico),
                                 color = Color(0xFF06B6D4),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
@@ -2435,7 +2437,11 @@ internal fun PlayerInkverse(
                             } else {
                                 MaterialSymbols.RoundedFilled.Pause
                             },
-                            contentDescription = if (pausado) "Tocar" else "Pausar",
+                            contentDescription = if (pausado) {
+                                stringResource(MR.strings.ink_tocar)
+                            } else {
+                                stringResource(MR.strings.ink_pausar)
+                            },
                             tint = Color.White,
                             modifier = Modifier.size(64.dp),
                         )
@@ -2602,7 +2608,7 @@ internal fun PlayerInkverse(
                             mostrarControles()
                         }
                         AcaoPlayer(
-                            texto = "Bloquear",
+                            texto = stringResource(MR.strings.ink_bloquear),
                             icone = MaterialSymbols.Rounded.Block,
                         ) {
                             controlesTravados = true
@@ -2611,7 +2617,7 @@ internal fun PlayerInkverse(
                         }
                         if (episodiosLista.isNotEmpty()) {
                             AcaoPlayer(
-                                texto = "Episódios",
+                                texto = stringResource(MR.strings.ink_episodios),
                                 icone = MaterialSymbols.AutoMirroredRounded.FormatListBulleted,
                             ) {
                                 menuEpisodiosAberto = true
@@ -2619,19 +2625,19 @@ internal fun PlayerInkverse(
                             }
                         }
                         AcaoPlayer(
-                            texto = "Áudio e legendas",
+                            texto = stringResource(MR.strings.ink_audio_e_legendas),
                             icone = MaterialSymbols.Rounded.Schedule,
                         ) { abrirMenuFaixas() }
                         if (proximoEpisodio != null) {
                             AcaoPlayer(
-                                texto = "Próximo ep.",
+                                texto = stringResource(MR.strings.ink_proximo_ep),
                                 icone = MaterialSymbols.Rounded.SkipNext,
                             ) {
                                 trocarEpisodio(1)
                             }
                         }
                         AcaoPlayer(
-                            texto = "Mais opções",
+                            texto = stringResource(MR.strings.ink_mais_opcoes),
                             icone = MaterialSymbols.Rounded.MoreVert,
                         ) {
                             // Capitulos frescos ao abrir Mais opcoes
@@ -2655,7 +2661,7 @@ internal fun PlayerInkverse(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 36.dp),
             ) {
-                AcaoPlayer(texto = "Desbloquear", icone = MaterialSymbols.Rounded.Block) {
+                AcaoPlayer(texto = stringResource(MR.strings.ink_desbloquear), icone = MaterialSymbols.Rounded.Block) {
                     controlesTravados = false
                     mostrarDesbloquear = false
                     mostrarControles()
@@ -2671,7 +2677,7 @@ internal fun PlayerInkverse(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = "Buscando episódio...",
+                    text = stringResource(MR.strings.ink_buscando_episodio),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                 )
@@ -2715,13 +2721,13 @@ internal fun PlayerInkverse(
                             .padding(horizontal = 18.dp, vertical = 10.dp),
                     ) {
                         Text(
-                            text = "Assistir agora",
+                            text = stringResource(MR.strings.ink_assistir_agora),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Spacer(Modifier.size(10.dp))
-                    AcaoPlayer(texto = "Cancelar", icone = MaterialSymbols.Rounded.Block) {
+                    AcaoPlayer(texto = stringResource(MR.strings.ink_cancelar), icone = MaterialSymbols.Rounded.Block) {
                         contagemProximo = null
                         avancoCancelado = true
                         mostrarControles()
@@ -2736,11 +2742,11 @@ internal fun PlayerInkverse(
                     avancoCancelado = true
                     mostrarControles()
                 },
-                title = { Text(text = "Não consegui trocar de episódio") },
+                title = { Text(text = stringResource(MR.strings.ink_nao_consegui_trocar_de_episodio)) },
                 text = { Text(text = erroTroca.orEmpty()) },
                 confirmButton = {
                     TextButton(onClick = onVoltar) {
-                        Text(text = "Voltar e escolher manualmente")
+                        Text(text = stringResource(MR.strings.ink_voltar_e_escolher_manualmente))
                     }
                 },
                 dismissButton = {
@@ -2751,7 +2757,7 @@ internal fun PlayerInkverse(
                             mostrarControles()
                         },
                     ) {
-                        Text(text = "Continuar neste episódio")
+                        Text(text = stringResource(MR.strings.ink_continuar_neste_episodio))
                     }
                 },
             )
@@ -2775,21 +2781,21 @@ internal fun PlayerInkverse(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = "Áudio e legendas",
+                        text = stringResource(MR.strings.ink_audio_e_legendas),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Áudio",
+                        text = stringResource(MR.strings.ink_audio),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF06B6D4),
                     )
                     Spacer(Modifier.height(6.dp))
                     if (faixasAudio.isEmpty()) {
                         Text(
-                            text = "Nenhuma faixa de áudio encontrada.",
+                            text = stringResource(MR.strings.ink_nenhuma_faixa_de_audio_encontrada),
                             color = Color(0xFFB9BED6),
                         )
                     }
@@ -2802,19 +2808,19 @@ internal fun PlayerInkverse(
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Legenda",
+                        text = stringResource(MR.strings.ink_legenda),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF06B6D4),
                     )
                     Spacer(Modifier.height(6.dp))
                     LinhaFaixa(
-                        rotulo = "Desligar legenda",
+                        rotulo = stringResource(MR.strings.ink_desligar_legenda),
                         selecionada = legendaDesligada,
                         onClick = { escolherFaixa("sid", null) },
                     )
                     if (faixasLegenda.isEmpty()) {
                         Text(
-                            text = "Nenhuma legenda encontrada.",
+                            text = stringResource(MR.strings.ink_nenhuma_legenda_encontrada),
                             color = Color(0xFFB9BED6),
                         )
                     }
@@ -2841,7 +2847,7 @@ internal fun PlayerInkverse(
             ) {
                 Text(
                     text = if (dormirFimEpisodio) {
-                        "Dormir no fim do episódio"
+                        stringResource(MR.strings.ink_dormir_no_fim_do_episodio)
                     } else {
                         "Dormir em " +
                             ((dormirRestanteSeg + 59) / 60) + " min"
@@ -2868,20 +2874,20 @@ internal fun PlayerInkverse(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = "Mais opções",
+                        text = stringResource(MR.strings.ink_mais_opcoes),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Temporizador pra dormir",
+                        text = stringResource(MR.strings.ink_temporizador_pra_dormir),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF06B6D4),
                     )
                     Spacer(Modifier.height(6.dp))
                     LinhaFaixa(
-                        rotulo = "Desligado",
+                        rotulo = stringResource(MR.strings.ink_desligado),
                         selecionada = dormirAteMs == null &&
                             !dormirFimEpisodio,
                         onClick = { definirDormir(null, false) },
@@ -2896,13 +2902,13 @@ internal fun PlayerInkverse(
                         )
                     }
                     LinhaFaixa(
-                        rotulo = "No fim do episódio",
+                        rotulo = stringResource(MR.strings.ink_no_fim_do_episodio),
                         selecionada = dormirFimEpisodio,
                         onClick = { definirDormir(null, true) },
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Tela e vídeo",
+                        text = stringResource(MR.strings.ink_tela_e_video),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF06B6D4),
                     )
@@ -2917,7 +2923,7 @@ internal fun PlayerInkverse(
                         onClick = { alternarProporcao() },
                     )
                     LinhaFaixa(
-                        rotulo = "Só áudio (desligar o vídeo)",
+                        rotulo = stringResource(MR.strings.ink_so_audio_desligar_o_video),
                         selecionada = videoDesligado,
                         onClick = {
                             videoDesligado = !videoDesligado
@@ -2943,7 +2949,7 @@ internal fun PlayerInkverse(
                         },
                     )
                     LinhaFaixa(
-                        rotulo = "PiP (janela flutuante)",
+                        rotulo = stringResource(MR.strings.ink_pip_janela_flutuante),
                         selecionada = false,
                         onClick = {
                             menuMaisAberto = false
@@ -2952,9 +2958,9 @@ internal fun PlayerInkverse(
                     )
                     LinhaFaixa(
                         rotulo = if (rotacaoLivre) {
-                            "Girar tela: livre"
+                            stringResource(MR.strings.ink_girar_tela_livre)
                         } else {
-                            "Girar tela: paisagem travada"
+                            stringResource(MR.strings.ink_girar_tela_paisagem_travada)
                         },
                         selecionada = rotacaoLivre,
                         onClick = {
@@ -2978,33 +2984,33 @@ internal fun PlayerInkverse(
                     )
                     if (capitulos.isNotEmpty()) {
                         LinhaFaixa(
-                            rotulo = "Capítulos do episódio",
+                            rotulo = stringResource(MR.strings.ink_capitulos_do_episodio),
                             selecionada = false,
                             onClick = { abrirMenuCapitulos() },
                         )
                     }
                     LinhaFaixa(
-                        rotulo = "Captura de tela (salva na galeria)",
+                        rotulo = stringResource(MR.strings.ink_captura_de_tela_salva_na_galeria),
                         selecionada = false,
                         onClick = { capturarTela() },
                     )
                     LinhaFaixa(
-                        rotulo = "Abrir em player externo (VLC, MX...)",
+                        rotulo = stringResource(MR.strings.ink_abrir_em_player_externo_vlc_mx),
                         selecionada = false,
                         onClick = { abrirPlayerExterno() },
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Anime4K (melhorar imagem)",
+                        text = stringResource(MR.strings.ink_anime4k_melhorar_imagem),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF06B6D4),
                     )
                     Spacer(Modifier.height(6.dp))
                     listOf(
-                        "desligado" to "Desligado",
-                        "rapido" to "Rápido (mais leve)",
-                        "equilibrado" to "Equilibrado",
-                        "qualidade" to "Qualidade (mais pesado)",
+                        "desligado" to stringResource(MR.strings.ink_desligado),
+                        "rapido" to stringResource(MR.strings.ink_rapido_mais_leve),
+                        "equilibrado" to stringResource(MR.strings.ink_equilibrado),
+                        "qualidade" to stringResource(MR.strings.ink_qualidade_mais_pesado),
                     ).forEach { (modo, rotulo) ->
                         LinhaFaixa(
                             rotulo = rotulo,
@@ -3047,7 +3053,7 @@ internal fun PlayerInkverse(
                     ) {
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "Botões customizados",
+                            text = stringResource(MR.strings.ink_botoes_customizados),
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF06B6D4),
                         )
@@ -3074,7 +3080,7 @@ internal fun PlayerInkverse(
                         }
                         if (configPlayer.botaoLegenda) {
                             LinhaFaixa(
-                                rotulo = "Trocar/desligar legenda",
+                                rotulo = stringResource(MR.strings.ink_trocar_desligar_legenda),
                                 selecionada = false,
                                 onClick = {
                                     menuMaisAberto = false
@@ -3093,14 +3099,14 @@ internal fun PlayerInkverse(
                         }
                         if (configPlayer.botaoCaptura) {
                             LinhaFaixa(
-                                rotulo = "Captura de tela",
+                                rotulo = stringResource(MR.strings.ink_captura_de_tela),
                                 selecionada = false,
                                 onClick = { capturarTela() },
                             )
                         }
                         if (configPlayer.botaoVelocidade) {
                             LinhaFaixa(
-                                rotulo = "Velocidade (1x, 1,5x, 2x)",
+                                rotulo = stringResource(MR.strings.ink_velocidade_1x_1_5x_2x),
                                 selecionada = false,
                                 onClick = {
                                     velocidade = when (velocidade) {
@@ -3158,7 +3164,7 @@ internal fun PlayerInkverse(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = "Capítulos do episódio",
+                        text = stringResource(MR.strings.ink_capitulos_do_episodio),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -3201,7 +3207,7 @@ internal fun PlayerInkverse(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = animeTitulo?.takeIf { it.isNotBlank() } ?: "Episódios",
+                        text = animeTitulo?.takeIf { it.isNotBlank() } ?: stringResource(MR.strings.ink_episodios),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -3247,7 +3253,7 @@ internal fun PlayerInkverse(
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "Não deu pra tocar este vídeo",
+                    text = stringResource(MR.strings.ink_nao_deu_pra_tocar_este_video),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge,
@@ -3271,7 +3277,7 @@ internal fun PlayerInkverse(
                         .padding(horizontal = 24.dp, vertical = 12.dp),
                 ) {
                     Text(
-                        text = "Voltar e escolher outro servidor",
+                        text = stringResource(MR.strings.ink_voltar_e_escolher_outro_servidor),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                     )

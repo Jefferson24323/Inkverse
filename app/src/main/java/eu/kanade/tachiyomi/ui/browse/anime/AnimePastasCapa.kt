@@ -45,6 +45,8 @@ import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Image
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 
 // INKVERSE pacote 71: pastas de anime e troca de capa,
@@ -63,7 +65,7 @@ private fun CampoNovaPasta(onCriar: (String) -> Unit) {
         OutlinedTextField(
             value = nome,
             onValueChange = { nome = it },
-            placeholder = { Text("Nova pasta") },
+            placeholder = { Text(stringResource(MR.strings.ink_nova_pasta)) },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
@@ -78,7 +80,7 @@ private fun CampoNovaPasta(onCriar: (String) -> Unit) {
         ) {
             Icon(
                 imageVector = MaterialSymbols.Rounded.Add,
-                contentDescription = "Criar pasta",
+                contentDescription = stringResource(MR.strings.ink_criar_pasta),
             )
         }
     }
@@ -123,15 +125,14 @@ fun DialogoPastasAnime(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Pastas") },
+        title = { Text(stringResource(MR.strings.ink_pastas)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (pastas.isEmpty()) {
                     Text(
-                        text = "Nenhuma pasta ainda. " +
-                            "Crie a primeira aqui embaixo.",
+                        text = stringResource(MR.strings.ink_nenhuma_pasta_ainda_crie_a),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -179,12 +180,12 @@ fun DialogoPastasAnime(
                     onFechar()
                 },
             ) {
-                Text("Salvar")
+                Text(stringResource(MR.strings.ink_salvar))
             }
         },
         dismissButton = {
             TextButton(onClick = onFechar) {
-                Text("Cancelar")
+                Text(stringResource(MR.strings.ink_cancelar))
             }
         },
     )
@@ -230,15 +231,14 @@ fun EditarPastasAnime(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Editar pastas") },
+        title = { Text(stringResource(MR.strings.ink_editar_pastas)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (pastas.isEmpty()) {
                     Text(
-                        text = "Nenhuma pasta ainda. " +
-                            "Crie a primeira aqui embaixo.",
+                        text = stringResource(MR.strings.ink_nenhuma_pasta_ainda_crie_a),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -263,7 +263,7 @@ fun EditarPastasAnime(
                             Icon(
                                 imageVector = MaterialSymbols.Rounded
                                     .KeyboardArrowUp,
-                                contentDescription = "Subir",
+                                contentDescription = stringResource(MR.strings.ink_subir),
                             )
                         }
                         IconButton(
@@ -273,19 +273,19 @@ fun EditarPastasAnime(
                             Icon(
                                 imageVector = MaterialSymbols.Rounded
                                     .KeyboardArrowDown,
-                                contentDescription = "Descer",
+                                contentDescription = stringResource(MR.strings.ink_descer),
                             )
                         }
                         IconButton(onClick = { renomear = pasta }) {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Edit,
-                                contentDescription = "Renomear",
+                                contentDescription = stringResource(MR.strings.ink_renomear),
                             )
                         }
                         IconButton(onClick = { excluir = pasta }) {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded.Delete,
-                                contentDescription = "Excluir",
+                                contentDescription = stringResource(MR.strings.ink_excluir),
                             )
                         }
                     }
@@ -315,7 +315,7 @@ fun EditarPastasAnime(
         },
         confirmButton = {
             TextButton(onClick = onFechar) {
-                Text("Fechar")
+                Text(stringResource(MR.strings.ink_fechar))
             }
         },
     )
@@ -326,7 +326,7 @@ fun EditarPastasAnime(
         }
         AlertDialog(
             onDismissRequest = { renomear = null },
-            title = { Text("Renomear pasta") },
+            title = { Text(stringResource(MR.strings.ink_renomear_pasta)) },
             text = {
                 OutlinedTextField(
                     value = nome,
@@ -358,12 +358,12 @@ fun EditarPastasAnime(
                         renomear = null
                     },
                 ) {
-                    Text("Salvar")
+                    Text(stringResource(MR.strings.ink_salvar))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renomear = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -372,7 +372,7 @@ fun EditarPastasAnime(
     excluir?.let { pasta ->
         AlertDialog(
             onDismissRequest = { excluir = null },
-            title = { Text("Excluir pasta") },
+            title = { Text(stringResource(MR.strings.ink_excluir_pasta)) },
             text = {
                 Text(
                     "Excluir \"${pasta.nome}\"? Os animes dela " +
@@ -394,12 +394,12 @@ fun EditarPastasAnime(
                         excluir = null
                     },
                 ) {
-                    Text("Excluir")
+                    Text(stringResource(MR.strings.ink_excluir))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { excluir = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
@@ -459,17 +459,13 @@ fun DialogoTrocarCapaAnime(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text("Trocar capa") },
+        title = { Text(stringResource(MR.strings.ink_trocar_capa)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "Escolha uma foto da galeria ou cole " +
-                        "o link de uma imagem. A capa da " +
-                        "galeria fica só neste aparelho e " +
-                        "não vai no backup; a capa por link " +
-                        "vai no backup.",
+                    text = stringResource(MR.strings.ink_escolha_uma_foto_da_galeria),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -486,9 +482,9 @@ fun DialogoTrocarCapaAnime(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         if (copiando) {
-                            "Copiando a imagem..."
+                            stringResource(MR.strings.ink_copiando_a_imagem)
                         } else {
-                            "Escolher da galeria"
+                            stringResource(MR.strings.ink_escolher_da_galeria)
                         },
                     )
                 }
@@ -499,7 +495,7 @@ fun DialogoTrocarCapaAnime(
                         link = it
                         erroLink = null
                     },
-                    label = { Text("Link da imagem") },
+                    label = { Text(stringResource(MR.strings.ink_link_da_imagem)) },
                     placeholder = { Text("https://...") },
                     singleLine = true,
                     isError = erroLink != null,
@@ -528,7 +524,7 @@ fun DialogoTrocarCapaAnime(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Usar este link")
+                    Text(stringResource(MR.strings.ink_usar_este_link))
                 }
                 if (capaAtualPersonalizada != null) {
                     TextButton(
@@ -538,14 +534,14 @@ fun DialogoTrocarCapaAnime(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Voltar à capa original")
+                        Text(stringResource(MR.strings.ink_voltar_a_capa_original))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onFechar) {
-                Text("Fechar")
+                Text(stringResource(MR.strings.ink_fechar))
             }
         },
     )
