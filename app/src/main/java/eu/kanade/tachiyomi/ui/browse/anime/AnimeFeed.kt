@@ -672,9 +672,7 @@ fun AnimeFeedContent(
                 }
             }
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (naBiblioteca) 0.34f else 1f),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
@@ -993,7 +991,9 @@ private fun CapaFeed(
                 model = capa,
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (naBiblioteca) 0.34f else 1f),
             )
         } else {
             Text(
