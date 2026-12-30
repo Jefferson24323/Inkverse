@@ -1879,4 +1879,12 @@
     <string name="ink_widget_bloqueado">Locked. Open INKVERSE to see your episodes.</string>
     <string name="ink_widget_episodio">Episode %s</string>
     <string name="ink_widget_novo_em">%1$s - new on %2$s</string>
+    <string name="ink_atalho_continuar_curto">Continue</string>
+    <string name="ink_atalho_continuar">Continue watching</string>
+    <string name="ink_atalho_biblioteca_animes_curto">Anime</string>
+    <string name="ink_atalho_biblioteca_animes">Anime library</string>
+    <string name="ink_atalho_downloads_anime_curto">Downloads</string>
+    <string name="ink_atalho_downloads_anime">Anime downloads</string>
+    <string name="ink_atalho_buscar_anime_curto">Search</string>
+    <string name="ink_atalho_buscar_anime">Search anime</string>
 </resources>

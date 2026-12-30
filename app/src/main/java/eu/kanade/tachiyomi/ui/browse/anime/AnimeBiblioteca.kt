@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigation3.runtime.result.ResultEffect
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
@@ -105,6 +106,12 @@ private const val PREFS_BIBLIOTECA = "inkverse_anime"
 @Composable
 fun BibliotecaComAnimes() {
     var midia by lembrarMidiaDivisao("biblioteca")
+
+    // INKVERSE pacote 97: atalho Biblioteca de
+    // animes abre ja na divisao Animes.
+    ResultEffect<MostrarAnimesBibliotecaEvent> {
+        midia = 1
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()

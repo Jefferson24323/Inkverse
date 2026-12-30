@@ -1,4 +1,55 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- INKVERSE pacote 97: atalhos de anime na frente;
+         os atalhos antigos continuam abaixo. O launcher
+         mostra ate 4 ou 5, entao a ordem importa. -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_ink_continuar_48dp"
+        android:shortcutDisabledMessage="@string/app_not_available"
+        android:shortcutId="ink_continuar_assistindo"
+        android:shortcutLongLabel="@string/ink_atalho_continuar"
+        android:shortcutShortLabel="@string/ink_atalho_continuar_curto">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_INICIO"
+            android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_ink_biblioteca_animes_48dp"
+        android:shortcutDisabledMessage="@string/app_not_available"
+        android:shortcutId="ink_biblioteca_animes"
+        android:shortcutLongLabel="@string/ink_atalho_biblioteca_animes"
+        android:shortcutShortLabel="@string/ink_atalho_biblioteca_animes_curto">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_ANIME_LIBRARY"
+            android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_ink_downloads_anime_48dp"
+        android:shortcutDisabledMessage="@string/app_not_available"
+        android:shortcutId="ink_downloads_anime"
+        android:shortcutLongLabel="@string/ink_atalho_downloads_anime"
+        android:shortcutShortLabel="@string/ink_atalho_downloads_anime_curto">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_ANIME_DOWNLOADS"
+            android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_ink_buscar_anime_48dp"
+        android:shortcutDisabledMessage="@string/app_not_available"
+        android:shortcutId="ink_buscar_anime"
+        android:shortcutLongLabel="@string/ink_atalho_buscar_anime"
+        android:shortcutShortLabel="@string/ink_atalho_buscar_anime_curto">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_ANIME_SEARCH"
+            android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@drawable/sc_collections_bookmark_48dp"

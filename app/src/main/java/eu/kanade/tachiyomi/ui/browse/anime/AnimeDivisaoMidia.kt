@@ -121,3 +121,11 @@ private fun OpcaoDivisao(
         )
     }
 }
+
+// INKVERSE pacote 97: atalhos ao segurar o icone
+// (item 25 do PDF de sugestoes). A HomeScreen manda
+// estes eventos e a tela certa abre ja em Animes,
+// mesmo com o app aberto em Mangas.
+data object MostrarAnimesBibliotecaEvent
+
+data object MostrarBuscaGlobalAnimeEvent

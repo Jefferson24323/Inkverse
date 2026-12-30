@@ -1603,4 +1603,12 @@
     <string name="ink_widget_bloqueado">Bloqueado. Abra o INKVERSE para ver os seus episódios.</string>
     <string name="ink_widget_episodio">Episódio %s</string>
     <string name="ink_widget_novo_em">%1$s - novo em %2$s</string>
+    <string name="ink_atalho_continuar_curto">Continuar</string>
+    <string name="ink_atalho_continuar">Continuar a assistir</string>
+    <string name="ink_atalho_biblioteca_animes_curto">Animes</string>
+    <string name="ink_atalho_biblioteca_animes">Biblioteca de animes</string>
+    <string name="ink_atalho_downloads_anime_curto">Downloads</string>
+    <string name="ink_atalho_downloads_anime">Downloads de anime</string>
+    <string name="ink_atalho_buscar_anime_curto">Pesquisar</string>
+    <string name="ink_atalho_buscar_anime">Pesquisar anime</string>
 </resources>

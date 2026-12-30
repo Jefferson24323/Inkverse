@@ -70,6 +70,8 @@ import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
+import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
+import eu.kanade.tachiyomi.ui.browse.anime.MostrarBuscaGlobalAnimeEvent
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -78,6 +80,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -282,8 +285,10 @@ fun HomeScreen() {
 
     ResultEffect<TabEvent> {
         val route = when (it) {
+            TabEvent.Inicio -> TopLevelRoute.Inicio
             is TabEvent.Library -> {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
+                if (it.anime) resultEventBus.sendResult(MostrarAnimesBibliotecaEvent)
                 TopLevelRoute.Library
             }
             TabEvent.Updates -> TopLevelRoute.Updates
@@ -293,6 +298,11 @@ fun HomeScreen() {
                 TopLevelRoute.Browse
             }
             is TabEvent.More -> TopLevelRoute.More
+            TabEvent.AnimeDownloads -> TopLevelRoute.Inicio
+            TabEvent.AnimeSearch -> {
+                resultEventBus.sendResult(MostrarBuscaGlobalAnimeEvent)
+                TopLevelRoute.Browse
+            }
         }
         tabNavigator.replaceAll(route)
 
@@ -301,6 +311,9 @@ fun HomeScreen() {
         }
         if (it is TabEvent.More && it.toDownloads) {
             navigator.push(DownloadQueueRoute)
+        }
+        if (it is TabEvent.AnimeDownloads) {
+            navigator.push(AnimeDownloadsRoute)
         }
     }
 }
@@ -399,11 +412,18 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
 }
 
 sealed interface TabEvent {
-    data class Library(val mangaIdToOpen: Long? = null, val query: String? = null) : TabEvent
+    data object Inicio : TabEvent
+    data class Library(
+        val mangaIdToOpen: Long? = null,
+        val query: String? = null,
+        val anime: Boolean = false,
+    ) : TabEvent
     data object Updates : TabEvent
     data object History : TabEvent
     data class Browse(val toExtensions: Boolean = false) : TabEvent
     data class More(val toDownloads: Boolean) : TabEvent
+    data object AnimeDownloads : TabEvent
+    data object AnimeSearch : TabEvent
 }
 
 @Suppress("ConstPropertyName")

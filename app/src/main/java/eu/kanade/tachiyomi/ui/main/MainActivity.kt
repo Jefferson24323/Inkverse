@@ -688,6 +688,30 @@ class MainActivity : BaseActivity() {
                 navigator.popToRoot()
                 TabEvent.More(toDownloads = true)
             }
+            // INKVERSE pacote 97: atalhos ao segurar o
+            // icone (item 25 do PDF de sugestoes).
+            Constants.SHORTCUT_INICIO -> {
+                navigator.popToRoot()
+                TabEvent.Inicio
+            }
+            Constants.SHORTCUT_ANIME_LIBRARY -> {
+                getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("midia_divisao_biblioteca", 1)
+                    .apply()
+                TabEvent.Library(anime = true)
+            }
+            Constants.SHORTCUT_ANIME_DOWNLOADS -> {
+                navigator.popToRoot()
+                TabEvent.AnimeDownloads
+            }
+            Constants.SHORTCUT_ANIME_SEARCH -> {
+                getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("midia_divisao_navegar", 1)
+                    .apply()
+                TabEvent.AnimeSearch
+            }
             Intent.ACTION_APPLICATION_PREFERENCES -> {
                 navigator.popToRoot()
                 navigator.openSettings(twoPane = resources.configuration.isTabletUi())

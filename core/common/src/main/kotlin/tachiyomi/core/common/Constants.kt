@@ -19,4 +19,11 @@ object Constants {
     const val SHORTCUT_SOURCES = "eu.kanade.tachiyomi.SHOW_CATALOGUES"
     const val SHORTCUT_EXTENSIONS = "eu.kanade.tachiyomi.EXTENSIONS"
     const val SHORTCUT_DOWNLOADS = "eu.kanade.tachiyomi.SHOW_DOWNLOADS"
+
+    // INKVERSE pacote 97: atalhos ao segurar o icone
+    // (item 25 do PDF de sugestoes).
+    const val SHORTCUT_INICIO = "eu.kanade.tachiyomi.SHOW_INICIO"
+    const val SHORTCUT_ANIME_LIBRARY = "eu.kanade.tachiyomi.SHOW_ANIME_LIBRARY"
+    const val SHORTCUT_ANIME_DOWNLOADS = "eu.kanade.tachiyomi.SHOW_ANIME_DOWNLOADS"
+    const val SHORTCUT_ANIME_SEARCH = "eu.kanade.tachiyomi.SHOW_ANIME_SEARCH"
 }
