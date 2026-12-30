@@ -10,3 +10,8 @@ android {
 dependencies {
     implementation(projects.core.common)
 }
+
+dependencies {
+    testImplementation(libs.bundles.test)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}

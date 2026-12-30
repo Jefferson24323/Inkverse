@@ -936,3 +936,11 @@ Same as v0.19.6
 - Added a framework-agnostic top-level section model for Home, Read, Watch, Discover and Profile.
 - Added immutable navigation state, feature destination identifiers and a pure event reducer in `feature:home`.
 - Documented the adapter boundary to preserve the existing Navigation 3 graph, manga reader and anime player until each integration is migrated and verified.
+
+## INKVERSE architecture v4
+
+- Added unit tests for the framework-independent INKVERSE navigation reducer.
+- Added a transitional mapping from existing Mihon-derived top-level tabs to INKVERSE sections.
+- Added unit tests documenting the legacy-tab mapping.
+- No existing tab labels, destinations, anime flows, reader screens, or player behavior were replaced in this step.
+- Gradle tests could not be executed in the build environment because the Gradle 9.9.4 distribution could not be downloaded (`services.gradle.org` DNS/network unavailable).
