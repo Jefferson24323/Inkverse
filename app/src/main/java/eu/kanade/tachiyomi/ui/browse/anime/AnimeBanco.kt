@@ -1939,7 +1939,7 @@ object AnimeBanco {
                 tempoParcialMs,
                 duracoesLimitadas,
             ->
-            (tempoAssistidosMs + tempoParcialMs) to
+            (tempoAssistidosMs + tempoParcialMs).toLong() to
                 duracoesLimitadas
         }.awaitAsOne()
         val maisAssistido = queries.getAnimeMaisAssistido {

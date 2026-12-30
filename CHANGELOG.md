@@ -1312,3 +1312,15 @@ Same as v0.19.6
   pra instalação nova e layout pra tablet. Backup na nuvem,
   Android TV e abrir o mangá do ponto do anime ficam pra depois,
   a pedido do Jefferson.
+
+## INKVERSE pacote 174 — correção do Montar da 6.0
+
+- Corrige os 4 erros de compilação que o Montar da
+  release 6.0 mostrou, antigos da leva sem Montar: a
+  busca única chamava a lista de fontes de mangá fora
+  de corrotina (agora a busca roda inteira no escopo
+  da tela), o tempo assistido da retrospectiva voltava
+  número decimal do banco e vira inteiro mantendo o
+  teto de 6 horas por episódio, e o contador de dados
+  móveis comparava os bytes com a constante do Android
+  no tipo errado. Nenhuma função muda.

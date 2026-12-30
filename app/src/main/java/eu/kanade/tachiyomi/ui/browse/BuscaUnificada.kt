@@ -177,7 +177,7 @@ fun BuscaUnificadaScreen(
     var tarefa by remember { mutableStateOf<Job?>(null) }
     var geracao by remember { mutableIntStateOf(0) }
 
-    fun fontesManga(): List<Source> {
+    suspend fun fontesManga(): List<Source> {
         val preferencias = context.appGraph.sourcePreferences
         val idiomas = preferencias.enabledLanguages.get()
         val desativadas = preferencias.disabledSources.get()
@@ -214,43 +214,43 @@ fun BuscaUnificadaScreen(
         val minhaGeracao = geracao
         tarefa?.cancel()
         termoBuscado = texto
-        val mangas = fontesManga()
-        val animes = fontesAnime()
-        val iniciais = mangas.map { fonte ->
-            ResultadoBuscaUnificada(
-                midia = MIDIA_MANGA,
-                fonteId = fonte.id,
-                nome = fonte.name,
-                idioma = fonte.legacyLang,
-            )
-        } + animes.map { carregada ->
-            ResultadoBuscaUnificada(
-                midia = MIDIA_ANIME,
-                fonteId = carregada.id,
-                nome = carregada.nome,
-                idioma = carregada.idioma,
-                adulta = carregada.adulta,
-            )
-        }
-        resultados = iniciais
-        buscando = iniciais.isNotEmpty()
-        if (iniciais.isEmpty()) return
-
-        fun publicar(resultado: ResultadoBuscaUnificada) {
-            if (minhaGeracao != geracao) return
-            resultados = resultados.map { atual ->
-                if (atual.midia == resultado.midia &&
-                    atual.fonteId == resultado.fonteId
-                ) {
-                    resultado
-                } else {
-                    atual
-                }
-            }
-        }
-
         tarefa = escopo.launch {
             try {
+                val mangas = fontesManga()
+                val animes = fontesAnime()
+                val iniciais = mangas.map { fonte ->
+                    ResultadoBuscaUnificada(
+                        midia = MIDIA_MANGA,
+                        fonteId = fonte.id,
+                        nome = fonte.name,
+                        idioma = fonte.legacyLang,
+                    )
+                } + animes.map { carregada ->
+                    ResultadoBuscaUnificada(
+                        midia = MIDIA_ANIME,
+                        fonteId = carregada.id,
+                        nome = carregada.nome,
+                        idioma = carregada.idioma,
+                        adulta = carregada.adulta,
+                    )
+                }
+                resultados = iniciais
+                buscando = iniciais.isNotEmpty()
+                if (iniciais.isEmpty()) return@launch
+
+                fun publicar(resultado: ResultadoBuscaUnificada) {
+                    if (minhaGeracao != geracao) return
+                    resultados = resultados.map { atual ->
+                        if (atual.midia == resultado.midia &&
+                            atual.fonteId == resultado.fonteId
+                        ) {
+                            resultado
+                        } else {
+                            atual
+                        }
+                    }
+                }
+
                 val permissoes = Semaphore(FONTES_AO_MESMO_TEMPO_UNIFICADA)
                 coroutineScope {
                     val buscasManga = mangas.map { fonte ->

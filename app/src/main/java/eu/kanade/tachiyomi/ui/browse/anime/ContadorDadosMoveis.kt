@@ -216,8 +216,8 @@ object ContadorDadosMoveis {
         val uid = Process.myUid()
         val recebidos = TrafficStats.getUidRxBytes(uid)
         val enviados = TrafficStats.getUidTxBytes(uid)
-        if (recebidos == TrafficStats.UNSUPPORTED ||
-            enviados == TrafficStats.UNSUPPORTED
+        if (recebidos == TrafficStats.UNSUPPORTED.toLong() ||
+            enviados == TrafficStats.UNSUPPORTED.toLong()
         ) {
             return null
         }
