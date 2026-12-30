@@ -74,6 +74,12 @@ enum class EstadoDownloadAnime {
     // janela de madrugada configurada; a fila espera
     // sem perder o lugar nem o parcial ja baixado.
     AGUARDANDO_HORARIO,
+
+    // INKVERSE pacote 159 (item 38 do PDF): limite de
+    // espaco dos downloads atingido; novos downloads
+    // aguardam ate liberar espaco, sem apagar nada
+    // sozinho.
+    AGUARDANDO_ESPACO,
     CONCLUIDO,
     ERRO,
 }
@@ -184,6 +190,15 @@ object AnimeDownloads {
     private var ultimoAvisoMs = 0L
     private var ultimoSalvamentoMs = 0L
 
+    // INKVERSE pacote 159: medicao do limite de espaco
+    // em cache curto, pra nao varrer a pasta de
+    // downloads a cada pedaco baixado.
+    @Volatile
+    private var cacheLimiteEspacoMs = 0L
+
+    @Volatile
+    private var cacheLimiteEspacoAtingido = false
+
     // Carrega a fila uma vez, devolve BAIXANDO pra fila (o app pode
     // ter fechado no meio) e agenda o worker se houver pendentes.
     fun inicializar(context: Context) {
@@ -283,6 +298,7 @@ object AnimeDownloads {
                     EstadoDownloadAnime.BAIXANDO,
                     EstadoDownloadAnime.AGUARDANDO_WIFI,
                     EstadoDownloadAnime.AGUARDANDO_HORARIO,
+                    EstadoDownloadAnime.AGUARDANDO_ESPACO,
                     -> return "Este episódio já está na fila de downloads."
                     EstadoDownloadAnime.PAUSADO,
                     EstadoDownloadAnime.ERRO,
@@ -363,6 +379,17 @@ object AnimeDownloads {
             salvarLocked(app)
         }
         agendar(app)
+        // INKVERSE pacote 159: entrou na fila, mas avisa
+        // na hora que o limite de espaco foi atingido e
+        // ele so baixa quando liberar espaco.
+        if (estadoInicial ==
+            EstadoDownloadAnime.AGUARDANDO_ESPACO
+        ) {
+            return "Entrou na fila, mas o limite de espaço " +
+                "dos downloads foi atingido. Ele só baixa " +
+                "quando liberar espaço em Mais, Downloads " +
+                "de anime."
+        }
         return null
     }
 
@@ -376,6 +403,7 @@ object AnimeDownloads {
                 EstadoDownloadAnime.NA_FILA,
                 EstadoDownloadAnime.AGUARDANDO_WIFI,
                 EstadoDownloadAnime.AGUARDANDO_HORARIO,
+                EstadoDownloadAnime.AGUARDANDO_ESPACO,
                 -> atualizarLocked(app, id, salvar = true) {
                     it.copy(estado = EstadoDownloadAnime.PAUSADO)
                 }
@@ -395,6 +423,7 @@ object AnimeDownloads {
                 EstadoDownloadAnime.ERRO,
                 EstadoDownloadAnime.AGUARDANDO_WIFI,
                 EstadoDownloadAnime.AGUARDANDO_HORARIO,
+                EstadoDownloadAnime.AGUARDANDO_ESPACO,
                 -> atualizarLocked(app, id, salvar = true) {
                     it.copy(estado = estadoAoEnfileirar(app), erro = null)
                 }
@@ -477,7 +506,7 @@ object AnimeDownloads {
                     }
                     !valor &&
                         item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI ->
-                        EstadoDownloadAnime.NA_FILA
+                        estadoAoEnfileirar(app)
                     else -> item.estado
                 }
                 if (novoEstado == item.estado) {
@@ -537,7 +566,14 @@ object AnimeDownloads {
     // Wi-Fi, nada sai do aparelho (nem a busca de servidor
     // gasta dados moveis).
     fun podeBaixarAutomaticoAgora(context: Context): Boolean {
-        return !somenteWifi(context) || emWifiOuCabo(context)
+        // INKVERSE pacote 159: com o limite de espaco
+        // atingido, o automatico tambem nao resolve
+        // servidor nem enfileira.
+        return (
+            !somenteWifi(context) ||
+                emWifiOuCabo(context)
+            ) &&
+            !limiteEspacoAtingido(context)
     }
 
     // INKVERSE pacote 158 (item 37 do PDF): agendar
@@ -643,6 +679,95 @@ object AnimeDownloads {
                     registro
                 } else {
                     registro.copy(item = item.copy(estado = novoEstado))
+                }
+            }
+            publicarLocked()
+            salvarLocked(app)
+        }
+        if (interromperAtual) chamadaAtual?.cancel()
+        agendar(app)
+    }
+
+    // INKVERSE pacote 159 (item 38 do PDF): limite de
+    // espaco dos downloads em GB. Nasce sem limite
+    // (0); com limite, ao atingir ou passar dele os
+    // novos downloads aguardam ate liberar espaco e
+    // nada e apagado sozinho.
+    fun limiteEspacoGb(context: Context): Int {
+        return prefs(context).getInt("limite_espaco_gb", 0)
+            .takeIf {
+                it in setOf(0, 1, 2, 5, 10, 20, 50, 100)
+            } ?: 0
+    }
+
+    fun definirLimiteEspacoGb(context: Context, valor: Int) {
+        val app = context.applicationContext
+        inicializar(app)
+        prefs(app).edit()
+            .putInt("limite_espaco_gb", valor)
+            .apply()
+        invalidarCacheLimiteEspaco()
+        // Fora da thread da tela: medir o espaco varre
+        // a pasta de downloads.
+        Thread { reaplicarLimiteEspaco(app) }.start()
+    }
+
+    fun limiteEspacoBytes(context: Context): Long {
+        return limiteEspacoGb(context).toLong() *
+            1024L * 1024L * 1024L
+    }
+
+    fun limiteEspacoAtingido(context: Context): Boolean {
+        val limite = limiteEspacoBytes(context)
+        if (limite <= 0L) return false
+        val agora = System.currentTimeMillis()
+        if (agora - cacheLimiteEspacoMs < 10_000L) {
+            return cacheLimiteEspacoAtingido
+        }
+        val atingido = espacoUsadoBytes(context) >= limite
+        cacheLimiteEspacoMs = agora
+        cacheLimiteEspacoAtingido = atingido
+        return atingido
+    }
+
+    private fun invalidarCacheLimiteEspaco() {
+        cacheLimiteEspacoMs = 0L
+    }
+
+    // Mudou o limite, apagou download ou abriu a tela:
+    // recoloca cada pendente no estado certo na hora,
+    // sem perder fila nem parcial, e reagenda o worker.
+    fun reaplicarLimiteEspaco(context: Context) {
+        val app = context.applicationContext
+        inicializar(app)
+        val atingido = limiteEspacoAtingido(app)
+        var interromperAtual = false
+        synchronized(trava) {
+            registros = registros.map { registro ->
+                val item = registro.item
+                val novoEstado = when {
+                    atingido &&
+                        item.estado ==
+                        EstadoDownloadAnime.NA_FILA ->
+                        EstadoDownloadAnime.AGUARDANDO_ESPACO
+                    atingido &&
+                        item.estado ==
+                        EstadoDownloadAnime.BAIXANDO -> {
+                        interromperAtual = item.id == idBaixando
+                        EstadoDownloadAnime.AGUARDANDO_ESPACO
+                    }
+                    !atingido &&
+                        item.estado ==
+                        EstadoDownloadAnime.AGUARDANDO_ESPACO ->
+                        estadoAoEnfileirar(app)
+                    else -> item.estado
+                }
+                if (novoEstado == item.estado) {
+                    registro
+                } else {
+                    registro.copy(
+                        item = item.copy(estado = novoEstado),
+                    )
                 }
             }
             publicarLocked()
@@ -871,6 +996,14 @@ object AnimeDownloads {
                         }
                         break
                     }
+                    // INKVERSE pacote 159: limite de
+                    // espaco atingido pausa a fila sem
+                    // apagar nada; liberar espaco
+                    // recoloca quem aguardava na fila.
+                    reaplicarLimiteEspaco(app)
+                    if (limiteEspacoAtingido(app)) {
+                        break
+                    }
                     baixarUm(app, proximo)
                 }
             }
@@ -884,7 +1017,9 @@ object AnimeDownloads {
             val baixandoOuNaFila = restantes.any {
                 it.item.estado != EstadoDownloadAnime.AGUARDANDO_WIFI &&
                     it.item.estado !=
-                    EstadoDownloadAnime.AGUARDANDO_HORARIO
+                    EstadoDownloadAnime.AGUARDANDO_HORARIO &&
+                    it.item.estado !=
+                    EstadoDownloadAnime.AGUARDANDO_ESPACO
             }
             if (!baixandoOuNaFila) {
                 app.cancelNotification(ID_NOTIFICACAO_PROGRESSO)
@@ -1622,6 +1757,20 @@ object AnimeDownloads {
             }
             throw ParadaDownloadException()
         }
+        // INKVERSE pacote 159: limite de espaco atingido
+        // no meio do download; aguarda liberar espaco
+        // sem perder o parcial e sem apagar nada sozinho.
+        if (limiteEspacoAtingido(context)) {
+            synchronized(trava) {
+                atualizarLocked(context, id, salvar = true) {
+                    it.copy(
+                        estado =
+                        EstadoDownloadAnime.AGUARDANDO_ESPACO,
+                    )
+                }
+            }
+            throw ParadaDownloadException()
+        }
     }
 
     private fun verificarEspaco(context: Context) {
@@ -1754,8 +1903,16 @@ object AnimeDownloads {
 
     private fun agendar(context: Context) {
         val app = context.applicationContext
+        // INKVERSE pacote 159: quem so aguarda espaco
+        // nao agenda o worker sozinho - nada muda ate
+        // liberar espaco ou mudar o limite, e os dois
+        // reagendam na hora.
         val temPendente = synchronized(trava) {
-            registros.any { pendente(it.item) }
+            registros.any {
+                pendente(it.item) &&
+                    it.item.estado !=
+                    EstadoDownloadAnime.AGUARDANDO_ESPACO
+            }
         }
         if (!temPendente) return
         val restricoes = Constraints.Builder()
@@ -1805,7 +1962,13 @@ object AnimeDownloads {
             chamadaAtual?.cancel()
         } else {
             val pasta = pastaItem(app, id)
-            Thread { pasta.deleteRecursively() }.start()
+            Thread {
+                pasta.deleteRecursively()
+                // INKVERSE pacote 159: liberou espaco,
+                // quem aguardava volta pra fila.
+                invalidarCacheLimiteEspaco()
+                reaplicarLimiteEspaco(app)
+            }.start()
         }
         val temPendente = synchronized(trava) {
             registros.any { pendente(it.item) }
@@ -1999,6 +2162,8 @@ object AnimeDownloads {
 
     private fun estadoAoEnfileirar(context: Context): EstadoDownloadAnime {
         return when {
+            limiteEspacoAtingido(context) ->
+                EstadoDownloadAnime.AGUARDANDO_ESPACO
             !dentroDaJanela(context) ->
                 EstadoDownloadAnime.AGUARDANDO_HORARIO
             somenteWifi(context) && !emWifiOuCabo(context) ->
@@ -2011,7 +2176,8 @@ object AnimeDownloads {
         return item.estado == EstadoDownloadAnime.NA_FILA ||
             item.estado == EstadoDownloadAnime.BAIXANDO ||
             item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI ||
-            item.estado == EstadoDownloadAnime.AGUARDANDO_HORARIO
+            item.estado == EstadoDownloadAnime.AGUARDANDO_HORARIO ||
+            item.estado == EstadoDownloadAnime.AGUARDANDO_ESPACO
     }
 
     // ---- Persistência da fila ----

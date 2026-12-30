@@ -1233,3 +1233,7 @@ Same as v0.19.6
 ## INKVERSE pacote 158 — agendar downloads pra madrugada (item 37 do PDF)
 
 - Nova opção "Agendar downloads pra madrugada" em Mais -> Downloads de anime, desligada por padrão, com janela de horário configurável (padrão das 2h às 7h, toque pra mudar a hora de começo e de fim). Ligada, a fila só baixa dentro da janela: fora dela os episódios ficam "Aguardando o horário" sem perder o lugar, o download em andamento pausa quando a janela fecha e continua de onde parou na próxima, e o agendamento acorda sozinho mesmo com o app fechado. O "baixar só no Wi-Fi", o limite de velocidade e os demais limites continuam valendo.
+
+## INKVERSE pacote 159 — limite de espaço dos downloads (item 38 do PDF)
+
+- Nova opção "Limite de espaço dos downloads" em Mais -> Downloads de anime, sem limite por padrão, com limite configurável em GB (toque pra mudar: 1, 2, 5, 10, 20, 50 ou 100 GB). Ao atingir ou passar do limite, a tela de Downloads avisa com o usado e o limite, enfileirar avisa na hora, e os novos downloads ficam "Aguardando espaço" sem baixar até liberar espaço — nada é apagado sozinho; o caminho é apagar os já assistidos ou por anime, que já existia. Download em andamento pausa no limite e continua de onde parou quando liberar. O "baixar só no Wi-Fi", a janela da madrugada e os demais limites continuam valendo.

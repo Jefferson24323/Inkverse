@@ -3543,6 +3543,7 @@ private fun rotuloDownload(download: DownloadAnimeItem?): String? =
         EstadoDownloadAnime.PAUSADO -> "Download pausado"
         EstadoDownloadAnime.AGUARDANDO_WIFI -> "Aguardando Wi-Fi"
         EstadoDownloadAnime.AGUARDANDO_HORARIO -> "Aguardando o horário"
+        EstadoDownloadAnime.AGUARDANDO_ESPACO -> "Aguardando espaço"
         EstadoDownloadAnime.CONCLUIDO -> "Baixado"
         EstadoDownloadAnime.ERRO -> "Erro no download"
     }
@@ -3605,6 +3606,11 @@ private fun BotaoDownloadEpisodio(
             EstadoDownloadAnime.AGUARDANDO_HORARIO -> Icon(
                 imageVector = MaterialSymbols.Rounded.Schedule,
                 contentDescription = "Aguardando o horário pra baixar",
+                tint = MaterialTheme.colorScheme.tertiary,
+            )
+            EstadoDownloadAnime.AGUARDANDO_ESPACO -> Icon(
+                imageVector = MaterialSymbols.Rounded.Schedule,
+                contentDescription = "Aguardando espaço pra baixar",
                 tint = MaterialTheme.colorScheme.tertiary,
             )
             EstadoDownloadAnime.CONCLUIDO -> Icon(

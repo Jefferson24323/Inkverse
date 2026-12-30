@@ -1033,6 +1033,9 @@
     <string name="ink_a_fila_so_baixa_dentro">A fila só baixa dentro da janela de horário abaixo. Fora dela, os downloads aguardam sem perder o lugar</string>
     <string name="ink_janela_comeca">A janela começa às</string>
     <string name="ink_janela_termina">A janela termina às</string>
+    <string name="ink_limite_espaco_downloads">Limite de espaço dos downloads</string>
+    <string name="ink_sem_limite_espaco_toque">Sem limite. Toque pra limitar em GB</string>
+    <string name="ink_limite_espaco_atingido_aviso">Limite de espaço atingido: os novos downloads aguardam até liberar espaço. Nada é apagado sozinho; apague os já assistidos abaixo ou por anime</string>
     <string name="ink_toque_pra_mudar_hora">Toque pra mudar a hora</string>
     <string name="ink_baixar_proximos_3_automatico">Baixar automaticamente os próximos 3 episódios</string>
     <string name="ink_ao_assistir_um_episodio_os_3">Ao assistir um episódio, os 3 seguintes entram na fila de download. Respeita o baixar só no Wi-Fi</string>

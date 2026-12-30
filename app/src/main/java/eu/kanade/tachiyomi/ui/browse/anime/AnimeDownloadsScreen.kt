@@ -88,6 +88,7 @@ fun AnimeDownloadsScreen() {
     var janelaInicio by remember { mutableIntStateOf(2) }
     var janelaFim by remember { mutableIntStateOf(7) }
     var limiteKbps by remember { mutableIntStateOf(0) }
+    var limiteEspacoGb by remember { mutableIntStateOf(0) }
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
     var paraApagar by remember { mutableStateOf<DownloadAnimeItem?>(null) }
@@ -128,6 +129,16 @@ fun AnimeDownloadsScreen() {
         limiteKbps = runCatching {
             AnimeDownloads.limiteVelocidadeKbps(context)
         }.getOrDefault(0)
+        limiteEspacoGb = runCatching {
+            AnimeDownloads.limiteEspacoGb(context)
+        }.getOrDefault(0)
+        // INKVERSE pacote 159: abrir a tela recoloca a
+        // fila no estado certo do limite de espaco.
+        runCatching {
+            withContext(Dispatchers.IO) {
+                AnimeDownloads.reaplicarLimiteEspaco(context)
+            }
+        }
     }
     // INKVERSE pacote 79: medir espaco (total, livre e por
     // anime) fora da thread da tela, e so quando a fila muda
@@ -538,6 +549,83 @@ fun AnimeDownloadsScreen() {
                             hora,
                         )
                     },
+                )
+            }
+            // INKVERSE pacote 159 (item 38 do PDF):
+            // limite de espaco dos downloads em GB,
+            // toque avanca igual ao limite de velocidade.
+            // Sem limite por padrao; atingido, avisa aqui
+            // e os novos downloads aguardam espaco.
+            val limiteEspacoBytes = limiteEspacoGb.toLong() *
+                1024L * 1024L * 1024L
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val opcoes = listOf(
+                            0,
+                            1,
+                            2,
+                            5,
+                            10,
+                            20,
+                            50,
+                            100,
+                        )
+                        val proximo = opcoes[
+                            (opcoes.indexOf(limiteEspacoGb) + 1) %
+                                opcoes.size,
+                        ]
+                        limiteEspacoGb = proximo
+                        AnimeDownloads.definirLimiteEspacoGb(
+                            context,
+                            proximo,
+                        )
+                    }
+                    .padding(vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            MR.strings
+                                .ink_limite_espaco_downloads,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (limiteEspacoGb == 0) {
+                            stringResource(
+                                MR.strings
+                                    .ink_sem_limite_espaco_toque,
+                            )
+                        } else {
+                            "Até " + limiteEspacoGb +
+                                " GB. Toque pra mudar"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+            }
+            if (limiteEspacoGb > 0 &&
+                espacoUsado >= limiteEspacoBytes
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings
+                            .ink_limite_espaco_atingido_aviso,
+                    ) + " (" +
+                        formatarBytesDownload(espacoUsado) +
+                        " de " +
+                        formatarBytesDownload(
+                            limiteEspacoBytes,
+                        ) + ")",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
             // INKVERSE pacote 80: apagar de uma vez os
@@ -967,6 +1055,7 @@ private fun LinhaDownloadAnime(
                     EstadoDownloadAnime.NA_FILA,
                     EstadoDownloadAnime.AGUARDANDO_WIFI,
                     EstadoDownloadAnime.AGUARDANDO_HORARIO,
+                    EstadoDownloadAnime.AGUARDANDO_ESPACO,
                     -> {
                         IconButton(onClick = onPausar) {
                             Icon(
@@ -1083,6 +1172,7 @@ private fun agruparDownloads(
         EstadoDownloadAnime.NA_FILA to "Na fila",
         EstadoDownloadAnime.AGUARDANDO_WIFI to "Aguardando Wi-Fi",
         EstadoDownloadAnime.AGUARDANDO_HORARIO to "Aguardando o horário",
+        EstadoDownloadAnime.AGUARDANDO_ESPACO to "Aguardando espaço",
         EstadoDownloadAnime.PAUSADO to "Pausados",
         EstadoDownloadAnime.ERRO to "Com erro",
         EstadoDownloadAnime.CONCLUIDO to "Baixados",
@@ -1122,6 +1212,7 @@ private fun rotuloEstadoDownload(item: DownloadAnimeItem): String {
         EstadoDownloadAnime.PAUSADO -> "Pausado"
         EstadoDownloadAnime.AGUARDANDO_WIFI -> "Aguardando Wi-Fi"
         EstadoDownloadAnime.AGUARDANDO_HORARIO -> "Aguardando o horário"
+        EstadoDownloadAnime.AGUARDANDO_ESPACO -> "Aguardando espaço"
         EstadoDownloadAnime.CONCLUIDO -> "Baixado"
         EstadoDownloadAnime.ERRO -> "Erro"
     }
