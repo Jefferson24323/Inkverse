@@ -381,6 +381,11 @@ private fun MangaScreenSmallImpl(
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
+                        InkverseMangaOverview(
+                            manga = state.manga,
+                            totalChapters = state.chapters.size,
+                            readChapters = state.chapters.count { it.chapter.read },
+                        )
                     }
 
                     item(
@@ -606,6 +611,11 @@ fun MangaScreenLargeImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                        )
+                        InkverseMangaOverview(
+                            manga = state.manga,
+                            totalChapters = state.chapters.size,
+                            readChapters = state.chapters.count { it.chapter.read },
                         )
                         MangaActionRow(
                             favorite = state.manga.favorite,

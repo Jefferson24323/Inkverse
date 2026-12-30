@@ -1029,3 +1029,10 @@ Same as v0.19.6
 - Diálogo para escolher Mangá, Manhwa, Manhua, HQ ou Automático, aplicado em lote às selecionadas.
 - Classificação persistida pelo marcador nas anotações existentes, preservando o restante; seleção limpa após salvar.
 - Editor em lote; menu individual por capa e esconder o marcador das anotações continuam pendentes.
+
+## INKVERSE etapa 18 — visão geral INKVERSE na tela da obra
+
+- Cartão INKVERSE nos layouts compacto e tablet da tela de detalhes existente, sem segunda tela paralela.
+- Exibe o formato calculado pelo classificador existente, respeitando a classificação manual salva nas anotações.
+- Exibe capítulos lidos/total e percentual usando os capítulos já carregados pela tela; sem capítulos, informa progresso indisponível.
+- Não cria segunda fonte de verdade nem altera o fluxo legado de leitura.
