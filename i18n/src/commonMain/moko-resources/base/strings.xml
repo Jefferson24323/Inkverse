@@ -1922,4 +1922,6 @@
     <string name="ink_elenco_principal">Main</string>
     <string name="ink_elenco_apoio">Supporting</string>
     <string name="ink_elenco_fundo">Background</string>
+    <string name="ink_ver_sinopse_original">View original synopsis</string>
+    <string name="ink_ver_sinopse_traduzida">View translated synopsis</string>
 </resources>

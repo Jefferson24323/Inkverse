@@ -130,6 +130,17 @@ object TraducaoAutomatica {
         if (!ativa(context)) return texto
         val idioma = idioma(context)
         if (!precisaTraduzir(texto, idioma)) return texto
+        return traduzirTrecho(context, texto, idioma)
+    }
+
+    // Um trecho so, ja sabendo que precisa traduzir:
+    // cache primeiro, falha recente nao tenta de novo
+    // por 5 minutos e devolve o proprio trecho.
+    private suspend fun traduzirTrecho(
+        context: Context,
+        texto: String,
+        idioma: String,
+    ): String {
         doCache(context, texto)?.let { return it }
         val chave = chaveCache(idioma, texto)
         val falha = falhas[chave]
@@ -143,6 +154,124 @@ object TraducaoAutomatica {
         }
         cache(context).edit().putString(chave, traduzido).apply()
         return traduzido
+    }
+
+    // Sinopse e texto longo (pacote 102, item 31 do
+    // PDF): traduz em pedacos, porque o pedido vai no
+    // endereco e texto grande nao cabe num so. Cada
+    // pedaco usa o mesmo cache do titulo; se um pedaco
+    // falhar, devolve null e a tela fica com o
+    // original inteiro, sem sinopse metade traduzida.
+    // Texto que ja esta em portugues nao sai do
+    // aparelho, igual ao titulo.
+    suspend fun traduzirLongo(context: Context, texto: String): String? {
+        if (!ativa(context)) return null
+        val idioma = idioma(context)
+        if (!precisaTraduzirLongo(texto, idioma)) return null
+        val trechos = dividirTrechos(texto)
+        if (trechos.isEmpty() || trechos.size > 16) return null
+        val traduzidos = mutableListOf<String>()
+        for (trecho in trechos) {
+            val traduzido = traduzirTrecho(context, trecho, idioma)
+            if (traduzido == trecho) return null
+            traduzidos.add(traduzido)
+        }
+        val junto = traduzidos.joinToString("\n\n")
+        return junto.takeIf { it.isNotBlank() && it != texto.trim() }
+    }
+
+    // A regra do titulo marcaria sinopse longa em
+    // ingles como portugues (tem "as" e "no" de
+    // sobra), entao aqui contam palavras bem tipicas
+    // de cada idioma. Sem palavra tipica de portugues
+    // (ex.: chines), traduz.
+    private fun precisaTraduzirLongo(texto: String, idioma: String): Boolean {
+        val limpo = texto.trim()
+        if (limpo.length < 2 || limpo.none { it.isLetter() }) return false
+        if (idioma != "pt") return true
+        val palavras = limpo.lowercase()
+            .split(Regex("[^\\p{L}]+"))
+            .filter { it.isNotEmpty() }
+        if (palavras.size < 8) return precisaTraduzir(limpo, idioma)
+        val portugues = setOf(
+            "que", "uma", "para", "com", "seu", "sua", "foi",
+            "mais", "como", "quando", "onde", "tambem",
+            "também", "depois", "sobre", "entre", "anos",
+            "mundo", "vida", "historia", "história",
+        )
+        val estrangeiro = setOf(
+            "the", "and", "of", "to", "is", "he", "she",
+            "his", "her", "with", "for", "that", "from",
+            "who", "los", "las", "una", "con", "del",
+        )
+        val pontosPt = palavras.count { it in portugues } +
+            limpo.count { it in "ãõç" } * 2
+        val pontosFora = palavras.count { it in estrangeiro }
+        return pontosPt == 0 || pontosFora > pontosPt
+    }
+
+    // Quebra por paragrafo e, se o paragrafo for
+    // grande, por frase, juntando pedacos vizinhos
+    // ate caber no pedido.
+    private fun dividirTrechos(texto: String): List<String> {
+        val trechos = mutableListOf<String>()
+        var atual = StringBuilder()
+        fun fechar() {
+            if (atual.isNotEmpty()) {
+                trechos.add(atual.toString().trim())
+                atual = StringBuilder()
+            }
+        }
+        for (paragrafo in texto.split(Regex("\n+"))) {
+            val limpo = paragrafo.trim()
+            if (limpo.isEmpty()) continue
+            val partes = if (limpo.length <= 1400) {
+                listOf(limpo)
+            } else {
+                limpo.split(Regex("(?<=[.!?])\\s+"))
+            }
+            for (parte in partes) {
+                var resto = parte.trim()
+                while (resto.length > 1400) {
+                    fechar()
+                    trechos.add(resto.take(1400))
+                    resto = resto.drop(1400).trim()
+                }
+                if (resto.isEmpty()) continue
+                if (atual.isNotEmpty() &&
+                    atual.length + 2 + resto.length > 1400
+                ) {
+                    fechar()
+                }
+                if (atual.isNotEmpty()) atual.append("\n\n")
+                atual.append(resto)
+            }
+        }
+        fechar()
+        return trechos
+    }
+
+    // Sinopse pronta pra tela: null enquanto nao
+    // traduziu (a tela mostra o original) e a
+    // traducao quando chegar, ou direto do cache.
+    // Interruptor desligado = sempre null, sem pedido
+    // nenhum.
+    @Composable
+    fun textoLongoTraduzido(original: String): String? {
+        val context = LocalContext.current
+        val ligada = ativa(context)
+        val destino = idioma(context)
+        var traduzido by remember(original, destino) {
+            mutableStateOf<String?>(null)
+        }
+        LaunchedEffect(original, ligada, destino) {
+            traduzido = if (ligada) {
+                traduzirLongo(context, original)
+            } else {
+                null
+            }
+        }
+        return if (ligada) traduzido else null
     }
 
     // Varios textos de uma vez (rotulos e opcoes do filtro): um

@@ -2786,8 +2786,22 @@ private fun iconeStatusAnime(
 private fun DescricaoAnime(anime: SAnime) {
     val context = LocalContext.current
     var expandida by remember(anime.url) { mutableStateOf(false) }
-    val descricao = anime.description?.takeIf { it.isNotBlank() }
-        ?: stringResource(MR.strings.ink_sem_descricao)
+    var mostrarOriginal by remember(anime.url) { mutableStateOf(false) }
+    val original = anime.description?.takeIf { it.isNotBlank() }
+    // INKVERSE pacote 102: sinopse traduzida pelo
+    // mesmo tradutor dos titulos (pacote 24). Mostra
+    // o original e troca quando a traducao chegar;
+    // o botao abaixo volta pro original.
+    val traduzida = if (original != null) {
+        TraducaoAutomatica.textoLongoTraduzido(original)
+    } else {
+        null
+    }
+    val descricao = if (traduzida != null && !mostrarOriginal) {
+        traduzida
+    } else {
+        original ?: stringResource(MR.strings.ink_sem_descricao)
+    }
     val generos = runCatching { anime.getGenres() }.getOrNull().orEmpty()
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -2829,6 +2843,22 @@ private fun DescricaoAnime(anime: SAnime) {
                 },
                 tint = MaterialTheme.colorScheme.onBackground,
             )
+        }
+        if (traduzida != null) {
+            TextButton(
+                onClick = { mostrarOriginal = !mostrarOriginal },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (mostrarOriginal) {
+                            MR.strings.ink_ver_sinopse_traduzida
+                        } else {
+                            MR.strings.ink_ver_sinopse_original
+                        },
+                    ),
+                )
+            }
         }
         if (generos.isNotEmpty()) {
             Box(

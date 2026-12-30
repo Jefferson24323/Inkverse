@@ -73,6 +73,7 @@ import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
@@ -265,8 +266,25 @@ fun ExpandableMangaDescription(
         val (expanded, onExpanded) = rememberSaveable {
             mutableStateOf(defaultExpandState)
         }
-        val desc =
-            description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
+        val original = description.takeIf { !it.isNullOrBlank() }
+        // INKVERSE pacote 102: sinopse traduzida pelo
+        // mesmo tradutor dos titulos (pacote 24), igual
+        // ao anime. Mostra o original e troca quando a
+        // traducao chegar; o botao abaixo volta pro
+        // original.
+        val traduzida = if (original != null) {
+            TraducaoAutomatica.textoLongoTraduzido(original)
+        } else {
+            null
+        }
+        var mostrarOriginal by remember(description) {
+            mutableStateOf(false)
+        }
+        val desc = if (traduzida != null && !mostrarOriginal) {
+            traduzida
+        } else {
+            original ?: stringResource(MR.strings.description_placeholder)
+        }
 
         MangaSummary(
             description = desc,
@@ -278,6 +296,22 @@ fun ExpandableMangaDescription(
                 .padding(horizontal = 16.dp)
                 .clickableNoIndication { onExpanded(!expanded) },
         )
+        if (traduzida != null) {
+            TextButton(
+                onClick = { mostrarOriginal = !mostrarOriginal },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (mostrarOriginal) {
+                            MR.strings.ink_ver_sinopse_traduzida
+                        } else {
+                            MR.strings.ink_ver_sinopse_original
+                        },
+                    ),
+                )
+            }
+        }
         val tags = tagsProvider()
         if (!tags.isNullOrEmpty()) {
             Box(

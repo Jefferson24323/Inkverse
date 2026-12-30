@@ -1646,4 +1646,6 @@
     <string name="ink_elenco_principal">Principal</string>
     <string name="ink_elenco_apoio">Apoio</string>
     <string name="ink_elenco_fundo">Fundo</string>
+    <string name="ink_ver_sinopse_original">Ver sinopse original</string>
+    <string name="ink_ver_sinopse_traduzida">Ver sinopse traduzida</string>
 </resources>
