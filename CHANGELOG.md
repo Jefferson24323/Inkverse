@@ -1143,3 +1143,8 @@ Same as v0.19.6
 - Adicionada a rota serializável `DiscoveryMangaDetailsRoute` (fonte + URL original da obra + título) e a tela de detalhes da descoberta, registrada no `AppNavGraph`; tocar num cartão agora abre a ficha da obra em vez da busca da fonte.
 - A tela resolve a fonte instalada pelo `SourceManager` e consulta detalhes e capítulos em IO pela API suspensa atual (`getMangaUpdate`); exibe capa, título, autor, artista, status, gêneros, sinopse e a lista de capítulos retornada. Falha de fonte aparece como erro na tela; falha nos capítulos mantém os detalhes com lista vazia.
 - Limites: a obra ainda não é inserida na base local nem aparece na biblioteca, e os capítulos ainda não navegam para o leitor; adicionar à biblioteca fica pra integração seguinte com `NetworkToLocalManga` e o fluxo de leitura existente.
+
+## INKVERSE etapa 38 — integração da descoberta com a biblioteca
+
+- A tela de detalhes da descoberta ganhou o botão **Adicionar à biblioteca**: converte a obra com `SManga.toDomainManga(sourceId)`, persiste pelo `NetworkToLocalManga`, marca o favorito e navega pra ficha padrão (`MangaRoute`), com estado de carregamento e erro na tela. `AppGraph` expõe `networkToLocalManga` e `updateManga`.
+- Limites: duplicata segue o comportamento existente de `insertNetworkManga` (obra já na biblioteca mantém os dados do usuário); a lista de capítulos da descoberta ainda não abre capítulo direto — a leitura começa pela ficha padrão.

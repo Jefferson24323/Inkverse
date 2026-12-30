@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -29,15 +30,20 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.MangaRoute
+import mihon.domain.manga.model.toDomainManga
 
 private data class DiscoveryMangaDetailsState(
     val manga: SManga? = null,
     val chapters: List<SChapter> = emptyList(),
     val loading: Boolean = true,
     val error: String? = null,
+    val saving: Boolean = false,
+    val saved: Boolean = false,
 )
 
 // Textos fixos em português (limite do pacote 75: extração pra
@@ -46,6 +52,7 @@ private data class DiscoveryMangaDetailsState(
 fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    val scope = rememberCoroutineScope()
     var state by remember(sourceId, mangaUrl) { mutableStateOf(DiscoveryMangaDetailsState()) }
 
     LaunchedEffect(sourceId, mangaUrl) {
@@ -113,6 +120,48 @@ fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String)
                         contentDescription = "Capa de ${manga.title}",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(240.dp),
+                    )
+                }
+            }
+            item {
+                Button(
+                    enabled = !state.saving && !state.saved,
+                    onClick = {
+                        state = state.copy(saving = true, error = null)
+                        scope.launch {
+                            try {
+                                val localManga = withContext(Dispatchers.IO) {
+                                    val persisted = context.appGraph.networkToLocalManga(
+                                        manga.toDomainManga(sourceId),
+                                    )
+                                    // insertNetworkManga nao marca favorito: sem
+                                    // favoriteAt a obra nao entra na biblioteca.
+                                    if (!persisted.favorite) {
+                                        context.appGraph.updateManga
+                                            .awaitUpdateFavorite(persisted.id, true)
+                                    }
+                                    persisted
+                                }
+                                state = state.copy(saving = false, saved = true)
+                                navigator.push(MangaRoute(localManga.id, true))
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                state = state.copy(
+                                    saving = false,
+                                    error = error.message
+                                        ?: "Não foi possível adicionar à biblioteca.",
+                                )
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        when {
+                            state.saving -> "Adicionando..."
+                            state.saved -> "Adicionado à biblioteca"
+                            else -> "Adicionar à biblioteca"
+                        },
                     )
                 }
             }
