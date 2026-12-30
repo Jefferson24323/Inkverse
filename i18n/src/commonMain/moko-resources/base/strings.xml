@@ -2020,4 +2020,23 @@
     <string name="ink_em_todas_fontes_manga_anime">Across all installed manga and anime sources</string>
     <string name="ink_nome_da_obra">Title name</string>
     <string name="ink_nenhuma_fonte_instalada_buscar">No manga or anime source installed to search. Install one in Browse -> Extensions.</string>
+    <string name="ink_legenda_internet">Subtitle from the internet</string>
+    <string name="ink_legenda_internet_sub">Search OpenSubtitles for this episode and apply it right away</string>
+    <string name="ink_buscar_legenda_internet">Search subtitles online</string>
+    <string name="ink_buscando_legenda_internet">Searching subtitles...</string>
+    <string name="ink_sem_chave_opensubtitles">No OpenSubtitles key yet. Create the free account, create an app key (New Consumer) and paste it in Settings -&gt; Player.</string>
+    <string name="ink_como_pegar_chave">How to get the free key</string>
+    <string name="ink_nenhuma_legenda_internet">No subtitle found for this episode.</string>
+    <string name="ink_baixando_legenda">Downloading subtitle...</string>
+    <string name="ink_legenda_surdos">hearing impaired</string>
+    <string name="ink_opensubtitles_chave">OpenSubtitles key (online subtitles)</string>
+    <string name="ink_opensubtitles_ajuda">1) Create the free account on OpenSubtitles. 2) Open the consumers page and tap New Consumer. 3) Copy the app key and paste it here. It stays only on this phone, never in the app code. Without signing in, downloads are limited to 5 a day; signing in with the free account raises the limit and the password is never saved.</string>
+    <string name="ink_chave_guardada">Key saved on this phone</string>
+    <string name="ink_chave_nao_guardada">No key saved yet</string>
+    <string name="ink_usuario_opensubtitles">OpenSubtitles username (optional)</string>
+    <string name="ink_senha_opensubtitles">OpenSubtitles password (not saved)</string>
+    <string name="ink_entrar_opensubtitles">Sign in</string>
+    <string name="ink_sair_opensubtitles">Sign out</string>
+    <string name="ink_logado_opensubtitles">Signed in to OpenSubtitles</string>
+    <string name="ink_abrir_opensubtitles">Open OpenSubtitles site</string>
 </resources>

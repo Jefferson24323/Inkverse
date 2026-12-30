@@ -1744,4 +1744,23 @@
     <string name="ink_em_todas_fontes_manga_anime">Em todas as fontes de mangá e anime instaladas</string>
     <string name="ink_nome_da_obra">Nome da obra</string>
     <string name="ink_nenhuma_fonte_instalada_buscar">Nenhuma fonte de mangá ou anime instalada pra buscar. Instale uma em Navegar -> Extensões.</string>
+    <string name="ink_legenda_internet">Legenda da internet</string>
+    <string name="ink_legenda_internet_sub">Busque no OpenSubtitles pra este episódio e aplique na hora</string>
+    <string name="ink_buscar_legenda_internet">Buscar legenda na internet</string>
+    <string name="ink_buscando_legenda_internet">Buscando legendas...</string>
+    <string name="ink_sem_chave_opensubtitles">Ainda falta a chave do OpenSubtitles. Crie a conta gratuita, crie a chave do aplicativo (New Consumer) e cole em Configurações -&gt; Player.</string>
+    <string name="ink_como_pegar_chave">Como pegar a chave gratuita</string>
+    <string name="ink_nenhuma_legenda_internet">Nenhuma legenda encontrada pra este episódio.</string>
+    <string name="ink_baixando_legenda">Baixando legenda...</string>
+    <string name="ink_legenda_surdos">pra surdos</string>
+    <string name="ink_opensubtitles_chave">Chave do OpenSubtitles (legenda da internet)</string>
+    <string name="ink_opensubtitles_ajuda">1) Crie a conta gratuita no OpenSubtitles. 2) Abra a página de consumers e toque em New Consumer. 3) Copie a chave do aplicativo e cole aqui. Ela fica só neste celular, nunca no código do app. Sem entrar na conta, são 5 downloads de legenda por dia; entrando com a conta gratuita a cota aumenta e a senha não fica guardada.</string>
+    <string name="ink_chave_guardada">Chave guardada neste celular</string>
+    <string name="ink_chave_nao_guardada">Nenhuma chave guardada ainda</string>
+    <string name="ink_usuario_opensubtitles">Usuário do OpenSubtitles (opcional)</string>
+    <string name="ink_senha_opensubtitles">Senha do OpenSubtitles (não fica guardada)</string>
+    <string name="ink_entrar_opensubtitles">Entrar</string>
+    <string name="ink_sair_opensubtitles">Sair</string>
+    <string name="ink_logado_opensubtitles">Entrou no OpenSubtitles</string>
+    <string name="ink_abrir_opensubtitles">Abrir o site do OpenSubtitles</string>
 </resources>

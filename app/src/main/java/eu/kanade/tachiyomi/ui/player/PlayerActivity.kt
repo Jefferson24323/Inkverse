@@ -468,6 +468,23 @@ internal fun PlayerInkverse(
     var carregandoLegendaArquivo by remember {
         mutableStateOf(false)
     }
+    // INKVERSE pacote 172 (item 15 do PDF): legenda da
+    // internet (OpenSubtitles) neste episodio.
+    var buscandoLegendaInternet by remember(uri) {
+        mutableStateOf(false)
+    }
+    var baixandoLegendaInternet by remember(uri) {
+        mutableStateOf(false)
+    }
+    var erroLegendaInternet by remember(uri) {
+        mutableStateOf<String?>(null)
+    }
+    var resultadosLegendaInternet by remember(uri) {
+        mutableStateOf<List<LegendaInternet>>(emptyList())
+    }
+    var buscouLegendaInternet by remember(uri) {
+        mutableStateOf(false)
+    }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
     // INKVERSE (sugestoes 4): video desligado so enquanto
@@ -2385,6 +2402,116 @@ internal fun PlayerInkverse(
         }
     }
 
+    // INKVERSE pacote 172 (item 15 do PDF): buscar legenda
+    // na internet (OpenSubtitles) pelo titulo do anime e
+    // numero do episodio, nos idiomas preferidos. Rede
+    // fora da thread da tela; erro vira texto na folha,
+    // sem derrubar o episodio. Sem chave guardada, a folha
+    // explica como pegar a gratuita.
+    fun buscarLegendaInternet() {
+        if (destruido || buscandoLegendaInternet) return
+        if (castAtivo) {
+            aviso = "Legenda da internet não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        buscandoLegendaInternet = true
+        erroLegendaInternet = null
+        escopoTroca.launch {
+            val resultado = withContext(Dispatchers.IO) {
+                LegendasInternet.buscar(
+                    context = context,
+                    titulo = animeTitulo ?: titulo,
+                    numeroEpisodio = numeroAniSkip,
+                    idiomasPreferidos = configPlayer.idiomaLegenda,
+                )
+            }
+            buscandoLegendaInternet = false
+            if (destruido) return@launch
+            buscouLegendaInternet = true
+            resultadosLegendaInternet = resultado.legendas
+            erroLegendaInternet = resultado.erro
+            mostrarControles()
+        }
+    }
+
+    // Baixa a legenda escolhida e aplica na hora, pelo
+    // mesmo caminho da legenda de arquivo do celular
+    // (pacote 90): sub-add select no MPV, atraso de
+    // legenda configurado continua valendo.
+    fun baixarLegendaInternet(legenda: LegendaInternet) {
+        if (destruido || baixandoLegendaInternet) return
+        if (castAtivo) {
+            aviso = "Legenda da internet não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        baixandoLegendaInternet = true
+        erroLegendaInternet = null
+        aviso = "Baixando legenda da internet..."
+        mostrarControles()
+        escopoTroca.launch {
+            val resultado = withContext(Dispatchers.IO) {
+                LegendasInternet.baixar(context, legenda)
+            }
+            baixandoLegendaInternet = false
+            if (destruido) return@launch
+            val arquivo = resultado.arquivo
+            val nome = resultado.nome
+            if (arquivo == null || nome == null) {
+                erroLegendaInternet = resultado.erro
+                    ?: "Não consegui baixar essa legenda."
+                aviso = erroLegendaInternet
+                mostrarControles()
+                return@launch
+            }
+            val idsAntes = lerFaixas(motor).second
+                .map { it.id }
+                .toSet()
+            runCatching {
+                motor.command(
+                    "sub-add",
+                    arquivo.absolutePath,
+                    "select",
+                    nome,
+                )
+            }
+            val (audios, legendasFaixas) = lerFaixas(motor)
+            faixasAudio = audios
+            faixasLegenda = legendasFaixas
+            val nova = legendasFaixas.firstOrNull {
+                it.id !in idsAntes
+            } ?: legendasFaixas.firstOrNull { it.selecionada }
+            if (nova == null) {
+                erroLegendaInternet = "O player não aceitou " +
+                    "essa legenda. Tente outra da lista."
+                aviso = erroLegendaInternet
+                mostrarControles()
+                return@launch
+            }
+            legendaDesligada = false
+            faixaManual = true
+            legendaArquivoNome = nome
+            runCatching {
+                motor.setPropertyDouble(
+                    "sub-delay",
+                    configPlayer.atrasoLegendaMs / 1000.0,
+                )
+            }
+            menuFaixasAberto = false
+            val restantes = resultado.restantesHoje
+            aviso = "Legenda carregada: " + nome +
+                if (restantes != null) {
+                    " (restam " + restantes + " downloads hoje)"
+                } else {
+                    ""
+                }
+            mostrarControles()
+        }
+    }
+
     val seletorLegendaArquivo =
         rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument(),
@@ -3937,6 +4064,139 @@ internal fun PlayerInkverse(
                             modifier = Modifier
                                 .padding(horizontal = 14.dp),
                         )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    // INKVERSE pacote 172 (item 15 do PDF):
+                    // legenda da internet (OpenSubtitles).
+                    // Sem chave guardada, explica como pegar
+                    // a gratuita; com chave, busca pelo
+                    // titulo/episodio e aplica na hora.
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_legenda_internet,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_legenda_internet_sub,
+                        ),
+                        color = Color(0xFFB9BED6),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (LegendasInternet.chave(context).isBlank()) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_sem_chave_opensubtitles,
+                            ),
+                            color = Color(0xFFB9BED6),
+                            style =
+                            MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .padding(horizontal = 14.dp),
+                        )
+                        LinhaFaixa(
+                            rotulo = stringResource(
+                                MR.strings.ink_como_pegar_chave,
+                            ),
+                            selecionada = false,
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse(
+                                                LegendasInternet
+                                                    .URL_CHAVE,
+                                            ),
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                    } else {
+                        LinhaFaixa(
+                            rotulo = stringResource(
+                                if (buscandoLegendaInternet) {
+                                    MR.strings
+                                        .ink_buscando_legenda_internet
+                                } else if (
+                                    baixandoLegendaInternet
+                                ) {
+                                    MR.strings.ink_baixando_legenda
+                                } else {
+                                    MR.strings
+                                        .ink_buscar_legenda_internet
+                                },
+                            ),
+                            selecionada = false,
+                            onClick = {
+                                if (!buscandoLegendaInternet &&
+                                    !baixandoLegendaInternet
+                                ) {
+                                    buscarLegendaInternet()
+                                }
+                            },
+                        )
+                        val erroInternet = erroLegendaInternet
+                        if (erroInternet != null) {
+                            Text(
+                                text = erroInternet,
+                                color = Color(0xFFFCA5A5),
+                                style = MaterialTheme
+                                    .typography.bodySmall,
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp),
+                            )
+                        } else if (buscouLegendaInternet &&
+                            resultadosLegendaInternet.isEmpty() &&
+                            !buscandoLegendaInternet
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_nenhuma_legenda_internet,
+                                ),
+                                color = Color(0xFFB9BED6),
+                                style = MaterialTheme
+                                    .typography.bodySmall,
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp),
+                            )
+                        }
+                        resultadosLegendaInternet.forEach { legenda ->
+                            val rotuloLegenda =
+                                LegendasInternet.nomeIdioma(
+                                    legenda.idioma,
+                                ) + " - " +
+                                    legenda.release.ifBlank {
+                                        legenda.nomeArquivo
+                                    } + " (" + legenda.downloads +
+                                    " downloads)" +
+                                    if (legenda.surdos) {
+                                        " - " + stringResource(
+                                            MR.strings
+                                                .ink_legenda_surdos,
+                                        )
+                                    } else {
+                                        ""
+                                    }
+                            LinhaFaixa(
+                                rotulo = rotuloLegenda,
+                                selecionada = false,
+                                onClick = {
+                                    if (!baixandoLegendaInternet) {
+                                        baixarLegendaInternet(
+                                            legenda,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                     Spacer(Modifier.height(20.dp))
                 }

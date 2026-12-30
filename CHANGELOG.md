@@ -1287,3 +1287,7 @@ Same as v0.19.6
 ## INKVERSE pacote 171 — busca única mangá+anime (item 59 do PDF)
 
 - A lupa virou busca única: um texto só procura nas fontes instaladas de mangá e de anime ao mesmo tempo, com resultado agrupado por fonte, selo Mangá/Anime, filtro Todos/Mangás/Animes e o filtro dublado/legendado do lado anime. Tocar abre a ficha certa de cada lado. As lupas do Navegar, o atalho do ícone e os animes da temporada abrem esta mesma tela, já no filtro do lado de onde você veio. Com isso acabam os itens viáveis do PDF de sugestões.
+
+## INKVERSE pacote 172 — legendas na internet (item 15 do PDF)
+
+- Nova seção "Legenda da internet" na folha de áudio e legendas do player: busca no OpenSubtitles pelo título do anime e número do episódio, nos idiomas preferidos, lista com idioma, release e downloads, e baixar aplica na hora pelo mesmo caminho da legenda de arquivo. A chave do OpenSubtitles é sua, colada em Configurações -> Player e guardada só neste aparelho, nunca no código; sem chave, a folha explica como pegar a gratuita. Sem entrar na conta são 5 downloads por dia; entrar com a conta gratuita aumenta a cota e a senha não fica guardada.

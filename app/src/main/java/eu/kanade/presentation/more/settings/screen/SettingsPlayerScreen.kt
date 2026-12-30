@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -15,14 +17,21 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.tachiyomi.ui.player.LegendasInternet
 import eu.kanade.tachiyomi.ui.player.MpvConf
 import eu.kanade.tachiyomi.ui.player.PlayerPreferencias
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -683,6 +692,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                             ajuda = stringResource(MR.strings.ink_uma_palavra_ou_frase_por_linha_so),
                         )
                     },
+                    // INKVERSE pacote 172 (item 15 do PDF):
+                    // chave do OpenSubtitles pra legenda da
+                    // internet, guardada so neste aparelho.
+                    Preference.PreferenceItem.CustomPreference(
+                        title = stringResource(
+                            MR.strings.ink_opensubtitles_chave,
+                        ),
+                    ) {
+                        EditorOpenSubtitles()
+                    },
                 ),
             ),
             Preference.PreferenceGroup(
@@ -877,6 +896,270 @@ data object SettingsPlayerScreen : SearchableSettings {
                     },
                 ),
             ),
+        )
+    }
+}
+
+// INKVERSE pacote 172 (item 15 do PDF): chave do
+// OpenSubtitles pra legenda da internet. A chave e do
+// Jefferson, colada por ele e guardada so neste aparelho
+// (nunca no codigo nem no repositorio). Entrar com a conta
+// gratuita aumenta a cota de download; a senha nao fica
+// guardada, so o token da sessao (24 horas).
+@Composable
+private fun EditorOpenSubtitles() {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val escopo = rememberCoroutineScope()
+    var atual by remember {
+        mutableStateOf(LegendasInternet.chave(context))
+    }
+    var logadoAgora by remember {
+        mutableStateOf(LegendasInternet.logado(context))
+    }
+    var aberto by remember { mutableStateOf(false) }
+    var chave by remember { mutableStateOf("") }
+    var usuario by remember { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf<String?>(null) }
+    var entrando by remember { mutableStateOf(false) }
+    val textoLogado = stringResource(
+        MR.strings.ink_logado_opensubtitles,
+    )
+    TextPreferenceWidget(
+        title = stringResource(MR.strings.ink_opensubtitles_chave),
+        subtitle = stringResource(
+            if (atual.isBlank()) {
+                MR.strings.ink_chave_nao_guardada
+            } else {
+                MR.strings.ink_chave_guardada
+            },
+        ),
+        onPreferenceClick = {
+            chave = atual
+            usuario = LegendasInternet.usuario(context)
+            senha = ""
+            status = null
+            aberto = true
+        },
+    )
+    if (aberto) {
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            title = {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_opensubtitles_chave,
+                    ),
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_opensubtitles_ajuda,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = chave,
+                        onValueChange = {
+                            chave = it
+                            status = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_opensubtitles_chave,
+                                ),
+                            )
+                        },
+                    )
+                    OutlinedTextField(
+                        value = usuario,
+                        onValueChange = {
+                            usuario = it
+                            status = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_usuario_opensubtitles,
+                                ),
+                            )
+                        },
+                    )
+                    OutlinedTextField(
+                        value = senha,
+                        onValueChange = {
+                            senha = it
+                            status = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation =
+                        PasswordVisualTransformation(),
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_senha_opensubtitles,
+                                ),
+                            )
+                        },
+                    )
+                    val statusAtual = status
+                    if (statusAtual != null) {
+                        Text(
+                            text = statusAtual,
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                        )
+                    } else if (logadoAgora) {
+                        Text(
+                            text = textoLogado,
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                        )
+                    }
+                    Row {
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    uriHandler.openUri(
+                                        LegendasInternet.URL_CHAVE,
+                                    )
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_abrir_opensubtitles,
+                                ),
+                            )
+                        }
+                        if (logadoAgora) {
+                            TextButton(
+                                onClick = {
+                                    LegendasInternet.sair(context)
+                                    logadoAgora = false
+                                    status = null
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_sair_opensubtitles,
+                                    ),
+                                )
+                            }
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    if (entrando) {
+                                        return@TextButton
+                                    }
+                                    val problemaChave =
+                                        LegendasInternet
+                                            .salvarChave(
+                                                context,
+                                                chave,
+                                            )
+                                    if (problemaChave != null) {
+                                        status = problemaChave
+                                        return@TextButton
+                                    }
+                                    atual = chave.trim()
+                                    entrando = true
+                                    status = null
+                                    escopo.launch {
+                                        val erro = withContext(
+                                            Dispatchers.IO,
+                                        ) {
+                                            LegendasInternet.entrar(
+                                                context,
+                                                chave,
+                                                usuario,
+                                                senha,
+                                            )
+                                        }
+                                        entrando = false
+                                        if (erro == null) {
+                                            logadoAgora = true
+                                            senha = ""
+                                            status = textoLogado
+                                        } else {
+                                            status = erro
+                                        }
+                                    }
+                                },
+                                enabled = !entrando,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_entrar_opensubtitles,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            chave = ""
+                            status = null
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_limpar,
+                            ),
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            val problema = LegendasInternet
+                                .salvarChave(context, chave)
+                            if (problema == null) {
+                                atual = chave.trim()
+                                aberto = false
+                            } else {
+                                status = problema
+                            }
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_salvar,
+                            ),
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { aberto = false }) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_cancelar,
+                        ),
+                    )
+                }
+            },
         )
     }
 }
