@@ -505,6 +505,32 @@ object AnimeDownloads {
         prefs(context).edit().putBoolean("apagar_depois_assistir", valor).apply()
     }
 
+    // INKVERSE pacote 157 (item 36 do PDF): baixar
+    // automaticamente os proximos 3 episodios ao assistir.
+    // Nasce desligado; quem liga e ele, nas opcoes de
+    // Downloads de anime.
+    fun baixarProximos3Automatico(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("baixar_proximos_3_automatico", false)
+    }
+
+    fun definirBaixarProximos3Automatico(
+        context: Context,
+        valor: Boolean,
+    ) {
+        prefs(context).edit()
+            .putBoolean("baixar_proximos_3_automatico", valor)
+            .apply()
+    }
+
+    // O automatico so resolve servidor e enfileira quando
+    // pode baixar agora: com "so no Wi-Fi" ligado e sem
+    // Wi-Fi, nada sai do aparelho (nem a busca de servidor
+    // gasta dados moveis).
+    fun podeBaixarAutomaticoAgora(context: Context): Boolean {
+        return !somenteWifi(context) || emWifiOuCabo(context)
+    }
+
     // Chamado quando o episódio é marcado assistido: só apaga se a
     // preferência estiver ligada e houver download concluído dele.
     fun apagarSeAssistido(context: Context, episodioId: Long) {

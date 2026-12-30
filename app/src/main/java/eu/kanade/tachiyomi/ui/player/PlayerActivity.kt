@@ -99,6 +99,7 @@ import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
+import eu.kanade.tachiyomi.ui.browse.anime.baixarProximosTresAutomatico
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import eu.kanade.tachiyomi.ui.browse.anime.qualidadeDoVideo
@@ -642,6 +643,44 @@ internal fun PlayerInkverse(
             } else {
                 emptyList()
             }
+        }
+    }
+    // INKVERSE pacote 157 (item 36 do PDF): baixar
+    // automaticamente os proximos 3 episodios. So com a
+    // opcao ligada nas opcoes de Downloads de anime
+    // (nasce desligada) e fora do modo anonimo; a fila,
+    // o Wi-Fi e os limites sao os que ja existem, e
+    // quem ja esta baixado ou na fila nao duplica. Roda
+    // fora da thread da tela e falha nao aparece nem
+    // trava o episodio tocando.
+    LaunchedEffect(episodiosLista, episodioId, modoAnonimo) {
+        val urlAnime = animeUrl
+        if (modoAnonimo || episodiosLista.isEmpty() ||
+            urlAnime.isNullOrBlank()
+        ) {
+            return@LaunchedEffect
+        }
+        try {
+            withContext(Dispatchers.IO) {
+                baixarProximosTresAutomatico(
+                    context = context,
+                    fonteId = fonteId,
+                    animeId = animeId,
+                    animeUrl = urlAnime,
+                    animeTitulo = animeTitulo.orEmpty(),
+                    episodios = episodiosLista,
+                    episodioAtualId = episodioId,
+                    servidorPreferido = servidorPreferido,
+                    qualidadePreferida = qualidadePreferida
+                        ?: configPlayer.qualidadePreferidaPadrao
+                            .takeIf { it > 0 },
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Automatico silencioso: erro aqui nunca
+            // aparece no player.
         }
     }
     val indiceAtual = episodiosLista.indexOfFirst { it.id == episodioId }

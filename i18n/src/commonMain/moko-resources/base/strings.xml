@@ -1222,6 +1222,8 @@
     <string name="ink_baixar_a_frente_pra_nao_travar">Download ahead to avoid stuttering: %s</string>
     <string name="ink_baixar_episodio">Download episode</string>
     <string name="ink_baixar_proximos_episodios">Download next episodes</string>
+    <string name="ink_baixar_proximos_3_automatico">Automatically download the next 3 episodes</string>
+    <string name="ink_ao_assistir_um_episodio_os_3">When you watch an episode, the next 3 go into the download queue. Respects download only on Wi-Fi</string>
     <string name="ink_baixar_so_no_wi_fi">Download only on Wi-Fi</string>
     <string name="ink_bem_acima">Much higher</string>
     <string name="ink_biblioteca">Library</string>

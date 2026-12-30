@@ -83,6 +83,7 @@ fun AnimeDownloadsScreen() {
     val itens by AnimeDownloads.itens.collectAsState()
     var somenteWifi by remember { mutableStateOf(false) }
     var apagarDepoisAssistir by remember { mutableStateOf(false) }
+    var baixarProximos3 by remember { mutableStateOf(false) }
     var limiteKbps by remember { mutableIntStateOf(0) }
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
@@ -108,6 +109,9 @@ fun AnimeDownloadsScreen() {
         }.getOrDefault(false)
         apagarDepoisAssistir = runCatching {
             AnimeDownloads.apagarDepoisAssistir(context)
+        }.getOrDefault(false)
+        baixarProximos3 = runCatching {
+            AnimeDownloads.baixarProximos3Automatico(context)
         }.getOrDefault(false)
         limiteKbps = runCatching {
             AnimeDownloads.limiteVelocidadeKbps(context)
@@ -459,6 +463,23 @@ fun AnimeDownloadsScreen() {
                         context,
                         valor,
                     )
+                },
+            )
+            LinhaOpcaoDownload(
+                titulo = stringResource(
+                    MR.strings.ink_baixar_proximos_3_automatico,
+                ),
+                subtitulo = stringResource(
+                    MR.strings.ink_ao_assistir_um_episodio_os_3,
+                ),
+                marcado = baixarProximos3,
+                onMudar = { valor ->
+                    baixarProximos3 = valor
+                    AnimeDownloads
+                        .definirBaixarProximos3Automatico(
+                            context,
+                            valor,
+                        )
                 },
             )
             // INKVERSE pacote 80: apagar de uma vez os
