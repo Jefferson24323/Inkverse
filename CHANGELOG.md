@@ -1263,3 +1263,7 @@ Same as v0.19.6
 ## INKVERSE pacote 165 — opções de ícone do app (item 50 do PDF)
 
 - Nova opção "Ícone do app" em Configurações -> Aparência, com prévia: a mesma logo INKVERSE com moldura/fundo padrão, roxo, ciano, preto, branco ou gradiente roxo/ciano. O padrão continua sendo o padrão. Tocar troca o ícone da tela inicial (pode levar um instante pra aparecer) e os atalhos ao segurar o ícone continuam os mesmos.
+
+## INKVERSE pacote 166 — tela de boas-vindas (item 51 do PDF)
+
+- Instalação nova abre com uma tela de boas-vindas do INKVERSE: a logo, mangá e anime, fontes e repositórios, layouts e o básico pra começar, com botão de pular, antes das etapas de configuração que já existiam. Quem já usa o app nunca vê essa tela. Dá pra rever quando quiser em Configurações -> Avançado -> Tela de boas-vindas.

@@ -118,7 +118,10 @@ data object SettingsAdvancedScreen : SearchableSettings {
                 onClick = { navigator.push(DebugInfoRoute) },
             ),
             Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.pref_onboarding_guide),
+                // INKVERSE pacote 166: rever as boas-vindas.
+                title = stringResource(
+                    MR.strings.ink_boas_vindas_rever,
+                ),
                 onClick = { navigator.push(OnboardingRoute) },
             ),
             Preference.PreferenceItem.TextPreference(

@@ -28,12 +28,15 @@ import tachiyomi.presentation.core.screens.InfoScreen
 fun OnboardingScreen(
     onComplete: () -> Unit,
     onRestoreBackup: () -> Unit,
+    onSkip: () -> Unit = onComplete,
 ) {
     val slideDistance = rememberSlideDistance()
 
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     val steps = remember {
         listOf(
+            // INKVERSE pacote 166: boas-vindas primeiro.
+            WelcomeStep(onSkip = onSkip),
             ThemeStep(),
             StorageStep(),
             PermissionStep(),
@@ -48,8 +51,12 @@ fun OnboardingScreen(
 
     InfoScreen(
         icon = MaterialSymbols.Rounded.RocketLaunch,
-        headingText = stringResource(MR.strings.onboarding_heading),
-        subtitleText = stringResource(MR.strings.onboarding_description),
+        headingText = stringResource(
+            MR.strings.ink_boas_vindas_titulo,
+        ),
+        subtitleText = stringResource(
+            MR.strings.ink_boas_vindas_subtitulo,
+        ),
         acceptText = stringResource(
             if (isLastStep) {
                 MR.strings.onboarding_action_finish

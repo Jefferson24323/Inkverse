@@ -489,7 +489,26 @@ class MainActivity : BaseActivity() {
 
         LaunchedEffect(Unit) {
             if (!preferences.shownOnboardingFlow.get() && OnboardingRoute !in navigator.routes) {
-                navigator.push(OnboardingRoute)
+                // INKVERSE pacote 166 (item 51 do PDF): boas-vindas
+                // so na primeira abertura de instalacao nova. Quem
+                // ja usa o app (arquivos de preferencia do anime/
+                // player ja existem) nunca ve a tela: marca como
+                // ja vista e segue direto pro app.
+                val jaUsava = listOf(
+                    "inkverse_anime",
+                    "inkverse_player",
+                    "inkverse_videos",
+                ).any { nome ->
+                    java.io.File(
+                        filesDir.parentFile,
+                        "shared_prefs/" + nome + ".xml",
+                    ).exists()
+                }
+                if (jaUsava) {
+                    preferences.shownOnboardingFlow.set(true)
+                } else {
+                    navigator.push(OnboardingRoute)
+                }
             }
         }
     }

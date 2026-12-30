@@ -37,6 +37,7 @@ fun OnboardingScreen() {
 
     OnboardingScreen(
         onComplete = finishOnboarding,
+        onSkip = finishOnboarding,
         onRestoreBackup = {
             finishOnboarding()
             SearchableSettings.highlightKey = restoreSettingKey
