@@ -1083,3 +1083,8 @@ Same as v0.19.6
 
 - A Home resume contagens reais deduplicadas por ID: obras acessadas recentemente (sem sugerir o total da biblioteca) e capítulos novos por ID de capítulo, ignorando identificadores negativos.
 - Agregação no domínio (`HomeDashboardSummary`/`HomeDashboardPolicy` em `feature/home`) com testes de deduplicação e ausência de dados; nenhum dado fictício de recomendação.
+
+## INKVERSE etapa 27 — contrato de descoberta
+
+- Contrato neutro de descoberta em `feature/home` (`HomeCatalogFormat`/`HomeCatalogItem`/`HomeDiscoveryFilter`/`HomeDiscoveryPolicy`): formatos mangá, manhwa, manhua, HQ e anime, filtro puro por formato, texto (sem maiúsculas, limite de 120 caracteres) e gêneros normalizados, com testes.
+- Nenhuma tela muda e nenhum catálogo remoto é conectado nesta etapa: adaptadores futuros fornecem metadados reais, sem inferir formato pelo título; a busca global existente segue como fluxo operacional.

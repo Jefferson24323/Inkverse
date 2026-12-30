@@ -1,0 +1,71 @@
+package app.inkverse.feature.home.discovery
+
+import java.util.Locale
+
+/** Content families supported by the unified INKVERSE discovery experience. */
+public enum class HomeCatalogFormat {
+    ALL,
+    MANGA,
+    MANHWA,
+    MANHUA,
+    COMIC,
+    ANIME,
+}
+
+/** Searchable catalogue metadata supplied by a feature-specific repository adapter. */
+public data class HomeCatalogItem(
+    val id: String,
+    val title: String,
+    val subtitle: String? = null,
+    val format: HomeCatalogFormat,
+    val genreIds: Set<String> = emptySet(),
+) {
+    init {
+        require(id.isNotBlank()) { "id must not be blank" }
+        require(title.isNotBlank()) { "title must not be blank" }
+    }
+}
+
+/** User-selected discovery constraints. Genre IDs are provider-neutral identifiers. */
+public data class HomeDiscoveryFilter(
+    val query: String = "",
+    val format: HomeCatalogFormat = HomeCatalogFormat.ALL,
+    val genreIds: Set<String> = emptySet(),
+)
+
+/** Pure filtering policy; it never guesses a content format or creates catalogue entries. */
+public object HomeDiscoveryPolicy {
+    public const val MAX_QUERY_LENGTH: Int = 120
+
+    public fun normalize(filter: HomeDiscoveryFilter): HomeDiscoveryFilter = HomeDiscoveryFilter(
+        query = filter.query.trim().take(MAX_QUERY_LENGTH),
+        format = filter.format,
+        genreIds = filter.genreIds
+            .asSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .map { it.lowercase(Locale.ROOT) }
+            .toSet(),
+    )
+
+    public fun filter(
+        items: Iterable<HomeCatalogItem>,
+        filter: HomeDiscoveryFilter,
+    ): List<HomeCatalogItem> {
+        val normalized = normalize(filter)
+        val query = normalized.query.lowercase(Locale.ROOT)
+
+        return items.filter { item ->
+            val matchesFormat = normalized.format == HomeCatalogFormat.ALL ||
+                item.format == normalized.format
+            val itemGenres = item.genreIds.mapTo(mutableSetOf()) { it.lowercase(Locale.ROOT) }
+            val matchesGenres = normalized.genreIds.isEmpty() || normalized.genreIds.all(itemGenres::contains)
+            val searchableText = listOfNotNull(item.title, item.subtitle)
+                .joinToString(" ")
+                .lowercase(Locale.ROOT)
+            val matchesQuery = query.isEmpty() || query in searchableText
+
+            matchesFormat && matchesGenres && matchesQuery
+        }
+    }
+}
