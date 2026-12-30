@@ -1707,4 +1707,19 @@
     <string name="ink_trailer_buscando">Buscando trailer…</string>
     <string name="ink_trailer_sem">Nenhum trailer encontrado pra este anime.</string>
     <string name="ink_trailer_erro">Não consegui carregar o trailer. Confira a internet e tente de novo.</string>
+    <string name="ink_ordem_titulo">Ordem pra assistir</string>
+    <string name="ink_ordem_dica">Franquia em ordem de lançamento · AniList · toque pra buscar nas fontes</string>
+    <string name="ink_ordem_buscando">Buscando a ordem…</string>
+    <string name="ink_ordem_erro">Não consegui carregar a ordem. Confira a internet e tente de novo.</string>
+    <string name="ink_ordem_voce_esta_aqui">Você está aqui</string>
+    <string name="ink_ordem_filme">Filme</string>
+    <string name="ink_ordem_especial">Especial</string>
+    <string name="ink_ordem_prequela">Prequela</string>
+    <string name="ink_ordem_continuacao">Continuação</string>
+    <string name="ink_ordem_paralela">História paralela</string>
+    <string name="ink_ordem_derivado">Derivado</string>
+    <string name="ink_ordem_alternativo">Versão alternativa</string>
+    <string name="ink_ordem_resumo">Resumo</string>
+    <string name="ink_ordem_principal">História principal</string>
+    <string name="ink_ordem_compilacao">Compilação</string>
 </resources>

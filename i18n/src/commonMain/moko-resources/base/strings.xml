@@ -1900,4 +1900,19 @@
     <string name="ink_trailer_buscando">Finding trailer…</string>
     <string name="ink_trailer_sem">No trailer found for this anime.</string>
     <string name="ink_trailer_erro">Could not load the trailer. Check your connection and try again.</string>
+    <string name="ink_ordem_titulo">Watch order</string>
+    <string name="ink_ordem_dica">Franchise in release order · AniList · tap to search your sources</string>
+    <string name="ink_ordem_buscando">Finding the watch order…</string>
+    <string name="ink_ordem_erro">Could not load the watch order. Check your connection and try again.</string>
+    <string name="ink_ordem_voce_esta_aqui">You are here</string>
+    <string name="ink_ordem_filme">Movie</string>
+    <string name="ink_ordem_especial">Special</string>
+    <string name="ink_ordem_prequela">Prequel</string>
+    <string name="ink_ordem_continuacao">Sequel</string>
+    <string name="ink_ordem_paralela">Side story</string>
+    <string name="ink_ordem_derivado">Spin-off</string>
+    <string name="ink_ordem_alternativo">Alternative version</string>
+    <string name="ink_ordem_resumo">Summary</string>
+    <string name="ink_ordem_principal">Main story</string>
+    <string name="ink_ordem_compilacao">Compilation</string>
 </resources>

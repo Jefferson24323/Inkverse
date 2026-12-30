@@ -185,7 +185,9 @@ object TrailerAnime {
     // (temporada/parte a mais ou a menos e outro
     // anime); palavras quase iguais em outra ordem
     // valem um pouco menos.
-    private fun pontuar(buscado: String, candidato: String): Double {
+    // INKVERSE pacote 100: internal pra ordem pra
+    // assistir casar o titulo com a mesma regra.
+    internal fun pontuar(buscado: String, candidato: String): Double {
         if (buscado.isEmpty() || candidato.isEmpty()) return 0.0
         if (buscado == candidato) return 100.0
         val tokensBuscado = buscado.split(" ")

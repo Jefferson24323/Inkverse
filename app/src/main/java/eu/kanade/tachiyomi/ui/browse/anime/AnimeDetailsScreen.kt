@@ -86,6 +86,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigation3.runtime.result.LocalResultEventBus
 import coil3.asDrawable
 import coil3.compose.AsyncImage
 import coil3.imageLoader
@@ -96,6 +97,7 @@ import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -175,6 +177,9 @@ import java.util.Locale
 fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    // INKVERSE pacote 100: voltar pra raiz e abrir
+    // a busca global ao tocar num item da ordem.
+    val resultEventBus = LocalResultEventBus.current
     val escopo = rememberCoroutineScope()
 
     var carregada by remember { mutableStateOf(AnimeFontes.fonte(fonteId)) }
@@ -1957,6 +1962,27 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             }
                             Spacer(Modifier.height(8.dp))
                         }
+                    }
+                    // INKVERSE pacote 100: franquia em
+                    // ordem de lancamento (AniList),
+                    // atual marcado; tocar num outro
+                    // busca ele nas fontes instaladas.
+                    item(key = "ordem-assistir") {
+                        SecaoOrdemAnime(
+                            fonteId = fonteId,
+                            animeUrl = animeUrl,
+                            titulo = anime?.title.orEmpty(),
+                            onBuscar = { tituloBusca ->
+                                navigator.popToRoot()
+                                resultEventBus
+                                    .sendResult<TabEvent>(
+                                        TabEvent
+                                            .AnimeSearchQuery(
+                                                tituloBusca,
+                                            ),
+                                    )
+                            },
+                        )
                     }
                 }
             }
