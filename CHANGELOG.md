@@ -1088,3 +1088,8 @@ Same as v0.19.6
 
 - Contrato neutro de descoberta em `feature/home` (`HomeCatalogFormat`/`HomeCatalogItem`/`HomeDiscoveryFilter`/`HomeDiscoveryPolicy`): formatos mangá, manhwa, manhua, HQ e anime, filtro puro por formato, texto (sem maiúsculas, limite de 120 caracteres) e gêneros normalizados, com testes.
 - Nenhuma tela muda e nenhum catálogo remoto é conectado nesta etapa: adaptadores futuros fornecem metadados reais, sem inferir formato pelo título; a busca global existente segue como fluxo operacional.
+
+## INKVERSE etapa 28 — adaptadores de catálogo
+
+- Fronteira de integração da descoberta unificada em `feature/home`: `HomeCatalogSourceEntry` (registro de fonte real, `ALL` rejeitado como formato de conteúdo) e `HomeCatalogAdapter` (`adapt` normaliza texto/gêneros e qualifica o ID com a chave da fonte; `merge` deduplica por ID qualificado preservando a ordem e a primeira ocorrência), com testes.
+- Nenhuma tela muda e nenhum repositório de extensões ou serviço externo é conectado nesta etapa: os chamadores fornecem registros reais, sem títulos, gêneros, URLs ou recomendações fabricados.

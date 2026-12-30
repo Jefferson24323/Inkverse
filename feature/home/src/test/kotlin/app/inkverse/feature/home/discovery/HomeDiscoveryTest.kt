@@ -56,4 +56,43 @@ class HomeDiscoveryTest {
 
         assertEquals(HomeDiscoveryPolicy.MAX_QUERY_LENGTH, normalized.query.length)
     }
+
+    @Test
+    fun `adapter qualifies IDs by source and normalizes metadata`() {
+        val result = HomeCatalogAdapter.adapt(
+            listOf(
+                HomeCatalogSourceEntry(
+                    sourceKey = " provider-a ",
+                    contentId = " 42 ",
+                    title = " Solo Leveling ",
+                    subtitle = "  Action  ",
+                    format = HomeCatalogFormat.MANHWA,
+                    genreIds = setOf(" ACTION ", "fantasy"),
+                ),
+            ),
+        )
+
+        assertEquals("provider-a:42", result.single().id)
+        assertEquals("Solo Leveling", result.single().title)
+        assertEquals("Action", result.single().subtitle)
+        assertEquals(setOf("action", "fantasy"), result.single().genreIds)
+    }
+
+    @Test
+    fun `merge removes duplicate IDs and preserves first occurrence`() {
+        val first = HomeCatalogItem("source:1", "First", format = HomeCatalogFormat.MANGA)
+        val duplicate = HomeCatalogItem("SOURCE:1", "Duplicate", format = HomeCatalogFormat.MANGA)
+        val second = HomeCatalogItem("source:2", "Second", format = HomeCatalogFormat.COMIC)
+
+        val result = HomeCatalogAdapter.merge(listOf(first), listOf(duplicate, second))
+
+        assertEquals(listOf("First", "Second"), result.map { it.title })
+    }
+
+    @Test
+    fun `adapter rejects all as a content format`() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            HomeCatalogSourceEntry("provider", "1", "Title", format = HomeCatalogFormat.ALL)
+        }
+    }
 }

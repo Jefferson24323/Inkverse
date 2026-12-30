@@ -69,3 +69,48 @@ public object HomeDiscoveryPolicy {
         }
     }
 }
+
+/** Explicit source record used at repository boundaries before entering unified discovery. */
+public data class HomeCatalogSourceEntry(
+    val sourceKey: String,
+    val contentId: String,
+    val title: String,
+    val subtitle: String? = null,
+    val format: HomeCatalogFormat,
+    val genreIds: Set<String> = emptySet(),
+) {
+    init {
+        require(sourceKey.isNotBlank()) { "sourceKey must not be blank" }
+        require(contentId.isNotBlank()) { "contentId must not be blank" }
+        require(title.isNotBlank()) { "title must not be blank" }
+        require(format != HomeCatalogFormat.ALL) { "ALL is a filter, not a content format" }
+    }
+}
+
+/** Converts provider records into stable, provider-qualified discovery entries. */
+public object HomeCatalogAdapter {
+    public fun adapt(entries: Iterable<HomeCatalogSourceEntry>): List<HomeCatalogItem> =
+        entries.map { entry ->
+            HomeCatalogItem(
+                id = "${entry.sourceKey.trim()}:${entry.contentId.trim()}",
+                title = entry.title.trim(),
+                subtitle = entry.subtitle?.trim()?.takeIf(String::isNotEmpty),
+                format = entry.format,
+                genreIds = entry.genreIds
+                    .asSequence()
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .map { it.lowercase(Locale.ROOT) }
+                    .toSet(),
+            )
+        }
+
+    /** Keeps the first occurrence of each source-qualified ID and preserves source order. */
+    public fun merge(vararg catalogues: Iterable<HomeCatalogItem>): List<HomeCatalogItem> {
+        val seen = mutableSetOf<String>()
+        return catalogues.asSequence()
+            .flatten()
+            .filter { seen.add(it.id.trim().lowercase(Locale.ROOT)) }
+            .toList()
+    }
+}
