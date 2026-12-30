@@ -1842,4 +1842,9 @@
     <string name="ink_parar_gravacao_gif">Stop recording and keep the clip</string>
     <string name="ink_trecho_salvo">Clip saved to the gallery</string>
     <string name="ink_trecho_salvo_sub">The GIF is in Pictures/INKVERSE. Want to share it now?</string>
+    <string name="ink_legenda_do_celular">Subtitle from this phone</string>
+    <string name="ink_legenda_do_celular_sub">Load a .srt, .ass or .vtt file and use it in this episode</string>
+    <string name="ink_escolher_arquivo_legenda">Choose subtitle file</string>
+    <string name="ink_carregando_legenda">Loading subtitle...</string>
+    <string name="ink_legenda_arquivo_atual">Current file</string>
 </resources>

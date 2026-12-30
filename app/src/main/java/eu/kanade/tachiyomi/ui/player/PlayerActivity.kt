@@ -18,7 +18,9 @@ import android.os.Looper
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -430,6 +432,15 @@ internal fun PlayerInkverse(
     var cancelarGif by remember { mutableStateOf(false) }
     var trechoGifUri by remember {
         mutableStateOf<Uri?>(null)
+    }
+    // INKVERSE (sugestoes 14): legenda de arquivo do
+    // celular aplicada neste episodio e a trava
+    // enquanto o arquivo e copiado e conferido.
+    var legendaArquivoNome by remember(uri) {
+        mutableStateOf<String?>(null)
+    }
+    var carregandoLegendaArquivo by remember {
+        mutableStateOf(false)
     }
     var emPip by remember { mutableStateOf(false) }
     var estavaTocandoAntesDeParar by remember { mutableStateOf(false) }
@@ -2224,6 +2235,87 @@ internal fun PlayerInkverse(
         mostrarControles()
     }
 
+    // INKVERSE (sugestoes 14): carregar legenda de um
+    // arquivo do celular (.srt, .ass, .vtt) no
+    // episodio tocando. O arquivo e copiado pro cache
+    // e conferido fora da thread da tela; arquivo
+    // invalido vira aviso em portugues, sem derrubar
+    // o episodio. O atraso de legenda configurado
+    // continua valendo. Vale neste episodio: trocar
+    // de episodio pede o arquivo de novo.
+    fun aplicarLegendaArquivo(uriArquivo: Uri) {
+        if (destruido || carregandoLegendaArquivo) return
+        if (castAtivo) {
+            aviso = "Legenda do celular não funciona " +
+                "transmitindo pra TV"
+            mostrarControles()
+            return
+        }
+        carregandoLegendaArquivo = true
+        aviso = "Carregando legenda do celular..."
+        mostrarControles()
+        escopoTroca.launch {
+            val copiada = withContext(Dispatchers.IO) {
+                copiarLegendaArquivo(context, uriArquivo)
+            }
+            carregandoLegendaArquivo = false
+            if (destruido) return@launch
+            if (copiada == null) {
+                aviso = "Não consegui ler essa legenda. " +
+                    "Confira se é um arquivo .srt, .ass " +
+                    "ou .vtt válido."
+                mostrarControles()
+                return@launch
+            }
+            val (arquivo, nome) = copiada
+            val idsAntes = lerFaixas(motor).second
+                .map { it.id }
+                .toSet()
+            runCatching {
+                motor.command(
+                    "sub-add",
+                    arquivo.absolutePath,
+                    "select",
+                    nome,
+                )
+            }
+            val (audios, legendasFaixas) = lerFaixas(motor)
+            faixasAudio = audios
+            faixasLegenda = legendasFaixas
+            val nova = legendasFaixas.firstOrNull {
+                it.id !in idsAntes
+            } ?: legendasFaixas.firstOrNull { it.selecionada }
+            if (nova == null) {
+                aviso = "O player não aceitou essa " +
+                    "legenda. Confira se o arquivo " +
+                    "está válido."
+                mostrarControles()
+                return@launch
+            }
+            legendaDesligada = false
+            faixaManual = true
+            legendaArquivoNome = nome
+            runCatching {
+                motor.setPropertyDouble(
+                    "sub-delay",
+                    configPlayer.atrasoLegendaMs / 1000.0,
+                )
+            }
+            menuFaixasAberto = false
+            aviso = "Legenda carregada: " + nome
+            mostrarControles()
+        }
+    }
+
+    val seletorLegendaArquivo =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uriArquivo ->
+            if (uriArquivo != null) {
+                aplicarLegendaArquivo(uriArquivo)
+            }
+        }
+
     fun entrarPip() {
         val atual = activity ?: return
         val suporta = runCatching {
@@ -3702,6 +3794,70 @@ internal fun PlayerInkverse(
                             rotulo = faixa.rotulo,
                             selecionada = faixa.selecionada,
                             onClick = { escolherFaixa("sid", faixa.id) },
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    // INKVERSE (sugestoes 14): legenda de
+                    // arquivo do celular (.srt, .ass,
+                    // .vtt), pelo seletor do Android.
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_legenda_do_celular,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF06B6D4),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_legenda_do_celular_sub,
+                        ),
+                        color = Color(0xFFB9BED6),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LinhaFaixa(
+                        rotulo = stringResource(
+                            if (carregandoLegendaArquivo) {
+                                MR.strings.ink_carregando_legenda
+                            } else {
+                                MR.strings
+                                    .ink_escolher_arquivo_legenda
+                            },
+                        ),
+                        selecionada = legendaArquivoNome != null &&
+                            !legendaDesligada,
+                        onClick = {
+                            if (castAtivo) {
+                                menuFaixasAberto = false
+                                aviso = "Legenda do celular " +
+                                    "não funciona " +
+                                    "transmitindo pra TV"
+                                mostrarControles()
+                            } else if (!carregandoLegendaArquivo) {
+                                seletorLegendaArquivo.launch(
+                                    arrayOf(
+                                        "application/x-subrip",
+                                        "text/vtt",
+                                        "text/plain",
+                                        "application/octet-stream",
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    val nomeLegendaArquivo = legendaArquivoNome
+                    if (nomeLegendaArquivo != null) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_legenda_arquivo_atual,
+                            ) + ": " + nomeLegendaArquivo,
+                            color = Color(0xFFB9BED6),
+                            style =
+                            MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .padding(horizontal = 14.dp),
                         )
                     }
                     Spacer(Modifier.height(20.dp))

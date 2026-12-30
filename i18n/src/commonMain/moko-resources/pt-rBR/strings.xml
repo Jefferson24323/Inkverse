@@ -1649,4 +1649,9 @@
     <string name="ink_parar_gravacao_gif">Parar a gravação e ficar com o trecho</string>
     <string name="ink_trecho_salvo">Trecho salvo na galeria</string>
     <string name="ink_trecho_salvo_sub">O GIF está em Pictures/INKVERSE. Quer compartilhar agora?</string>
+    <string name="ink_legenda_do_celular">Legenda do celular</string>
+    <string name="ink_legenda_do_celular_sub">Carregue um arquivo .srt, .ass ou .vtt pra usar neste episódio</string>
+    <string name="ink_escolher_arquivo_legenda">Escolher arquivo de legenda</string>
+    <string name="ink_carregando_legenda">Carregando legenda...</string>
+    <string name="ink_legenda_arquivo_atual">Arquivo atual</string>
 </resources>

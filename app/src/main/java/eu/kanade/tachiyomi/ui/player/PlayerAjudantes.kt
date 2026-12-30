@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.compose.foundation.layout.size
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
@@ -22,6 +23,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 internal fun Context.encontrarActivity(): Activity? {
     var atual: Context? = this
@@ -567,4 +570,137 @@ internal fun trocarPlaceholderLocal(url: String, porta: Int): String {
         .replace("http://127.0.0.1:1", "http://127.0.0.1:$porta")
         .replace("https://localhost:1", "http://localhost:$porta")
         .replace("https://127.0.0.1:1", "http://127.0.0.1:$porta")
+}
+
+// INKVERSE (sugestoes 14): copia a legenda escolhida
+// no celular (.srt, .ass, .vtt) pro cache do app,
+// conferindo extensao e conteudo, e devolve o arquivo
+// com o nome pra mostrar. Arquivo invalido, grande
+// demais ou ilegivel devolve null, sem lancar. O
+// texto sai em UTF-8: legenda antiga em ANSI
+// (windows-1252), comum em .srt brasileiro, e
+// convertida pra acento nao virar simbolo estranho.
+internal fun copiarLegendaArquivo(
+    context: Context,
+    uri: Uri,
+): Pair<File, String>? {
+    return runCatching {
+        val nomeOriginal = nomeArquivoLegenda(context, uri)
+        val limite = 10 * 1024 * 1024
+        val bytes = context.contentResolver
+            .openInputStream(uri)?.use { entrada ->
+                val buffer = ByteArray(limite + 1)
+                var lidos = 0
+                while (lidos <= limite) {
+                    val lido = entrada.read(
+                        buffer,
+                        lidos,
+                        buffer.size - lidos,
+                    )
+                    if (lido < 0) break
+                    lidos += lido
+                }
+                if (lidos > limite) {
+                    return@runCatching null
+                }
+                buffer.copyOf(lidos)
+            } ?: return@runCatching null
+        if (bytes.isEmpty()) return@runCatching null
+        val texto = decodificarLegenda(bytes)
+        val extensaoNome = nomeOriginal
+            .substringAfterLast('.', "")
+            .lowercase()
+        val extensao = when {
+            extensaoNome in setOf("srt", "ass", "ssa", "vtt") ->
+                extensaoNome
+            texto.startsWith("WEBVTT") -> "vtt"
+            texto.contains("[Script Info]") ||
+                texto.contains("Dialogue:") -> "ass"
+            texto.contains("-->") -> "srt"
+            else -> return@runCatching null
+        }
+        val formatoOk = when (extensao) {
+            "vtt" -> texto.startsWith("WEBVTT") ||
+                texto.contains("-->")
+            "ass", "ssa" -> texto.contains("Dialogue:") ||
+                texto.contains("[Events]")
+            else -> texto.contains("-->")
+        }
+        if (!formatoOk) return@runCatching null
+        val nomeLimpo = nomeOriginal
+            .replace('/', '_')
+            .replace('\\', '_')
+            .trim()
+            .ifBlank { "legenda" }
+        val nomeFinal = if (
+            nomeLimpo.lowercase().endsWith("." + extensao)
+        ) {
+            nomeLimpo
+        } else {
+            nomeLimpo + "." + extensao
+        }
+        val pasta = File(context.cacheDir, "legendas-inkverse")
+        pasta.mkdirs()
+        val arquivo = File(pasta, nomeFinal)
+        arquivo.writeText(texto, Charsets.UTF_8)
+        arquivo to nomeFinal
+    }.getOrNull()
+}
+
+private fun nomeArquivoLegenda(context: Context, uri: Uri): String {
+    val doProvedor = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getString(0)
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
+    return doProvedor?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment
+            ?.substringAfterLast('/')
+            ?.takeIf { it.isNotBlank() }
+        ?: "legenda"
+}
+
+private fun decodificarLegenda(bytes: ByteArray): String {
+    if (bytes.size >= 2 &&
+        (
+            (
+                bytes[0] == 0xFF.toByte() &&
+                    bytes[1] == 0xFE.toByte()
+                ) ||
+                (
+                    bytes[0] == 0xFE.toByte() &&
+                        bytes[1] == 0xFF.toByte()
+                    )
+            )
+    ) {
+        return String(bytes, Charsets.UTF_16)
+    }
+    val semBom = if (bytes.size >= 3 &&
+        bytes[0] == 0xEF.toByte() &&
+        bytes[1] == 0xBB.toByte() &&
+        bytes[2] == 0xBF.toByte()
+    ) {
+        bytes.copyOfRange(3, bytes.size)
+    } else {
+        bytes
+    }
+    return runCatching {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(semBom))
+            .toString()
+    }.getOrElse {
+        String(semBom, charset("windows-1252"))
+    }
 }
