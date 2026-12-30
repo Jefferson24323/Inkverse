@@ -111,6 +111,20 @@ ON anime_folders(folder_id);
 CREATE INDEX anime_folders_anime_id_index
 ON anime_folders(anime_id);
 
+-- INKVERSE pacote 91: lista "quero assistir depois"
+-- (migracao 27.sqm). Lista rapida separada de
+-- categoria e pasta: marcar nao poe na biblioteca
+-- nem mexe em favorito.
+CREATE TABLE anime_watch_later(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    added_at INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX anime_watch_later_added_at_index
+ON anime_watch_later(added_at);
+
 getAnimeBySourceAndUrl:
 SELECT id, favorite
 FROM anime
@@ -662,3 +676,36 @@ SELECT source_id, count(*) AS total
 FROM anime
 WHERE favorite = 1
 GROUP BY source_id;
+
+-- INKVERSE pacote 91: lista "quero assistir depois",
+-- so os marcados, do mais recente pro mais antigo,
+-- com limite pra fileira do Inicio nao pesar.
+getAnimeWatchLater:
+SELECT
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url)
+        AS thumbnail_url,
+    a.favorite, w.added_at
+FROM anime_watch_later w
+JOIN anime a ON a.id = w.anime_id
+ORDER BY w.added_at DESC
+LIMIT :limit;
+
+getAnimeWatchLaterBySourceAndUrl:
+SELECT w.anime_id
+FROM anime_watch_later w
+JOIN anime a ON a.id = w.anime_id
+WHERE a.source_id = :sourceId AND a.url = :url;
+
+insertAnimeWatchLater:
+INSERT INTO anime_watch_later(anime_id, added_at)
+VALUES (:animeId, :addedAt)
+ON CONFLICT(anime_id) DO NOTHING;
+
+deleteAnimeWatchLater:
+DELETE FROM anime_watch_later
+WHERE anime_id = :animeId;
+
+getAllAnimeWatchLaterForBackup:
+SELECT anime_id, added_at
+FROM anime_watch_later;

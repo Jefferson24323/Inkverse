@@ -1847,4 +1847,8 @@
     <string name="ink_escolher_arquivo_legenda">Choose subtitle file</string>
     <string name="ink_carregando_legenda">Loading subtitle...</string>
     <string name="ink_legenda_arquivo_atual">Current file</string>
+    <string name="ink_quero_assistir_depois">Want to watch later</string>
+    <string name="ink_assistir_depois">Watch later</string>
+    <string name="ink_na_lista_assistir_depois">On your list</string>
+    <string name="ink_tirar_da_lista">Remove from list</string>
 </resources>

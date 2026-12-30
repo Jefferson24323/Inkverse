@@ -52,6 +52,13 @@ class AnimeBackupCreator(
             .getAllAnimeFolderLinksForBackup()
             .awaitAsList()
             .groupBy({ it.anime_id }, { it.folder_id })
+        // INKVERSE pacote 91: ids marcados pra assistir
+        // depois, numa consulta so.
+        val assistirDepoisIds = queries
+            .getAllAnimeWatchLaterForBackup()
+            .awaitAsList()
+            .map { it.anime_id }
+            .toSet()
         val animes = queries.getAllAnimeForBackup().awaitAsList().map { anime ->
             BackupAnime(
                 source = anime.source_id,
@@ -90,6 +97,7 @@ class AnimeBackupCreator(
                     ?.takeIf { it.startsWith("http") },
                 folders = pastasPorAnime[anime.id].orEmpty()
                     .mapNotNull { nomePasta[it] },
+                watchLater = anime.id in assistirDepoisIds,
                 history = historicoPorAnime[anime.id]?.let { historico ->
                     BackupAnimeHistory(
                         episodeUrl = historico.url,

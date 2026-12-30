@@ -54,6 +54,7 @@ import eu.kanade.presentation.theme.cantoCartao
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoContinuarAssistindo
+import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -189,6 +190,8 @@ fun InicioTab() {
             }
 
             SecaoContinuarAssistindo()
+
+            SecaoQueroAssistirDepois()
 
             val destaque = recentes?.firstOrNull()
             if (destaque != null) {

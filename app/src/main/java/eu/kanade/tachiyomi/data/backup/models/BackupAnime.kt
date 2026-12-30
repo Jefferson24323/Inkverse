@@ -33,6 +33,9 @@ class BackupAnime(
     // nao entra: nao existiria no outro aparelho.
     @ProtoNumber(17) var customThumbnailUrl: String? = null,
     @ProtoNumber(18) var folders: List<String> = emptyList(),
+    // INKVERSE pacote 91: marcado pra assistir depois.
+    // Campo novo; backup antigo restaura sem a lista.
+    @ProtoNumber(19) var watchLater: Boolean = false,
 )
 
 @Serializable

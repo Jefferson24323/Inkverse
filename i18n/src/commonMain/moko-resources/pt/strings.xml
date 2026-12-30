@@ -1571,4 +1571,8 @@
     <string name="ink_escolher_arquivo_legenda">Escolher arquivo de legenda</string>
     <string name="ink_carregando_legenda">Carregando legenda...</string>
     <string name="ink_legenda_arquivo_atual">Arquivo atual</string>
+    <string name="ink_quero_assistir_depois">Quero assistir depois</string>
+    <string name="ink_assistir_depois">Assistir depois</string>
+    <string name="ink_na_lista_assistir_depois">Na sua lista</string>
+    <string name="ink_tirar_da_lista">Tirar da lista</string>
 </resources>

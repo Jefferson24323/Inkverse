@@ -117,6 +117,7 @@ import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
 import mihon.icons.materialsymbols.rounded.AttachMoney
 import mihon.icons.materialsymbols.rounded.Block
+import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
@@ -141,6 +142,7 @@ import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.SwapCalls
 import mihon.icons.materialsymbols.rounded.Sync
+import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Brush
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Favorite
@@ -200,6 +202,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var listaSimples by remember { mutableStateOf(true) }
     var animeIdSalvo by remember { mutableStateOf<Long?>(null) }
     var naBiblioteca by remember { mutableStateOf(false) }
+    // INKVERSE pacote 91: marcado pra assistir depois.
+    var assistirDepois by remember { mutableStateOf(false) }
     var mostrarCategorias by remember { mutableStateOf(false) }
     var mostrarMigracao by remember { mutableStateOf(false) }
     var mostrarMonitoramento by remember {
@@ -262,6 +266,14 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
 
     // Capa personalizada guardada no banco; sem ela, a
     // tela usa a capa da fonte como antes.
+    // INKVERSE pacote 91: estado da lista "quero
+    // assistir depois" ao abrir os detalhes.
+    LaunchedEffect(fonteId, animeUrl) {
+        assistirDepois = runCatching {
+            AnimeBanco.estaAssistirDepois(context, fonteId, animeUrl)
+        }.getOrDefault(false)
+    }
+
     LaunchedEffect(fonteId, animeUrl) {
         capaPersonalizada = try {
             AnimeBanco.capaPersonalizada(context, fonteId, animeUrl)
@@ -1385,6 +1397,54 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         { abrirCategorias() }
                                     } else {
                                         null
+                                    },
+                                )
+                                // INKVERSE pacote 91: marcar
+                                // pra assistir depois, sem
+                                // por nem tirar da biblioteca.
+                                AcaoDetalhesAnime(
+                                    rotulo = if (assistirDepois) {
+                                        stringResource(
+                                            MR.strings
+                                                .ink_na_lista_assistir_depois,
+                                        )
+                                    } else {
+                                        stringResource(
+                                            MR.strings.ink_assistir_depois,
+                                        )
+                                    },
+                                    icone = if (assistirDepois) {
+                                        MaterialSymbols
+                                            .RoundedFilled.Bookmark
+                                    } else {
+                                        MaterialSymbols
+                                            .Rounded.BookmarkAdd
+                                    },
+                                    ativo = assistirDepois,
+                                    onClick = {
+                                        val atual = anime
+                                            ?: return@AcaoDetalhesAnime
+                                        escopo.launch {
+                                            runCatching {
+                                                val marcado = AnimeBanco
+                                                    .alternarAssistirDepois(
+                                                        context,
+                                                        fonteId,
+                                                        atual,
+                                                    )
+                                                assistirDepois = marcado
+                                                context.toast(
+                                                    if (marcado) {
+                                                        "Adicionado a " +
+                                                            "Quero assistir " +
+                                                            "depois"
+                                                    } else {
+                                                        "Tirado de Quero " +
+                                                            "assistir depois"
+                                                    },
+                                                )
+                                            }
+                                        }
                                     },
                                 )
                                 AcaoDetalhesAnime(

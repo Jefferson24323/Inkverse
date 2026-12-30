@@ -124,6 +124,18 @@ data class LancamentoAnimeSalvo(
     val naoVistos: Long,
 )
 
+// INKVERSE pacote 91: anime marcado pra assistir
+// depois, na ordem em que foi marcado.
+data class AnimeAssistirDepois(
+    val id: Long,
+    val fonteId: Long,
+    val url: String,
+    val titulo: String,
+    val capa: String?,
+    val naBiblioteca: Boolean,
+    val marcadoEm: Long,
+)
+
 // INKVERSE auditoria 36: numeros da tela de estatisticas.
 data class EstatisticasAnime(
     val biblioteca: Long,
@@ -848,6 +860,74 @@ object AnimeBanco {
 
     suspend fun removerHistorico(context: Context, animeId: Long) {
         banco(context).animeQueries.deleteAnimeHistory(animeId)
+    }
+
+    // INKVERSE pacote 91: lista "quero assistir
+    // depois". Consulta direta e limitada no banco,
+    // so os marcados, sem carregar a biblioteca.
+    suspend fun assistirDepois(
+        context: Context,
+        limite: Long = 50,
+    ): List<AnimeAssistirDepois> {
+        return banco(context).animeQueries.getAnimeWatchLater(limite) {
+                id,
+                fonteId,
+                url,
+                titulo,
+                capa,
+                favorito,
+                marcadoEm,
+            ->
+            AnimeAssistirDepois(
+                id = id,
+                fonteId = fonteId,
+                url = url,
+                titulo = titulo,
+                capa = capa,
+                naBiblioteca = favorito == 1L,
+                marcadoEm = marcadoEm,
+            )
+        }.awaitAsList()
+    }
+
+    suspend fun estaAssistirDepois(
+        context: Context,
+        fonteId: Long,
+        url: String,
+    ): Boolean {
+        return banco(context).animeQueries
+            .getAnimeWatchLaterBySourceAndUrl(fonteId, url)
+            .awaitAsOneOrNull() != null
+    }
+
+    // Marca ou desmarca pra assistir depois, sem por
+    // nem tirar da biblioteca. Devolve o novo estado.
+    suspend fun alternarAssistirDepois(
+        context: Context,
+        fonteId: Long,
+        anime: SAnime,
+    ): Boolean {
+        val id = sincronizar(context, fonteId, anime, emptyList())
+        if (id < 0) return false
+        val queries = banco(context).animeQueries
+        return if (estaAssistirDepois(context, fonteId, anime.url)) {
+            queries.deleteAnimeWatchLater(id)
+            false
+        } else {
+            queries.insertAnimeWatchLater(
+                animeId = id,
+                addedAt = System.currentTimeMillis(),
+            )
+            true
+        }
+    }
+
+    // Tira da lista sem apagar biblioteca nem o anime.
+    suspend fun removerAssistirDepois(
+        context: Context,
+        animeId: Long,
+    ) {
+        banco(context).animeQueries.deleteAnimeWatchLater(animeId)
     }
 
     // INKVERSE pacote 25: categorias de anime.

@@ -80,6 +80,15 @@ class AnimeRestorer(
                     id = salvo.id,
                 )
             }
+            // INKVERSE pacote 91: assistir depois soma
+            // ao que ja esta no aparelho, sem apagar
+            // marcacao que o backup nao conhece.
+            if (anime.watchLater) {
+                queries.insertAnimeWatchLater(
+                    animeId = salvo.id,
+                    addedAt = System.currentTimeMillis(),
+                )
+            }
             if (anime.favorite && salvo.favorite != 1L) {
                 queries.setAnimeFavorite(
                     favorite = 1L,

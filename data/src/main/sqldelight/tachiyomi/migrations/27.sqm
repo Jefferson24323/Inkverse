@@ -1,0 +1,14 @@
+-- INKVERSE pacote 91: lista "quero assistir depois"
+-- de anime. Tabela nova, nenhuma tabela existente e
+-- tocada; anime ja salvo continua como esta, fora da
+-- lista ate o usuario marcar.
+
+CREATE TABLE anime_watch_later(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    added_at INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX anime_watch_later_added_at_index
+ON anime_watch_later(added_at);
