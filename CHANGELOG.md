@@ -1161,3 +1161,7 @@ Same as v0.19.6
 ## INKVERSE correcao 144 — modulo do app compilando
 
 - O Montar INKVERSE deu vermelho em `:app:compileReleaseKotlin` com 4 erros antigos da leva de anime: escape com barra simples na regex de selos do `AnimeBanco` (o Kotlin nao aceita; barra dobrada, mesma regex), capa personalizada tratando o tipo gerado `GetAnimeCustomCover` como texto (coluna anulavel; agora extrai `custom_thumbnail_url`) e `stringResource` dentro do clique de copiar no `AnimeDiagnostico` (titulo lido antes, no corpo composable). Sem mudanca de tela nem de comportamento.
+
+## INKVERSE etapa 42 — fronteira de dominio do Watch
+
+- Os contratos de anime/reproducao (`WatchAnime`, `WatchEpisode`, IDs, `WatchPlaybackRequest`, `WatchPlaybackProgress`, `WatchRepository`) e as regras puras de retomada/conclusao (`WatchPlaybackSnapshot`/`WatchPlaybackPolicy`), com o teste, saem de `:feature:watch` para `:domain`, no pacote `app.inkverse.domain.watch` (so a linha do pacote muda). `:data` continua implementando `WatchRepository` sem depender de `:feature:watch` — some a dependencia invertida `:data -> :feature:watch` — e `:feature:watch` passa a depender de `:domain`. Sem mudanca de tela, de comportamento, de tabela ou de migracao SQLDelight.

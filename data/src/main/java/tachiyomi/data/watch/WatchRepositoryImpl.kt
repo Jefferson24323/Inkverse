@@ -2,13 +2,13 @@ package tachiyomi.data.watch
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import app.inkverse.feature.watch.domain.WatchAnime
-import app.inkverse.feature.watch.domain.WatchAnimeId
-import app.inkverse.feature.watch.domain.WatchEpisode
-import app.inkverse.feature.watch.domain.WatchEpisodeId
-import app.inkverse.feature.watch.domain.WatchPlaybackProgress
-import app.inkverse.feature.watch.domain.WatchRepository
-import app.inkverse.feature.watch.domain.WatchSourceId
+import app.inkverse.domain.watch.WatchAnime
+import app.inkverse.domain.watch.WatchAnimeId
+import app.inkverse.domain.watch.WatchEpisode
+import app.inkverse.domain.watch.WatchEpisodeId
+import app.inkverse.domain.watch.WatchPlaybackProgress
+import app.inkverse.domain.watch.WatchRepository
+import app.inkverse.domain.watch.WatchSourceId
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject

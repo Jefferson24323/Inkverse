@@ -1,4 +1,4 @@
-package app.inkverse.feature.watch.domain
+package app.inkverse.domain.watch
 
 /**
  * Pure playback-session rules shared by Watch UI and the player adapter.

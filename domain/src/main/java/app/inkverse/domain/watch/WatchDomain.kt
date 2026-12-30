@@ -1,4 +1,4 @@
-package app.inkverse.feature.watch.domain
+package app.inkverse.domain.watch
 
 /** Stable identifiers are owned by the legacy data layer; feature APIs expose opaque IDs. */
 @JvmInline

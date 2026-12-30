@@ -1,4 +1,4 @@
-package app.inkverse.feature.watch.domain
+package app.inkverse.domain.watch
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
