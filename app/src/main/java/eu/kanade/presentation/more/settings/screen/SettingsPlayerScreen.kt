@@ -789,6 +789,30 @@ data object SettingsPlayerScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.ink_botoes_customizados_e_layout),
                 preferenceItems = listOf(
+                    // INKVERSE pacote 168 (item 54 do PDF):
+                    // tamanho dos textos e botoes do player.
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefTamanhoControles(context),
+                        entries = mapOf(
+                            "normal" to stringResource(
+                                MR.strings.ink_normal_padrao,
+                            ),
+                            "grande" to stringResource(
+                                MR.strings.ink_controles_grandes,
+                            ),
+                            "muito_grande" to stringResource(
+                                MR.strings
+                                    .ink_controles_muito_grandes,
+                            ),
+                        ),
+                        title = stringResource(
+                            MR.strings.ink_tamanho_controles_player,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_tamanho_controles_resumo,
+                        ),
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefMostrarPilula85(context),

@@ -1983,4 +1983,8 @@
     <string name="ink_continuacao_tem">It has a sequel:</string>
     <string name="ink_continuacao_anunciada">Sequel announced:</string>
     <string name="ink_continuacao_dica">Tap to search your sources</string>
+    <string name="ink_tamanho_controles_player">Player text and button size</string>
+    <string name="ink_tamanho_controles_resumo">Buttons, labels, the seek bar and touch targets grow together, including custom buttons and player sheets. The video does not change</string>
+    <string name="ink_controles_grandes">Large</string>
+    <string name="ink_controles_muito_grandes">Extra large</string>
 </resources>

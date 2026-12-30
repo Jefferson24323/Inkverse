@@ -1790,4 +1790,8 @@
     <string name="ink_continuacao_tem">Tem continuação:</string>
     <string name="ink_continuacao_anunciada">Continuação anunciada:</string>
     <string name="ink_continuacao_dica">Toque pra buscar nas suas fontes</string>
+    <string name="ink_tamanho_controles_player">Tamanho dos textos e botões do player</string>
+    <string name="ink_tamanho_controles_resumo">Botões, textos, barra de tempo e alvos de toque crescem juntos, inclusive os botões customizados e as folhas do player. O vídeo não muda</string>
+    <string name="ink_controles_grandes">Grande</string>
+    <string name="ink_controles_muito_grandes">Muito grande</string>
 </resources>

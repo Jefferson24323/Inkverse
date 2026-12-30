@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -81,9 +82,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
@@ -169,25 +172,45 @@ class PlayerActivity : ComponentActivity() {
                     surface = Color(0xFF171B2B),
                 ),
             ) {
-                TelaPlayerInkverse(
-                    uriInicial = uriInicial,
-                    tituloInicial = tituloInicial,
-                    headersIniciais = headersIniciais,
-                    legendasIniciais = legendasIniciais,
-                    audiosIniciais = audiosIniciais,
-                    mpvArgsIniciais = mpvArgsIniciais,
-                    timestampsIniciais = timestampsIniciais,
-                    animeId = animeIdInicial,
-                    episodioId = episodioIdInicial,
-                    posicaoInicialMs = posicaoInicial,
-                    animeUrl = animeUrlInicial,
-                    animeTitulo = animeTituloInicial,
-                    servidorPreferido = servidorInicial,
-                    qualidadePreferida = qualidadeInicial,
-                    ordemCrescente = ordemCrescenteInicial,
-                    fonteId = fonteIdInicial,
-                    onVoltar = { finish() },
-                )
+                // INKVERSE pacote 168 (item 54 do PDF):
+                // textos e botoes maiores no player. A escala
+                // entra na densidade so desta tela: botoes,
+                // textos, barra de tempo, botoes customizados,
+                // folhas e alvos de toque crescem juntos na
+                // mesma proporcao. O video (AndroidView em
+                // tela cheia) e os gestos em pixels nao mudam;
+                // "normal" mantem a densidade de sempre.
+                val escalaControles = PlayerPreferencias
+                    .escalaControles(
+                        PlayerPreferencias.tamanhoControles(this),
+                    )
+                val densidade = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = densidade.density * escalaControles,
+                        fontScale = densidade.fontScale,
+                    ),
+                ) {
+                    TelaPlayerInkverse(
+                        uriInicial = uriInicial,
+                        tituloInicial = tituloInicial,
+                        headersIniciais = headersIniciais,
+                        legendasIniciais = legendasIniciais,
+                        audiosIniciais = audiosIniciais,
+                        mpvArgsIniciais = mpvArgsIniciais,
+                        timestampsIniciais = timestampsIniciais,
+                        animeId = animeIdInicial,
+                        episodioId = episodioIdInicial,
+                        posicaoInicialMs = posicaoInicial,
+                        animeUrl = animeUrlInicial,
+                        animeTitulo = animeTituloInicial,
+                        servidorPreferido = servidorInicial,
+                        qualidadePreferida = qualidadeInicial,
+                        ordemCrescente = ordemCrescenteInicial,
+                        fonteId = fonteIdInicial,
+                        onVoltar = { finish() },
+                    )
+                }
             }
         }
     }

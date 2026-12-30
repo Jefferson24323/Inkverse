@@ -1271,3 +1271,7 @@ Same as v0.19.6
 ## INKVERSE pacote 167 — layout pra tablet (item 52 do PDF)
 
 - Em tela larga (tablet e celular deitado) o app aproveita o espaço: o Início põe as seções lado a lado numa largura útil centralizada, a grade da fonte de anime mostra mais colunas sem esticar a capa, a biblioteca de anime ganha opções de 6 a 8 colunas e os detalhes de anime ficam numa largura útil com a capa maior ao lado das informações. No celular em pé fica tudo como estava.
+
+## INKVERSE pacote 168 — textos e botões maiores no player (item 54 do PDF)
+
+- Nova opção "Tamanho dos textos e botões do player" em Configurações -> Player: Normal (padrão, o tamanho de sempre), Grande ou Muito grande. Botões, textos, barra de tempo, botões customizados, folhas do player e alvos de toque crescem juntos na mesma proporção, sem mudar o vídeo.

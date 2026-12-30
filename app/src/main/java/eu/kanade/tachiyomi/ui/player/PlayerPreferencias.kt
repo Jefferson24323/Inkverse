@@ -139,6 +139,12 @@ data class ConfigPlayer(
     // por padrao; liga nas Configuracoes ou em
     // Mais opcoes do player, valendo na hora.
     val modoNoiteVolume: Boolean = false,
+    // INKVERSE pacote 168 (item 54 do PDF): tamanho dos
+    // textos e botoes do player. "normal" (padrao) e o
+    // tamanho de sempre; "grande" e "muito_grande" crescem
+    // botoes, textos, barra de tempo e alvos de toque
+    // juntos, sem mudar o video.
+    val tamanhoControles: String = "normal",
 )
 
 object PlayerPreferencias {
@@ -298,6 +304,10 @@ object PlayerPreferencias {
                 "modo_noite_volume",
                 false,
             ),
+            tamanhoControles = (
+                guardado.getString("tamanho_controles", "normal")
+                    ?: "normal"
+                ).takeIf { it in TAMANHOS_CONTROLES } ?: "normal",
         )
     }
 
@@ -379,6 +389,32 @@ object PlayerPreferencias {
             "modo_noite_volume",
             false,
         )
+    }
+
+    // INKVERSE pacote 168 (item 54 do PDF).
+    fun prefTamanhoControles(context: Context): Preference<String> {
+        return prefTexto(context, "tamanho_controles", "normal")
+    }
+
+    // Leitura direta pra abertura do player, igual a
+    // manterTelaLigada/pipAutomatico.
+    fun tamanhoControles(context: Context): String {
+        return (
+            prefs(context).getString("tamanho_controles", "normal")
+                ?: "normal"
+            ).takeIf { it in TAMANHOS_CONTROLES } ?: "normal"
+    }
+
+    // Quanto os controles crescem em cada tamanho. A escala
+    // vale pra densidade da tela do player: botao, texto,
+    // barra de tempo, folha e alvo de toque crescem juntos
+    // na mesma proporcao, sem redesenhar cada peca.
+    fun escalaControles(tamanho: String): Float {
+        return when (tamanho) {
+            "grande" -> 1.25f
+            "muito_grande" -> 1.45f
+            else -> 1f
+        }
     }
 
     // INKVERSE (sugestoes 12): o atalho em Mais
@@ -840,6 +876,8 @@ object PlayerPreferencias {
     private val CACHES_MB = setOf(32, 64, 128, 256)
     private val PRELOADS_SEG = setOf(0, 30, 60, 120)
     private val QUALIDADES_PADRAO = setOf(0, 480, 720, 1080)
+    private val TAMANHOS_CONTROLES =
+        setOf("normal", "grande", "muito_grande")
     private fun prefTexto(
         context: Context,
         chave: String,
