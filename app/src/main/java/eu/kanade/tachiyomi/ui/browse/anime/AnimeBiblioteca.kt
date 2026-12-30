@@ -61,8 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
@@ -71,6 +73,9 @@ import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mihon.core.navigation.AnimeDetailsRoute
@@ -81,6 +86,7 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.rounded.Security
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
@@ -232,6 +238,34 @@ private fun BibliotecaAnimesContent() {
         )
     }
     var mostrarEditarCategorias by remember { mutableStateOf(false) }
+    // INKVERSE pacote 95: categorias protegidas com
+    // digital/PIN (item 23 do PDF de sugestoes),
+    // reaproveitando o AuthenticatorUtil do Mihon.
+    // Desbloqueada vale so nesta sessao da tela:
+    // sair do app tranca de novo.
+    var categoriasBloqueadas by remember {
+        mutableStateOf(categoriasBloqueadas(context))
+    }
+    var categoriasDesbloqueadas by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var atribuicoesCarregadas by remember {
+        mutableStateOf(false)
+    }
+    val textoSemBiometria =
+        stringResource(MR.strings.ink_sem_biometria_pin)
+    val textoConfirmar =
+        stringResource(MR.strings.ink_confirmar_biometria)
+    val textoProteger =
+        stringResource(MR.strings.ink_proteger_categoria)
+    val textoDesproteger =
+        stringResource(MR.strings.ink_desproteger_categoria)
+    val textoDesbloquear =
+        stringResource(MR.strings.ink_desbloquear_categoria)
+    val textoProtegida =
+        stringResource(MR.strings.ink_categoria_agora_protegida)
+    val textoProtecaoRemovida =
+        stringResource(MR.strings.ink_protecao_removida)
     var animeParaCategorias by remember {
         mutableStateOf<AnimeSalvo?>(null)
     }
@@ -273,6 +307,103 @@ private fun BibliotecaAnimesContent() {
             .edit()
             .putLong("bib_pasta", pastaId ?: -1L)
             .apply()
+    }
+
+    fun pedirAutenticacao(
+        titulo: String,
+        onConfirmado: () -> Unit,
+    ) {
+        if (!context.isAuthenticationSupported()) {
+            context.toast(textoSemBiometria)
+            return
+        }
+        escopo.launch {
+            val confirmado = runCatching {
+                (context as FragmentActivity).authenticate(
+                    title = titulo,
+                    subtitle = textoConfirmar,
+                )
+            }.getOrDefault(false)
+            if (confirmado) onConfirmado()
+        }
+    }
+
+    fun desbloquearCategoria(
+        categoriaId: Long,
+        onDesbloqueada: () -> Unit = {},
+    ) {
+        if (!context.isAuthenticationSupported()) {
+            // Sem digital/PIN no aparelho nao ha como
+            // confirmar; avisa e abre, pra categoria
+            // nao ficar presa pra sempre.
+            context.toast(textoSemBiometria)
+            categoriasDesbloqueadas =
+                categoriasDesbloqueadas + categoriaId
+            onDesbloqueada()
+            return
+        }
+        pedirAutenticacao(textoDesbloquear) {
+            categoriasDesbloqueadas =
+                categoriasDesbloqueadas + categoriaId
+            onDesbloqueada()
+        }
+    }
+
+    fun selecionarCategoriaComBloqueio(categoriaId: Long) {
+        if (categoriaId in categoriasBloqueadas &&
+            categoriaId !in categoriasDesbloqueadas
+        ) {
+            desbloquearCategoria(categoriaId) {
+                selecionarCategoria(categoriaId)
+            }
+        } else {
+            selecionarCategoria(categoriaId)
+        }
+    }
+
+    fun alternarBloqueioCategoria(categoria: CategoriaAnime) {
+        val protegida = categoria.id in categoriasBloqueadas
+        if (!context.isAuthenticationSupported()) {
+            context.toast(textoSemBiometria)
+            if (protegida) {
+                definirCategoriaBloqueada(
+                    context,
+                    categoria.id,
+                    false,
+                )
+                categoriasBloqueadas =
+                    categoriasBloqueadas - categoria.id
+            }
+            return
+        }
+        pedirAutenticacao(
+            if (protegida) textoDesproteger else textoProteger,
+        ) {
+            definirCategoriaBloqueada(
+                context,
+                categoria.id,
+                !protegida,
+            )
+            categoriasBloqueadas = if (protegida) {
+                categoriasBloqueadas - categoria.id
+            } else {
+                categoriasBloqueadas + categoria.id
+            }
+            if (!protegida) {
+                // Acabou de confirmar: continua vendo
+                // nesta sessao; na proxima abertura a
+                // categoria ja pede confirmacao.
+                categoriasDesbloqueadas =
+                    categoriasDesbloqueadas + categoria.id
+            }
+            context.toast(
+                if (protegida) {
+                    textoProtecaoRemovida
+                } else {
+                    textoProtegida
+                },
+            )
+        }
     }
 
     fun atualizar(nova: ConfigBibliotecaAnimes) {
@@ -334,6 +465,7 @@ private fun BibliotecaAnimesContent() {
         try {
             categorias = AnimeBanco.categorias(context)
             atribuicoes = AnimeBanco.atribuicoesBiblioteca(context)
+            atribuicoesCarregadas = true
             // Categoria excluida nao deixa a aba presa numa
             // que sumiu.
             val selecionada = categoriaSelecionada
@@ -347,6 +479,7 @@ private fun BibliotecaAnimesContent() {
         } catch (e: Exception) {
             // Categoria nao esconde a biblioteca: sem elas a
             // lista continua aparecendo na aba Todas.
+            atribuicoesCarregadas = true
         }
         try {
             pastas = AnimeBanco.pastas(context)
@@ -367,6 +500,11 @@ private fun BibliotecaAnimesContent() {
         }
     }
     var retomouUmaVez by remember { mutableStateOf(false) }
+    // INKVERSE pacote 95: sair do app tranca as
+    // categorias protegidas de novo.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        categoriasDesbloqueadas = emptySet()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         // A primeira retomada e a abertura da tela: nao
         // cancela a leitura inicial pedindo outra. Voltar
@@ -402,8 +540,28 @@ private fun BibliotecaAnimesContent() {
         pastaSelecionada,
         atribuicoesPastas,
         animesBaixados,
+        categoriasBloqueadas,
+        categoriasDesbloqueadas,
+        atribuicoesCarregadas,
     ) {
         var lista = animes
+        // INKVERSE pacote 95: anime de categoria
+        // protegida e ainda nao desbloqueada nao
+        // aparece nem em Todas nem na busca. Sem as
+        // atribuicoes lidas ainda, nada aparece ate
+        // a leitura terminar, pra nao vazar capa.
+        val bloqueadasFechadas = categoriasBloqueadas -
+            categoriasDesbloqueadas
+        if (bloqueadasFechadas.isNotEmpty()) {
+            lista = if (!atribuicoesCarregadas) {
+                emptyList()
+            } else {
+                lista.filter { anime ->
+                    atribuicoes[anime.id].orEmpty()
+                        .none { it in bloqueadasFechadas }
+                }
+            }
+        }
         val categoria = categoriaSelecionada
         if (categoria != null) {
             lista = lista.filter {
@@ -442,6 +600,16 @@ private fun BibliotecaAnimesContent() {
             else -> lista.sortedBy { it.titulo.lowercase() }
         }
         if (config.ordem != 6 && !config.crescente) ordenada.reversed() else ordenada
+    }
+    // INKVERSE pacote 95: grupo de categoria
+    // protegida fechada nao aparece no agrupamento.
+    val categoriasVisiveis = categorias.filter {
+        it.id !in categoriasBloqueadas ||
+            it.id in categoriasDesbloqueadas
+    }
+    val categoriaFechada = categoriaSelecionada?.takeIf {
+        it in categoriasBloqueadas &&
+            it !in categoriasDesbloqueadas
     }
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
         config.concluidos || config.emAndamento || config.soBaixados ||
@@ -612,11 +780,41 @@ private fun BibliotecaAnimesContent() {
                     label = { Text("Todas (${animes.size})") },
                 )
                 categorias.forEach { categoria ->
+                    val protegida =
+                        categoria.id in categoriasBloqueadas
+                    val fechada = protegida &&
+                        categoria.id !in categoriasDesbloqueadas
                     FilterChip(
                         selected = categoriaSelecionada == categoria.id,
-                        onClick = { selecionarCategoria(categoria.id) },
+                        onClick = {
+                            selecionarCategoriaComBloqueio(
+                                categoria.id,
+                            )
+                        },
+                        leadingIcon = if (protegida) {
+                            {
+                                Icon(
+                                    imageVector = MaterialSymbols
+                                        .Rounded.Security,
+                                    contentDescription = stringResource(
+                                        MR.strings
+                                            .ink_categoria_protegida,
+                                    ),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         label = {
-                            Text("${categoria.nome} (${categoria.total})")
+                            Text(
+                                if (fechada) {
+                                    categoria.nome
+                                } else {
+                                    "${categoria.nome} " +
+                                        "(${categoria.total})"
+                                },
+                            )
                         },
                     )
                 }
@@ -688,6 +886,56 @@ private fun BibliotecaAnimesContent() {
                     }
                 }
             }
+        } else if (categoriaFechada != null) {
+            // INKVERSE pacote 95: categoria protegida
+            // selecionada (ex.: ficou guardada da
+            // ultima vez) pede confirmacao antes de
+            // mostrar qualquer capa.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Security,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_categoria_protegida,
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings
+                                .ink_categoria_protegida_descricao,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = {
+                            desbloquearCategoria(categoriaFechada)
+                        },
+                    ) {
+                        Text(
+                            stringResource(MR.strings.ink_desbloquear),
+                        )
+                    }
+                }
+            }
         } else if (filtrados.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -725,7 +973,7 @@ private fun BibliotecaAnimesContent() {
                     filtrados,
                     config.grupo,
                     nomesFontes,
-                    categorias,
+                    categoriasVisiveis,
                     atribuicoes,
                 )
                 grupos.forEach { (rotulo, itens) ->
@@ -760,7 +1008,7 @@ private fun BibliotecaAnimesContent() {
                     filtrados,
                     config.grupo,
                     nomesFontes,
-                    categorias,
+                    categoriasVisiveis,
                     atribuicoes,
                 )
                 grupos.forEach { (rotulo, itens) ->
@@ -798,6 +1046,10 @@ private fun BibliotecaAnimesContent() {
 
     if (mostrarEditarCategorias) {
         EditarCategoriasAnime(
+            bloqueadas = categoriasBloqueadas,
+            onAlternarBloqueio = { categoria ->
+                alternarBloqueioCategoria(categoria)
+            },
             onMudou = { recarregar++ },
             onFechar = { mostrarEditarCategorias = false },
         )

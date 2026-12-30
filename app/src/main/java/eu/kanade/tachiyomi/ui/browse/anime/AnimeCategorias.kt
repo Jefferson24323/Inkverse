@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import mihon.icons.materialsymbols.rounded.Security
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -46,6 +50,51 @@ import tachiyomi.presentation.core.i18n.stringResource
 // dialogo com checkbox pra atribuir (detalhes, segurar na capa
 // da biblioteca e selecao em lote da fonte) e tela de editar
 // (criar, renomear, excluir e reordenar com as setas).
+// Pacote 95: categoria protegida com digital/PIN
+// (item 23 do PDF de sugestoes), reaproveitando o
+// bloqueio por biometria que o Mihon ja tem
+// (AuthenticatorUtil). Nasce desligado, por
+// categoria; a lista de protegidas fica neste
+// aparelho, fora do backup.
+
+private const val PREFS_CATEGORIAS = "inkverse_anime"
+private const val CHAVE_BLOQUEADAS = "categorias_bloqueadas"
+
+fun categoriasBloqueadas(context: Context): Set<Long> {
+    return context
+        .getSharedPreferences(
+            PREFS_CATEGORIAS,
+            Context.MODE_PRIVATE,
+        )
+        .getStringSet(CHAVE_BLOQUEADAS, emptySet())
+        .orEmpty()
+        .mapNotNull { it.toLongOrNull() }
+        .toSet()
+}
+
+fun definirCategoriaBloqueada(
+    context: Context,
+    categoriaId: Long,
+    bloqueada: Boolean,
+) {
+    val atuais = categoriasBloqueadas(context).toMutableSet()
+    if (bloqueada) {
+        atuais.add(categoriaId)
+    } else {
+        atuais.remove(categoriaId)
+    }
+    context
+        .getSharedPreferences(
+            PREFS_CATEGORIAS,
+            Context.MODE_PRIVATE,
+        )
+        .edit()
+        .putStringSet(
+            CHAVE_BLOQUEADAS,
+            atuais.map { it.toString() }.toSet(),
+        )
+        .apply()
+}
 
 @Composable
 private fun CampoNovaCategoria(onCriar: (String) -> Unit) {
@@ -185,6 +234,8 @@ fun DialogoCategoriasAnime(
 
 @Composable
 fun EditarCategoriasAnime(
+    bloqueadas: Set<Long>,
+    onAlternarBloqueio: (CategoriaAnime) -> Unit,
     onMudou: () -> Unit,
     onFechar: () -> Unit,
 ) {
@@ -237,47 +288,94 @@ fun EditarCategoriasAnime(
                     Spacer(Modifier.height(12.dp))
                 }
                 categorias.forEachIndexed { indice, categoria ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = categoria.nome +
-                                " (${categoria.total})",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = { mover(indice, -1) },
-                            enabled = indice > 0,
+                    val protegida = categoria.id in bloqueadas
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = if (protegida) {
+                                    categoria.nome
+                                } else {
+                                    categoria.nome +
+                                        " (${categoria.total})"
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { mover(indice, -1) },
+                                enabled = indice > 0,
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded
+                                        .KeyboardArrowUp,
+                                    contentDescription = stringResource(MR.strings.ink_subir),
+                                )
+                            }
+                            IconButton(
+                                onClick = { mover(indice, 1) },
+                                enabled = indice < categorias.lastIndex,
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded
+                                        .KeyboardArrowDown,
+                                    contentDescription = stringResource(MR.strings.ink_descer),
+                                )
+                            }
+                            IconButton(
+                                onClick = { renomear = categoria },
+                                enabled = !protegida,
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Edit,
+                                    contentDescription = stringResource(MR.strings.ink_renomear),
+                                )
+                            }
+                            IconButton(
+                                onClick = { excluir = categoria },
+                                enabled = !protegida,
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Delete,
+                                    contentDescription = stringResource(MR.strings.ink_excluir),
+                                )
+                            }
+                        }
+                        // INKVERSE pacote 95: proteger a
+                        // categoria com digital/PIN. Ligar e
+                        // desligar pedem confirmacao na tela
+                        // da biblioteca; protegida nao renomeia
+                        // nem exclui sem tirar a protecao.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, bottom = 8.dp),
                         ) {
                             Icon(
                                 imageVector = MaterialSymbols.Rounded
-                                    .KeyboardArrowUp,
-                                contentDescription = stringResource(MR.strings.ink_subir),
+                                    .Security,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
                             )
-                        }
-                        IconButton(
-                            onClick = { mover(indice, 1) },
-                            enabled = indice < categorias.lastIndex,
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded
-                                    .KeyboardArrowDown,
-                                contentDescription = stringResource(MR.strings.ink_descer),
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_proteger_biometria,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
                             )
-                        }
-                        IconButton(onClick = { renomear = categoria }) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Edit,
-                                contentDescription = stringResource(MR.strings.ink_renomear),
-                            )
-                        }
-                        IconButton(onClick = { excluir = categoria }) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Delete,
-                                contentDescription = stringResource(MR.strings.ink_excluir),
+                            Switch(
+                                checked = protegida,
+                                onCheckedChange = {
+                                    onAlternarBloqueio(categoria)
+                                },
                             )
                         }
                     }

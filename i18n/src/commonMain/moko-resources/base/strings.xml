@@ -1863,4 +1863,14 @@
     <string name="ink_minha_anotacao">My note</string>
     <string name="ink_anotacao_dica">Tap to write a note about this anime</string>
     <string name="ink_anotacao_exemplo">E.g.: stop at episode 12, filler after that</string>
+    <string name="ink_proteger_biometria">Protect with fingerprint/PIN</string>
+    <string name="ink_categoria_protegida">Protected category</string>
+    <string name="ink_categoria_protegida_descricao">This category is protected. Confirm with your fingerprint or PIN to see its anime.</string>
+    <string name="ink_desbloquear_categoria">Unlock category</string>
+    <string name="ink_proteger_categoria">Protect category</string>
+    <string name="ink_desproteger_categoria">Remove category protection</string>
+    <string name="ink_confirmar_biometria">Confirm it is you</string>
+    <string name="ink_sem_biometria_pin">This device has no fingerprint or PIN set up, so the category cannot be protected.</string>
+    <string name="ink_categoria_agora_protegida">Category protected.</string>
+    <string name="ink_protecao_removida">Protection removed.</string>
 </resources>

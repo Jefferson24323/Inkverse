@@ -1670,4 +1670,14 @@
     <string name="ink_minha_anotacao">Minha anotação</string>
     <string name="ink_anotacao_dica">Toque para escrever uma anotação sobre este anime</string>
     <string name="ink_anotacao_exemplo">Ex.: parar no ep 12, filler depois</string>
+    <string name="ink_proteger_biometria">Proteger com digital/PIN</string>
+    <string name="ink_categoria_protegida">Categoria protegida</string>
+    <string name="ink_categoria_protegida_descricao">Esta categoria está protegida. Confirme com a digital ou o PIN para ver os animes dela.</string>
+    <string name="ink_desbloquear_categoria">Desbloquear categoria</string>
+    <string name="ink_proteger_categoria">Proteger categoria</string>
+    <string name="ink_desproteger_categoria">Tirar a proteção da categoria</string>
+    <string name="ink_confirmar_biometria">Confirme que é você</string>
+    <string name="ink_sem_biometria_pin">Este aparelho não tem digital nem PIN configurado, então não dá para proteger a categoria.</string>
+    <string name="ink_categoria_agora_protegida">Categoria protegida.</string>
+    <string name="ink_protecao_removida">Proteção removida.</string>
 </resources>
