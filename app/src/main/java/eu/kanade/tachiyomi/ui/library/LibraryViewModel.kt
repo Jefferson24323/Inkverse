@@ -617,6 +617,18 @@ class LibraryViewModel(
         }
     }
 
+    /** Apply one explicit INKVERSE format to the current library selection. */
+    fun setInkverseContentTypeForSelection(contentType: ReadContentType?) {
+        val mangas = selectedManga
+        appScope.launch {
+            mangas.forEach { manga ->
+                val updatedNotes = ReadContentTypeOverride.write(manga.notes, contentType)
+                updateManga.await(MangaUpdate(manga.id) { notes = updatedNotes })
+            }
+            clearSelection()
+        }
+    }
+
     fun getDisplayMode(): PreferenceMutableState<LibraryDisplayMode> {
         return libraryPreferences.displayMode.asState(viewModelScope)
     }

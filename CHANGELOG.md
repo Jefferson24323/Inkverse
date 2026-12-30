@@ -1022,3 +1022,10 @@ Same as v0.19.6
 - Adaptador da biblioteca prefere a classificação manual explícita antes da automática por metadados.
 - `LibraryViewModel.setInkverseContentType` como ponto de persistência; diálogo de edição na UI ainda pendente.
 - Testes unitários de gravar/ler, trocar e limpar a classificação.
+
+## INKVERSE etapa 17 — editor de formato na biblioteca
+
+- Ação "Classificar N selecionada(s)" na biblioteca quando há obras selecionadas.
+- Diálogo para escolher Mangá, Manhwa, Manhua, HQ ou Automático, aplicado em lote às selecionadas.
+- Classificação persistida pelo marcador nas anotações existentes, preservando o restante; seleção limpa após salvar.
+- Editor em lote; menu individual por capa e esconder o marcador das anotações continuam pendentes.

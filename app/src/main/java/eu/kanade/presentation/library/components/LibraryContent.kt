@@ -2,13 +2,18 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,9 +21,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import app.inkverse.feature.read.ReadContentType
 import app.inkverse.feature.read.domain.ReadLibrarySection
 import app.inkverse.feature.read.domain.ReadLibrarySections
 import eu.kanade.core.preference.PreferenceMutableState
@@ -53,6 +60,7 @@ fun LibraryContent(
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
+    onSetSelectedContentType: (ReadContentType?) -> Unit,
 ) {
     Column(
         modifier = Modifier.padding(
@@ -66,6 +74,54 @@ fun LibraryContent(
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
         var selectedReadSection by remember { mutableStateOf(ReadLibrarySection.ALL) }
+        var showContentTypeDialog by remember { mutableStateOf(false) }
+
+        // INKVERSE: textos fixos em portugues (limite do pacote 75).
+        if (selection.isNotEmpty()) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = { showContentTypeDialog = true }) {
+                    Text("Classificar ${selection.size} selecionada(s)")
+                }
+            }
+        }
+
+        if (showContentTypeDialog) {
+            var chosenType by remember { mutableStateOf<ReadContentType?>(ReadContentType.MANGA) }
+            AlertDialog(
+                onDismissRequest = { showContentTypeDialog = false },
+                title = { Text("Formato das obras selecionadas") },
+                text = {
+                    Column {
+                        listOf(
+                            ReadContentType.MANGA to "Mangá",
+                            ReadContentType.MANHWA to "Manhwa",
+                            ReadContentType.MANHUA to "Manhua",
+                            ReadContentType.COMIC to "HQ",
+                            null to "Automático",
+                        ).forEach { (type, label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = chosenType == type, onClick = { chosenType = type })
+                                Text(label)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onSetSelectedContentType(chosenType)
+                            showContentTypeDialog = false
+                        },
+                    ) { Text("Salvar") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showContentTypeDialog = false }) { Text("Cancelar") }
+                },
+            )
+        }
 
         if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
             LaunchedEffect(categories) {

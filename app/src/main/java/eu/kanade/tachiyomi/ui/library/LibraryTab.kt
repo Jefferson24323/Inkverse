@@ -188,6 +188,7 @@ fun LibraryTab() {
                     getDisplayMode = { viewModel.getDisplayMode() },
                     getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                     getItemsForCategory = { state.getItemsForCategory(it) },
+                    onSetSelectedContentType = viewModel::setInkverseContentTypeForSelection,
                 )
             }
         }
