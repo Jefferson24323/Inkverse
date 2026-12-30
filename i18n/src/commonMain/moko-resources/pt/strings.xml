@@ -1022,6 +1022,7 @@
     <string name="ink_sem_data_conhecida_explicacao">A fonte não informou a data dos episódios destes animes, então eles não entram no calendário.</string>
     <string name="ink_nenhum_lancamento_por_aqui">Nenhum anime em andamento na sua biblioteca ainda. Animes marcados como assistindo também aparecem aqui.</string>
     <string name="ink_capa_do_anime">Capa do anime</string>
+    <string name="ink_capitulo">Capítulo</string>
     <string name="ink_capitulo_chamado_filler_recap_e_pulado">Capítulo chamado filler/recap é pulado sozinho, quando o vídeo traz capítulos</string>
     <string name="ink_capitulos_do_episodio">Capítulos do episódio</string>
     <string name="ink_captura_de_tela">Captura de tela</string>
@@ -1269,6 +1270,7 @@
     <string name="ink_mais50_sombras_bem_mais_claras">+50 (sombras bem mais claras)</string>
     <string name="ink_mais_animes">Mais animes</string>
     <string name="ink_mais_opcoes">Mais opções</string>
+    <string name="ink_manga">Mangá</string>
     <string name="ink_mangas">Mangás</string>
     <string name="ink_manter_a_tela_ligada">Manter a tela ligada</string>
     <string name="ink_marcar_como_assistido">Marcar como assistido</string>
@@ -1373,6 +1375,7 @@
     <string name="ink_palavras_permitidas">Palavras permitidas</string>
     <string name="ink_palavras_permitidas_na_legenda">Palavras permitidas na legenda</string>
     <string name="ink_pastas">Pastas</string>
+    <string name="ink_pagina">Página</string>
     <string name="ink_pausar">Pausar</string>
     <string name="ink_pausar_continuar">Pausar/continuar</string>
     <string name="ink_pausar_continuar_padrao">Pausar/continuar (padrão)</string>
@@ -1511,6 +1514,7 @@
     <string name="ink_tocando_agora">Tocando agora</string>
     <string name="ink_tocar">Tocar</string>
     <string name="ink_todas">Todas</string>
+    <string name="ink_tudo">Tudo</string>
     <string name="ink_todas_as_pastas">Todas as pastas</string>
     <string name="ink_todos">Todos</string>
     <string name="ink_toque_de_novo_na_ordem">Toque de novo na ordem escolhida pra inverter.</string>

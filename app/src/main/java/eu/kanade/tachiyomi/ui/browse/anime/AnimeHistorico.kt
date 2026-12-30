@@ -77,18 +77,24 @@ import java.util.Locale
 
 @Composable
 fun HistoricoComAnimes() {
-    var midia by lembrarMidiaDivisao("historico")
+    var midia by lembrarMidiaDivisao("historico", maximo = 2)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        DivisaoMangasAnimes(midia = midia, onMudar = { midia = it })
+        DivisaoMangasAnimes(
+            midia = midia,
+            onMudar = { midia = it },
+            mostrarTudo = true,
+        )
         Box(modifier = Modifier.weight(1f)) {
-            if (midia == 0) {
-                HistoryTab()
-            } else {
-                HistoricoEAtualizacoesAnimes()
+            when (midia) {
+                0 -> HistoryTab()
+                1 -> HistoricoEAtualizacoesAnimes()
+                // INKVERSE pacote 170 (item 58 do PDF):
+                // historico unico, manga e anime por data.
+                else -> HistoricoUnificadoContent()
             }
         }
     }

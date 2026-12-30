@@ -1279,3 +1279,7 @@ Same as v0.19.6
 ## INKVERSE pacote 169 — retrospectiva do ano (item 55 do PDF)
 
 - Novo cartão de retrospectiva do ano nas Estatísticas, logo abaixo do Seu universo: capítulos lidos, episódios assistidos, obras e animes na biblioteca, nível e conquistas, tempo de leitura e tempo assistido, formato mais lido, obra mais lida, anime mais assistido e gêneros mais lidos e assistidos, com botão pra compartilhar como imagem. O tempo assistido é estimativa com teto por episódio, pra duração absurda de backup importado não virar número.
+
+## INKVERSE pacote 170 — histórico único mangá+anime (item 58 do PDF)
+
+- O Histórico ganha a terceira opção "Tudo", ao lado de Mangás e Animes: uma lista só misturando os dois por data, com selo Mangá/Anime, capa, capítulo e página ou episódio e posição. Tocar retoma do ponto certo, a capa abre a obra e a lixeira remove só aquele item. As abas separadas e o limpar de cada lado continuam como eram.

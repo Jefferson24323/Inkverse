@@ -50,6 +50,8 @@ import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.history.interactor.GetHistory
+import tachiyomi.domain.history.interactor.RemoveHistory
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
@@ -118,6 +120,10 @@ interface AppGraph : ViewModelGraph {
     val networkHelper: NetworkHelper
     val javaScriptEngine: JavaScriptEngine
 
+    // INKVERSE pacote 170 (item 58 do PDF): historico
+    // unico le e remove o lado manga por aqui.
+    val getHistory: GetHistory
+    val removeHistory: RemoveHistory
     val getFavorites: GetFavorites
     val networkToLocalManga: NetworkToLocalManga
     val updateManga: UpdateManga

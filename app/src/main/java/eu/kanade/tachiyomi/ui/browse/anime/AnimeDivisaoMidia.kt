@@ -34,14 +34,14 @@ import tachiyomi.presentation.core.i18n.stringResource
 // abrir uma fonte de anime e voltar recriava a tela com
 // Mangas selecionado, mesmo a pessoa estando em Animes.
 @Composable
-fun lembrarMidiaDivisao(chave: String): MutableState<Int> {
+fun lembrarMidiaDivisao(chave: String, maximo: Int = 1): MutableState<Int> {
     val context = LocalContext.current
     val estado = remember(chave) {
         mutableIntStateOf(
             context.getSharedPreferences(
                 AnimeFontes.PREFS_ANIME,
                 Context.MODE_PRIVATE,
-            ).getInt("midia_divisao_" + chave, 0).coerceIn(0, 1),
+            ).getInt("midia_divisao_" + chave, 0).coerceIn(0, maximo),
         )
     }
     LaunchedEffect(estado.intValue) {
@@ -60,6 +60,9 @@ fun DivisaoMangasAnimes(
     midia: Int,
     onMudar: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    // INKVERSE pacote 170 (item 58 do PDF): o Historico
+    // ganha a terceira opcao Tudo, misturando os dois.
+    mostrarTudo: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -81,6 +84,14 @@ fun DivisaoMangasAnimes(
             onClick = { onMudar(1) },
             modifier = Modifier.weight(1f),
         )
+        if (mostrarTudo) {
+            OpcaoDivisao(
+                texto = stringResource(MR.strings.ink_tudo),
+                selecionada = midia == 2,
+                onClick = { onMudar(2) },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

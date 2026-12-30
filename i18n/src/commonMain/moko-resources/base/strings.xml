@@ -1298,6 +1298,7 @@
     <string name="ink_sem_data_conhecida_explicacao">The source did not report an episode date for these anime, so they cannot be placed on the calendar.</string>
     <string name="ink_nenhum_lancamento_por_aqui">No ongoing anime in your library yet. Anime marked as watching also show up here.</string>
     <string name="ink_capa_do_anime">Anime cover</string>
+    <string name="ink_capitulo">Chapter</string>
     <string name="ink_capitulo_chamado_filler_recap_e_pulado">Chapters named filler/recap are skipped automatically, when the video has chapters</string>
     <string name="ink_capitulos_do_episodio">Episode chapters</string>
     <string name="ink_captura_de_tela">Screenshot</string>
@@ -1545,6 +1546,7 @@
     <string name="ink_mais50_sombras_bem_mais_claras">+50 (much brighter shadows)</string>
     <string name="ink_mais_animes">More anime</string>
     <string name="ink_mais_opcoes">More options</string>
+    <string name="ink_manga">Manga</string>
     <string name="ink_mangas">Manga</string>
     <string name="ink_manter_a_tela_ligada">Keep screen on</string>
     <string name="ink_marcar_como_assistido">Mark as watched</string>
@@ -1649,6 +1651,7 @@
     <string name="ink_palavras_permitidas">Allowed words</string>
     <string name="ink_palavras_permitidas_na_legenda">Allowed words in subtitles</string>
     <string name="ink_pastas">Folders</string>
+    <string name="ink_pagina">Page</string>
     <string name="ink_pausar">Pause</string>
     <string name="ink_pausar_continuar">Pause/resume</string>
     <string name="ink_pausar_continuar_padrao">Pause/resume (default)</string>
@@ -1787,6 +1790,7 @@
     <string name="ink_tocando_agora">Playing now</string>
     <string name="ink_tocar">Play</string>
     <string name="ink_todas">All</string>
+    <string name="ink_tudo">All</string>
     <string name="ink_todas_as_pastas">All folders</string>
     <string name="ink_todos">All</string>
     <string name="ink_toque_de_novo_na_ordem">Tap the chosen order again to reverse it.</string>
