@@ -1213,3 +1213,9 @@ Same as v0.19.6
 ## INKVERSE correcao 154 — view do historico no banco existente
 
 - O print do aparelho mostrou "no such column: lastPageRead" na fileira "Continuar lendo e assistindo": os pacotes 124 e 126 mudaram a definicao da view `historyView` (colunas `lastPageRead` e `chapterRead`) sem migracao, entao o banco ja instalado ficou com a view antiga. A migracao nova `29.sqm` apaga e recria a view com a definicao atual na primeira abertura apos atualizar, sem tocar em tabela nem apagar dado. Instalacao nova ja nascia certa. Sem mudanca de tela.
+
+## INKVERSE etapa 52 — provedor do perfil de recomendação
+
+- Adicionado `HomeRecommendationProfileProvider` em `:feature:home`, que lê as interações persistidas do `HomePreferenceInteractionStore` (etapa 50) e delega o cálculo ao motor de aprendizagem `HomePreferenceLearning` (etapa 49), ligando persistência e aprendizagem sem tela nova.
+- O chamador informa o instante atual, pesos explícitos de gêneros e IDs excluídos, mantendo o resultado determinístico e testável.
+- Limite: o provedor não converte IDs internos do histórico de leitura/anime em IDs de catálogo; essa resolução continua na camada de integração, com IDs qualificados pela fonte, e a seção visual de recomendações na Home ainda depende desse ponto de composição.
