@@ -80,7 +80,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDownloadsRoute
-import mihon.core.navigation.AnimeGlobalSearchRoute
+import mihon.core.navigation.BuscaUnificadaRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -303,11 +303,11 @@ fun HomeScreen() {
             // propria; abre direto nela, sem trocar de aba nem
             // empilhar outra lupa no Navegar.
             TabEvent.AnimeSearch -> {
-                navigator.push(AnimeGlobalSearchRoute())
+                navigator.push(BuscaUnificadaRoute(midia = 1))
                 tabNavigator.current
             }
             is TabEvent.AnimeSearchQuery -> {
-                navigator.push(AnimeGlobalSearchRoute(it.titulo))
+                navigator.push(BuscaUnificadaRoute(it.titulo, 1))
                 tabNavigator.current
             }
         }

@@ -2016,4 +2016,8 @@
     <string name="ink_retro_formato_manhwa">Manhwa</string>
     <string name="ink_retro_formato_manhua">Manhua</string>
     <string name="ink_retro_formato_hq">Comics</string>
+    <string name="ink_busca_unica">Unified search</string>
+    <string name="ink_em_todas_fontes_manga_anime">Across all installed manga and anime sources</string>
+    <string name="ink_nome_da_obra">Title name</string>
+    <string name="ink_nenhuma_fonte_instalada_buscar">No manga or anime source installed to search. Install one in Browse -> Extensions.</string>
 </resources>

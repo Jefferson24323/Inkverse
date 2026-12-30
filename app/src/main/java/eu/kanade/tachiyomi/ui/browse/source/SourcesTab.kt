@@ -12,7 +12,7 @@ import eu.kanade.presentation.components.TabContent
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import mihon.core.navigation.BrowseSourceRoute
-import mihon.core.navigation.GlobalSearchRoute
+import mihon.core.navigation.BuscaUnificadaRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.SourcesFilterRoute
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -33,7 +33,7 @@ fun sourcesTab(): TabContent {
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = MaterialSymbols.Rounded.TravelExplore,
-                onClick = { navigator.push(GlobalSearchRoute()) },
+                onClick = { navigator.push(BuscaUnificadaRoute(midia = 0)) },
             ),
             AppBar.Action(
                 title = stringResource(MR.strings.action_filter),

@@ -14,7 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import mihon.core.navigation.AnimeGlobalSearchRoute
+import mihon.core.navigation.BuscaUnificadaRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -408,7 +408,7 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = MaterialSymbols.Rounded.TravelExplore,
-                onClick = { navigator.push(AnimeGlobalSearchRoute()) },
+                onClick = { navigator.push(BuscaUnificadaRoute(midia = 1)) },
             ),
             AppBar.Action(
                 title = stringResource(MR.strings.action_filter),

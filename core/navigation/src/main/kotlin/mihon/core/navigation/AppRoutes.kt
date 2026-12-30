@@ -71,6 +71,15 @@ data class AnimeGlobalSearchRoute(
     val searchQuery: String = "",
 ) : NavKey
 
+// INKVERSE pacote 171 (item 59 do PDF): busca unica
+// manga+anime, a mesma lupa ampliada. midia: -1 todos,
+// 0 so mangas, 1 so animes (filtro inicial da tela).
+@Serializable
+data class BuscaUnificadaRoute(
+    val searchQuery: String = "",
+    val midia: Int = -1,
+) : NavKey
+
 @Serializable
 data class AnimeDetailsRoute(
     val sourceId: Long,

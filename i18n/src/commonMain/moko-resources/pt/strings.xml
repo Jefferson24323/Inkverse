@@ -1740,4 +1740,8 @@
     <string name="ink_retro_formato_manhwa">Manhwa</string>
     <string name="ink_retro_formato_manhua">Manhua</string>
     <string name="ink_retro_formato_hq">HQ</string>
+    <string name="ink_busca_unica">Busca única</string>
+    <string name="ink_em_todas_fontes_manga_anime">Em todas as fontes de mangá e anime instaladas</string>
+    <string name="ink_nome_da_obra">Nome da obra</string>
+    <string name="ink_nenhuma_fonte_instalada_buscar">Nenhuma fonte de mangá ou anime instalada pra buscar. Instale uma em Navegar -> Extensões.</string>
 </resources>

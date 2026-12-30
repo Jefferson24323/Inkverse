@@ -24,6 +24,7 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
+import eu.kanade.tachiyomi.ui.browse.BuscaUnificadaScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBuscaGlobalScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloadsScreen
@@ -110,6 +111,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<AnimeGlobalSearchRoute> { route ->
         AnimeBuscaGlobalScreen(route.searchQuery)
+    }
+    entry<BuscaUnificadaRoute> { route ->
+        BuscaUnificadaScreen(route.searchQuery, route.midia)
     }
     entry<AnimeDetailsRoute> { route ->
         AnimeDetailsScreen(route.sourceId, route.animeUrl)

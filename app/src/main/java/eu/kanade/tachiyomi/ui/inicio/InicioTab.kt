@@ -70,7 +70,7 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.flow.collectLatest
 import mihon.core.designsystem.utils.LarguraConteudoTablet
 import mihon.core.designsystem.utils.isExpandedWidthWindow
-import mihon.core.navigation.AnimeGlobalSearchRoute
+import mihon.core.navigation.BuscaUnificadaRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import tachiyomi.core.common.i18n.stringResource
@@ -206,7 +206,7 @@ fun InicioTab() {
                             SecaoAnimesTemporada(
                                 onBuscar = { titulo ->
                                     navigator.push(
-                                        AnimeGlobalSearchRoute(titulo),
+                                        BuscaUnificadaRoute(titulo, 1),
                                     )
                                 },
                             )
@@ -255,7 +255,7 @@ fun InicioTab() {
 
                     SecaoAnimesTemporada(
                         onBuscar = { titulo ->
-                            navigator.push(AnimeGlobalSearchRoute(titulo))
+                            navigator.push(BuscaUnificadaRoute(titulo, 1))
                         },
                     )
 
