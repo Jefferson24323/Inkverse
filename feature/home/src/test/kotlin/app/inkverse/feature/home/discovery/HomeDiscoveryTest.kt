@@ -86,6 +86,7 @@ class HomeDiscoveryTest {
                     subtitle = "  Action  ",
                     format = HomeCatalogFormat.MANHWA,
                     genreIds = setOf(" ACTION ", "fantasy"),
+                    coverUrl = " https://cdn.example/cover.jpg ",
                 ),
             ),
         )
@@ -94,6 +95,7 @@ class HomeDiscoveryTest {
         assertEquals("Solo Leveling", result.single().title)
         assertEquals("Action", result.single().subtitle)
         assertEquals(setOf("action", "fantasy"), result.single().genreIds)
+        assertEquals("https://cdn.example/cover.jpg", result.single().coverUrl)
     }
 
     @Test

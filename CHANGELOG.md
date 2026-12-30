@@ -1126,3 +1126,9 @@ Same as v0.19.6
 - A seção de descoberta ganha filtros interativos por formato (FilterChips) e por gêneros derivados dos metadados retornados pelas fontes, sem gênero inventado; vários gêneros podem ser selecionados e todos precisam estar presentes no item.
 - A lista apresenta 12 resultados inicialmente e revela mais 12 por interação ("Mostrar mais resultados"); a filtragem é local sobre o resultado da pesquisa atual, sem paginação remota das extensões.
 - Limites: capas e navegação pra detalhes ainda não ligadas (o `HomeCatalogItem` não transporta rota/capa tipada) e anime fora dos provedores `HttpSource` de mangá.
+
+## INKVERSE etapa 35 — capas na descoberta
+
+- `HomeCatalogSourceEntry`/`HomeCatalogItem` ganham `coverUrl` opcional, normalizado no adaptador (em branco vira `null`); o provedor de fontes instaladas transporta `SManga.thumbnail_url`, sem sintetizar URL de capa.
+- Os cartões de resultado da descoberta exibem a capa com Coil 3 `AsyncImage` (76×108, recorte) ou um placeholder neutro quando a fonte não fornece capa, junto de até três gêneros.
+- Limites: o cartão ainda não abre a tela de detalhes (falta o payload de navegação tipado); integração de catálogo de anime e paginação remota fora desta etapa.

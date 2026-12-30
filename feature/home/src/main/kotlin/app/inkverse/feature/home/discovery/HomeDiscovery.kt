@@ -22,6 +22,7 @@ public data class HomeCatalogItem(
     val subtitle: String? = null,
     val format: HomeCatalogFormat,
     val genreIds: Set<String> = emptySet(),
+    val coverUrl: String? = null,
 ) {
     init {
         require(id.isNotBlank()) { "id must not be blank" }
@@ -112,6 +113,7 @@ public data class HomeCatalogSourceEntry(
     val subtitle: String? = null,
     val format: HomeCatalogFormat,
     val genreIds: Set<String> = emptySet(),
+    val coverUrl: String? = null,
 ) {
     init {
         require(sourceKey.isNotBlank()) { "sourceKey must not be blank" }
@@ -136,6 +138,7 @@ public object HomeCatalogAdapter {
                     .filter(String::isNotEmpty)
                     .map { it.lowercase(Locale.ROOT) }
                     .toSet(),
+                coverUrl = entry.coverUrl?.trim()?.takeIf(String::isNotEmpty),
             )
         }
 

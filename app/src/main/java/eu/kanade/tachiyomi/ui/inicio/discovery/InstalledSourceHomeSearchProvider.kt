@@ -44,6 +44,7 @@ class InstalledSourceHomeSearchProvider(
                 subtitle = manga.author ?: manga.artist,
                 format = format,
                 genreIds = genres.toSet(),
+                coverUrl = manga.thumbnail_url,
             )
         }
     }
