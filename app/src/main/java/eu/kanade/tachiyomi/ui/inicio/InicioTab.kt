@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
+import app.inkverse.feature.home.domain.HomeDashboardPolicy
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.components.AppBar
@@ -92,7 +93,7 @@ fun InicioTab() {
         .distinctBy { it.mangaId }
         .take(10)
 
-    val capitulosNovos = updatesState.items.count { !it.update.read }
+    val capitulosNovos = updatesState.items.filter { !it.update.read }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val recentes = state.list
@@ -100,6 +101,13 @@ fun InicioTab() {
         ?.map { it.item }
         ?.distinctBy { it.mangaId }
         ?.take(12)
+
+    val dashboard = remember(recentes, capitulosNovos) {
+        HomeDashboardPolicy.summarize(
+            recentWorkIds = recentes.orEmpty().map { it.mangaId },
+            newChapterIds = capitulosNovos.map { it.update.chapterId },
+        )
+    }
 
     val continuar = { item: HistoryWithRelations ->
         viewModel.getNextChapterForManga(item.mangaId, item.chapterId)
@@ -380,8 +388,8 @@ fun InicioTab() {
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "${recentes?.size ?: 0} obras na sua leitura recente · " +
-                            "$capitulosNovos capítulos novos esperando",
+                        text = "${dashboard.recentlyReadWorkCount} obras acessadas recentemente · " +
+                            "${dashboard.newChapterCount} capítulos novos esperando",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

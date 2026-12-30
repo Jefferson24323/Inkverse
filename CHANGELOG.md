@@ -1078,3 +1078,8 @@ Same as v0.19.6
 - A biblioteca exibe cartões de resumo da categoria selecionada (obras, em andamento, concluídas, capítulos lidos/total e progresso geral), com rolagem horizontal, reutilizando os itens já carregados sem segunda fonte de dados.
 - Percentual geral indisponível (`—`) quando o total de capítulos é desconhecido, em vez de zero enganoso; obras sem total contam como obras, mas não ampliam o denominador.
 - Agregação no domínio (`ReadLibraryOverview`/`ReadLibraryOverviewPolicy`) com teste de agregação e do caso sem total de capítulos.
+
+## INKVERSE etapa 26 — resumo confiável da Home
+
+- A Home resume contagens reais deduplicadas por ID: obras acessadas recentemente (sem sugerir o total da biblioteca) e capítulos novos por ID de capítulo, ignorando identificadores negativos.
+- Agregação no domínio (`HomeDashboardSummary`/`HomeDashboardPolicy` em `feature/home`) com testes de deduplicação e ausência de dados; nenhum dado fictício de recomendação.
