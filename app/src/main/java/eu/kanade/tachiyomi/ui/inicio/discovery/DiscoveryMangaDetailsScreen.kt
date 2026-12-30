@@ -36,6 +36,9 @@ import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.domain.manga.model.toDomainManga
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private data class DiscoveryMangaDetailsState(
     val manga: SManga? = null,
@@ -44,6 +47,7 @@ private data class DiscoveryMangaDetailsState(
     val error: String? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
+    val localMangaId: Long? = null,
 )
 
 // Textos fixos em português (limite do pacote 75: extração pra
@@ -54,6 +58,48 @@ fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String)
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     var state by remember(sourceId, mangaUrl) { mutableStateOf(DiscoveryMangaDetailsState()) }
+
+    val saveAndOpenManga: () -> Unit = {
+        val loadedManga = state.manga
+        if (loadedManga != null && !state.saving) {
+            val existingId = state.localMangaId
+            if (existingId != null) {
+                navigator.push(MangaRoute(existingId, true))
+            } else {
+                state = state.copy(saving = true, error = null)
+                scope.launch {
+                    try {
+                        val localManga = withContext(Dispatchers.IO) {
+                            val persisted = context.appGraph.networkToLocalManga(
+                                loadedManga.toDomainManga(sourceId),
+                            )
+                            // insertNetworkManga nao marca favorito: sem
+                            // favoriteAt a obra nao entra na biblioteca.
+                            if (!persisted.favorite) {
+                                context.appGraph.updateManga
+                                    .awaitUpdateFavorite(persisted.id, true)
+                            }
+                            persisted
+                        }
+                        state = state.copy(
+                            saving = false,
+                            saved = true,
+                            localMangaId = localManga.id,
+                        )
+                        navigator.push(MangaRoute(localManga.id, true))
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        state = state.copy(
+                            saving = false,
+                            error = error.message
+                                ?: "Não foi possível preparar a leitura.",
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(sourceId, mangaUrl) {
         state = DiscoveryMangaDetailsState()
@@ -125,42 +171,14 @@ fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String)
             }
             item {
                 Button(
-                    enabled = !state.saving && !state.saved,
-                    onClick = {
-                        state = state.copy(saving = true, error = null)
-                        scope.launch {
-                            try {
-                                val localManga = withContext(Dispatchers.IO) {
-                                    val persisted = context.appGraph.networkToLocalManga(
-                                        manga.toDomainManga(sourceId),
-                                    )
-                                    // insertNetworkManga nao marca favorito: sem
-                                    // favoriteAt a obra nao entra na biblioteca.
-                                    if (!persisted.favorite) {
-                                        context.appGraph.updateManga
-                                            .awaitUpdateFavorite(persisted.id, true)
-                                    }
-                                    persisted
-                                }
-                                state = state.copy(saving = false, saved = true)
-                                navigator.push(MangaRoute(localManga.id, true))
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                state = state.copy(
-                                    saving = false,
-                                    error = error.message
-                                        ?: "Não foi possível adicionar à biblioteca.",
-                                )
-                            }
-                        }
-                    },
+                    enabled = !state.saving,
+                    onClick = saveAndOpenManga,
                 ) {
                     Text(
                         when {
-                            state.saving -> "Adicionando..."
-                            state.saved -> "Adicionado à biblioteca"
-                            else -> "Adicionar à biblioteca"
+                            state.saving -> "Preparando..."
+                            state.localMangaId != null -> "Abrir obra na biblioteca"
+                            else -> "Adicionar à biblioteca e abrir"
                         },
                     )
                 }
@@ -186,13 +204,35 @@ fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String)
                 )
             }
             items(state.chapters) { chapter ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    Text(chapter.name, style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(chapter.name, style = MaterialTheme.typography.bodyMedium)
+                        chapter.date_upload.takeIf { it > 0L }?.let { uploadedAt ->
+                            Text(
+                                "Publicado em ${formatUploadDate(uploadedAt)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Button(enabled = !state.saving, onClick = saveAndOpenManga) {
+                        Text("Abrir")
+                    }
                 }
             }
         }
     }
 }
+
+private val uploadDateFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
+
+// date_upload e epoch em milissegundos: formata em vez de exibir o numero cru.
+private fun formatUploadDate(epochMillis: Long): String =
+    uploadDateFormatter.format(Instant.ofEpochMilli(epochMillis))
 
 private fun statusLabel(status: Int): String = when (status) {
     SManga.ONGOING -> "Em andamento"

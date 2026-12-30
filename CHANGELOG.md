@@ -1148,3 +1148,8 @@ Same as v0.19.6
 
 - A tela de detalhes da descoberta ganhou o botão **Adicionar à biblioteca**: converte a obra com `SManga.toDomainManga(sourceId)`, persiste pelo `NetworkToLocalManga`, marca o favorito e navega pra ficha padrão (`MangaRoute`), com estado de carregamento e erro na tela. `AppGraph` expõe `networkToLocalManga` e `updateManga`.
 - Limites: duplicata segue o comportamento existente de `insertNetworkManga` (obra já na biblioteca mantém os dados do usuário); a lista de capítulos da descoberta ainda não abre capítulo direto — a leitura começa pela ficha padrão.
+
+## INKVERSE etapa 39 — encaminhamento da descoberta para o fluxo de leitura
+
+- Cada capítulo da lista de descoberta ganhou a ação **Abrir**: prepara/adiciona a obra pelo `NetworkToLocalManga` (marcando o favorito), guarda o ID local no estado da tela e abre a ficha padrão (`MangaRoute`), reutilizando o leitor existente sem criar um segundo. Ações seguintes reutilizam o ID sem repetir a inclusão, e o botão principal vira **Abrir obra na biblioteca** depois da primeira inclusão. A data de publicação do capítulo é exibida formatada.
+- Limite explícito: a ação do capítulo ainda encaminha para a ficha padrão, sem selecionar nem abrir aquele capítulo diretamente, e a lista remota ainda não é sincronizada aqui; o próximo passo integra `UpdateMangaFromRemote`/`SyncChaptersWithSource` antes da abertura direta.
