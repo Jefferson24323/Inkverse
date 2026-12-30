@@ -1001,3 +1001,9 @@ Same as v0.19.6
 - Adicionadas regras puras de filtragem por tipo e resumo de contagens para a UI.
 - Adicionado teste de filtragem e contagens.
 - Classificação automática e abas visuais ainda dependem de uma fonte confiável do tipo de conteúdo por obra.
+
+## INKVERSE etapa 14 — filtros de formato na biblioteca
+
+- Segunda faixa de abas Todos/Mangás/Manhwas/Manhuas/HQs com contadores na biblioteca, sem substituir as categorias personalizadas.
+- Filtro de formato atua sobre a lista exibida, usando o adaptador `ReadLibraryEntryMapper`.
+- Classificação editorial continua pendente: o mapper atual marca os itens como `MANGA`, então Manhwas/Manhuas/HQs ficam com contagem zero até existir classificação por metadados ou escolha manual persistida.

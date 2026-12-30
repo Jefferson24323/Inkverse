@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,14 +18,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
+import app.inkverse.feature.read.domain.ReadLibrarySection
+import app.inkverse.feature.read.domain.ReadLibrarySections
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.tachiyomi.ui.library.LibraryItem
+import eu.kanade.tachiyomi.ui.library.inkverse.toInkverseReadLibraryEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.presentation.core.components.material.PullRefresh
+import tachiyomi.presentation.core.components.material.TabText
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -57,6 +65,7 @@ fun LibraryContent(
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
+        var selectedReadSection by remember { mutableStateOf(ReadLibrarySection.ALL) }
 
         if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
             LaunchedEffect(categories) {
@@ -74,6 +83,33 @@ fun LibraryContent(
                     }
                 },
             )
+        }
+
+        // INKVERSE format filters are separate from the user's existing Mihon categories.
+        if (categories.isNotEmpty()) {
+            val currentCategory =
+                categories[pagerState.currentPage.coerceIn(0, categories.lastIndex)]
+            val currentCategoryItems = getItemsForCategory(currentCategory)
+            // getItemsForCategory devolve lista nova a cada chamada; chavear pelo
+            // conteudo evita remapear a biblioteca inteira a cada recomposicao.
+            val entries = remember(currentCategoryItems.size, currentCategoryItems.hashCode()) {
+                currentCategoryItems.map { it.libraryManga.toInkverseReadLibraryEntry() }
+            }
+            PrimaryScrollableTabRow(
+                selectedTabIndex = ReadLibrarySection.values()
+                    .indexOf(selectedReadSection).coerceAtLeast(0),
+                edgePadding = 0.dp,
+            ) {
+                ReadLibrarySection.values().forEach { section ->
+                    val count = ReadLibrarySections.filter(entries, section).size
+                    Tab(
+                        selected = selectedReadSection == section,
+                        onClick = { selectedReadSection = section },
+                        text = { TabText(text = section.displayName, badgeCount = count) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
 
         PullRefresh(
@@ -99,7 +135,18 @@ fun LibraryContent(
                 getCategoryForPage = { page -> categories[page] },
                 getDisplayMode = getDisplayMode,
                 getColumnsForOrientation = getColumnsForOrientation,
-                getItemsForCategory = getItemsForCategory,
+                getItemsForCategory = { category ->
+                    val items = getItemsForCategory(category)
+                    if (selectedReadSection == ReadLibrarySection.ALL) {
+                        items
+                    } else {
+                        val matchingIds = ReadLibrarySections.filter(
+                            items.map { it.libraryManga.toInkverseReadLibraryEntry() },
+                            selectedReadSection,
+                        ).mapTo(hashSetOf()) { it.contentId }
+                        items.filter { it.id in matchingIds }
+                    }
+                },
                 onClickManga = { category, manga ->
                     if (selection.isNotEmpty()) {
                         onToggleSelection(category, manga)
@@ -117,3 +164,13 @@ fun LibraryContent(
         }
     }
 }
+
+// Textos fixos em portugues por enquanto (limite do pacote 75).
+private val ReadLibrarySection.displayName: String
+    get() = when (this) {
+        ReadLibrarySection.ALL -> "Todos"
+        ReadLibrarySection.MANGA -> "Mangás"
+        ReadLibrarySection.MANHWA -> "Manhwas"
+        ReadLibrarySection.MANHUA -> "Manhuas"
+        ReadLibrarySection.COMICS -> "HQs"
+    }

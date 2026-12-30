@@ -9,7 +9,7 @@ import tachiyomi.domain.library.model.LibraryManga
  * Page/chapter resume identifiers are intentionally left empty: LibraryManga does not
  * contain that information and it must come from the reader-history repository.
  */
-internal fun LibraryManga.toInkverseReadLibraryEntry(): ReadLibraryEntry = ReadLibraryEntry(
+fun LibraryManga.toInkverseReadLibraryEntry(): ReadLibraryEntry = ReadLibraryEntry(
     contentId = id.coerceAtLeast(0L),
     title = manga.title.ifBlank { "Sem título" },
     contentType = ReadContentType.MANGA,
