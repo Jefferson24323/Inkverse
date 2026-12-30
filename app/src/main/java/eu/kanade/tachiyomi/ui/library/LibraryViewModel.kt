@@ -491,6 +491,27 @@ class LibraryViewModel(
             ?: getCategories.await(manga.id).mapTo(mutableSetOf()) { it.id }
     }
 
+    /**
+     * Returns the best available resume target for the library's Continue Reading action.
+     * A partially read, unread chapter is preferred so its persisted lastPageRead is restored
+     * by the existing ReaderActivity. If there is no partial chapter, retain the legacy
+     * next-unread behavior.
+     *
+     * The current Chapter model has no per-chapter last-opened timestamp. Therefore sourceOrder
+     * is used only to choose deterministically among multiple partially read chapters; this
+     * cannot guarantee which one was opened most recently.
+     */
+    suspend fun getContinueReadingChapter(manga: Manga): Chapter? {
+        val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
+        return withContext(Dispatchers.Default) {
+            chapters
+                .asSequence()
+                .filter { !it.read && it.lastPageRead > 0 }
+                .maxByOrNull { it.sourceOrder }
+                ?: chapters.getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager)
+        }
+    }
+
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
         return withContext(Dispatchers.Default) {

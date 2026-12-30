@@ -164,7 +164,7 @@ fun LibraryTab() {
                     onClickManga = { navigator.push(MangaRoute(it)) },
                     onContinueReadingClicked = { it: LibraryManga ->
                         scope.launch {
-                            val chapter = viewModel.getNextUnreadChapter(it.manga)
+                            val chapter = viewModel.getContinueReadingChapter(it.manga)
                             if (chapter != null) {
                                 context.startActivity(
                                     ReaderActivity.newIntent(context, chapter.mangaId, chapter.id),

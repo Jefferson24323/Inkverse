@@ -1042,3 +1042,9 @@ Same as v0.19.6
 - Adicionados `ReadHistoryEntry` e `ReadHistoryPolicy`: página visível (base 1) a partir do índice legado e associação segura da última posição ao item da biblioteca.
 - Adaptador `Chapter.toInkverseReadHistory` sobre a entidade persistida existente, ignorando IDs inválidos e sem inventar timestamp.
 - Sem segunda base de dados, sem nova tela e sem alterar o fluxo do leitor; testes unitários de normalização e associação por obra.
+
+## INKVERSE etapa 20 — retomada de leitura na biblioteca
+
+- A ação Continuar lendo prioriza capítulo parcialmente lido (`lastPageRead > 0`), retomando a página salva pelo leitor existente.
+- Sem capítulo parcial, mantém o comportamento legado de abrir o próximo capítulo não lido.
+- Sem armazenamento duplicado; entre vários capítulos parciais a escolha é determinística pelo maior `sourceOrder`, pois não há timestamp de última abertura por capítulo.
