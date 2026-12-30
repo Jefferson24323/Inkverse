@@ -1928,4 +1928,7 @@
     <string name="ink_legendado">Subtitled</string>
     <string name="ink_filtro_audio_explicacao">By the name the source gives it: a source that does not mark Dubbed or Subtitled in the title appears in neither.</string>
     <string name="ink_nada_audio_nesta_fonte">Nothing dubbed or subtitled in this source by name.</string>
+    <string name="ink_continuacao_tem">It has a sequel:</string>
+    <string name="ink_continuacao_anunciada">Sequel announced:</string>
+    <string name="ink_continuacao_dica">Tap to search your sources</string>
 </resources>

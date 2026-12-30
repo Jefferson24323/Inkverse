@@ -1690,6 +1690,26 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     }
                                 }
                             }
+                            // INKVERSE pacote 104: aviso de
+                            // continuacao ainda nao salva,
+                            // so pra anime da biblioteca;
+                            // tocar busca nas fontes.
+                            FaixaContinuacaoAnime(
+                                fonteId = fonteId,
+                                animeUrl = animeUrl,
+                                titulo = anime?.title.orEmpty(),
+                                mostrar = naBiblioteca,
+                                onBuscar = { tituloBusca ->
+                                    navigator.popToRoot()
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent
+                                                .AnimeSearchQuery(
+                                                    tituloBusca,
+                                                ),
+                                        )
+                                },
+                            )
                             anime?.let { DescricaoAnime(it) }
                             // INKVERSE pacote 94: anotacao
                             // livre do anime, editavel e
