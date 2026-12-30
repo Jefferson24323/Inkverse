@@ -111,6 +111,7 @@ class WatchRepositoryImpl(
                 isWatched = false,
                 positionMs = position,
                 durationMs = duration,
+                updatedAtEpochMs = watchedAt.coerceAtLeast(0L),
             )
         }.awaitAsList()
     }

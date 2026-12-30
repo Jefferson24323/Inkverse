@@ -30,6 +30,7 @@ public data class WatchEpisode(
     val isWatched: Boolean,
     val positionMs: Long,
     val durationMs: Long,
+    val updatedAtEpochMs: Long = 0L,
 ) {
     public val isInProgress: Boolean
         get() = !isWatched && positionMs > 0L && (durationMs <= 0L || positionMs < durationMs)
