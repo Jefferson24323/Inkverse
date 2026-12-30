@@ -19,5 +19,9 @@ sealed interface StatsScreenState {
         // que a contagem falhou (a tela avisa, sem travar).
         val anime: StatsData.Anime? = null,
         val animeCarregando: Boolean = true,
+        // INKVERSE pacote 169 (item 55 do PDF):
+        // retrospectiva do ano, montada junto das
+        // estatisticas; a parte de anime chega em paralelo.
+        val retrospectiva: StatsData.Retrospectiva? = null,
     ) : StatsScreenState
 }

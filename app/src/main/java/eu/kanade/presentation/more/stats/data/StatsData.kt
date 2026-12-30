@@ -55,4 +55,44 @@ sealed interface StatsData {
             val assistidos: Long,
         )
     }
+
+    // INKVERSE pacote 169 (item 55 do PDF): retrospectiva
+    // do ano com os numeros reais de leitura e anime. O
+    // tempo assistido vem com teto por episodio (duracao
+    // absurda de backup importado nao vira numero) e a tela
+    // avisa que e estimativa. Generos e destaques so entram
+    // quando o banco tem o dado; nada e inventado.
+    data class Retrospectiva(
+        val ano: Int,
+        val capitulosLidos: Long,
+        val obrasBiblioteca: Long,
+        val tempoLeituraMs: Long,
+        val generosLeitura: List<Genero>,
+        val formatoMaisLido: String?,
+        val obraMaisLida: Destaque?,
+        // Parte de anime chega em paralelo, igual as
+        // estatisticas de anime; null com carregando falso
+        // quer dizer que a contagem falhou.
+        val anime: AnimeRetrospectiva? = null,
+        val animeCarregando: Boolean = true,
+    ) {
+        data class Genero(
+            val nome: String,
+            val total: Long,
+        )
+
+        data class Destaque(
+            val titulo: String,
+            val total: Long,
+        )
+
+        data class AnimeRetrospectiva(
+            val animesBiblioteca: Long,
+            val episodiosAssistidos: Long,
+            val tempoAssistidoMs: Long,
+            val duracoesLimitadas: Long,
+            val generos: List<Genero>,
+            val animeMaisAssistido: Destaque?,
+        )
+    }
 }

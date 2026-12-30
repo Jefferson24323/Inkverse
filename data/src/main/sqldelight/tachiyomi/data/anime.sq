@@ -909,3 +909,51 @@ SELECT id, anime_id, name, episode_number, seen, last_position_ms, duration_ms
 FROM anime_episode
 WHERE anime_id = :animeId
 ORDER BY episode_number, date_upload;
+
+-- INKVERSE pacote 169 (item 55 do PDF): retrospectiva do
+-- ano. O tempo assistido tem teto de 6 horas por episodio:
+-- duracao absurda vinda de backup importado (o tempo de
+-- 6076 dias) nao vira numero da retrospectiva; quantos
+-- episodios bateram no teto vem contado a parte pra tela
+-- avisar que e estimativa. Generos vem por anime assistido
+-- e sao somados no app, sem carregar a biblioteca inteira.
+getAnimeRetrospectivaTempo:
+SELECT
+    (SELECT coalesce(sum(min(
+        CASE
+            WHEN duration_ms > 0 THEN duration_ms
+            ELSE last_position_ms
+        END,
+        21600000
+    )), 0) FROM anime_episode WHERE seen = 1)
+        AS tempo_assistidos_ms,
+    (SELECT coalesce(sum(min(
+        CASE
+            WHEN duration_ms > 0 AND last_position_ms > duration_ms
+                THEN duration_ms
+            ELSE last_position_ms
+        END,
+        21600000
+    )), 0) FROM anime_episode
+    WHERE seen = 0 AND last_position_ms > 0) AS tempo_parcial_ms,
+    (SELECT count(*) FROM anime_episode
+    WHERE seen = 1 AND (
+        duration_ms > 21600000
+        OR (duration_ms = 0 AND last_position_ms > 21600000)
+    )) AS duracoes_limitadas;
+
+getAnimeMaisAssistido:
+SELECT a.title, count(*) AS assistidos
+FROM anime_episode e
+JOIN anime a ON a.id = e.anime_id
+WHERE e.seen = 1
+GROUP BY a.id
+ORDER BY count(*) DESC, a.title COLLATE NOCASE
+LIMIT 1;
+
+getAnimeGenerosAssistidos:
+SELECT a.genre, count(*) AS assistidos
+FROM anime_episode e
+JOIN anime a ON a.id = e.anime_id
+WHERE e.seen = 1
+GROUP BY a.id;

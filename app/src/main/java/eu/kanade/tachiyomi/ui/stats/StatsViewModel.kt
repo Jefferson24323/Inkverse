@@ -5,6 +5,8 @@ import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.inkverse.feature.read.domain.ReadContentClassifier
+import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -16,6 +18,7 @@ import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.RetrospectivaAnime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -98,6 +101,14 @@ class StatsViewModel(
             )
 
             val profileStatData = getProfileStatData()
+            // INKVERSE pacote 169 (item 55 do PDF):
+            // retrospectiva do ano; a parte de leitura sai da
+            // biblioteca ja carregada, a de anime chega em
+            // paralelo com as estatisticas de anime.
+            val retrospectivaStatData = getRetrospectivaStatData(
+                distinctLibraryManga = distinctLibraryManga,
+                tempoLeituraMs = overviewStatData.totalReadDuration,
+            )
             state.update {
                 StatsScreenState.Success(
                     overview = overviewStatData,
@@ -105,15 +116,58 @@ class StatsViewModel(
                     chapters = chaptersStatData,
                     trackers = trackersStatData,
                     profile = profileStatData,
+                    retrospectiva = retrospectivaStatData,
                 )
             }
             launch {
                 val anime = animeAsync.await()
+                val retrospectivaAnime = carregarRetrospectivaAnime()
                 state.update { atual ->
                     if (atual is StatsScreenState.Success) {
                         atual.copy(
                             anime = anime,
                             animeCarregando = false,
+                            retrospectiva = atual.retrospectiva?.copy(
+                                anime = retrospectivaAnime?.let { dados ->
+                                    StatsData.Retrospectiva
+                                        .AnimeRetrospectiva(
+                                            animesBiblioteca =
+                                            anime?.biblioteca ?: 0L,
+                                            episodiosAssistidos =
+                                            anime
+                                                ?.episodiosAssistidos
+                                                ?: 0L,
+                                            tempoAssistidoMs =
+                                            dados.tempoAssistidoMs,
+                                            duracoesLimitadas =
+                                            dados.duracoesLimitadas,
+                                            generos =
+                                            dados.generosMaisAssistidos
+                                                .map {
+                                                    StatsData
+                                                        .Retrospectiva
+                                                        .Genero(
+                                                            nome = it.nome,
+                                                            total =
+                                                            it.total,
+                                                        )
+                                                },
+                                            animeMaisAssistido =
+                                            dados.animeMaisAssistido
+                                                ?.let {
+                                                    StatsData
+                                                        .Retrospectiva
+                                                        .Destaque(
+                                                            titulo =
+                                                            it.titulo,
+                                                            total =
+                                                            it.total,
+                                                        )
+                                                },
+                                        )
+                                },
+                                animeCarregando = false,
+                            ),
                         )
                     } else {
                         atual
@@ -148,6 +202,97 @@ class StatsViewModel(
                     )
                 },
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // INKVERSE pacote 169 (item 55 do PDF): parte de
+    // leitura da retrospectiva. Genero e formato pesam
+    // pelos capitulos lidos de cada obra; marcador de
+    // formato (manhwa, webtoon...) nao conta como genero.
+    // Obra sem capitulo lido nao entra em genero, formato
+    // nem destaque: nada e inventado.
+    private fun getRetrospectivaStatData(
+        distinctLibraryManga: List<LibraryManga>,
+        tempoLeituraMs: Long,
+    ): StatsData.Retrospectiva {
+        val lidas = distinctLibraryManga.filter { it.readCount > 0L }
+        val marcadoresFormato = setOf(
+            "manhwa",
+            "webtoon",
+            "manhua",
+            "graphic novel",
+            "comic book",
+            "western comics",
+            "banda desenhada",
+            "web comic coreano",
+            "korean webcomic",
+            "webcomic chines",
+            "chinese webcomic",
+        )
+        val generos = mutableMapOf<String, Long>()
+        val formatos = mutableMapOf<String, Long>()
+        for (item in lidas) {
+            item.manga.genre.orEmpty()
+                .map { it.trim() }
+                .filter {
+                    it.isNotBlank() &&
+                        it.lowercase() !in marcadoresFormato
+                }
+                .distinct()
+                .forEach { genero ->
+                    generos[genero] =
+                        (generos[genero] ?: 0L) + item.readCount
+                }
+            val formato = ReadContentClassifier.classify(
+                title = item.manga.title,
+                genres = item.manga.genre.orEmpty(),
+                manualOverride =
+                ReadContentTypeOverride.read(item.manga.notes),
+            ).name
+            formatos[formato] =
+                (formatos[formato] ?: 0L) + item.readCount
+        }
+        val obraMaisLida = lidas.maxByOrNull { it.readCount }
+        return StatsData.Retrospectiva(
+            ano = java.util.Calendar.getInstance()
+                .get(java.util.Calendar.YEAR),
+            capitulosLidos = lidas.sumOf { it.readCount },
+            obrasBiblioteca = distinctLibraryManga.size.toLong(),
+            tempoLeituraMs = tempoLeituraMs,
+            generosLeitura = generos.entries
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, Long>> {
+                        it.value
+                    }.thenBy { it.key.lowercase() },
+                )
+                .take(5)
+                .map {
+                    StatsData.Retrospectiva.Genero(
+                        nome = it.key,
+                        total = it.value,
+                    )
+                },
+            formatoMaisLido = formatos.entries
+                .maxByOrNull { it.value }
+                ?.key,
+            obraMaisLida = obraMaisLida?.let {
+                StatsData.Retrospectiva.Destaque(
+                    titulo = it.manga.title,
+                    total = it.readCount,
+                )
+            },
+        )
+    }
+
+    // Falha na retrospectiva de anime nao derruba a tela:
+    // devolve null e o cartao mostra so a parte de leitura.
+    private suspend fun carregarRetrospectivaAnime(): RetrospectivaAnime? {
+        return try {
+            AnimeBanco.retrospectiva(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

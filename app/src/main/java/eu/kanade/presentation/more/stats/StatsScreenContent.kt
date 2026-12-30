@@ -100,6 +100,11 @@ fun StatsScreenContent(
         item {
             PerfilInkverseSection(state)
         }
+        // INKVERSE pacote 169 (item 55 do PDF):
+        // retrospectiva do ano logo abaixo do Seu universo.
+        item {
+            RetrospectivaInkverseSection(state)
+        }
         item {
             DivisaoMangasAnimes(
                 midia = midia,
@@ -529,7 +534,7 @@ private fun formatarNumeroInkverse(numero: Int): String {
 
 private val InkRoxo = Color(0xFF7C3AED)
 private val InkCiano = Color(0xFF06B6D4)
-private data class ConquistaInkverse(
+internal data class ConquistaInkverse(
     val titulo: String,
     val descricao: String,
     val atual: Int,
@@ -566,67 +571,7 @@ private fun LazyItemScope.PerfilInkverseSection(
         nivel >= 5 -> "Aprendiz de Tinta"
         else -> "Primeiros Passos"
     }
-    val horasLidas = (state.overview.totalReadDuration / 3_600_000L).toInt()
-    val conquistas = listOf(
-        ConquistaInkverse("Primeiro capítulo", "Comece a sua jornada", capitulosLidos, 1),
-        ConquistaInkverse("Maratonista", "Leia 100 capítulos", capitulosLidos, 100),
-        ConquistaInkverse("Imparável", "Leia 500 capítulos", capitulosLidos, 500),
-        ConquistaInkverse("Virada de Mil", "Leia 1.000 capítulos", capitulosLidos, 1_000),
-        ConquistaInkverse("Tsunami de Tinta", "Leia 5.000 capítulos", capitulosLidos, 5_000),
-        ConquistaInkverse("Dez Mil Mundos", "Leia 10.000 capítulos", capitulosLidos, 10_000),
-        ConquistaInkverse("Lenda Viva", "Leia 15.000 capítulos", capitulosLidos, 15_000),
-        ConquistaInkverse(
-            "Primeira obra terminada",
-            "Conclua uma obra da biblioteca",
-            state.overview.completedMangaCount,
-            1,
-        ),
-        ConquistaInkverse(
-            "Finalizador",
-            "Conclua 10 obras da biblioteca",
-            state.overview.completedMangaCount,
-            10,
-        ),
-        ConquistaInkverse(
-            "Colecionador de Finais",
-            "Conclua 25 obras da biblioteca",
-            state.overview.completedMangaCount,
-            25,
-        ),
-        ConquistaInkverse(
-            "Colecionador",
-            "Tenha 10 obras na biblioteca",
-            state.overview.libraryMangaCount,
-            10,
-        ),
-        ConquistaInkverse(
-            "Bibliotecário",
-            "Tenha 50 obras na biblioteca",
-            state.overview.libraryMangaCount,
-            50,
-        ),
-        ConquistaInkverse(
-            "Semana perfeita",
-            "Leia 7 dias seguidos",
-            state.profile.bestStreak,
-            7,
-        ),
-        ConquistaInkverse(
-            "Mês de Tinta",
-            "Leia 30 dias seguidos",
-            state.profile.bestStreak,
-            30,
-        ),
-        ConquistaInkverse(
-            "Cem Dias de Tinta",
-            "Leia 100 dias seguidos",
-            state.profile.bestStreak,
-            100,
-        ),
-        ConquistaInkverse("Tempo de tinta", "Some 10 horas de leitura", horasLidas, 10),
-        ConquistaInkverse("Cem Horas de Tinta", "Some 100 horas de leitura", horasLidas, 100),
-        ConquistaInkverse("Eternidade em Tinta", "Some 500 horas de leitura", horasLidas, 500),
-    )
+    val conquistas = conquistasInkverse(state)
     val context = LocalContext.current
     val nomeLeitor = context
         .getSharedPreferences("inkverse", 0)
@@ -853,6 +798,77 @@ private fun LazyItemScope.PerfilInkverseSection(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+// INKVERSE pacote 169 (item 55 do PDF): conquistas
+// extraidas do perfil pra retrospectiva contar as mesmas,
+// sem duplicar as metas.
+internal fun conquistasInkverse(
+    state: StatsScreenState.Success,
+): List<ConquistaInkverse> {
+    val capitulosLidos = state.chapters.readChapterCount
+    val horasLidas =
+        (state.overview.totalReadDuration / 3_600_000L).toInt()
+    return listOf(
+        ConquistaInkverse("Primeiro capítulo", "Comece a sua jornada", capitulosLidos, 1),
+        ConquistaInkverse("Maratonista", "Leia 100 capítulos", capitulosLidos, 100),
+        ConquistaInkverse("Imparável", "Leia 500 capítulos", capitulosLidos, 500),
+        ConquistaInkverse("Virada de Mil", "Leia 1.000 capítulos", capitulosLidos, 1_000),
+        ConquistaInkverse("Tsunami de Tinta", "Leia 5.000 capítulos", capitulosLidos, 5_000),
+        ConquistaInkverse("Dez Mil Mundos", "Leia 10.000 capítulos", capitulosLidos, 10_000),
+        ConquistaInkverse("Lenda Viva", "Leia 15.000 capítulos", capitulosLidos, 15_000),
+        ConquistaInkverse(
+            "Primeira obra terminada",
+            "Conclua uma obra da biblioteca",
+            state.overview.completedMangaCount,
+            1,
+        ),
+        ConquistaInkverse(
+            "Finalizador",
+            "Conclua 10 obras da biblioteca",
+            state.overview.completedMangaCount,
+            10,
+        ),
+        ConquistaInkverse(
+            "Colecionador de Finais",
+            "Conclua 25 obras da biblioteca",
+            state.overview.completedMangaCount,
+            25,
+        ),
+        ConquistaInkverse(
+            "Colecionador",
+            "Tenha 10 obras na biblioteca",
+            state.overview.libraryMangaCount,
+            10,
+        ),
+        ConquistaInkverse(
+            "Bibliotecário",
+            "Tenha 50 obras na biblioteca",
+            state.overview.libraryMangaCount,
+            50,
+        ),
+        ConquistaInkverse(
+            "Semana perfeita",
+            "Leia 7 dias seguidos",
+            state.profile.bestStreak,
+            7,
+        ),
+        ConquistaInkverse(
+            "Mês de Tinta",
+            "Leia 30 dias seguidos",
+            state.profile.bestStreak,
+            30,
+        ),
+        ConquistaInkverse(
+            "Cem Dias de Tinta",
+            "Leia 100 dias seguidos",
+            state.profile.bestStreak,
+            100,
+        ),
+        ConquistaInkverse("Tempo de tinta", "Some 10 horas de leitura", horasLidas, 10),
+        ConquistaInkverse("Cem Horas de Tinta", "Some 100 horas de leitura", horasLidas, 100),
+        ConquistaInkverse("Eternidade em Tinta", "Some 500 horas de leitura", horasLidas, 500),
+    )
 }
 
 @Composable

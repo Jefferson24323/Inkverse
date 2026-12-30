@@ -191,6 +191,27 @@ data class FonteMaisAssistida(
     val assistidos: Long,
 )
 
+// INKVERSE pacote 169 (item 55 do PDF): parte de anime da
+// retrospectiva do ano. Tempo assistido com teto por
+// episodio (duracao absurda de backup importado nao vira
+// numero); generos somados so dos animes assistidos.
+data class RetrospectivaAnime(
+    val tempoAssistidoMs: Long,
+    val duracoesLimitadas: Long,
+    val generosMaisAssistidos: List<GeneroRetrospectiva>,
+    val animeMaisAssistido: DestaqueRetrospectiva?,
+)
+
+data class GeneroRetrospectiva(
+    val nome: String,
+    val total: Long,
+)
+
+data class DestaqueRetrospectiva(
+    val titulo: String,
+    val total: Long,
+)
+
 // INKVERSE pacote 32: migracao de anime entre fontes, no
 // mesmo espirito da migracao de manga (MigrateMangaUseCase):
 // o destino entra na biblioteca com categorias e progresso
@@ -1902,6 +1923,69 @@ object AnimeBanco {
             }.toLong(),
             downloadsBytes = AnimeDownloads.espacoUsadoBytes(context),
             fontesMaisAssistidas = fontes,
+        )
+    }
+
+    // INKVERSE pacote 169 (item 55 do PDF): retrospectiva
+    // de anime. Consultas agregadas no banco; genero vem
+    // como texto separado por virgula da fonte e e somado
+    // aqui, pesado pelos episodios assistidos de cada
+    // anime. Sem genero salvo, a lista vem vazia e a tela
+    // simplesmente nao mostra a linha.
+    suspend fun retrospectiva(context: Context): RetrospectivaAnime {
+        val queries = banco(context).animeQueries
+        val tempo = queries.getAnimeRetrospectivaTempo {
+                tempoAssistidosMs,
+                tempoParcialMs,
+                duracoesLimitadas,
+            ->
+            (tempoAssistidosMs + tempoParcialMs) to
+                duracoesLimitadas
+        }.awaitAsOne()
+        val maisAssistido = queries.getAnimeMaisAssistido {
+                titulo,
+                assistidos,
+            ->
+            DestaqueRetrospectiva(
+                titulo = titulo,
+                total = assistidos,
+            )
+        }.awaitAsOneOrNull()
+        val porAnime = queries.getAnimeGenerosAssistidos {
+                genero,
+                assistidos,
+            ->
+            genero to assistidos
+        }.awaitAsList()
+        val generos = mutableMapOf<String, Long>()
+        for ((texto, assistidos) in porAnime) {
+            texto.orEmpty()
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .forEach { genero ->
+                    generos[genero] =
+                        (generos[genero] ?: 0L) + assistidos
+                }
+        }
+        return RetrospectivaAnime(
+            tempoAssistidoMs = tempo.first,
+            duracoesLimitadas = tempo.second,
+            generosMaisAssistidos = generos.entries
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, Long>> {
+                        it.value
+                    }.thenBy { it.key.lowercase() },
+                )
+                .take(5)
+                .map {
+                    GeneroRetrospectiva(
+                        nome = it.key,
+                        total = it.value,
+                    )
+                },
+            animeMaisAssistido = maisAssistido,
         )
     }
 }
