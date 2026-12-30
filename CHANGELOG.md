@@ -978,3 +978,9 @@ Same as v0.19.6
 - `ReaderViewModel` usa `ReadProgressPolicy` do módulo `feature:read` pra normalizar o índice da página.
 - Numeração visual continua iniciada em 1; conclusão continua na última página e o modo anônimo permanece respeitado.
 - Persistência e histórico existentes preservados, sem segundo banco de progresso.
+
+## INKVERSE etapa 10 — domínio da biblioteca de leitura
+
+- Adicionado `ReadLibraryEntry`, snapshot imutável de um título salvo, com progresso agregado por capítulos e indicador de retomada.
+- Filtros puros (todos, em andamento, não lidos, concluídos) e ordenação determinística no módulo `feature:read`, com testes unitários.
+- Ainda não ligado ao `LibraryViewModel`, às consultas SQLDelight nem à interface; sem mudança de schema nem migração.
