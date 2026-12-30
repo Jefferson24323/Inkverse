@@ -744,6 +744,20 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_quando_nao_ha_qualidade_lembrada_daquele),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefQualidadeAutomaticaInternet(
+                                context,
+                            ),
+                        title = stringResource(
+                            MR.strings
+                                .ink_qualidade_automatica_internet,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings
+                                .ink_qualidade_automatica_resumo,
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference =
                         PlayerPreferencias.prefExternoSempre(context),
                         title = stringResource(MR.strings.ink_sempre_abrir_em_player_externo),

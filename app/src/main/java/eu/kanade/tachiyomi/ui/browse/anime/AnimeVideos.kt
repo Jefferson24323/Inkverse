@@ -190,6 +190,38 @@ fun qualidadePreferidaDaFonte(context: Context, pacote: String?): Int? {
         .takeIf { it > 0 }
 }
 
+// INKVERSE pacote 164 (item 46 do PDF): qualidade
+// automatica pela internet. Desligada (padrao),
+// vale o de sempre: escolha manual/lembrada, senao
+// a qualidade preferida padrao. Ligada, a escolha
+// manual dele continua mandando por cima; sem
+// escolha manual, Wi-Fi sem custo pega a maior
+// qualidade disponivel (null) e rede medida
+// (dados moveis ou Wi-Fi cobrado, mesma leitura
+// do contador do pacote 162) pega a mais perto
+// de 480p, a economica. Vale ao abrir pela
+// resolucao automatica e ao trocar de episodio;
+// nunca troca no meio do episodio sozinho.
+fun qualidadeEfetivaPelaInternet(
+    context: Context,
+    qualidadeManual: Int?,
+    qualidadePadrao: Int? = null,
+): Int? {
+    val automatica = context.getSharedPreferences(
+        "inkverse_player",
+        Context.MODE_PRIVATE,
+    ).getBoolean("qualidade_automatica_internet", false)
+    if (!automatica) {
+        return qualidadeManual ?: qualidadePadrao
+    }
+    if (qualidadeManual != null) return qualidadeManual
+    return if (ContadorDadosMoveis.redeMedidaAgora(context)) {
+        480
+    } else {
+        null
+    }
+}
+
 fun escolherVideoAutomatico(
     videos: List<VideoEscolhivel>,
     servidorPreferido: String?,

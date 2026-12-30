@@ -139,9 +139,18 @@ fun HistoricoAnimesContent() {
                 val escolhido = escolherVideoAutomatico(
                     videos = buscarVideosEpisodio(carregada, anime, episodio),
                     servidorPreferido = null,
-                    qualidadePreferida = qualidadePreferidaDaFonte(
-                        context,
-                        carregada.pacote,
+                    // INKVERSE pacote 164: qualidade
+                    // automatica pela internet ao
+                    // retomar do historico; a preferida
+                    // da fonte manda por cima.
+                    qualidadePreferida =
+                    qualidadeEfetivaPelaInternet(
+                        context = context,
+                        qualidadeManual =
+                        qualidadePreferidaDaFonte(
+                            context,
+                            carregada.pacote,
+                        ),
                     ),
                     evitarLocal = true,
                 ) ?: throw IllegalStateException(

@@ -1679,6 +1679,8 @@
     <string name="ink_pular_filler_e_recap">Skip filler and recap</string>
     <string name="ink_qualidade_mais_pesado">Quality (heavier)</string>
     <string name="ink_qualidade_preferida">Preferred quality</string>
+    <string name="ink_qualidade_automatica_internet">Automatic quality by connection</string>
+    <string name="ink_qualidade_automatica_resumo">On Wi-Fi it picks the best quality available; on mobile data it picks an economical one (around 480p). A quality you chose by hand still wins. Off, the preferred quality above applies</string>
     <string name="ink_quando_nao_ha_qualidade_lembrada_daquele">When there is no remembered quality for that server: %s</string>
     <string name="ink_quando_o_episodio_tem_varias_legendas">When the episode has multiple subtitles: %s</string>
     <string name="ink_quando_o_episodio_tem_varios_audios">When the episode has multiple audio tracks: %s</string>

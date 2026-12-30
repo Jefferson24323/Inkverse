@@ -104,6 +104,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.baixarProximosTresAutomatico
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import eu.kanade.tachiyomi.ui.browse.anime.qualidadeDoVideo
+import eu.kanade.tachiyomi.ui.browse.anime.qualidadeEfetivaPelaInternet
 import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
 import `is`.xyz.mpv.MPV
 import kotlinx.coroutines.Dispatchers
@@ -838,9 +839,18 @@ internal fun PlayerInkverse(
                     animeTitulo = animeTitulo.orEmpty(),
                     episodio = vizinho,
                     servidorPreferido = servidorPreferido,
-                    qualidadePreferida = qualidadePreferida
-                        ?: configPlayer.qualidadePreferidaPadrao
+                    // INKVERSE pacote 164: qualidade
+                    // automatica pela internet na
+                    // troca de episodio; a escolha
+                    // manual lembrada manda por cima.
+                    qualidadePreferida =
+                    qualidadeEfetivaPelaInternet(
+                        context = context,
+                        qualidadeManual = qualidadePreferida,
+                        qualidadePadrao =
+                        configPlayer.qualidadePreferidaPadrao
                             .takeIf { it > 0 },
+                    ),
                 )
                 if (escolhido == null) {
                     erroTroca = "Nenhum servidor devolveu vídeo pra " +

@@ -130,6 +130,17 @@ object ContadorDadosMoveis {
         }
     }
 
+    // INKVERSE pacote 164 (item 46 do PDF): a rede
+    // ativa agora e medida (dados moveis ou Wi-Fi
+    // cobrado)? Mesma leitura do contador, pra
+    // qualidade automatica economizar dados.
+    fun redeMedidaAgora(context: Context): Boolean {
+        return runCatching {
+            redeAtual(context.applicationContext) ==
+                Rede.MOVEL
+        }.getOrDefault(false)
+    }
+
     private fun amostrarInterno(context: Context, forcar: Boolean) {
         val agora = System.currentTimeMillis()
         if (!forcar && agora - ultimaAmostraMs < INTERVALO_MIN_MS) {

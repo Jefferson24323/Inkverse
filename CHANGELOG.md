@@ -1255,3 +1255,7 @@ Same as v0.19.6
 - Início mais compacto e organizado: saudação menor, sem os botões que repetiam a barra de baixo, ordem limpa (Descobrir conteúdo, Continuar lendo e assistindo, Animes da temporada, Quero assistir depois, Sortear, Novidades e Seu universo), campo de pesquisa do Descobrir conteúdo em uma linha só, capas e cartões menores em todos os layouts e o bloco "Seu próximo universo" compacto, só quando não há nada pra continuar nem novidade.
 - "Incluir fontes 18+" saiu da busca global de anime e foi pra Configurações -> Navegar, já ativado; a busca lê essa preferência sem mostrar o interruptor na tela.
 - Tocar num anime da temporada (e a lupa de Fontes e o atalho do ícone) abre a busca global de anime em tela própria, igual à de mangá, já com o título buscando — sem empilhar outra lupa embaixo do cabeçalho do Navegar.
+
+## INKVERSE pacote 164 — qualidade automática pela internet (item 46 do PDF)
+
+- Nova opção "Qualidade automática pela internet" em Configurações -> Player, desligada por padrão. Ligada, ao abrir um episódio pela resolução automática (continuar assistindo, histórico) e ao trocar de episódio no player, a qualidade segue a conexão: no Wi-Fi pega a melhor disponível e nos dados móveis (ou rede medida) pega uma econômica, perto de 480p. Qualidade escolhida na mão continua mandando por cima do automático, nada troca no meio do episódio sozinho, e desligada vale a qualidade preferida de sempre.

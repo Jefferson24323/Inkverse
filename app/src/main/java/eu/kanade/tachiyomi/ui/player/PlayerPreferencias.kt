@@ -84,6 +84,11 @@ data class ConfigPlayer(
     val cacheMb: Int = 64,
     val preloadSeg: Int = 0,
     val qualidadePreferidaPadrao: Int = 0,
+    // INKVERSE pacote 164 (item 46 do PDF):
+    // qualidade automatica pela internet,
+    // desligada por padrao; desligada, vale a
+    // qualidade preferida de sempre.
+    val qualidadeAutomaticaInternet: Boolean = false,
     val externoSempre: Boolean = false,
     val mostrarRelogio: Boolean = false,
     val pularFiller: Boolean = false,
@@ -241,6 +246,10 @@ object PlayerPreferencias {
                 .takeIf { it in PRELOADS_SEG } ?: 0,
             qualidadePreferidaPadrao = guardado.getInt("qualidade_preferida_padrao", 0)
                 .takeIf { it in QUALIDADES_PADRAO } ?: 0,
+            qualidadeAutomaticaInternet = guardado.getBoolean(
+                "qualidade_automatica_internet",
+                false,
+            ),
             externoSempre = guardado.getBoolean("externo_sempre", false),
             mostrarRelogio = guardado.getBoolean("mostrar_relogio", false),
             pularFiller = guardado.getBoolean("pular_filler", false),
@@ -724,6 +733,17 @@ object PlayerPreferencias {
 
     fun prefQualidadePreferidaPadrao(context: Context): Preference<Int> {
         return prefInteiro(context, "qualidade_preferida_padrao", 0)
+    }
+
+    // INKVERSE pacote 164 (item 46 do PDF).
+    fun prefQualidadeAutomaticaInternet(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "qualidade_automatica_internet",
+            false,
+        )
     }
 
     fun prefExternoSempre(context: Context): Preference<Boolean> {
