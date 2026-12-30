@@ -136,6 +136,19 @@ data class AnimeAssistirDepois(
     val marcadoEm: Long,
 )
 
+// INKVERSE pacote 92: anime sorteado pra assistir,
+// com o proximo episodio nao assistido.
+data class AnimeSorteado(
+    val id: Long,
+    val fonteId: Long,
+    val url: String,
+    val titulo: String,
+    val capa: String?,
+    val proximoEpisodioNome: String?,
+    val proximoEpisodioNumero: Double?,
+    val naoAssistidos: Long,
+)
+
 // INKVERSE auditoria 36: numeros da tela de estatisticas.
 data class EstatisticasAnime(
     val biblioteca: Long,
@@ -928,6 +941,36 @@ object AnimeBanco {
         animeId: Long,
     ) {
         banco(context).animeQueries.deleteAnimeWatchLater(animeId)
+    }
+
+    // INKVERSE pacote 92: sortear episodio. Um anime
+    // da biblioteca com episodio nao assistido,
+    // sorteado direto no banco: primeiro os marcados
+    // pra assistir depois, depois os em andamento,
+    // depois qualquer um da biblioteca. Sem carregar
+    // a biblioteca inteira. Nada pra sortear: null.
+    suspend fun sortearAnime(context: Context): AnimeSorteado? {
+        return banco(context).animeQueries.getAnimeRandomPick {
+                id,
+                fonteId,
+                url,
+                titulo,
+                capa,
+                episodioNome,
+                episodioNumero,
+                naoAssistidos,
+            ->
+            AnimeSorteado(
+                id = id,
+                fonteId = fonteId,
+                url = url,
+                titulo = titulo,
+                capa = capa,
+                proximoEpisodioNome = episodioNome,
+                proximoEpisodioNumero = episodioNumero,
+                naoAssistidos = naoAssistidos,
+            )
+        }.awaitAsOneOrNull()
     }
 
     // INKVERSE pacote 25: categorias de anime.

@@ -1658,4 +1658,12 @@
     <string name="ink_assistir_depois">Assistir depois</string>
     <string name="ink_na_lista_assistir_depois">Na sua lista</string>
     <string name="ink_tirar_da_lista">Tirar da lista</string>
+    <string name="ink_sortear_titulo">Não sabe o que assistir?</string>
+    <string name="ink_sortear_descricao">Sorteia um anime da sua biblioteca com episódio não assistido.</string>
+    <string name="ink_sortear">Sortear</string>
+    <string name="ink_sortear_outro">Sortear outro</string>
+    <string name="ink_sortear_abrir">Abrir</string>
+    <string name="ink_sortear_proximo">Próximo:</string>
+    <string name="ink_sortear_nao_assistidos">episódio(s) não assistido(s)</string>
+    <string name="ink_sortear_vazio">Nenhum anime com episódio não assistido na biblioteca.</string>
 </resources>

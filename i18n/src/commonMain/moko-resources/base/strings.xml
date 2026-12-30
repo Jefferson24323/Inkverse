@@ -1851,4 +1851,12 @@
     <string name="ink_assistir_depois">Watch later</string>
     <string name="ink_na_lista_assistir_depois">On your list</string>
     <string name="ink_tirar_da_lista">Remove from list</string>
+    <string name="ink_sortear_titulo">Don\'t know what to watch?</string>
+    <string name="ink_sortear_descricao">Picks a random anime from your library with an unwatched episode.</string>
+    <string name="ink_sortear">Random pick</string>
+    <string name="ink_sortear_outro">Pick another</string>
+    <string name="ink_sortear_abrir">Open</string>
+    <string name="ink_sortear_proximo">Next:</string>
+    <string name="ink_sortear_nao_assistidos">unwatched episode(s)</string>
+    <string name="ink_sortear_vazio">No anime with an unwatched episode in your library.</string>
 </resources>
