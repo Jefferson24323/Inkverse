@@ -1199,3 +1199,17 @@ Same as v0.19.6
 - Eventos `DISMISS` reduzem a afinidade, sem criar pesos positivos por si sós.
 - Adicionados testes unitários para recência, precedência de preferências explícitas e dispensa.
 - Limite: esta etapa fornece o motor de aprendizagem em memória; persistência dos eventos e conexão automática aos repositórios de histórico ainda dependem de adaptadores com IDs de catálogo resolvidos.
+
+## INKVERSE etapa 50 — persistência das interações de recomendação
+
+- Adicionada a interface `HomePreferenceInteractionStore` para registrar, listar, remover e limpar interações de recomendação.
+- Adicionado `PersistentHomePreferenceInteractionStore`, usando `PreferenceStore` do aplicativo para persistência local.
+- Formato compacto com campos codificados em hexadecimal para proteger IDs e gêneros que contenham delimitadores.
+- Retenção limitada aos 500 eventos mais recentes por padrão, configurável pelo construtor.
+- Duplicatas exatas de item/tipo/instante são substituídas ao registrar novamente.
+- Adicionados testes para gravação/leitura, remoção, limpeza e limite de retenção.
+- Limite: o adaptador fornece persistência local, mas a captura automática dos eventos pelos fluxos de leitura e reprodução ainda precisa ser conectada.
+
+## INKVERSE correcao 154 — view do historico no banco existente
+
+- O print do aparelho mostrou "no such column: lastPageRead" na fileira "Continuar lendo e assistindo": os pacotes 124 e 126 mudaram a definicao da view `historyView` (colunas `lastPageRead` e `chapterRead`) sem migracao, entao o banco ja instalado ficou com a view antiga. A migracao nova `29.sqm` apaga e recria a view com a definicao atual na primeira abertura apos atualizar, sem tocar em tabela nem apagar dado. Instalacao nova ja nascia certa. Sem mudanca de tela.
