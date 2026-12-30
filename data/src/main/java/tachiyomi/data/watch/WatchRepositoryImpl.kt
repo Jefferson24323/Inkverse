@@ -117,7 +117,7 @@ class WatchRepositoryImpl(
 
     override suspend fun saveProgress(progress: WatchPlaybackProgress) {
         val animeId = database.animeQueries
-            .getAnimeIdByEpisode(progress.episodeId.value) { it }
+            .getAnimeIdByEpisode(progress.episodeId.value)
             .awaitAsOneOrNull() ?: return
         val completed = progress.durationMs > 0L &&
             progress.positionMs >= progress.durationMs * 9 / 10

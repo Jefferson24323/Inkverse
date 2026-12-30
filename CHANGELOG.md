@@ -1153,3 +1153,7 @@ Same as v0.19.6
 
 - Cada capítulo da lista de descoberta ganhou a ação **Abrir**: prepara/adiciona a obra pelo `NetworkToLocalManga` (marcando o favorito), guarda o ID local no estado da tela e abre a ficha padrão (`MangaRoute`), reutilizando o leitor existente sem criar um segundo. Ações seguintes reutilizam o ID sem repetir a inclusão, e o botão principal vira **Abrir obra na biblioteca** depois da primeira inclusão. A data de publicação do capítulo é exibida formatada.
 - Limite explícito: a ação do capítulo ainda encaminha para a ficha padrão, sem selecionar nem abrir aquele capítulo diretamente, e a lista remota ainda não é sincronizada aqui; o próximo passo integra `UpdateMangaFromRemote`/`SyncChaptersWithSource` antes da abertura direta.
+
+## INKVERSE correcao 143 — WatchRepositoryImpl compilando
+
+- O Montar INKVERSE deu vermelho em `:data:compileReleaseKotlin`: `getAnimeIdByEpisode` seleciona uma coluna só, então o SQLDelight gera a consulta sem overload com mapper, e a chamada do pacote 109 passava `{ it }` a mais ("Too many arguments" / "Unresolved reference 'it'"). Removido o lambda, igual ao uso já existente no `AnimeBanco`. Sem mudança de tela nem de comportamento.
