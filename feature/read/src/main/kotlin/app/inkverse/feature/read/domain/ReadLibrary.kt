@@ -17,7 +17,9 @@ public data class ReadLibraryEntry(
     init {
         require(contentId >= 0L) { "contentId must be non-negative" }
         require(title.isNotBlank()) { "title must not be blank" }
-        require(totalChapters >= 0 && readChapters >= 0 && unreadChapters >= 0)
+        // Read/unread counters may arrive out of range from persisted data;
+        // safeReadChapters/safeUnreadChapters clamp them instead of failing.
+        require(totalChapters >= 0)
         require(lastChapterId == null || lastChapterId >= 0L)
     }
 

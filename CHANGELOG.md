@@ -1410,3 +1410,45 @@ Same as v0.19.6
   junto, novidades + versão automáticas num colar só,
   substituindo o do pacote 178), porque pacote não
   altera .github/workflows/.
+
+## INKVERSE pacote 180 — versão em três números com virada
+
+- Pedido do Jefferson: o esquema da versão automática
+  passa a ser três números com virada — sobe o último
+  até 9, depois zera e sobe o do meio (exemplo dele:
+  0.6.9 vira 0.7.0); do meio e último em 9, sobe o
+  primeiro e zera os outros (0.9.9 vira 1.0.0). A
+  sequência continua de onde está, no mesmo desenho:
+  o código em 6.1 vira 6.1.0, depois 6.1.1 até 6.1.9,
+  vira 6.2.0, e 6.9.9 vira 7.0.0. Não volta pra
+  0.6.x, que seria menor que a release 6.0 já
+  publicada e confundiria a atualização do app.
+- O escolher-versao.py do pacote 179 passa a
+  incrementar com virada e ler versão antiga de dois
+  números como x.y.0 (release v6.1 conta como 6.1.0,
+  sem repetir). O versionName do código vira 6.1.0;
+  o versionCode não muda neste pacote. Campo "versao"
+  preenchido no Montar continua mandando.
+- O workflow aceitar três números no campo e na
+  comparação é edição manual dele (arquivo completo
+  atualizado entregue junto, substituindo o anterior),
+  porque pacote não altera .github/workflows/.
+
+## INKVERSE pacote 181 — correção do teste da biblioteca
+
+- O Build & Test falhava num teste antigo da
+  arquitetura: `ReadLibraryTest` "clamps counters
+  and identifies continuation" caía com
+  `IllegalArgumentException`. O teste monta uma
+  obra com contadores fora da faixa (5 capítulos,
+  9 lidos, -1 não lidos) pra conferir a limitação
+  dos contadores, mas o `init` de
+  `ReadLibraryEntry` exigia lidos/não lidos
+  não negativos e derrubava a construção antes
+  da limitação.
+- Correção no código, mantendo o comportamento:
+  o `init` só exige `totalChapters >= 0`; lidos e
+  não lidos fora da faixa continuam limitados por
+  `safeReadChapters`/`safeUnreadChapters`, sem
+  quebrar com dado persistido fora da faixa. O
+  teste também passa a conferir o lido limitado.
