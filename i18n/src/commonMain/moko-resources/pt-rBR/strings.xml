@@ -1731,4 +1731,8 @@
     <string name="ink_elenco_fundo">Fundo</string>
     <string name="ink_ver_sinopse_original">Ver sinopse original</string>
     <string name="ink_ver_sinopse_traduzida">Ver sinopse traduzida</string>
+    <string name="ink_dublado">Dublado</string>
+    <string name="ink_legendado">Legendado</string>
+    <string name="ink_filtro_audio_explicacao">Pelo nome que a fonte dá: fonte que não marca Dublado ou Legendado no título não entra em nenhum dos dois.</string>
+    <string name="ink_nada_audio_nesta_fonte">Nada dublado ou legendado nesta fonte pelo nome.</string>
 </resources>

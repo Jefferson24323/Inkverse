@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -94,6 +95,10 @@ private data class ResultadoBuscaGlobal(
     val animes: List<SAnime> = emptyList(),
     val erro: String? = null,
     val carregando: Boolean = true,
+    // INKVERSE pacote 103: quantos o filtro
+    // dublado/legendado escondeu nesta fonte, pra
+    // tela nao dizer que a fonte nao achou nada.
+    val ocultosAudio: Int = 0,
 )
 
 // No maximo 4 fontes buscando ao mesmo tempo: com dezenas de
@@ -121,6 +126,11 @@ fun AnimeBuscaGlobalContent(
     var termoBuscado by remember { mutableStateOf("") }
     var incluirAdultas by remember {
         mutableStateOf(estado.soAdultasFontes)
+    }
+    // INKVERSE pacote 103: mesma escolha guardada
+    // da Biblioteca de animes.
+    var filtroAudio by remember {
+        mutableStateOf(FiltroAudioAnime.ler(context))
     }
     var resultados by remember {
         mutableStateOf<List<ResultadoBuscaGlobal>>(emptyList())
@@ -257,7 +267,30 @@ fun AnimeBuscaGlobalContent(
     BackHandler { voltar() }
 
     val prontas = resultados.count { !it.carregando }
-    val comResultado = resultados.count { it.animes.isNotEmpty() }
+    // INKVERSE pacote 103: o filtro dublado/
+    // legendado vale na tela, sem buscar de novo:
+    // trocar a escolha mostra e esconde na hora,
+    // pelo marcador no titulo e nos generos.
+    val resultadosFiltrados = remember(resultados, filtroAudio) {
+        if (filtroAudio == FiltroAudioAnime.TODOS) {
+            resultados
+        } else {
+            resultados.map { resultado ->
+                val visiveis = resultado.animes.filter { anime ->
+                    FiltroAudioAnime.corresponde(
+                        filtroAudio,
+                        anime.title,
+                        anime.genre,
+                    )
+                }
+                resultado.copy(
+                    animes = visiveis,
+                    ocultosAudio = resultado.animes.size - visiveis.size,
+                )
+            }
+        }
+    }
+    val comResultado = resultadosFiltrados.count { it.animes.isNotEmpty() }
 
     Column(
         modifier = Modifier
@@ -361,6 +394,33 @@ fun AnimeBuscaGlobalContent(
                 },
             )
         }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            listOf(
+                MR.strings.ink_todos,
+                MR.strings.ink_dublado,
+                MR.strings.ink_legendado,
+            ).forEachIndexed { indice, rotulo ->
+                FilterChip(
+                    selected = filtroAudio == indice,
+                    onClick = {
+                        filtroAudio = indice
+                        FiltroAudioAnime.salvar(context, indice)
+                    },
+                    label = { Text(stringResource(rotulo)) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(
+                MR.strings.ink_filtro_audio_explicacao,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         when {
             estado.carregandoFontes &&
                 estado.fontesCarregadas.isEmpty() -> {
@@ -454,7 +514,7 @@ fun AnimeBuscaGlobalContent(
                     ),
                 ) {
                     items(
-                        resultados,
+                        resultadosFiltrados,
                         key = { it.fonte.id },
                     ) { resultado ->
                         GrupoBuscaGlobal(
@@ -544,7 +604,13 @@ private fun GrupoBuscaGlobal(
             }
             resultado.animes.isEmpty() -> {
                 Text(
-                    text = stringResource(MR.strings.ink_nenhum_resultado_nesta_fonte),
+                    text = stringResource(
+                        if (resultado.ocultosAudio > 0) {
+                            MR.strings.ink_nada_audio_nesta_fonte
+                        } else {
+                            MR.strings.ink_nenhum_resultado_nesta_fonte
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

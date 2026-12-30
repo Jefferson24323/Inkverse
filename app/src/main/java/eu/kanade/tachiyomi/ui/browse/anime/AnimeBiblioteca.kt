@@ -135,6 +135,7 @@ private data class ConfigBibliotecaAnimes(
     val concluidos: Boolean = false,
     val emAndamento: Boolean = false,
     val soBaixados: Boolean = false,
+    val audio: Int = 0,
     val fonteId: Long = -1L,
     val ordem: Int = 0,
     val crescente: Boolean = true,
@@ -153,6 +154,7 @@ private fun lerConfig(context: Context): ConfigBibliotecaAnimes {
         concluidos = prefs.getBoolean("bib_concluidos", false),
         emAndamento = prefs.getBoolean("bib_em_andamento", false),
         soBaixados = prefs.getBoolean("bib_so_baixados", false),
+        audio = prefs.getInt("bib_audio", 0).coerceIn(0, 2),
         fonteId = prefs.getLong("bib_fonte", -1L),
         ordem = prefs.getInt("bib_ordem", 0),
         crescente = prefs.getBoolean("bib_crescente", true),
@@ -172,6 +174,7 @@ private fun salvarConfig(context: Context, config: ConfigBibliotecaAnimes) {
         .putBoolean("bib_concluidos", config.concluidos)
         .putBoolean("bib_em_andamento", config.emAndamento)
         .putBoolean("bib_so_baixados", config.soBaixados)
+        .putInt("bib_audio", config.audio)
         .putLong("bib_fonte", config.fonteId)
         .putInt("bib_ordem", config.ordem)
         .putBoolean("bib_crescente", config.crescente)
@@ -433,6 +436,7 @@ private fun BibliotecaAnimesContent() {
                 concluidos = false,
                 emAndamento = false,
                 soBaixados = false,
+                audio = 0,
                 fonteId = -1L,
             ),
         )
@@ -596,6 +600,15 @@ private fun BibliotecaAnimesContent() {
                 (it.fonteId to it.url) in animesBaixados
             }
         }
+        // INKVERSE pacote 103: dublado/legendado pelo
+        // marcador no titulo que a fonte da. Sem
+        // marcador, o anime nao entra em nenhum dos
+        // dois filtros.
+        if (config.audio != FiltroAudioAnime.TODOS) {
+            lista = lista.filter {
+                FiltroAudioAnime.corresponde(config.audio, it.titulo)
+            }
+        }
         if (config.fonteId >= 0) lista = lista.filter { it.fonteId == config.fonteId }
         val ordenada = when (config.ordem) {
             1 -> lista.sortedBy { it.totalEpisodios }
@@ -620,6 +633,7 @@ private fun BibliotecaAnimesContent() {
     }
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
         config.concluidos || config.emAndamento || config.soBaixados ||
+        config.audio != FiltroAudioAnime.TODOS ||
         config.fonteId >= 0 || busca.isNotBlank() ||
         categoriaSelecionada != null || pastaSelecionada != null
 
@@ -1239,6 +1253,36 @@ private fun FolhaConfigBiblioteca(
                     LinhaAlternar(stringResource(MR.strings.ink_so_baixados), config.soBaixados) {
                         onMudar(config.copy(soBaixados = it))
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(MR.strings.ink_audio),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            MR.strings.ink_todos,
+                            MR.strings.ink_dublado,
+                            MR.strings.ink_legendado,
+                        ).forEachIndexed { indice, rotulo ->
+                            FilterChip(
+                                selected = config.audio == indice,
+                                onClick = {
+                                    onMudar(config.copy(audio = indice))
+                                },
+                                label = { Text(stringResource(rotulo)) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_filtro_audio_explicacao,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (fontes.size > 1) {
                         Spacer(Modifier.height(12.dp))
                         Text(

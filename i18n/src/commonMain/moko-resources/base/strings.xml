@@ -1924,4 +1924,8 @@
     <string name="ink_elenco_fundo">Background</string>
     <string name="ink_ver_sinopse_original">View original synopsis</string>
     <string name="ink_ver_sinopse_traduzida">View translated synopsis</string>
+    <string name="ink_dublado">Dubbed</string>
+    <string name="ink_legendado">Subtitled</string>
+    <string name="ink_filtro_audio_explicacao">By the name the source gives it: a source that does not mark Dubbed or Subtitled in the title appears in neither.</string>
+    <string name="ink_nada_audio_nesta_fonte">Nothing dubbed or subtitled in this source by name.</string>
 </resources>
