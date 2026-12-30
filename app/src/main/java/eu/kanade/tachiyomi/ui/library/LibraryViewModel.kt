@@ -6,6 +6,8 @@ import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.inkverse.feature.read.ReadContentType
+import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -604,6 +606,14 @@ class LibraryViewModel(
 
                 setMangaCategories.await(manga.id, categoryIds)
             }
+        }
+    }
+
+    /** Persist an explicit INKVERSE format choice while preserving the user's existing notes. */
+    fun setInkverseContentType(manga: Manga, contentType: ReadContentType?) {
+        appScope.launch {
+            val updatedNotes = ReadContentTypeOverride.write(manga.notes, contentType)
+            updateManga.await(MangaUpdate(manga.id) { notes = updatedNotes })
         }
     }
 

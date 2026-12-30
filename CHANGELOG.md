@@ -1014,3 +1014,11 @@ Same as v0.19.6
 - O adaptador da biblioteca passou a usar título e gêneros para sugerir o formato, aceitando também uma substituição manual explícita.
 - Adicionados testes unitários para marcadores, prioridade manual e fallback.
 - A persistência e a tela de edição da classificação manual continuam pendentes.
+
+## INKVERSE etapa 16 — classificação manual persistida
+
+- Escolha manual de formato persistida com marcador reservado no campo de anotações existente, sem migração de banco.
+- Anotações do usuário preservadas ao definir, trocar ou limpar a classificação.
+- Adaptador da biblioteca prefere a classificação manual explícita antes da automática por metadados.
+- `LibraryViewModel.setInkverseContentType` como ponto de persistência; diálogo de edição na UI ainda pendente.
+- Testes unitários de gravar/ler, trocar e limpar a classificação.

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.library.inkverse
 
 import app.inkverse.feature.read.ReadContentType
 import app.inkverse.feature.read.domain.ReadContentClassifier
+import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import app.inkverse.feature.read.domain.ReadLibraryEntry
 import tachiyomi.domain.library.model.LibraryManga
 
@@ -18,7 +19,7 @@ fun LibraryManga.toInkverseReadLibraryEntry(
     contentType = ReadContentClassifier.classify(
         title = manga.title,
         genres = manga.genre.orEmpty(),
-        manualOverride = manualContentType,
+        manualOverride = manualContentType ?: ReadContentTypeOverride.read(manga.notes),
     ),
     totalChapters = totalChapters.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
     readChapters = readCount.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
