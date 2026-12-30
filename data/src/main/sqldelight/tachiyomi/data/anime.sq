@@ -883,3 +883,29 @@ WHERE anime_id = :animeId;
 getAllAnimeNotesForBackup:
 SELECT anime_id, note
 FROM anime_note;
+
+-- INKVERSE etapa 6: contrato de leitura do dominio Watch.
+-- Consultas pequenas e explicitas para a camada de dados; as tabelas
+-- existentes continuam sendo a unica fonte de verdade.
+getWatchLibrary:
+SELECT
+    id, source_id, title,
+    coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url,
+    description, genre
+FROM anime
+WHERE favorite = 1
+ORDER BY title COLLATE NOCASE;
+
+getWatchAnimeById:
+SELECT
+    id, source_id, title,
+    coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url,
+    description, genre, favorite
+FROM anime
+WHERE id = :animeId;
+
+getWatchEpisodes:
+SELECT id, anime_id, name, episode_number, seen, last_position_ms, duration_ms
+FROM anime_episode
+WHERE anime_id = :animeId
+ORDER BY episode_number, date_upload;

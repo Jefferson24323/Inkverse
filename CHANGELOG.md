@@ -951,3 +951,11 @@ Same as v0.19.6
 - Documentado o inventário real da implementação legada e as regras para integrar catálogo, persistência e player sem duplicar sistemas.
 - Nenhuma tela, tabela ou implementação de player foi movida nesta etapa.
 - Compilação e testes permanecem pendentes de execução em ambiente com Gradle/Android SDK disponíveis.
+
+## INKVERSE etapa 6 — integração de dados do Watch
+
+- Implementado `WatchRepositoryImpl` no módulo `data`, usando as tabelas SQLDelight de anime já existentes.
+- Ligado o contrato `WatchRepository` ao Metro `AppScope`.
+- Adicionadas consultas de biblioteca, detalhes e episódios para o módulo Watch.
+- Progresso e estado assistido continuam usando as consultas existentes; nenhuma tabela nova ou migração foi criada.
+- A compilação permanece pendente porque o ambiente não conseguiu baixar o Gradle 9.9.4 de `services.gradle.org`.
