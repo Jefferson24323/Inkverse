@@ -220,6 +220,9 @@ baselineProfile {
 }
 
 dependencies {
+    implementation(projects.feature.home)
+    implementation(projects.feature.read)
+    implementation(projects.feature.watch)
     baselineProfile(projects.baselineProfile)
 
     implementation(projects.i18n)

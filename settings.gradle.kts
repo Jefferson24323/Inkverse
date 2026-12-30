@@ -30,6 +30,9 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 rootProject.name = "Mihon"
 include(":app")
+include(":feature:home")
+include(":feature:read")
+include(":feature:watch")
 include(":baseline-profile")
 include(":core-metadata")
 include(":core:archive")
