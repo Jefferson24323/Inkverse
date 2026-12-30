@@ -984,3 +984,8 @@ Same as v0.19.6
 - Adicionado `ReadLibraryEntry`, snapshot imutável de um título salvo, com progresso agregado por capítulos e indicador de retomada.
 - Filtros puros (todos, em andamento, não lidos, concluídos) e ordenação determinística no módulo `feature:read`, com testes unitários.
 - Ainda não ligado ao `LibraryViewModel`, às consultas SQLDelight nem à interface; sem mudança de schema nem migração.
+
+## INKVERSE etapa 11 — ponte da biblioteca de leitura
+
+- Adicionado adaptador entre `LibraryManga` e o domínio de biblioteca de leitura do INKVERSE (`ReadLibraryEntryMapper`, no módulo `app`).
+- Capítulo/página de retomada não são inventados: ficam nulos até virem do histórico real do leitor; nenhuma tela muda nesta etapa.
