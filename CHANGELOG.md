@@ -1060,3 +1060,9 @@ Same as v0.19.6
 - A página exibida no histórico passa a usar `ReadHistoryPolicy.toVisiblePageNumber` (regra da etapa 19), convertendo o índice base 0 salvo pelo leitor para numeração base 1, sem segunda implementação da conversão.
 - Índice salvo 7 exibe `Página 8`; valor zero continua oculto, pois não distingue capítulo não iniciado de leitura salva na primeira página.
 - Persistência e seleção do capítulo de retomada inalteradas.
+
+## INKVERSE etapa 23 — estado de leitura no histórico
+
+- O histórico passa a transportar o estado persistido do capítulo (`chapter.user_read`) até a tela, sem inferir conclusão apenas pela posição da página.
+- Itens do histórico exibem `Concluído`, `Em andamento` ou `Acessado`; a página salva aparece apenas em capítulo não concluído com progresso positivo.
+- Consultas SQL, modelo de domínio, mapper e dados de preview atualizados na mesma ordem de colunas.

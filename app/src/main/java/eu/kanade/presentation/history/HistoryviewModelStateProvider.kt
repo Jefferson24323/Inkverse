@@ -98,6 +98,7 @@ class HistoryviewModelStateProvider : PreviewParameterProvider<HistoryViewModel.
                         title = "Test Title",
                         chapterNumber = Random.nextDouble(),
                         lastPageRead = 0,
+                        chapterRead = false,
                         readAt = Clock.System.now(),
                         readDuration = Random.nextLong(),
                         coverData = MangaCover(

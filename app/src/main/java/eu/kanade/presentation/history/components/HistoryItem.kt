@@ -89,8 +89,19 @@ fun HistoryItem(
                 modifier = Modifier.padding(top = 4.dp),
                 style = textStyle,
             )
-            if (history.lastPageRead > 0) {
-                // Texto fixo em portugues (limite do pacote 75).
+            // Textos fixos em portugues (limite do pacote 75).
+            val readingStatus = when {
+                history.chapterRead -> "Concluído"
+                history.lastPageRead > 0 -> "Em andamento"
+                else -> "Acessado"
+            }
+            Text(
+                text = readingStatus,
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (history.lastPageRead > 0 && !history.chapterRead) {
                 Text(
                     text = "Página ${ReadHistoryPolicy.toVisiblePageNumber(history.lastPageRead)}",
                     modifier = Modifier.padding(top = 2.dp),

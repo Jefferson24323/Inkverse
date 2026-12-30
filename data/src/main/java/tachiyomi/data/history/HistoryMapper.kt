@@ -30,6 +30,7 @@ object HistoryMapper {
         coverLastModified: Instant?,
         chapterNumber: String?,
         lastPageRead: Int,
+        chapterRead: Boolean,
         readAt: Instant?,
         readDuration: Long,
     ): HistoryWithRelations = HistoryWithRelations(
@@ -39,6 +40,7 @@ object HistoryMapper {
         title = title,
         chapterNumber = chapterNumber.toChapterNumber(),
         lastPageRead = lastPageRead,
+        chapterRead = chapterRead,
         readAt = readAt,
         readDuration = readDuration,
         coverData = MangaCover(

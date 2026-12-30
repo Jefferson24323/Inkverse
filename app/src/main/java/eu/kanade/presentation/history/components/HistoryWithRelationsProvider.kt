@@ -13,6 +13,7 @@ internal class HistoryWithRelationsProvider : PreviewParameterProvider<HistoryWi
         title = "Test Title",
         chapterNumber = 10.2,
         lastPageRead = 0,
+        chapterRead = false,
         readAt = Instant.fromEpochMilliseconds(1697247357L),
         readDuration = 123L,
         coverData = tachiyomi.domain.manga.model.MangaCover(
@@ -31,6 +32,7 @@ internal class HistoryWithRelationsProvider : PreviewParameterProvider<HistoryWi
         title = "Test Title",
         chapterNumber = 10.2,
         lastPageRead = 0,
+        chapterRead = false,
         readAt = null,
         readDuration = 123L,
         coverData = tachiyomi.domain.manga.model.MangaCover(
@@ -49,6 +51,7 @@ internal class HistoryWithRelationsProvider : PreviewParameterProvider<HistoryWi
         title = "Test Title",
         chapterNumber = -2.0,
         lastPageRead = 0,
+        chapterRead = false,
         readAt = Instant.fromEpochMilliseconds(1697247357L),
         readDuration = 123L,
         coverData = tachiyomi.domain.manga.model.MangaCover(

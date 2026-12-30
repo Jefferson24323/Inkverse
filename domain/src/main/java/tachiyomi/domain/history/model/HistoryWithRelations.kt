@@ -10,6 +10,7 @@ data class HistoryWithRelations(
     val title: String,
     val chapterNumber: Double,
     val lastPageRead: Int,
+    val chapterRead: Boolean,
     val readAt: Instant?,
     val readDuration: Long,
     val coverData: MangaCover,
