@@ -2,10 +2,8 @@ package eu.kanade.tachiyomi.ui.inicio
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -52,14 +49,13 @@ import eu.kanade.presentation.history.HistoryUiModel
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCartao
-import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoAnimesTemporada
-import eu.kanade.tachiyomi.ui.browse.anime.SecaoContinuarAssistindo
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoSortearEpisodio
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.home.TabEvent
+import eu.kanade.tachiyomi.ui.inicio.continuefeed.SecaoContinuarUnificado
 import eu.kanade.tachiyomi.ui.inicio.discovery.SecaoDescoberta
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -68,7 +64,6 @@ import kotlinx.coroutines.flow.collectLatest
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -108,10 +103,6 @@ fun InicioTab() {
             recentWorkIds = recentes.orEmpty().map { it.mangaId },
             newChapterIds = capitulosNovos.map { it.update.chapterId },
         )
-    }
-
-    val continuar = { item: HistoryWithRelations ->
-        viewModel.getNextChapterForManga(item.mangaId, item.chapterId)
     }
 
     Scaffold(
@@ -202,7 +193,7 @@ fun InicioTab() {
 
             SecaoDescoberta()
 
-            SecaoContinuarAssistindo()
+            SecaoContinuarUnificado()
 
             SecaoQueroAssistirDepois()
 
@@ -216,99 +207,7 @@ fun InicioTab() {
                 },
             )
 
-            val destaque = recentes?.firstOrNull()
-            if (destaque != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(layout.cantoCartao),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    border = if (layout == AppLayout.INKVERSE) {
-                        BorderStroke(
-                            width = 1.dp,
-                            brush = Brush.horizontalGradient(
-                                listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                            ),
-                        )
-                    } else {
-                        null
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MangaCover.Book(
-                            data = destaque.coverData,
-                            modifier = Modifier.width(120.dp),
-                            onClick = { navigator.push(MangaRoute(destaque.mangaId)) },
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                text = stringResource(MR.strings.ink_ultima_leitura),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = destaque.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "Você parou no capítulo " +
-                                    formatChapterNumber(destaque.chapterNumber),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Button(
-                                onClick = { continuar(destaque) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Transparent,
-                                ),
-                                contentPadding = PaddingValues(),
-                                modifier = Modifier.background(
-                                    brush = Brush.horizontalGradient(
-                                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                                    ),
-                                    shape = RoundedCornerShape(50),
-                                ),
-                            ) {
-                                Text(
-                                    text = stringResource(MR.strings.ink_continuar),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(
-                                        horizontal = 20.dp,
-                                        vertical = 10.dp,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                }
-                if ((recentes?.size ?: 0) > 1) {
-                    Text(stringResource(MR.strings.ink_continue_lendo), style = MaterialTheme.typography.titleMedium)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(recentes.orEmpty().drop(1), key = { it.mangaId }) { item ->
-                            Column(modifier = Modifier.width(110.dp)) {
-                                MangaCover.Book(
-                                    data = item.coverData,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = { continuar(item) },
-                                )
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            } else if (recentes != null) {
+            if (recentes != null && recentes.isEmpty()) {
                 Text(
                     stringResource(MR.strings.ink_seu_proximo_universo_comeca_aqui),
                     style = MaterialTheme.typography.headlineMedium,

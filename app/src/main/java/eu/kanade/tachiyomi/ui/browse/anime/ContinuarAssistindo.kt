@@ -295,7 +295,7 @@ private fun CartaoContinuarAssistindo(
 // Mesmo caminho de retomar do Historico de animes: busca os
 // servidores na fonte de novo e abre o player na posicao salva.
 // Devolve a mensagem de erro em portugues, ou null se abriu.
-private suspend fun retomarEpisodioSalvo(
+internal suspend fun retomarEpisodioSalvo(
     context: Context,
     item: HistoricoAnimeSalvo,
 ): String? {
