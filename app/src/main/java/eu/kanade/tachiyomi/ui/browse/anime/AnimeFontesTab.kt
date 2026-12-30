@@ -260,14 +260,6 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
         return
     }
 
-    if (estado.mostrarBuscaGlobal) {
-        AnimeBuscaGlobalContent(
-            estado = estado,
-            contentPadding = contentPadding,
-        )
-        return
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
         if (estado.carregandoFontes) {
             Text(

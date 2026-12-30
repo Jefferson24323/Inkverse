@@ -1496,6 +1496,7 @@
     <string name="ink_imagem_e_decodificador">Image and decoder</string>
     <string name="ink_imagem_mais_nitida_ao_ampliar_ewa_lanczos">Sharper image when upscaling (ewa_lanczos); uses more battery</string>
     <string name="ink_incluir_fontes_18">Include 18+ sources</string>
+    <string name="ink_incluir_fontes_18_resumo">Adult anime sources also enter the global anime search.</string>
     <string name="ink_ingles_primeiro">English first</string>
     <string name="ink_iniciados">Started</string>
     <string name="ink_iniciar">Start</string>

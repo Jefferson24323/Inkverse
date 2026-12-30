@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.navigation.AnimeGlobalSearchRoute
+import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Newspaper
@@ -59,7 +61,6 @@ class AnimeCatalogoState {
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
     var mostrarFiltroFontes by mutableStateOf(false)
     var mostrarFiltroExtensoes by mutableStateOf(false)
-    var mostrarBuscaGlobal by mutableStateOf(false)
 
     // INKVERSE pacote 98: titulo vindo dos animes da
     // temporada; a busca global abre com ele e ja
@@ -388,6 +389,7 @@ class AnimeCatalogoState {
 @Composable
 fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val escopo = rememberCoroutineScope()
     return TabContent(
         titleRes = MR.strings.label_sources,
@@ -406,7 +408,7 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = MaterialSymbols.Rounded.TravelExplore,
-                onClick = { estado.mostrarBuscaGlobal = true },
+                onClick = { navigator.push(AnimeGlobalSearchRoute()) },
             ),
             AppBar.Action(
                 title = stringResource(MR.strings.action_filter),

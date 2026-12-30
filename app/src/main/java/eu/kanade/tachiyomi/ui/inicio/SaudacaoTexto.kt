@@ -32,7 +32,7 @@ fun SaudacaoTexto(saudacao: String) {
 
     Text(
         text = if (nome.isNullOrEmpty()) saudacao else "$saudacao, $nome",
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.clickable {
             digitado = nome.orEmpty()

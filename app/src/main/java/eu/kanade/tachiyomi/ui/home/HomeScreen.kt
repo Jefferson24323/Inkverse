@@ -69,10 +69,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
-import eu.kanade.tachiyomi.ui.browse.anime.BuscarAnimeTemporadaEvent
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
-import eu.kanade.tachiyomi.ui.browse.anime.MostrarBuscaGlobalAnimeEvent
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -82,6 +80,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDownloadsRoute
+import mihon.core.navigation.AnimeGlobalSearchRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -300,15 +299,16 @@ fun HomeScreen() {
             }
             is TabEvent.More -> TopLevelRoute.More
             TabEvent.AnimeDownloads -> TopLevelRoute.Inicio
+            // INKVERSE pacote 163: a busca global de anime e tela
+            // propria; abre direto nela, sem trocar de aba nem
+            // empilhar outra lupa no Navegar.
             TabEvent.AnimeSearch -> {
-                resultEventBus.sendResult(MostrarBuscaGlobalAnimeEvent)
-                TopLevelRoute.Browse
+                navigator.push(AnimeGlobalSearchRoute())
+                tabNavigator.current
             }
             is TabEvent.AnimeSearchQuery -> {
-                resultEventBus.sendResult(
-                    BuscarAnimeTemporadaEvent(it.titulo),
-                )
-                TopLevelRoute.Browse
+                navigator.push(AnimeGlobalSearchRoute(it.titulo))
+                tabNavigator.current
             }
         }
         tabNavigator.replaceAll(route)

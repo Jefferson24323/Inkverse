@@ -24,6 +24,7 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeBuscaGlobalScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloadsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
@@ -106,6 +107,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     // INKVERSE fase 2b: fonte de anime aberta.
     entry<AnimeSourceRoute> { route ->
         AnimeSourceScreen(route.sourceId, route.recentes)
+    }
+    entry<AnimeGlobalSearchRoute> { route ->
+        AnimeBuscaGlobalScreen(route.searchQuery)
     }
     entry<AnimeDetailsRoute> { route ->
         AnimeDetailsScreen(route.sourceId, route.animeUrl)

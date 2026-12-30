@@ -115,7 +115,7 @@ fun SecaoContinuarUnificado() {
         actionError?.let { message ->
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(visibleEntries, key = { it.stableKey }) { entry ->
                 CartaoProgressoUnificado(
                     entry = entry,
@@ -169,7 +169,7 @@ private fun CartaoProgressoUnificado(
     isActive: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.width(164.dp)) {
+    Column(modifier = Modifier.width(132.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -195,7 +195,7 @@ private fun CartaoProgressoUnificado(
             }
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.58f)),
                 contentAlignment = Alignment.Center,

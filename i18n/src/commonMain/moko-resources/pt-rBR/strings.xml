@@ -1303,6 +1303,7 @@
     <string name="ink_imagem_e_decodificador">Imagem e decodificador</string>
     <string name="ink_imagem_mais_nitida_ao_ampliar_ewa_lanczos">Imagem mais nítida ao ampliar (ewa_lanczos); usa mais bateria</string>
     <string name="ink_incluir_fontes_18">Incluir fontes 18+</string>
+    <string name="ink_incluir_fontes_18_resumo">Fontes adultas de anime também entram na busca global de anime.</string>
     <string name="ink_ingles_primeiro">Inglês primeiro</string>
     <string name="ink_iniciados">Iniciados</string>
     <string name="ink_iniciar">Iniciar</string>

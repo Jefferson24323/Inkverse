@@ -249,12 +249,12 @@ val AppLayout.gradienteDestaque: List<Color>
 // Espacamento entre secoes do Inicio e entre capas da grade.
 val AppLayout.espacamentoSecoes: Dp
     get() = when (this) {
-        AppLayout.INKVERSE -> 16.dp
-        AppLayout.NETFLIX -> 20.dp
-        AppLayout.CRUNCHYROLL -> 18.dp
-        AppLayout.KOTOTORO -> 20.dp
-        AppLayout.PRIME_VIDEO -> 18.dp
-        AppLayout.DISNEY -> 20.dp
+        AppLayout.INKVERSE -> 12.dp
+        AppLayout.NETFLIX -> 14.dp
+        AppLayout.CRUNCHYROLL -> 12.dp
+        AppLayout.KOTOTORO -> 14.dp
+        AppLayout.PRIME_VIDEO -> 12.dp
+        AppLayout.DISNEY -> 14.dp
     }
 
 val AppLayout.espacamentoGrade: Dp
@@ -282,12 +282,12 @@ val AppLayout.larguraMinimaGrade: Dp
 // Largura da capa nas fileiras do Inicio.
 val AppLayout.larguraCapaFileira: Dp
     get() = when (this) {
-        AppLayout.INKVERSE -> 110.dp
-        AppLayout.NETFLIX -> 132.dp
-        AppLayout.CRUNCHYROLL -> 124.dp
-        AppLayout.KOTOTORO -> 118.dp
-        AppLayout.PRIME_VIDEO -> 128.dp
-        AppLayout.DISNEY -> 128.dp
+        AppLayout.INKVERSE -> 96.dp
+        AppLayout.NETFLIX -> 112.dp
+        AppLayout.CRUNCHYROLL -> 104.dp
+        AppLayout.KOTOTORO -> 100.dp
+        AppLayout.PRIME_VIDEO -> 108.dp
+        AppLayout.DISNEY -> 108.dp
     }
 
 // Titulo de secao grande e forte, como nos streamings.

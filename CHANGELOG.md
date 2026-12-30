@@ -1249,3 +1249,9 @@ Same as v0.19.6
 ## INKVERSE pacote 162 — contador de dados móveis (item 41 do PDF)
 
 - Contador de dados móveis em Mais -> Downloads de anime: mostra quanto o INKVERSE gastou hoje, neste mês e no total em rede medida (dados móveis), com o Wi-Fi separado e botão pra zerar com confirmação. A conta usa os contadores de tráfego do próprio Android pro app, então streaming, downloads de anime e leitura entram juntos; nasce zerado, sem permissão nova, e é uma estimativa — não é a fatura da operadora. Extensões são outros apps e não entram na conta.
+
+## INKVERSE pacote 163 — Início organizado e ajustes dos prints
+
+- Início mais compacto e organizado: saudação menor, sem os botões que repetiam a barra de baixo, ordem limpa (Descobrir conteúdo, Continuar lendo e assistindo, Animes da temporada, Quero assistir depois, Sortear, Novidades e Seu universo), campo de pesquisa do Descobrir conteúdo em uma linha só, capas e cartões menores em todos os layouts e o bloco "Seu próximo universo" compacto, só quando não há nada pra continuar nem novidade.
+- "Incluir fontes 18+" saiu da busca global de anime e foi pra Configurações -> Navegar, já ativado; a busca lê essa preferência sem mostrar o interruptor na tela.
+- Tocar num anime da temporada (e a lupa de Fontes e o atalho do ícone) abre a busca global de anime em tela própria, igual à de mangá, já com o título buscando — sem empilhar outra lupa embaixo do cabeçalho do Navegar.

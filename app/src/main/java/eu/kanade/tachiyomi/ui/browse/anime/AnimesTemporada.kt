@@ -317,7 +317,7 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
                 }
             }
             else -> {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(animes, key = { it.tituloBusca }) { anime ->
                         CartaoAnimeTemporada(
                             anime = anime,
@@ -335,7 +335,7 @@ private fun CartaoAnimeTemporada(
     anime: AnimeTemporada,
     onClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.width(110.dp)) {
+    Column(modifier = Modifier.width(92.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -363,7 +363,7 @@ private fun CartaoAnimeTemporada(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = anime.titulo,
             style = MaterialTheme.typography.bodySmall,

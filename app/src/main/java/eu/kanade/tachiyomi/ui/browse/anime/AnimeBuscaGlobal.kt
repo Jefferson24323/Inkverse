@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,6 +59,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,7 @@ import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 
 // INKVERSE - Busca global de animes (auditoria 31).
@@ -110,10 +112,38 @@ private const val FONTES_AO_MESMO_TEMPO = 4
 // pelo botao "Abrir fonte" do cabecalho do grupo.
 private const val RESULTADOS_POR_FONTE = 30
 
+// INKVERSE pacote 163: tela propria da busca global de anime,
+// aberta pela lupa de Fontes, pelo atalho do icone e ao tocar num
+// anime da temporada (ja com o titulo, buscando). Sem o cabecalho
+// e as abas do Navegar por cima, como a busca global de manga.
+@Composable
+fun AnimeBuscaGlobalScreen(termoInicial: String = "") {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val estado = remember {
+        AnimeCatalogoState().apply {
+            termoBuscaGlobalPendente = termoInicial.ifBlank { null }
+            fontesDesativadas = context
+                .getSharedPreferences(AnimeFontes.PREFS_ANIME, Context.MODE_PRIVATE)
+                .getStringSet("fontes_desativadas", emptySet())
+                .orEmpty()
+                .toSet()
+        }
+    }
+    Scaffold { contentPadding ->
+        AnimeBuscaGlobalContent(
+            estado = estado,
+            contentPadding = contentPadding,
+            onVoltar = { navigator.pop() },
+        )
+    }
+}
+
 @Composable
 fun AnimeBuscaGlobalContent(
     estado: AnimeCatalogoState,
     contentPadding: PaddingValues,
+    onVoltar: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -124,8 +154,11 @@ fun AnimeBuscaGlobalContent(
         mutableStateOf(estado.termoBuscaGlobalPendente.orEmpty())
     }
     var termoBuscado by remember { mutableStateOf("") }
-    var incluirAdultas by remember {
-        mutableStateOf(estado.soAdultasFontes)
+    // INKVERSE pacote 163: o interruptor saiu daqui e foi pra
+    // Configuracoes -> Navegar, ja ativado; a busca so le a
+    // preferencia guardada.
+    val incluirAdultas = remember {
+        BuscaAnimePreferencias.incluirFontes18(context)
     }
     // INKVERSE pacote 103: mesma escolha guardada
     // da Biblioteca de animes.
@@ -141,7 +174,7 @@ fun AnimeBuscaGlobalContent(
 
     fun voltar() {
         tarefa?.cancel()
-        estado.mostrarBuscaGlobal = false
+        onVoltar?.invoke()
     }
 
     fun abrirAnime(fonte: FonteAnimeCarregada, anime: SAnime) {
@@ -295,6 +328,7 @@ fun AnimeBuscaGlobalContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
             .padding(horizontal = 16.dp),
     ) {
         Row(
@@ -373,26 +407,6 @@ fun AnimeBuscaGlobalContent(
             ) {
                 Text(text = stringResource(MR.strings.ink_buscar), color = Color.White)
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(MR.strings.ink_incluir_fontes_18),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = incluirAdultas,
-                onCheckedChange = { novo ->
-                    incluirAdultas = novo
-                    if (termoBuscado.isNotBlank()) {
-                        executarBusca(termoBuscado, novo)
-                    }
-                },
-            )
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

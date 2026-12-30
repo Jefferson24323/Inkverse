@@ -43,20 +43,28 @@ fun SecaoDescoberta() {
     val navigator = LocalNavigator.current
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Descobrir conteúdo", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::updateQuery,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(52.dp),
                 singleLine = true,
-                label = { Text("Pesquisar mangás e quadrinhos") },
+                placeholder = {
+                    Text(
+                        "Pesquisar mangás e quadrinhos",
+                        maxLines = 1,
+                    )
+                },
             )
             Button(
                 onClick = viewModel::search,
                 enabled = !state.isSearching && state.query.isNotBlank(),
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.height(52.dp),
             ) { Text("Buscar") }
         }
 
@@ -128,7 +136,7 @@ fun SecaoDescoberta() {
                     ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (!item.coverUrl.isNullOrBlank()) {
@@ -137,13 +145,13 @@ fun SecaoDescoberta() {
                                 contentDescription = "Capa de ${item.title}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .width(76.dp)
-                                    .height(108.dp)
+                                    .width(56.dp)
+                                    .height(80.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                             )
                         } else {
                             Card(
-                                modifier = Modifier.width(76.dp).height(108.dp),
+                                modifier = Modifier.width(56.dp).height(80.dp),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,

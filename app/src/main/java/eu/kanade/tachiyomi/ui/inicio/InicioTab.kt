@@ -17,11 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -53,7 +51,6 @@ import eu.kanade.presentation.theme.espacamentoSecoes
 import eu.kanade.presentation.theme.gradienteDestaque
 import eu.kanade.presentation.theme.gradienteHeroi
 import eu.kanade.presentation.theme.larguraCapaFileira
-import eu.kanade.presentation.theme.tituloSecaoGrande
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoAnimesTemporada
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
@@ -66,6 +63,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.flow.collectLatest
+import mihon.core.navigation.AnimeGlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import tachiyomi.core.common.i18n.stringResource
@@ -140,7 +138,7 @@ fun InicioTab() {
                 .background(Brush.verticalGradient(layout.gradienteHeroi))
                 .padding(contentPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(layout.espacamentoSecoes),
         ) {
             val agora = remember { Calendar.getInstance() }
@@ -157,80 +155,54 @@ fun InicioTab() {
                     .replaceFirstChar { it.uppercase() }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SaudacaoTexto(saudacao)
                 Text(
                     text = dataHoje,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    OutlinedButton(
-                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
-                    ) {
-                        Text(stringResource(MR.strings.ink_biblioteca))
-                    }
-                }
-                item {
-                    OutlinedButton(
-                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.History) },
-                    ) {
-                        Text(stringResource(MR.strings.ink_historico))
-                    }
-                }
-                item {
-                    OutlinedButton(
-                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },
-                    ) {
-                        Text(stringResource(MR.strings.ink_navegar))
-                    }
-                }
-                item {
-                    OutlinedButton(
-                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
-                    ) {
-                        Text(stringResource(MR.strings.ink_atualizacoes))
-                    }
-                }
             }
 
             SecaoDescoberta()
 
             SecaoContinuarUnificado()
 
+            SecaoAnimesTemporada(
+                onBuscar = { titulo ->
+                    navigator.push(AnimeGlobalSearchRoute(titulo))
+                },
+            )
+
             SecaoQueroAssistirDepois()
 
             SecaoSortearEpisodio()
 
-            SecaoAnimesTemporada(
-                onBuscar = { titulo ->
-                    resultEventBus.sendResult<TabEvent>(
-                        TabEvent.AnimeSearchQuery(titulo),
-                    )
-                },
-            )
-
-            if (recentes != null && recentes.isEmpty()) {
-                Text(
-                    stringResource(MR.strings.ink_seu_proximo_universo_comeca_aqui),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(stringResource(MR.strings.ink_leia_um_quadrinho_e_ele))
-                Button(onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) }) {
-                    Text(stringResource(MR.strings.ink_abrir_a_biblioteca))
+            if (recentes != null && recentes.isEmpty() && novidades.isEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(MR.strings.ink_seu_proximo_universo_comeca_aqui),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            stringResource(MR.strings.ink_leia_um_quadrinho_e_ele),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
+                    ) {
+                        Text(stringResource(MR.strings.ink_abrir_a_biblioteca))
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(MR.strings.ink_novidades_pra_voce),
-                    style = if (layout.tituloSecaoGrande) {
-                        MaterialTheme.typography.titleLarge
-                    } else {
-                        MaterialTheme.typography.titleMedium
-                    },
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
@@ -288,18 +260,18 @@ fun InicioTab() {
                 ),
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = stringResource(MR.strings.ink_seu_universo),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = "${dashboard.recentlyReadWorkCount} obras acessadas recentemente · " +
                             "${dashboard.newChapterCount} capítulos novos esperando",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

@@ -116,7 +116,7 @@ private fun CartaoQueroAssistirDepois(
     onTirarDaLista: () -> Unit,
 ) {
     var menuAberto by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.width(120.dp)) {
+    Column(modifier = Modifier.width(100.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

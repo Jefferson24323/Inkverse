@@ -62,6 +62,15 @@ data class AnimeSourceRoute(
     val recentes: Boolean = false,
 ) : NavKey
 
+// INKVERSE pacote 163: busca global de anime em tela propria,
+// igual a busca global de manga (GlobalSearchRoute). Antes ela
+// abria embutida na aba Fontes, embaixo do cabecalho do Navegar,
+// e tocar num anime da temporada empilhava essa segunda lupa.
+@Serializable
+data class AnimeGlobalSearchRoute(
+    val searchQuery: String = "",
+) : NavKey
+
 @Serializable
 data class AnimeDetailsRoute(
     val sourceId: Long,
