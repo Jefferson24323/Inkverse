@@ -1,5 +1,8 @@
 package app.inkverse.feature.home.discovery
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import java.util.Locale
 
 /** Content families supported by the unified INKVERSE discovery experience. */
@@ -143,5 +146,64 @@ public object HomeCatalogAdapter {
             .flatten()
             .filter { seen.add(it.id.trim().lowercase(Locale.ROOT)) }
             .toList()
+    }
+}
+
+/** A catalogue provider that can execute one independent search request. */
+public interface HomeCatalogSearchProvider {
+    public val sourceKey: String
+
+    public suspend fun search(query: String): List<HomeCatalogSourceEntry>
+}
+
+/** Result of one provider request; failures are isolated from other providers. */
+public data class HomeCatalogProviderResult(
+    val sourceKey: String,
+    val items: List<HomeCatalogItem>,
+    val errorMessage: String? = null,
+) {
+    public val succeeded: Boolean get() = errorMessage == null
+}
+
+/** Aggregated result for a multi-provider discovery request. */
+public data class HomeCatalogSearchResult(
+    val items: List<HomeCatalogItem>,
+    val providerResults: List<HomeCatalogProviderResult>,
+) {
+    public val successfulSourceCount: Int get() = providerResults.count(HomeCatalogProviderResult::succeeded)
+    public val failedSourceCount: Int get() = providerResults.size - successfulSourceCount
+}
+
+/**
+ * Runs enabled providers concurrently. A failing provider does not cancel other searches;
+ * results are merged in provider order and source-qualified IDs prevent cross-source collisions.
+ */
+public class HomeCatalogSearchCoordinator {
+    public suspend fun search(
+        query: String,
+        providers: List<HomeCatalogSearchProvider>,
+    ): HomeCatalogSearchResult = supervisorScope {
+        val normalizedQuery = query.trim().take(HomeDiscoveryPolicy.MAX_QUERY_LENGTH)
+        val requests = providers.map { provider ->
+            async {
+                try {
+                    val items = HomeCatalogAdapter.adapt(provider.search(normalizedQuery))
+                    HomeCatalogProviderResult(provider.sourceKey, items)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    HomeCatalogProviderResult(
+                        sourceKey = provider.sourceKey,
+                        items = emptyList(),
+                        errorMessage = exception.message?.takeIf(String::isNotBlank) ?: "Falha ao consultar a fonte",
+                    )
+                }
+            }
+        }
+        val providerResults = requests.map { it.await() }
+        HomeCatalogSearchResult(
+            items = HomeCatalogAdapter.merge(*providerResults.map(HomeCatalogProviderResult::items).toTypedArray()),
+            providerResults = providerResults,
+        )
     }
 }

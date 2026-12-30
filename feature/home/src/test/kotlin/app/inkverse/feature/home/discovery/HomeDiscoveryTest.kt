@@ -113,4 +113,45 @@ class HomeDiscoveryTest {
             HomeCatalogSourceEntry("provider", "1", "Title", format = HomeCatalogFormat.ALL)
         }
     }
+
+    @Test
+    fun `coordinator keeps successful providers when another provider fails`() = kotlinx.coroutines.runBlocking {
+        val providers = listOf(
+            object : HomeCatalogSearchProvider {
+                override val sourceKey = "working"
+                override suspend fun search(query: String) = listOf(
+                    HomeCatalogSourceEntry(sourceKey, "1", "Solo Leveling", format = HomeCatalogFormat.MANHWA),
+                )
+            },
+            object : HomeCatalogSearchProvider {
+                override val sourceKey = "broken"
+                override suspend fun search(query: String): List<HomeCatalogSourceEntry> {
+                    error("provider unavailable")
+                }
+            },
+        )
+
+        val result = HomeCatalogSearchCoordinator().search(" Solo Leveling ", providers)
+
+        assertEquals(listOf("working:1"), result.items.map { it.id })
+        assertEquals(1, result.successfulSourceCount)
+        assertEquals(1, result.failedSourceCount)
+        assertEquals("provider unavailable", result.providerResults[1].errorMessage)
+    }
+
+    @Test
+    fun `coordinator caps and trims query before provider request`() = kotlinx.coroutines.runBlocking {
+        var receivedQuery = ""
+        val provider = object : HomeCatalogSearchProvider {
+            override val sourceKey = "capture"
+            override suspend fun search(query: String): List<HomeCatalogSourceEntry> {
+                receivedQuery = query
+                return emptyList()
+            }
+        }
+
+        HomeCatalogSearchCoordinator().search("  ${"x".repeat(150)}  ", listOf(provider))
+
+        assertEquals(HomeDiscoveryPolicy.MAX_QUERY_LENGTH, receivedQuery.length)
+    }
 }

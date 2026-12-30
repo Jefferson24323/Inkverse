@@ -1103,3 +1103,8 @@ Same as v0.19.6
 
 - `HomeDiscoveryPolicy.search` aplica os filtros existentes (formato e gêneros) e ordena por relevância textual: título exato, prefixo do título, ocorrência no título e ocorrência no subtítulo; empates preservam a ordem original e consulta vazia mantém a ordem filtrada.
 - Nenhuma tela muda: opera sobre `HomeCatalogItem` dos adaptadores, sem rede, sem paginação e sem anime sem adaptador que forneça esses itens.
+
+## INKVERSE etapa 31 — coordenação de pesquisa em múltiplas fontes
+
+- `HomeCatalogSearchProvider` é a fronteira por fonte e `HomeCatalogSearchCoordinator` consulta os provedores em paralelo com `supervisorScope`: a falha de uma fonte não cancela os resultados das outras, cancelamento propaga, a consulta é normalizada (aparada e limitada) e os resultados são mesclados por ID qualificado pela fonte.
+- Nenhuma tela muda: é a camada de orquestração pronta pra provedores; ligar as extensões/fontes concretas na interface é a próxima integração.
