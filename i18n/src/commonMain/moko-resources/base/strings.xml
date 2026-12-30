@@ -2039,4 +2039,21 @@
     <string name="ink_sair_opensubtitles">Sign out</string>
     <string name="ink_logado_opensubtitles">Signed in to OpenSubtitles</string>
     <string name="ink_abrir_opensubtitles">Open OpenSubtitles site</string>
+    <string name="ink_inicio">Home</string>
+    <string name="ink_minhas_listas">My Lists</string>
+    <string name="ink_explorar">Explore</string>
+    <string name="ink_simulcasts">Simulcasts</string>
+    <string name="ink_conta">Account</string>
+    <string name="ink_favoritos">Favorites</string>
+    <string name="ink_fluxo">Feed</string>
+    <string name="ink_minha_lista">My List</string>
+    <string name="ink_minhas_coisas">My Stuff</string>
+    <string name="ink_novidades">New and Hot</string>
+    <string name="ink_perfil">Profile</string>
+    <string name="ink_acesso_rapido">Quick access</string>
+    <string name="ink_continuar_reproducao">Continue playback</string>
+    <string name="ink_continuar_lendo">Continue reading</string>
+    <string name="ink_comece_assistir_e1">Start watching E1</string>
+    <string name="ink_animes_em_alta">Trending anime</string>
+    <string name="ink_pesquisar_reticencias">Search...</string>
 </resources>

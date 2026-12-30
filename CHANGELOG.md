@@ -1324,3 +1324,19 @@ Same as v0.19.6
   teto de 6 horas por episódio, e o contador de dados
   móveis comparava os bytes com a constante do Android
   no tipo errado. Nenhuma função muda.
+
+## INKVERSE pacote 175 — layouts com estrutura própria
+
+- Cada layout escolhido agora muda a estrutura do
+  Início e da barra de baixo, não só a paleta: nos
+  streamings, herói grande com arte, título, sinopse e
+  botão de assistir do anime da temporada, carrossel com
+  barrinhas ou pontinhos e fileiras no formato de cada
+  um; no Kototoro, pesquisar no topo, cartão grande de
+  continuar com fundo desfocado, fileira de histórico,
+  acesso rápido e mini-cartão flutuante de continuar
+  acima da barra. A barra ganha a ordem, os nomes e os
+  ícones de cada layout. O INKVERSE padrão fica como
+  estava. Herói e fileiras usam dados reais (temporada
+  do AniList, continuar unificado); sem dado, a seção
+  some. Sem logo nem marca de outro app.

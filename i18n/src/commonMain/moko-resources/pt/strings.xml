@@ -1763,4 +1763,21 @@
     <string name="ink_sair_opensubtitles">Sair</string>
     <string name="ink_logado_opensubtitles">Entrou no OpenSubtitles</string>
     <string name="ink_abrir_opensubtitles">Abrir o site do OpenSubtitles</string>
+    <string name="ink_inicio">Início</string>
+    <string name="ink_minhas_listas">Minhas Listas</string>
+    <string name="ink_explorar">Explorar</string>
+    <string name="ink_simulcasts">Simulcasts</string>
+    <string name="ink_conta">Conta</string>
+    <string name="ink_favoritos">Favoritos</string>
+    <string name="ink_fluxo">Fluxo</string>
+    <string name="ink_minha_lista">Minha lista</string>
+    <string name="ink_minhas_coisas">Minhas coisas</string>
+    <string name="ink_novidades">Novidades</string>
+    <string name="ink_perfil">Perfil</string>
+    <string name="ink_acesso_rapido">Acesso rápido</string>
+    <string name="ink_continuar_reproducao">Continuar reprodução</string>
+    <string name="ink_continuar_lendo">Continuar lendo</string>
+    <string name="ink_comece_assistir_e1">Comece a assistir E1</string>
+    <string name="ink_animes_em_alta">Animes em alta</string>
+    <string name="ink_pesquisar_reticencias">Pesquisar...</string>
 </resources>

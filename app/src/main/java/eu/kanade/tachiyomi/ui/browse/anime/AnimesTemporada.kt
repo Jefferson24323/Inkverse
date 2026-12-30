@@ -69,6 +69,8 @@ data class AnimeTemporada(
     val capa: String?,
     val formato: String?,
     val episodios: Int,
+    val sinopse: String? = null,
+    val generos: List<String> = emptyList(),
 )
 
 object TemporadaAnime {
@@ -158,7 +160,8 @@ object TemporadaAnime {
             "format_not_in: [MUSIC], " +
             "sort: POPULARITY_DESC) { " +
             "title { romaji english } " +
-            "coverImage { large } format episodes } } }"
+            "coverImage { large } format episodes " +
+            "description(asHtml: false) genres } } }"
         val corpo = JSONObject()
             .put("query", consulta)
             .put(
@@ -214,6 +217,21 @@ object TemporadaAnime {
                     formato = midia.optString("format")
                         .takeIf { it.isNotBlank() },
                     episodios = midia.optInt("episodes", 0),
+                    sinopse = midia.optString("description")
+                        .replace(Regex("<[^>]*>"), " ")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+                        .takeIf { it.isNotBlank() },
+                    generos = midia.optJSONArray("genres")
+                        ?.let { generos ->
+                            (0 until generos.length()).mapNotNull {
+                                generos.optString(it)
+                                    .takeIf { genero ->
+                                        genero.isNotBlank()
+                                    }
+                            }
+                        }
+                        .orEmpty(),
                 ),
             )
         }

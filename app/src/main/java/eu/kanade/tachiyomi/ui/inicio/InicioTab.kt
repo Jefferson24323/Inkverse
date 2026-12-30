@@ -121,25 +121,27 @@ fun InicioTab() {
 
     Scaffold(
         topBar = {
-            AppBar(
-                titleContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.ink_icon),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "INKVERSE",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                },
-            )
+            if (layout == AppLayout.INKVERSE || telaLarga) {
+                AppBar(
+                    titleContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(R.drawable.ink_icon),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "INKVERSE",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    },
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
@@ -150,148 +152,225 @@ fun InicioTab() {
                 .padding(contentPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(
-                        max = if (telaLarga) {
-                            LarguraConteudoTablet
-                        } else {
-                            Dp.Unspecified
-                        },
-                    )
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = if (telaLarga) 24.dp else 12.dp,
-                        vertical = 8.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(layout.espacamentoSecoes),
-            ) {
-                val agora = remember { Calendar.getInstance() }
+            if (!telaLarga && layout == AppLayout.KOTOTORO) {
+                InicioKototoro(
+                    onBuscar = { titulo ->
+                        navigator.push(BuscaUnificadaRoute(titulo, 1))
+                    },
+                    onPesquisar = {
+                        navigator.push(BuscaUnificadaRoute())
+                    },
+                    onExplorar = {
+                        resultEventBus.sendResult<TabEvent>(
+                            TabEvent.Browse(),
+                        )
+                    },
+                    onMais = {
+                        resultEventBus.sendResult<TabEvent>(
+                            TabEvent.More(false),
+                        )
+                    },
+                    onHistorico = {
+                        resultEventBus.sendResult<TabEvent>(
+                            TabEvent.History,
+                        )
+                    },
+                    onBiblioteca = {
+                        resultEventBus.sendResult<TabEvent>(
+                            TabEvent.Library(),
+                        )
+                    },
+                    rodape = {
+                        SecaoNovidadesInicio(
+                            novidades = novidades,
+                            layout = layout,
+                            onVerTudo = {
+                                resultEventBus.sendResult<TabEvent>(
+                                    TabEvent.Updates,
+                                )
+                            },
+                            onAbrirManga = { mangaId ->
+                                navigator.push(MangaRoute(mangaId))
+                            },
+                        )
+                        CartaoSeuUniversoInicio(
+                            dashboard = dashboard,
+                            layout = layout,
+                        )
+                    },
+                )
+            } else if (!telaLarga && layout != AppLayout.INKVERSE) {
+                InicioStreaming(
+                    layout = layout,
+                    onBuscar = { titulo ->
+                        navigator.push(BuscaUnificadaRoute(titulo, 1))
+                    },
+                    onPesquisar = {
+                        navigator.push(BuscaUnificadaRoute())
+                    },
+                    rodape = {
+                        SecaoNovidadesInicio(
+                            novidades = novidades,
+                            layout = layout,
+                            onVerTudo = {
+                                resultEventBus.sendResult<TabEvent>(
+                                    TabEvent.Updates,
+                                )
+                            },
+                            onAbrirManga = { mangaId ->
+                                navigator.push(MangaRoute(mangaId))
+                            },
+                        )
+                        CartaoSeuUniversoInicio(
+                            dashboard = dashboard,
+                            layout = layout,
+                        )
+                    },
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .widthIn(
+                            max = if (telaLarga) {
+                                LarguraConteudoTablet
+                            } else {
+                                Dp.Unspecified
+                            },
+                        )
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = if (telaLarga) 24.dp else 12.dp,
+                            vertical = 8.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(layout.espacamentoSecoes),
+                ) {
+                    val agora = remember { Calendar.getInstance() }
 
-                val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
-                    in 5..11 -> stringResource(MR.strings.ink_bom_dia)
-                    in 12..17 -> stringResource(MR.strings.ink_boa_tarde)
-                    else -> stringResource(MR.strings.ink_boa_noite)
-                }
+                    val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
+                        in 5..11 -> stringResource(MR.strings.ink_bom_dia)
+                        in 12..17 -> stringResource(MR.strings.ink_boa_tarde)
+                        else -> stringResource(MR.strings.ink_boa_noite)
+                    }
 
-                val dataHoje = remember {
-                    SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR"))
-                        .format(agora.time)
-                        .replaceFirstChar { it.uppercase() }
-                }
+                    val dataHoje = remember {
+                        SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR"))
+                            .format(agora.time)
+                            .replaceFirstChar { it.uppercase() }
+                    }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SaudacaoTexto(saudacao)
-                    Text(
-                        text = dataHoje,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SaudacaoTexto(saudacao)
+                        Text(
+                            text = dataHoje,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
 
-                if (telaLarga) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1.35f),
-                            verticalArrangement = Arrangement.spacedBy(
-                                layout.espacamentoSecoes,
-                            ),
+                    if (telaLarga) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            SecaoDescoberta()
-                            SecaoContinuarUnificado()
-                            SecaoAnimesTemporada(
-                                onBuscar = { titulo ->
-                                    navigator.push(
-                                        BuscaUnificadaRoute(titulo, 1),
-                                    )
-                                },
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(
-                                layout.espacamentoSecoes,
-                            ),
-                        ) {
-                            SecaoQueroAssistirDepois()
-                            SecaoSortearEpisodio()
-                            if (recentes != null && recentes.isEmpty() &&
-                                novidades.isEmpty()
+                            Column(
+                                modifier = Modifier.weight(1.35f),
+                                verticalArrangement = Arrangement.spacedBy(
+                                    layout.espacamentoSecoes,
+                                ),
                             ) {
-                                BlocoComecarAqui(
-                                    onAbrirBiblioteca = {
-                                        resultEventBus.sendResult<TabEvent>(
-                                            TabEvent.Library(),
+                                SecaoDescoberta()
+                                SecaoContinuarUnificado()
+                                SecaoAnimesTemporada(
+                                    onBuscar = { titulo ->
+                                        navigator.push(
+                                            BuscaUnificadaRoute(titulo, 1),
                                         )
                                     },
                                 )
                             }
-                            SecaoNovidadesInicio(
-                                novidades = novidades,
-                                layout = layout,
-                                onVerTudo = {
-                                    resultEventBus.sendResult<TabEvent>(
-                                        TabEvent.Updates,
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(
+                                    layout.espacamentoSecoes,
+                                ),
+                            ) {
+                                SecaoQueroAssistirDepois()
+                                SecaoSortearEpisodio()
+                                if (recentes != null && recentes.isEmpty() &&
+                                    novidades.isEmpty()
+                                ) {
+                                    BlocoComecarAqui(
+                                        onAbrirBiblioteca = {
+                                            resultEventBus.sendResult<TabEvent>(
+                                                TabEvent.Library(),
+                                            )
+                                        },
                                     )
-                                },
-                                onAbrirManga = { mangaId ->
-                                    navigator.push(MangaRoute(mangaId))
-                                },
-                            )
-                            CartaoSeuUniversoInicio(
-                                dashboard = dashboard,
-                                layout = layout,
-                            )
-                        }
-                    }
-                } else {
-                    SecaoDescoberta()
-
-                    SecaoContinuarUnificado()
-
-                    SecaoAnimesTemporada(
-                        onBuscar = { titulo ->
-                            navigator.push(BuscaUnificadaRoute(titulo, 1))
-                        },
-                    )
-
-                    SecaoQueroAssistirDepois()
-
-                    SecaoSortearEpisodio()
-
-                    if (recentes != null && recentes.isEmpty() &&
-                        novidades.isEmpty()
-                    ) {
-                        BlocoComecarAqui(
-                            onAbrirBiblioteca = {
-                                resultEventBus.sendResult<TabEvent>(
-                                    TabEvent.Library(),
+                                }
+                                SecaoNovidadesInicio(
+                                    novidades = novidades,
+                                    layout = layout,
+                                    onVerTudo = {
+                                        resultEventBus.sendResult<TabEvent>(
+                                            TabEvent.Updates,
+                                        )
+                                    },
+                                    onAbrirManga = { mangaId ->
+                                        navigator.push(MangaRoute(mangaId))
+                                    },
                                 )
+                                CartaoSeuUniversoInicio(
+                                    dashboard = dashboard,
+                                    layout = layout,
+                                )
+                            }
+                        }
+                    } else {
+                        SecaoDescoberta()
+
+                        SecaoContinuarUnificado()
+
+                        SecaoAnimesTemporada(
+                            onBuscar = { titulo ->
+                                navigator.push(BuscaUnificadaRoute(titulo, 1))
                             },
                         )
-                    }
 
-                    SecaoNovidadesInicio(
-                        novidades = novidades,
-                        layout = layout,
-                        onVerTudo = {
-                            resultEventBus.sendResult<TabEvent>(
-                                TabEvent.Updates,
+                        SecaoQueroAssistirDepois()
+
+                        SecaoSortearEpisodio()
+
+                        if (recentes != null && recentes.isEmpty() &&
+                            novidades.isEmpty()
+                        ) {
+                            BlocoComecarAqui(
+                                onAbrirBiblioteca = {
+                                    resultEventBus.sendResult<TabEvent>(
+                                        TabEvent.Library(),
+                                    )
+                                },
                             )
-                        },
-                        onAbrirManga = { mangaId ->
-                            navigator.push(MangaRoute(mangaId))
-                        },
-                    )
+                        }
 
-                    CartaoSeuUniversoInicio(
-                        dashboard = dashboard,
-                        layout = layout,
-                    )
+                        SecaoNovidadesInicio(
+                            novidades = novidades,
+                            layout = layout,
+                            onVerTudo = {
+                                resultEventBus.sendResult<TabEvent>(
+                                    TabEvent.Updates,
+                                )
+                            },
+                            onAbrirManga = { mangaId ->
+                                navigator.push(MangaRoute(mangaId))
+                            },
+                        )
+
+                        CartaoSeuUniversoInicio(
+                            dashboard = dashboard,
+                            layout = layout,
+                        )
+                    }
                 }
             }
         }

@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +73,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
+import eu.kanade.tachiyomi.ui.inicio.MiniContinuarFlutuante
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
@@ -89,6 +91,14 @@ import mihon.core.navigation.NavigatorDisplay
 import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Bookmark
+import mihon.icons.materialsymbols.rounded.Explore
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.Newspaper
+import mihon.icons.materialsymbols.rounded.Person
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
@@ -218,7 +228,9 @@ fun HomeScreen() {
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
-            TABS.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
+            abasDoLayout(layout).fastForEach {
+                NavigationSuiteItem(it, tabNavigator, navigationSuiteType)
+            }
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -278,6 +290,21 @@ fun HomeScreen() {
                     exit = slideOutVertically { it } + fadeOut(),
                 ) {
                     BarraFlutuanteInkverse(tabNavigator = tabNavigator)
+                }
+                if (layout == AppLayout.KOTOTORO &&
+                    barraFlutuanteVisivel
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 100.dp,
+                            ),
+                    ) {
+                        MiniContinuarFlutuante()
+                    }
                 }
             }
         }
@@ -457,6 +484,103 @@ private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.More,
 )
 
+// INKVERSE pacote 175: a barra de baixo tambem muda de
+// estrutura com o layout, como nos prints de referencia
+// (Crunchyroll: Inicio/Minhas Listas/Explorar/Simulcasts/
+// Conta; Kototoro: Inicio/Historico/Favoritos/Explorar/
+// Fluxo). Sao as mesmas telas do app com os nomes e a
+// ordem de cada layout; o que sai da barra continua
+// acessivel pelo Inicio (historico e Mais no Kototoro
+// pelo acesso rapido, historico nos streamings pelo
+// continuar). INKVERSE fica como sempre foi.
+private fun abasDoLayout(layout: AppLayout): List<TopLevelRoute> =
+    when (layout) {
+        AppLayout.INKVERSE -> TABS
+        AppLayout.CRUNCHYROLL -> listOf(
+            TopLevelRoute.Inicio,
+            TopLevelRoute.Library,
+            TopLevelRoute.Browse,
+            TopLevelRoute.Updates,
+            TopLevelRoute.More,
+        )
+        AppLayout.KOTOTORO -> listOf(
+            TopLevelRoute.Inicio,
+            TopLevelRoute.History,
+            TopLevelRoute.Library,
+            TopLevelRoute.Browse,
+            TopLevelRoute.Updates,
+        )
+        AppLayout.NETFLIX -> listOf(
+            TopLevelRoute.Inicio,
+            TopLevelRoute.Updates,
+            TopLevelRoute.Library,
+            TopLevelRoute.Browse,
+            TopLevelRoute.More,
+        )
+        AppLayout.PRIME_VIDEO, AppLayout.DISNEY -> listOf(
+            TopLevelRoute.Inicio,
+            TopLevelRoute.Browse,
+            TopLevelRoute.Library,
+            TopLevelRoute.History,
+            TopLevelRoute.More,
+        )
+    }
+
+@Composable
+private fun rotuloAba(layout: AppLayout, tab: TopLevelRoute): String {
+    if (layout == AppLayout.INKVERSE) {
+        return tab.options(false).title
+    }
+    return stringResource(
+        when (tab) {
+            TopLevelRoute.Inicio -> MR.strings.ink_inicio
+            TopLevelRoute.Library -> when (layout) {
+                AppLayout.CRUNCHYROLL -> MR.strings.ink_minhas_listas
+                AppLayout.KOTOTORO -> MR.strings.ink_favoritos
+                AppLayout.PRIME_VIDEO -> MR.strings.ink_minhas_coisas
+                else -> MR.strings.ink_minha_lista
+            }
+            TopLevelRoute.History -> MR.strings.ink_historico
+            TopLevelRoute.Updates -> when (layout) {
+                AppLayout.CRUNCHYROLL -> MR.strings.ink_simulcasts
+                AppLayout.KOTOTORO -> MR.strings.ink_fluxo
+                else -> MR.strings.ink_novidades
+            }
+            TopLevelRoute.Browse -> MR.strings.ink_explorar
+            TopLevelRoute.More -> if (layout == AppLayout.DISNEY) {
+                MR.strings.ink_perfil
+            } else {
+                MR.strings.ink_conta
+            }
+        },
+    )
+}
+
+private fun vetorAba(
+    layout: AppLayout,
+    tab: TopLevelRoute,
+): ImageVector? {
+    if (layout == AppLayout.INKVERSE) return null
+    return when (tab) {
+        TopLevelRoute.Inicio -> null
+        TopLevelRoute.Library -> when (layout) {
+            AppLayout.KOTOTORO -> MaterialSymbols.Rounded.Favorite
+            else -> MaterialSymbols.Rounded.Bookmark
+        }
+        TopLevelRoute.History -> MaterialSymbols.Rounded.Schedule
+        TopLevelRoute.Updates -> when (layout) {
+            AppLayout.CRUNCHYROLL -> MaterialSymbols.Rounded.Schedule
+            else -> MaterialSymbols.Rounded.Newspaper
+        }
+        TopLevelRoute.Browse -> when (layout) {
+            AppLayout.CRUNCHYROLL ->
+                MaterialSymbols.RoundedFilled.ViewModule
+            else -> MaterialSymbols.Rounded.Explore
+        }
+        TopLevelRoute.More -> MaterialSymbols.Rounded.Person
+    }
+}
+
 @Composable
 private fun BarraFlutuanteInkverse(
     tabNavigator: Navigator,
@@ -519,7 +643,7 @@ private fun BarraFlutuanteInkverse(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TABS.fastForEach { tab ->
+            abasDoLayout(layout).fastForEach { tab ->
                 val selected = tabNavigator.current == tab
                 val options = tab.options(selected)
                 val badge = tabBadge(tab)
@@ -581,15 +705,32 @@ private fun BarraFlutuanteInkverse(
                         )
                     }
                     Box(contentAlignment = Alignment.TopEnd) {
-                        Icon(
-                            painter = options.icon,
-                            contentDescription = options.title,
-                            tint = if (selected) corEscolhida else corNormal,
-                        )
+                        val vetor = vetorAba(layout, tab)
+                        if (vetor != null) {
+                            Icon(
+                                imageVector = vetor,
+                                contentDescription = options.title,
+                                tint = if (selected) {
+                                    corEscolhida
+                                } else {
+                                    corNormal
+                                },
+                            )
+                        } else {
+                            Icon(
+                                painter = options.icon,
+                                contentDescription = options.title,
+                                tint = if (selected) {
+                                    corEscolhida
+                                } else {
+                                    corNormal
+                                },
+                            )
+                        }
                         badge?.invoke()
                     }
                     Text(
-                        text = options.title,
+                        text = rotuloAba(layout, tab),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (selected) corEscolhida else corNormal,
                         maxLines = 1,
