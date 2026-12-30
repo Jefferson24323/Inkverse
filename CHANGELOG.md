@@ -1219,3 +1219,9 @@ Same as v0.19.6
 - Adicionado `HomeRecommendationProfileProvider` em `:feature:home`, que lê as interações persistidas do `HomePreferenceInteractionStore` (etapa 50) e delega o cálculo ao motor de aprendizagem `HomePreferenceLearning` (etapa 49), ligando persistência e aprendizagem sem tela nova.
 - O chamador informa o instante atual, pesos explícitos de gêneros e IDs excluídos, mantendo o resultado determinístico e testável.
 - Limite: o provedor não converte IDs internos do histórico de leitura/anime em IDs de catálogo; essa resolução continua na camada de integração, com IDs qualificados pela fonte, e a seção visual de recomendações na Home ainda depende desse ponto de composição.
+
+## INKVERSE pacote 156 — layout muda o app todo
+
+- Trocar o layout em Configuracoes -> Aparencia agora muda o app inteiro, nao so a barra de baixo: cada layout aplica a paleta dele (fundo, superficies, cartoes, destaque, texto e bordas) e a tipografia dele pelo tema global, valendo em Inicio, Biblioteca, Navegar, Historico, Mais, detalhes, listas e grades. INKVERSE continua o padrao e intocado; Kototoro mantem a cor de destaque do tema de cor escolhido e o terciario continua vindo dele; nos layouts de streaming o fundo e escuro como nos apps de referencia, mesmo com tema claro.
+- Inicio ganha gradiente de heroi na identidade do layout, fileiras com capas maiores, titulos de secao maiores nos streamings e borda em gradiente no cartao "Seu universo"; a grade da Biblioteca usa o espacamento e a largura de capa do layout; capas ganham borda sutil nos layouts escuros. A previa do seletor mostra fundo, capas e barra nas cores reais de cada layout, e as descricoes viraram recurso de idioma.
+- Inspiracao visual generica (Netflix, Crunchyroll, Kototoro, Prime Video e Disney+), sem logo nem marca; nenhuma funcao muda.

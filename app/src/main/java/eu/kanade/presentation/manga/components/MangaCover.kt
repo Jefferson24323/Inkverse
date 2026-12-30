@@ -1,5 +1,6 @@
 package eu.kanade.presentation.manga.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,8 +12,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.bordaCapa
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
@@ -30,6 +33,9 @@ enum class MangaCover(val ratio: Float) {
         shape: Shape? = null,
         onClick: (() -> Unit)? = null,
     ) {
+        val layout = LocalAppLayout.current
+        val forma = shape ?: RoundedCornerShape(layout.cantoCapa)
+        val borda = layout.bordaCapa
         AsyncImage(
             model = data,
             placeholder = ColorPainter(CoverPlaceholderColor),
@@ -37,7 +43,14 @@ enum class MangaCover(val ratio: Float) {
             contentDescription = contentDescription,
             modifier = modifier
                 .aspectRatio(ratio)
-                .clip(shape ?: RoundedCornerShape(LocalAppLayout.current.cantoCapa))
+                .then(
+                    if (borda != null) {
+                        Modifier.border(width = 1.dp, color = borda, shape = forma)
+                    } else {
+                        Modifier
+                    },
+                )
+                .clip(forma)
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(

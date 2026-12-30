@@ -34,11 +34,15 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.barraFlutuante
 import eu.kanade.presentation.theme.cantoCapa
+import eu.kanade.presentation.theme.gradienteDestaque
+import eu.kanade.presentation.theme.paletaLayout
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.i18n.stringResource
 
 // Seletor de layout do app: cada opcao mostra uma previa da cara dela
-// (capas com o canto do layout e a barra de baixo no formato dele).
-// Tocar troca na hora; a escolha fica guardada na preferencia.
+// no app inteiro (fundo, capas, cartoes e barra de baixo nas cores do
+// layout). Tocar troca na hora; a escolha fica guardada na preferencia.
 @Composable
 internal fun AppLayoutPreferenceWidget(
     value: AppLayout,
@@ -74,7 +78,7 @@ internal fun AppLayoutPreferenceWidget(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            text = layout.descricao,
+                            text = descricaoLayout(layout),
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
                             maxLines = 3,
@@ -91,32 +95,46 @@ internal fun AppLayoutPreferenceWidget(
 }
 
 @Composable
+private fun descricaoLayout(layout: AppLayout): String = stringResource(
+    when (layout) {
+        AppLayout.INKVERSE -> MR.strings.ink_layout_desc_inkverse
+        AppLayout.NETFLIX -> MR.strings.ink_layout_desc_netflix
+        AppLayout.CRUNCHYROLL -> MR.strings.ink_layout_desc_crunchyroll
+        AppLayout.KOTOTORO -> MR.strings.ink_layout_desc_kototoro
+        AppLayout.PRIME_VIDEO -> MR.strings.ink_layout_desc_prime_video
+        AppLayout.DISNEY -> MR.strings.ink_layout_desc_disney
+    },
+)
+
+@Composable
 private fun PreviaLayout(
     layout: AppLayout,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val paleta = layout.paletaLayout
+    val fundo = paleta?.fundo ?: MaterialTheme.colorScheme.background
+    val cartao = paleta?.cartao ?: MaterialTheme.colorScheme.surfaceContainer
+    val cartaoAlto = paleta?.cartaoAlto ?: MaterialTheme.colorScheme.surfaceContainerHigh
+    val barra = paleta?.barra ?: MaterialTheme.colorScheme.surfaceContainer
+    val destaque = paleta?.destaque ?: Color(0xFF7C3AED)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(9f / 16f)
             .border(
                 width = 4.dp,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    DividerDefaults.color
-                },
+                color = if (selected) destaque else DividerDefaults.color,
                 shape = RoundedCornerShape(17.dp),
             )
             .padding(4.dp)
             .clip(RoundedCornerShape(13.dp))
-            .background(MaterialTheme.colorScheme.background)
+            .background(fundo)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Fileira de capas com o canto do layout
+        // Fileira de capas com o canto e as cores do layout
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -127,7 +145,7 @@ private fun PreviaLayout(
                         .weight(1f)
                         .aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(layout.cantoCapa))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .background(cartaoAlto),
                 )
             }
         }
@@ -141,12 +159,12 @@ private fun PreviaLayout(
                         .weight(1f)
                         .aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(layout.cantoCapa))
-                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                        .background(cartao),
                 )
             }
         }
         Spacer(modifier = Modifier.weight(1f))
-        // Barra de baixo no formato do layout
+        // Barra de baixo no formato e na cor do layout
         val formaBarra = if (layout.barraFlutuante) {
             RoundedCornerShape(50)
         } else {
@@ -157,44 +175,26 @@ private fun PreviaLayout(
                 .fillMaxWidth()
                 .height(26.dp)
                 .clip(formaBarra)
-                .background(
-                    if (layout == AppLayout.NETFLIX) {
-                        Color.Black
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                )
+                .background(barra)
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(5) { indice ->
-                val fundo = when {
-                    indice != 0 -> Color.Transparent
-                    layout == AppLayout.INKVERSE -> Color(0xFF7C3AED)
-                    layout == AppLayout.NETFLIX -> Color.White
-                    else -> MaterialTheme.colorScheme.primary
-                }
                 Box(
                     modifier = Modifier
                         .width(16.dp)
                         .fillMaxHeight(0.55f)
                         .clip(CircleShape)
-                        .background(fundo),
+                        .background(if (indice == 0) destaque else Color.Transparent),
                 )
             }
         }
-        if (layout == AppLayout.INKVERSE) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                        ),
-                    ),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(brush = Brush.horizontalGradient(layout.gradienteDestaque)),
+        )
     }
 }

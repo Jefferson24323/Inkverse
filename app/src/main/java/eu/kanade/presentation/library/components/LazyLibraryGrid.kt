@@ -8,6 +8,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.espacamentoGrade
+import eu.kanade.presentation.theme.larguraMinimaGrade
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.util.plus
 
@@ -18,12 +21,17 @@ internal fun LazyLibraryGrid(
     contentPadding: PaddingValues,
     content: LazyGridScope.() -> Unit,
 ) {
+    val layout = LocalAppLayout.current
     FastScrollLazyVerticalGrid(
-        columns = if (columns == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(columns),
+        columns = if (columns == 0) {
+            GridCells.Adaptive(layout.larguraMinimaGrade)
+        } else {
+            GridCells.Fixed(columns)
+        },
         modifier = modifier,
         contentPadding = contentPadding + PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridVerticalSpacer),
-        horizontalArrangement = Arrangement.spacedBy(CommonMangaItemDefaults.GridHorizontalSpacer),
+        verticalArrangement = Arrangement.spacedBy(layout.espacamentoGrade),
+        horizontalArrangement = Arrangement.spacedBy(layout.espacamentoGrade),
         content = content,
     )
 }

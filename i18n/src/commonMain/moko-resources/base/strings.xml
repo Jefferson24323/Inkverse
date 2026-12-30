@@ -1483,6 +1483,12 @@
     <string name="ink_japones_primeiro">Japanese first</string>
     <string name="ink_lado_esquerdo_ajusta_o_brilho_direito_o">Left side adjusts brightness, right side volume</string>
     <string name="ink_layout_do_app">App layout</string>
+    <string name="ink_layout_desc_inkverse">Whole app in the INKVERSE look, floating purple/cyan pill</string>
+    <string name="ink_layout_desc_netflix">Whole app dark like streaming, red accent, near-square corners</string>
+    <string name="ink_layout_desc_crunchyroll">Whole app dark navy with orange accent</string>
+    <string name="ink_layout_desc_kototoro">Whole app soft and rounded, keeping your color theme accent</string>
+    <string name="ink_layout_desc_prime_video">Whole app deep blue with cyan accent</string>
+    <string name="ink_layout_desc_disney">Whole app deep navy blue with soft cards</string>
     <string name="ink_legenda">Subtitles</string>
     <string name="ink_legenda_nas_barras_pretas">Subtitles in the black bars</string>
     <string name="ink_legendas_avancado">Subtitles (advanced)</string>

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.inicio
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,12 +43,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import app.inkverse.feature.home.domain.HomeDashboardPolicy
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.history.HistoryUiModel
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCartao
+import eu.kanade.presentation.theme.espacamentoGrade
+import eu.kanade.presentation.theme.espacamentoSecoes
+import eu.kanade.presentation.theme.gradienteDestaque
+import eu.kanade.presentation.theme.gradienteHeroi
+import eu.kanade.presentation.theme.larguraCapaFileira
+import eu.kanade.presentation.theme.tituloSecaoGrande
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoAnimesTemporada
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
@@ -132,10 +137,11 @@ fun InicioTab() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Brush.verticalGradient(layout.gradienteHeroi))
                 .padding(contentPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(layout.espacamentoSecoes),
         ) {
             val agora = remember { Calendar.getInstance() }
 
@@ -220,7 +226,12 @@ fun InicioTab() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(MR.strings.ink_novidades_pra_voce),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (layout.tituloSecaoGrande) {
+                        MaterialTheme.typography.titleLarge
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
@@ -237,9 +248,11 @@ fun InicioTab() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(layout.espacamentoGrade),
+                ) {
                     items(novidades, key = { it.mangaId }) { item ->
-                        Column(modifier = Modifier.width(110.dp)) {
+                        Column(modifier = Modifier.width(layout.larguraCapaFileira)) {
                             MangaCover.Book(
                                 data = item.coverData,
                                 modifier = Modifier.fillMaxWidth(),
@@ -269,16 +282,10 @@ fun InicioTab() {
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
-                border = if (layout == AppLayout.INKVERSE) {
-                    BorderStroke(
-                        width = 1.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                        ),
-                    )
-                } else {
-                    null
-                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.horizontalGradient(layout.gradienteDestaque),
+                ),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),

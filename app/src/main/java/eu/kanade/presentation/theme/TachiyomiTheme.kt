@@ -50,9 +50,19 @@ fun TachiyomiTheme(
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get(),
         content = {
             CompositionLocalProvider(LocalAppLayout provides appLayout) {
+                // Layout pinta o app inteiro: paleta e tipografia dele
+                // sobre o tema de cor escolhido, em todas as telas.
+                val esquemaBase = MaterialTheme.colorScheme
+                val tipografiaBase = MaterialTheme.typography
+                val esquema = remember(appLayout, esquemaBase) {
+                    esquemaBase.aplicarLayout(appLayout)
+                }
+                val tipografia = remember(appLayout, tipografiaBase) {
+                    appLayout.tipografia(tipografiaBase)
+                }
                 MaterialTheme(
-                    colorScheme = MaterialTheme.colorScheme,
-                    typography = MaterialTheme.typography,
+                    colorScheme = esquema,
+                    typography = tipografia,
                     shapes = appLayout.formas(),
                     content = content,
                 )
