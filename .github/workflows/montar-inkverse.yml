@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       versao:
-        description: "Nova versao (ex: 1.3)"
-        required: true
+        description: "Nova versao (vazio = automatica: 6.1.0, 6.1.1 ... 6.1.9, 6.2.0)"
+        required: false
+        default: ""
       novidades:
         description: "O que mudou (vazio = automatico, do NOVIDADES.md)"
         required: false
@@ -40,10 +41,16 @@ jobs:
           V: ${{ inputs.versao }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$V" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "Use o formato 1.3"; exit 1; }
           F=app/build.gradle.kts
           ATUAL=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' $F)
           CODIGO=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' $F)
+          if [ -z "$V" ]; then
+            RELEASES=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' || true)
+            V=$(RELEASES="$RELEASES" python3 escolher-versao.py --atual "$ATUAL")
+            echo "Versao automatica: $V (atual no codigo: $ATUAL)"
+          fi
+          [[ "$V" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Use o formato 6.1.0"; exit 1; }
+          echo "VERSAO_FINAL=$V" >> "$GITHUB_ENV"
           MAIOR=$(printf '%s\n%s\n' "$ATUAL" "$V" | sort -V | tail -1)
           [ "$MAIOR" = "$V" ] || { echo "A versao $V e menor que a atual $ATUAL"; exit 1; }
           if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -55,7 +62,7 @@ jobs:
 
       - name: Gerar as novidades
         env:
-          V: ${{ inputs.versao }}
+          V: ${{ env.VERSAO_FINAL }}
           NOTAS_INPUT: ${{ inputs.novidades }}
         run: |
           python3 gerar-novidades.py --versao "$V" > "$RUNNER_TEMP/notas.md"
@@ -97,7 +104,7 @@ jobs:
 
       - name: Publicar a release
         env:
-          V: ${{ inputs.versao }}
+          V: ${{ env.VERSAO_FINAL }}
           ARQ: ${{ inputs.arquitetura }}
           GH_TOKEN: ${{ github.token }}
         run: |
