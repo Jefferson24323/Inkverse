@@ -61,6 +61,11 @@ class AnimeCatalogoState {
     var mostrarFiltroExtensoes by mutableStateOf(false)
     var mostrarBuscaGlobal by mutableStateOf(false)
 
+    // INKVERSE pacote 98: titulo vindo dos animes da
+    // temporada; a busca global abre com ele e ja
+    // busca nas fontes instaladas.
+    var termoBuscaGlobalPendente by mutableStateOf<String?>(null)
+
     // INKVERSE (auditoria 40): feed de buscas salvas.
     var mostrarFeed by mutableStateOf(false)
 

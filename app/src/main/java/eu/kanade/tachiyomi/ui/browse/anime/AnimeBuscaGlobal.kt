@@ -115,7 +115,9 @@ fun AnimeBuscaGlobalContent(
     val escopo = rememberCoroutineScope()
     val focoBusca = remember { FocusRequester() }
 
-    var busca by remember { mutableStateOf("") }
+    var busca by remember {
+        mutableStateOf(estado.termoBuscaGlobalPendente.orEmpty())
+    }
     var termoBuscado by remember { mutableStateOf("") }
     var incluirAdultas by remember {
         mutableStateOf(estado.soAdultasFontes)
@@ -235,6 +237,14 @@ fun AnimeBuscaGlobalContent(
             estado.fontesCarregadas = AnimeFontes.fontes
             estado.errosFontes = AnimeFontes.erros
             estado.carregandoFontes = false
+        }
+        // INKVERSE pacote 98: titulo vindo dos animes
+        // da temporada ja entra buscando, depois que
+        // as fontes carregam.
+        val pendente = estado.termoBuscaGlobalPendente
+        if (!pendente.isNullOrBlank()) {
+            estado.termoBuscaGlobalPendente = null
+            executarBusca(pendente, incluirAdultas)
         }
     }
 

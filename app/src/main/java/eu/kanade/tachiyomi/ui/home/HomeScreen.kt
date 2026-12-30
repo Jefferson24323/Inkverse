@@ -69,6 +69,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
+import eu.kanade.tachiyomi.ui.browse.anime.BuscarAnimeTemporadaEvent
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarBuscaGlobalAnimeEvent
@@ -303,6 +304,12 @@ fun HomeScreen() {
                 resultEventBus.sendResult(MostrarBuscaGlobalAnimeEvent)
                 TopLevelRoute.Browse
             }
+            is TabEvent.AnimeSearchQuery -> {
+                resultEventBus.sendResult(
+                    BuscarAnimeTemporadaEvent(it.titulo),
+                )
+                TopLevelRoute.Browse
+            }
         }
         tabNavigator.replaceAll(route)
 
@@ -424,6 +431,7 @@ sealed interface TabEvent {
     data class More(val toDownloads: Boolean) : TabEvent
     data object AnimeDownloads : TabEvent
     data object AnimeSearch : TabEvent
+    data class AnimeSearchQuery(val titulo: String) : TabEvent
 }
 
 @Suppress("ConstPropertyName")

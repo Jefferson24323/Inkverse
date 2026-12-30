@@ -1694,4 +1694,13 @@
     <string name="ink_atalho_downloads_anime">Downloads de anime</string>
     <string name="ink_atalho_buscar_anime_curto">Buscar</string>
     <string name="ink_atalho_buscar_anime">Buscar anime</string>
+    <string name="ink_temporada_titulo">Animes da temporada</string>
+    <string name="ink_temporada_dica">toque pra buscar nas suas fontes</string>
+    <string name="ink_temporada_inverno">Inverno</string>
+    <string name="ink_temporada_primavera">Primavera</string>
+    <string name="ink_temporada_verao">Verão</string>
+    <string name="ink_temporada_outono">Outono</string>
+    <string name="ink_temporada_carregando">Carregando os animes da temporada...</string>
+    <string name="ink_temporada_erro">Não consegui carregar a temporada. Confira a internet.</string>
+    <string name="ink_temporada_atualizar">Atualizar</string>
 </resources>

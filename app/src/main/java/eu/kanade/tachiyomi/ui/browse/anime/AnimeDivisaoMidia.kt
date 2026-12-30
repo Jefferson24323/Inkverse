@@ -129,3 +129,9 @@ private fun OpcaoDivisao(
 data object MostrarAnimesBibliotecaEvent
 
 data object MostrarBuscaGlobalAnimeEvent
+
+// INKVERSE pacote 98: tocar num anime da temporada
+// (item 27 do PDF de sugestoes) abre a busca global
+// de anime ja com o titulo e buscando nas fontes
+// instaladas.
+data class BuscarAnimeTemporadaEvent(val titulo: String)
