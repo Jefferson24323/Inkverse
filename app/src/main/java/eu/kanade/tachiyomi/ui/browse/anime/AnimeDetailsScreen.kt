@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -108,6 +109,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.designsystem.utils.LarguraConteudoDetalhes
+import mihon.core.designsystem.utils.isExpandedWidthWindow
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
@@ -1368,7 +1371,13 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             }
             else -> {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    // INKVERSE pacote 167: em tablet a lista de
+                    // episodios para na largura util e centraliza,
+                    // sem esticar ate a borda.
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = LarguraConteudoDetalhes)
+                        .fillMaxSize(),
                     // INKVERSE (auditoria 55): sem margem
                     // lateral, igual ao manga - o fundo do
                     // cabecalho sangra ate a borda e cada
@@ -2658,6 +2667,9 @@ private fun CabecalhoAnime(
     onCapaClick: () -> Unit,
 ) {
     if (anime == null) return
+    // INKVERSE pacote 167: capa maior e respiro maior em
+    // tablet/celular deitado, capa e informacoes lado a lado.
+    val telaLarga = isExpandedWidthWindow()
     Box(modifier = Modifier.fillMaxWidth()) {
         // A personalizada manda; a da fonte fica guardada
         // no SAnime e no banco, sem ser sobrescrita.
@@ -2688,13 +2700,19 @@ private fun CabecalhoAnime(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                .padding(
+                    start = if (telaLarga) 24.dp else 16.dp,
+                    top = 16.dp,
+                    end = if (telaLarga) 24.dp else 16.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MangaCover.Book(
                 modifier = Modifier
-                    .sizeIn(maxWidth = 100.dp)
+                    .sizeIn(
+                        maxWidth = if (telaLarga) 160.dp else 100.dp,
+                    )
                     .align(Alignment.Top),
                 data = capa,
                 contentDescription = stringResource(MR.strings.ink_capa_do_anime),

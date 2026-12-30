@@ -1401,7 +1401,9 @@ private fun FolhaConfigBiblioteca(
                             onClick = { onMudar(config.copy(colunas = 0)) },
                             label = { Text(stringResource(MR.strings.ink_padrao)) },
                         )
-                        listOf(2, 3, 4, 5).forEach { colunas ->
+                        // INKVERSE pacote 167: ate 8 colunas,
+                        // pra aproveitar tablet/celular deitado.
+                        listOf(2, 3, 4, 5, 6, 7, 8).forEach { colunas ->
                             FilterChip(
                                 selected = config.colunas == colunas,
                                 onClick = { onMudar(config.copy(colunas = colunas)) },

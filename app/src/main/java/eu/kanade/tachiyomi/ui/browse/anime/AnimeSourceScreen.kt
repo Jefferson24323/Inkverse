@@ -898,7 +898,10 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     }
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
+                        // INKVERSE pacote 167: grade adaptativa,
+                        // mais colunas em tablet/celular deitado
+                        // sem esticar a capa.
+                        columns = GridCells.Adaptive(minSize = 110.dp),
                         state = grade,
                         contentPadding = PaddingValues(
                             start = 16.dp,

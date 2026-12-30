@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,11 +38,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import app.inkverse.feature.home.domain.HomeDashboardPolicy
+import app.inkverse.feature.home.domain.HomeDashboardSummary
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.history.HistoryUiModel
 import eu.kanade.presentation.manga.components.MangaCover
@@ -63,10 +68,13 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.flow.collectLatest
+import mihon.core.designsystem.utils.LarguraConteudoTablet
+import mihon.core.designsystem.utils.isExpandedWidthWindow
 import mihon.core.navigation.AnimeGlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -77,6 +85,9 @@ import java.util.Locale
 @Composable
 fun InicioTab() {
     val layout = LocalAppLayout.current
+    // INKVERSE pacote 167: tablet/celular deitado aproveita a
+    // largura com secoes lado a lado; celular em pe fica igual.
+    val telaLarga = isExpandedWidthWindow()
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val context = LocalContext.current
@@ -132,147 +143,154 @@ fun InicioTab() {
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(layout.gradienteHeroi))
-                .padding(contentPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(layout.espacamentoSecoes),
+                .padding(contentPadding),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            val agora = remember { Calendar.getInstance() }
+            Column(
+                modifier = Modifier
+                    .widthIn(
+                        max = if (telaLarga) {
+                            LarguraConteudoTablet
+                        } else {
+                            Dp.Unspecified
+                        },
+                    )
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = if (telaLarga) 24.dp else 12.dp,
+                        vertical = 8.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(layout.espacamentoSecoes),
+            ) {
+                val agora = remember { Calendar.getInstance() }
 
-            val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
-                in 5..11 -> stringResource(MR.strings.ink_bom_dia)
-                in 12..17 -> stringResource(MR.strings.ink_boa_tarde)
-                else -> stringResource(MR.strings.ink_boa_noite)
-            }
+                val saudacao = when (agora.get(Calendar.HOUR_OF_DAY)) {
+                    in 5..11 -> stringResource(MR.strings.ink_bom_dia)
+                    in 12..17 -> stringResource(MR.strings.ink_boa_tarde)
+                    else -> stringResource(MR.strings.ink_boa_noite)
+                }
 
-            val dataHoje = remember {
-                SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR"))
-                    .format(agora.time)
-                    .replaceFirstChar { it.uppercase() }
-            }
+                val dataHoje = remember {
+                    SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR"))
+                        .format(agora.time)
+                        .replaceFirstChar { it.uppercase() }
+                }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SaudacaoTexto(saudacao)
-                Text(
-                    text = dataHoje,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SaudacaoTexto(saudacao)
+                    Text(
+                        text = dataHoje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-            SecaoDescoberta()
-
-            SecaoContinuarUnificado()
-
-            SecaoAnimesTemporada(
-                onBuscar = { titulo ->
-                    navigator.push(AnimeGlobalSearchRoute(titulo))
-                },
-            )
-
-            SecaoQueroAssistirDepois()
-
-            SecaoSortearEpisodio()
-
-            if (recentes != null && recentes.isEmpty() && novidades.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(MR.strings.ink_seu_proximo_universo_comeca_aqui),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            stringResource(MR.strings.ink_leia_um_quadrinho_e_ele),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(
-                        onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
+                if (telaLarga) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        Text(stringResource(MR.strings.ink_abrir_a_biblioteca))
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(MR.strings.ink_novidades_pra_voce),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
-                ) {
-                    Text(stringResource(MR.strings.ink_ver_tudo))
-                }
-            }
-
-            if (novidades.isEmpty()) {
-                Text(
-                    text = stringResource(MR.strings.ink_nenhum_capitulo_novo_por_aqui),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(layout.espacamentoGrade),
-                ) {
-                    items(novidades, key = { it.mangaId }) { item ->
-                        Column(modifier = Modifier.width(layout.larguraCapaFileira)) {
-                            MangaCover.Book(
-                                data = item.coverData,
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = { navigator.push(MangaRoute(item.mangaId)) },
+                        Column(
+                            modifier = Modifier.weight(1.35f),
+                            verticalArrangement = Arrangement.spacedBy(
+                                layout.espacamentoSecoes,
+                            ),
+                        ) {
+                            SecaoDescoberta()
+                            SecaoContinuarUnificado()
+                            SecaoAnimesTemporada(
+                                onBuscar = { titulo ->
+                                    navigator.push(
+                                        AnimeGlobalSearchRoute(titulo),
+                                    )
+                                },
                             )
-                            Text(
-                                text = item.mangaTitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(
+                                layout.espacamentoSecoes,
+                            ),
+                        ) {
+                            SecaoQueroAssistirDepois()
+                            SecaoSortearEpisodio()
+                            if (recentes != null && recentes.isEmpty() &&
+                                novidades.isEmpty()
+                            ) {
+                                BlocoComecarAqui(
+                                    onAbrirBiblioteca = {
+                                        resultEventBus.sendResult<TabEvent>(
+                                            TabEvent.Library(),
+                                        )
+                                    },
+                                )
+                            }
+                            SecaoNovidadesInicio(
+                                novidades = novidades,
+                                layout = layout,
+                                onVerTudo = {
+                                    resultEventBus.sendResult<TabEvent>(
+                                        TabEvent.Updates,
+                                    )
+                                },
+                                onAbrirManga = { mangaId ->
+                                    navigator.push(MangaRoute(mangaId))
+                                },
                             )
-                            Text(
-                                text = item.chapterName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            CartaoSeuUniversoInicio(
+                                dashboard = dashboard,
+                                layout = layout,
                             )
                         }
                     }
-                }
-            }
+                } else {
+                    SecaoDescoberta()
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(layout.cantoCartao),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                border = BorderStroke(
-                    width = 1.dp,
-                    brush = Brush.horizontalGradient(layout.gradienteDestaque),
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.ink_seu_universo),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                    SecaoContinuarUnificado()
+
+                    SecaoAnimesTemporada(
+                        onBuscar = { titulo ->
+                            navigator.push(AnimeGlobalSearchRoute(titulo))
+                        },
                     )
-                    Text(
-                        text = "${dashboard.recentlyReadWorkCount} obras acessadas recentemente · " +
-                            "${dashboard.newChapterCount} capítulos novos esperando",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                    SecaoQueroAssistirDepois()
+
+                    SecaoSortearEpisodio()
+
+                    if (recentes != null && recentes.isEmpty() &&
+                        novidades.isEmpty()
+                    ) {
+                        BlocoComecarAqui(
+                            onAbrirBiblioteca = {
+                                resultEventBus.sendResult<TabEvent>(
+                                    TabEvent.Library(),
+                                )
+                            },
+                        )
+                    }
+
+                    SecaoNovidadesInicio(
+                        novidades = novidades,
+                        layout = layout,
+                        onVerTudo = {
+                            resultEventBus.sendResult<TabEvent>(
+                                TabEvent.Updates,
+                            )
+                        },
+                        onAbrirManga = { mangaId ->
+                            navigator.push(MangaRoute(mangaId))
+                        },
+                    )
+
+                    CartaoSeuUniversoInicio(
+                        dashboard = dashboard,
+                        layout = layout,
                     )
                 }
             }
@@ -295,6 +313,137 @@ fun InicioTab() {
                     snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
                 }
             }
+        }
+    }
+}
+
+// INKVERSE pacote 167: blocos do Inicio extraidos pra serem
+// usados na coluna unica do celular e lado a lado no tablet,
+// sem duplicar o desenho.
+@Composable
+private fun BlocoComecarAqui(onAbrirBiblioteca: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                stringResource(
+                    MR.strings.ink_seu_proximo_universo_comeca_aqui,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                stringResource(MR.strings.ink_leia_um_quadrinho_e_ele),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onAbrirBiblioteca) {
+            Text(stringResource(MR.strings.ink_abrir_a_biblioteca))
+        }
+    }
+}
+
+@Composable
+private fun SecaoNovidadesInicio(
+    novidades: List<UpdatesWithRelations>,
+    layout: AppLayout,
+    onVerTudo: () -> Unit,
+    onAbrirManga: (Long) -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(
+            layout.espacamentoSecoes,
+        ),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(MR.strings.ink_novidades_pra_voce),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onVerTudo) {
+                Text(stringResource(MR.strings.ink_ver_tudo))
+            }
+        }
+        if (novidades.isEmpty()) {
+            Text(
+                text = stringResource(
+                    MR.strings.ink_nenhum_capitulo_novo_por_aqui,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(
+                    layout.espacamentoGrade,
+                ),
+            ) {
+                items(novidades, key = { it.mangaId }) { item ->
+                    Column(
+                        modifier = Modifier.width(
+                            layout.larguraCapaFileira,
+                        ),
+                    ) {
+                        MangaCover.Book(
+                            data = item.coverData,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onAbrirManga(item.mangaId) },
+                        )
+                        Text(
+                            text = item.mangaTitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = item.chapterName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartaoSeuUniversoInicio(
+    dashboard: HomeDashboardSummary,
+    layout: AppLayout,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(layout.cantoCartao),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.horizontalGradient(layout.gradienteDestaque),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(MR.strings.ink_seu_universo),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "${dashboard.recentlyReadWorkCount} obras " +
+                    "acessadas recentemente \u00b7 " +
+                    "${dashboard.newChapterCount} capítulos novos " +
+                    "esperando",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
