@@ -1157,3 +1157,7 @@ Same as v0.19.6
 ## INKVERSE correcao 143 — WatchRepositoryImpl compilando
 
 - O Montar INKVERSE deu vermelho em `:data:compileReleaseKotlin`: `getAnimeIdByEpisode` seleciona uma coluna só, então o SQLDelight gera a consulta sem overload com mapper, e a chamada do pacote 109 passava `{ it }` a mais ("Too many arguments" / "Unresolved reference 'it'"). Removido o lambda, igual ao uso já existente no `AnimeBanco`. Sem mudança de tela nem de comportamento.
+
+## INKVERSE correcao 144 — modulo do app compilando
+
+- O Montar INKVERSE deu vermelho em `:app:compileReleaseKotlin` com 4 erros antigos da leva de anime: escape com barra simples na regex de selos do `AnimeBanco` (o Kotlin nao aceita; barra dobrada, mesma regex), capa personalizada tratando o tipo gerado `GetAnimeCustomCover` como texto (coluna anulavel; agora extrai `custom_thumbnail_url`) e `stringResource` dentro do clique de copiar no `AnimeDiagnostico` (titulo lido antes, no corpo composable). Sem mudanca de tela nem de comportamento.

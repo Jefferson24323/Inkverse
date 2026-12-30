@@ -1134,7 +1134,7 @@ object AnimeBanco {
             "completa", "dual", "audio",
         )
         val semSelo = titulo.replace(
-            Regex("[\\(\\[]([^\)\\]]*)[\\)\\]]"),
+            Regex("[\\(\\[]([^\\)\\]]*)[\\)\\]]"),
         ) { achado ->
             val dentro = Normalizer.normalize(
                 achado.groupValues[1],
@@ -1432,6 +1432,7 @@ object AnimeBanco {
             banco(context).animeQueries
                 .getAnimeCustomCover(fonteId, url)
                 .awaitAsOneOrNull()
+                ?.custom_thumbnail_url
                 ?.takeIf { it.isNotBlank() }
         }
     }

@@ -230,6 +230,8 @@ fun DiagnosticoScreen() {
     } else {
         montarRelatorio(dados, testes)
     }
+    val tituloDiagnostico =
+        stringResource(MR.strings.ink_diagnostico)
 
     PreferenceScaffold(
         titleRes = MR.strings.ink_diagnostico,
@@ -263,7 +265,7 @@ fun DiagnosticoScreen() {
                     },
                     onCopiar = {
                         context.copyToClipboard(
-                            stringResource(MR.strings.ink_diagnostico),
+                            tituloDiagnostico,
                             relatorio,
                         )
                         context.toast(
