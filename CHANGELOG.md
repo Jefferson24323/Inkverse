@@ -1036,3 +1036,9 @@ Same as v0.19.6
 - Exibe o formato calculado pelo classificador existente, respeitando a classificação manual salva nas anotações.
 - Exibe capítulos lidos/total e percentual usando os capítulos já carregados pela tela; sem capítulos, informa progresso indisponível.
 - Não cria segunda fonte de verdade nem altera o fluxo legado de leitura.
+
+## INKVERSE etapa 19 — contrato de histórico de leitura
+
+- Adicionados `ReadHistoryEntry` e `ReadHistoryPolicy`: página visível (base 1) a partir do índice legado e associação segura da última posição ao item da biblioteca.
+- Adaptador `Chapter.toInkverseReadHistory` sobre a entidade persistida existente, ignorando IDs inválidos e sem inventar timestamp.
+- Sem segunda base de dados, sem nova tela e sem alterar o fluxo do leitor; testes unitários de normalização e associação por obra.
