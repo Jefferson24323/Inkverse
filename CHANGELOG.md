@@ -1189,3 +1189,13 @@ Same as v0.19.6
 ## INKVERSE etapa 48 — perfil de recomendacao
 
 - Fabrica pura do perfil de recomendacao em `:feature:home` (`app.inkverse.feature.home.discovery`), sem tela: `HomeRecommendationProfileFactory.fromInteractions` constroi o `HomeRecommendationProfile` da etapa 47 a partir de interacoes ja resolvidas para IDs qualificados do catalogo, normalizando IDs e generos, ignorando IDs de interacao desconhecidos, dando peso basico aos generos dos itens efetivamente abertos (pesos explicitos do usuario tem prioridade), inferindo formatos preferidos pela frequencia das interacoes com desempate deterministico e limite configuravel, e preservando as exclusoes explicitas normalizadas. A fabrica nao equipara IDs internos de historico de leitura/assistindo a IDs do catalogo: a camada de integracao precisa fornecer o mapeamento confiavel entre registros de progresso e IDs qualificados das fontes, sem inferencia automatica de identidade nem sinais fabricados, com testes unitarios. Sem mudanca de tela, persistencia, migracao ou navegacao.
+
+## INKVERSE etapa 49 — aprendizagem de preferências
+
+- Adicionado `HomePreferenceInteraction`, um evento de interação com ID qualificado de catálogo, formato, gêneros, tipo e timestamp.
+- Adicionada política pura `HomePreferenceLearning` para agregar sinais de abertura, progresso, conclusão e dispensa.
+- A influência diminui em buckets de 30 dias; o instante atual é injetado pelo chamador para manter o cálculo determinístico e testável.
+- Preferências explícitas substituem os pesos inferidos para o mesmo gênero; exclusões são normalizadas e preservadas.
+- Eventos `DISMISS` reduzem a afinidade, sem criar pesos positivos por si sós.
+- Adicionados testes unitários para recência, precedência de preferências explícitas e dispensa.
+- Limite: esta etapa fornece o motor de aprendizagem em memória; persistência dos eventos e conexão automática aos repositórios de histórico ainda dependem de adaptadores com IDs de catálogo resolvidos.
