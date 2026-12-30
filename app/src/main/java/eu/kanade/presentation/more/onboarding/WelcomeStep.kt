@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,10 +38,12 @@ internal class WelcomeStep(
 
     @Composable
     override fun Content() {
+        // Sem verticalScroll proprio: o InfoScreen que
+        // envolve o fluxo ja rola a tela; rolagem dentro
+        // de rolagem derrubava o app ao abrir as
+        // boas-vindas (crash da 6.1.1, 2026-12-30).
         Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(
                 MaterialTheme.padding.small,
             ),

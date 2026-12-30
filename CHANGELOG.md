@@ -1452,3 +1452,16 @@ Same as v0.19.6
   `safeReadChapters`/`safeUnreadChapters`, sem
   quebrar com dado persistido fora da faixa. O
   teste também passa a conferir o lido limitado.
+
+## INKVERSE pacote 182 — correção do crash das boas-vindas
+
+- Crash ao abrir a tela de boas-vindas na 6.1.1
+  (`IllegalStateException`: componente rolável
+  vertical medido com altura infinita). O
+  `InfoScreen` que envolve o fluxo já rola a tela
+  e a etapa de boas-vindas do pacote 166 tinha o
+  próprio `verticalScroll` dentro do
+  `AnimatedContent` — rolagem dentro de rolagem.
+- Correção sem mudar o visual: o `WelcomeStep`
+  perde a rolagem própria e quem rola é a tela de
+  fora, igual às outras etapas do fluxo.

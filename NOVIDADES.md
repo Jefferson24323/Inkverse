@@ -5,8 +5,13 @@
      "novidades" vazio, o Montar usa este arquivo sozinho
      e limpa a lista depois de publicar a release. -->
 
-<!-- ate-pacote: 181 -->
+<!-- ate-pacote: 182 -->
 
 ## Português
 
+- Corrigido o fechamento do app ao abrir a tela
+  de boas-vindas.
+
 ## English
+- Fixed the app closing when opening the welcome
+  screen.
