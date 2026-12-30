@@ -1245,3 +1245,7 @@ Same as v0.19.6
 ## INKVERSE pacote 161 — exportar episódio (item 40 do PDF)
 
 - Botão "Exportar episódio" no download concluído, em Mais -> Downloads de anime: abre o seletor de arquivos do Android e copia o episódio pra onde você escolher, com progresso e botão de cancelar, sem apagar o download original. Arquivo direto (mp4, mkv, webm) copia como está; episódio baixado em trechos (HLS) sem proteção e sem áudio separado é juntado num arquivo só (.ts ou .mp4). Episódio protegido pelo servidor ou com áudio separado não vira arquivo único: o app avisa com clareza e ele continua tocando offline dentro do INKVERSE.
+
+## INKVERSE pacote 162 — contador de dados móveis (item 41 do PDF)
+
+- Contador de dados móveis em Mais -> Downloads de anime: mostra quanto o INKVERSE gastou hoje, neste mês e no total em rede medida (dados móveis), com o Wi-Fi separado e botão pra zerar com confirmação. A conta usa os contadores de tráfego do próprio Android pro app, então streaming, downloads de anime e leitura entram juntos; nasce zerado, sem permissão nova, e é uma estimativa — não é a fatura da operadora. Extensões são outros apps e não entram na conta.

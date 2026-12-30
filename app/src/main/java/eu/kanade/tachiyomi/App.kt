@@ -47,6 +47,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeAtualizacaoAutomatica
+import eu.kanade.tachiyomi.ui.browse.anime.ContadorDadosMoveis
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
@@ -272,9 +273,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart(this)
+        // INKVERSE pacote 162: amostra do contador
+        // de dados moveis ao abrir o app.
+        ContadorDadosMoveis.amostrar(this)
     }
 
     override fun onStop(owner: LifecycleOwner) {
+        // INKVERSE pacote 162: fecha a conta do
+        // contador de dados moveis ao sair do app.
+        ContadorDadosMoveis.amostrar(this, forcar = true)
         SecureActivityDelegate.onApplicationStopped(this)
     }
 

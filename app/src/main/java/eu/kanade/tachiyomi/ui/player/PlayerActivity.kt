@@ -98,6 +98,7 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
+import eu.kanade.tachiyomi.ui.browse.anime.ContadorDadosMoveis
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.baixarProximosTresAutomatico
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
@@ -485,6 +486,11 @@ internal fun PlayerInkverse(
 
     fun salvar() {
         if (destruido) return
+        // INKVERSE pacote 162: amostra do contador
+        // de dados moveis junto do salvamento da
+        // posicao, pra creditar o streaming na rede
+        // ativa (a amostra se limita a cada 10s).
+        ContadorDadosMoveis.amostrar(context)
         if (castAtivo) {
             // INKVERSE (auditoria 67): transmitindo, a
             // posicao e a da TV, nao a do MPV pausado.

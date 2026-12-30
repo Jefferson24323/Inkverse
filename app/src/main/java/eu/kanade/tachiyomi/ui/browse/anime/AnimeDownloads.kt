@@ -1873,6 +1873,10 @@ object AnimeDownloads {
     // ---- Parada, espaço e progresso ----
 
     private fun verificarParada(context: Context, id: String) {
+        // INKVERSE pacote 162: amostra do contador
+        // de dados moveis durante o download (a
+        // propria amostra se limita a cada 10s).
+        ContadorDadosMoveis.amostrar(context)
         val estado = synchronized(trava) {
             registros.firstOrNull { it.item.id == id }?.item?.estado
         }

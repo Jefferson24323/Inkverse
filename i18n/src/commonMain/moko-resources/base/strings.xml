@@ -1233,6 +1233,14 @@
     <string name="ink_a_fila_so_baixa_carregando">The queue only downloads while the device is charging. Unplugged, downloads wait without losing their place and resume on their own when plugged in</string>
     <string name="ink_exportar_episodio">Export episode</string>
     <string name="ink_exportando_episodio">Exporting episode</string>
+    <string name="ink_contador_dados_moveis">Mobile data counter</string>
+    <string name="ink_contador_dados_explicacao">Counts the app traffic (streaming, downloads and reading) on metered networks, estimated from the Android counters. It starts at zero and is not your carrier bill</string>
+    <string name="ink_este_mes">This month</string>
+    <string name="ink_total">Total</string>
+    <string name="ink_no_wifi">On Wi-Fi</string>
+    <string name="ink_zerar_contador">Reset counter</string>
+    <string name="ink_zerar_contador_pergunta">Reset the mobile data counter? Downloads are not deleted</string>
+    <string name="ink_contador_dados_nao_suportado">This device does not expose the app traffic counters, so the counter cannot measure</string>
     <string name="ink_toque_pra_mudar_hora">Tap to change the hour</string>
     <string name="ink_baixar_proximos_3_automatico">Automatically download the next 3 episodes</string>
     <string name="ink_ao_assistir_um_episodio_os_3">When you watch an episode, the next 3 go into the download queue. Respects download only on Wi-Fi</string>

@@ -957,6 +957,14 @@
     <string name="ink_a_fila_so_baixa_carregando">A fila só baixa com o aparelho no carregador. Fora dele, os downloads aguardam sem perder o lugar e retomam sozinhos ao plugar</string>
     <string name="ink_exportar_episodio">Exportar episódio</string>
     <string name="ink_exportando_episodio">Exportando episódio</string>
+    <string name="ink_contador_dados_moveis">Contador de dados móveis</string>
+    <string name="ink_contador_dados_explicacao">Conta o tráfego do app (streaming, downloads e leitura) em rede medida, estimado pelos contadores do Android. Nasce zerado e não é a fatura da operadora</string>
+    <string name="ink_este_mes">Este mês</string>
+    <string name="ink_total">Total</string>
+    <string name="ink_no_wifi">No Wi-Fi</string>
+    <string name="ink_zerar_contador">Zerar contador</string>
+    <string name="ink_zerar_contador_pergunta">Zerar o contador de dados móveis? Os downloads não são apagados</string>
+    <string name="ink_contador_dados_nao_suportado">Este aparelho não expõe os contadores de tráfego do app, então o contador não consegue medir</string>
     <string name="ink_toque_pra_mudar_hora">Toque pra mudar a hora</string>
     <string name="ink_baixar_proximos_3_automatico">Baixar automaticamente os próximos 3 episódios</string>
     <string name="ink_ao_assistir_um_episodio_os_3">Ao assistir um episódio, os 3 seguintes entram na fila de download. Respeita o baixar só no Wi-Fi</string>

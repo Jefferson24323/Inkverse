@@ -125,6 +125,14 @@ fun AnimeDownloadsScreen() {
     var trabalhoExportacao by remember {
         mutableStateOf<Job?>(null)
     }
+    // INKVERSE pacote 162 (item 41 do PDF):
+    // contador de dados moveis na tela.
+    var resumoDados by remember {
+        mutableStateOf<ResumoDadosMoveis?>(null)
+    }
+    var confirmarZerarDados by remember {
+        mutableStateOf(false)
+    }
 
     LaunchedEffect(Unit) {
         runCatching { AnimeDownloads.inicializar(context) }
@@ -167,6 +175,11 @@ fun AnimeDownloadsScreen() {
         runCatching {
             AnimeDownloads.reaplicarCarregando(context)
         }
+        resumoDados = withContext(Dispatchers.IO) {
+            runCatching {
+                ContadorDadosMoveis.resumo(context)
+            }.getOrNull()
+        }
     }
     // INKVERSE pacote 79: medir espaco (total, livre e por
     // anime) fora da thread da tela, e so quando a fila muda
@@ -198,6 +211,11 @@ fun AnimeDownloadsScreen() {
         // INKVERSE pacote 80: quantos baixados ja foram
         // assistidos e quanto espaco eles ocupam, pra
         // oferecer apagar todos com confirmacao.
+        resumoDados = withContext(Dispatchers.IO) {
+            runCatching {
+                ContadorDadosMoveis.resumo(context)
+            }.getOrNull()
+        }
         baixadosAssistidos = withContext(Dispatchers.IO) {
             runCatching {
                 val concluidos = itens.filter { item ->
@@ -489,6 +507,56 @@ fun AnimeDownloadsScreen() {
             },
         )
     }
+    if (confirmarZerarDados) {
+        AlertDialog(
+            onDismissRequest = { confirmarZerarDados = false },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_contador_dados_moveis,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_zerar_contador_pergunta,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarZerarDados = false
+                        escopo.launch {
+                            resumoDados = withContext(
+                                Dispatchers.IO,
+                            ) {
+                                ContadorDadosMoveis.zerar(context)
+                                runCatching {
+                                    ContadorDadosMoveis
+                                        .resumo(context)
+                                }.getOrNull()
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_zerar_contador,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmarZerarDados = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
     aviso?.let { texto ->
         AlertDialog(
             onDismissRequest = { aviso = null },
@@ -771,6 +839,114 @@ fun AnimeDownloadsScreen() {
                     )
                 },
             )
+            // INKVERSE pacote 162 (item 41 do PDF):
+            // contador de dados moveis (hoje, este mes
+            // e total), com o Wi-Fi separado e zerar
+            // com confirmacao. Nasce zerado.
+            val resumo = resumoDados
+            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_contador_dados_moveis,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                if (resumo != null && !resumo.suportado) {
+                    Text(
+                        text = stringResource(
+                            MR.strings
+                                .ink_contador_dados_nao_suportado,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                } else if (resumo != null) {
+                    Text(
+                        text = stringResource(MR.strings.ink_hoje) +
+                            ": " +
+                            formatarBytesDownload(
+                                resumo.movelHojeBytes,
+                            ) +
+                            " - " +
+                            stringResource(
+                                MR.strings.ink_este_mes,
+                            ) +
+                            ": " +
+                            formatarBytesDownload(
+                                resumo.movelMesBytes,
+                            ) +
+                            " - " +
+                            stringResource(MR.strings.ink_total) +
+                            ": " +
+                            formatarBytesDownload(
+                                resumo.movelTotalBytes,
+                            ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_no_wifi,
+                        ) +
+                            " - " +
+                            stringResource(MR.strings.ink_hoje) +
+                            ": " +
+                            formatarBytesDownload(
+                                resumo.wifiHojeBytes,
+                            ) +
+                            " - " +
+                            stringResource(
+                                MR.strings.ink_este_mes,
+                            ) +
+                            ": " +
+                            formatarBytesDownload(
+                                resumo.wifiMesBytes,
+                            ) +
+                            " - " +
+                            stringResource(MR.strings.ink_total) +
+                            ": " +
+                            formatarBytesDownload(
+                                resumo.wifiTotalBytes,
+                            ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_contador_dados_explicacao,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme
+                        .onSurfaceVariant,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { confirmarZerarDados = true }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Icon(
+                        MaterialSymbols.Rounded.Refresh,
+                        contentDescription = stringResource(
+                            MR.strings.ink_zerar_contador,
+                        ),
+                        tint = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_zerar_contador,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
             // INKVERSE pacote 80: apagar de uma vez os
             // baixados ja assistidos, so com confirmacao
             // mostrando quantos e quanto espaco libera.
