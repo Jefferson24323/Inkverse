@@ -1108,3 +1108,9 @@ Same as v0.19.6
 
 - `HomeCatalogSearchProvider` é a fronteira por fonte e `HomeCatalogSearchCoordinator` consulta os provedores em paralelo com `supervisorScope`: a falha de uma fonte não cancela os resultados das outras, cancelamento propaga, a consulta é normalizada (aparada e limitada) e os resultados são mesclados por ID qualificado pela fonte.
 - Nenhuma tela muda: é a camada de orquestração pronta pra provedores; ligar as extensões/fontes concretas na interface é a próxima integração.
+
+## INKVERSE etapa 32 — adaptador de pesquisa para fontes instaladas
+
+- `InstalledSourceHomeSearchProvider` pesquisa uma `HttpSource` instalada pela API nativa `getSearchManga` (rede em `Dispatchers.IO`) e converte os resultados pra `HomeCatalogSourceEntry`, com identidade qualificada pela fonte, gêneros, autoria e formato pelo `ReadContentClassifier`.
+- `InstalledSourceHomeSearchProviderFactory` obtém as fontes online carregadas pelo `SourceManager`.
+- Nenhuma tela muda: ainda falta injetar o adaptador num ViewModel/rota de descoberta; anime não entra, pois `getOnlineSources()` fornece fontes de mangá.
