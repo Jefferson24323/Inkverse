@@ -1229,3 +1229,7 @@ Same as v0.19.6
 ## INKVERSE pacote 157 — baixar os próximos 3 automaticamente (item 36 do PDF)
 
 - Nova opção "Baixar automaticamente os próximos 3 episódios" em Mais -> Downloads de anime, desligada por padrão. Ligada, ao assistir um episódio os 3 seguintes entram na fila de download que já existe, com o servidor e a qualidade lembrados; quem já está baixado, na fila, pausado ou com erro não duplica nem é reativado sozinho. Respeita o "baixar só no Wi-Fi" (sem Wi-Fi, nem busca servidor) e o modo anônimo não dispara. Torrent, servidor local e DASH continuam sem baixar, como no download manual.
+
+## INKVERSE pacote 158 — agendar downloads pra madrugada (item 37 do PDF)
+
+- Nova opção "Agendar downloads pra madrugada" em Mais -> Downloads de anime, desligada por padrão, com janela de horário configurável (padrão das 2h às 7h, toque pra mudar a hora de começo e de fim). Ligada, a fila só baixa dentro da janela: fora dela os episódios ficam "Aguardando o horário" sem perder o lugar, o download em andamento pausa quando a janela fecha e continua de onde parou na próxima, e o agendamento acorda sozinho mesmo com o app fechado. O "baixar só no Wi-Fi", o limite de velocidade e os demais limites continuam valendo.

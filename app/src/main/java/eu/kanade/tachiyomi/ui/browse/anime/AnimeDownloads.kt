@@ -48,6 +48,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.util.Calendar
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -68,6 +69,11 @@ enum class EstadoDownloadAnime {
     BAIXANDO,
     PAUSADO,
     AGUARDANDO_WIFI,
+
+    // INKVERSE pacote 158 (item 37 do PDF): fora da
+    // janela de madrugada configurada; a fila espera
+    // sem perder o lugar nem o parcial ja baixado.
+    AGUARDANDO_HORARIO,
     CONCLUIDO,
     ERRO,
 }
@@ -193,7 +199,7 @@ object AnimeDownloads {
                         if (registro.item.estado == EstadoDownloadAnime.BAIXANDO) {
                             registro.copy(
                                 item = registro.item.copy(
-                                    estado = EstadoDownloadAnime.NA_FILA,
+                                    estado = estadoAoEnfileirar(app),
                                 ),
                             )
                         } else {
@@ -276,6 +282,7 @@ object AnimeDownloads {
                     EstadoDownloadAnime.NA_FILA,
                     EstadoDownloadAnime.BAIXANDO,
                     EstadoDownloadAnime.AGUARDANDO_WIFI,
+                    EstadoDownloadAnime.AGUARDANDO_HORARIO,
                     -> return "Este episódio já está na fila de downloads."
                     EstadoDownloadAnime.PAUSADO,
                     EstadoDownloadAnime.ERRO,
@@ -368,6 +375,7 @@ object AnimeDownloads {
                 EstadoDownloadAnime.BAIXANDO,
                 EstadoDownloadAnime.NA_FILA,
                 EstadoDownloadAnime.AGUARDANDO_WIFI,
+                EstadoDownloadAnime.AGUARDANDO_HORARIO,
                 -> atualizarLocked(app, id, salvar = true) {
                     it.copy(estado = EstadoDownloadAnime.PAUSADO)
                 }
@@ -386,6 +394,7 @@ object AnimeDownloads {
                 EstadoDownloadAnime.PAUSADO,
                 EstadoDownloadAnime.ERRO,
                 EstadoDownloadAnime.AGUARDANDO_WIFI,
+                EstadoDownloadAnime.AGUARDANDO_HORARIO,
                 -> atualizarLocked(app, id, salvar = true) {
                     it.copy(estado = estadoAoEnfileirar(app), erro = null)
                 }
@@ -529,6 +538,118 @@ object AnimeDownloads {
     // gasta dados moveis).
     fun podeBaixarAutomaticoAgora(context: Context): Boolean {
         return !somenteWifi(context) || emWifiOuCabo(context)
+    }
+
+    // INKVERSE pacote 158 (item 37 do PDF): agendar
+    // downloads pra madrugada. Nasce desligado; ligado,
+    // a fila so baixa dentro da janela configurada
+    // (padrao 2h-7h, janela que cruza a meia-noite vale
+    // igual) e fora dela aguarda sem perder o lugar.
+    fun agendarMadrugada(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("agendar_madrugada", false)
+    }
+
+    fun janelaInicioHora(context: Context): Int {
+        return prefs(context)
+            .getInt("janela_inicio_hora", 2).coerceIn(0, 23)
+    }
+
+    fun janelaFimHora(context: Context): Int {
+        return prefs(context)
+            .getInt("janela_fim_hora", 7).coerceIn(0, 23)
+    }
+
+    fun definirAgendarMadrugada(
+        context: Context,
+        valor: Boolean,
+    ) {
+        val app = context.applicationContext
+        inicializar(app)
+        prefs(app).edit()
+            .putBoolean("agendar_madrugada", valor)
+            .apply()
+        reaplicarJanela(app)
+    }
+
+    fun definirJanelaMadrugada(
+        context: Context,
+        inicioHora: Int,
+        fimHora: Int,
+    ) {
+        val app = context.applicationContext
+        inicializar(app)
+        prefs(app).edit()
+            .putInt("janela_inicio_hora", inicioHora.coerceIn(0, 23))
+            .putInt("janela_fim_hora", fimHora.coerceIn(0, 23))
+            .apply()
+        reaplicarJanela(app)
+    }
+
+    // Dentro da janela (ou agendamento desligado): pode
+    // baixar. Inicio igual ao fim = janela o dia todo.
+    fun dentroDaJanela(context: Context): Boolean {
+        if (!agendarMadrugada(context)) return true
+        val inicio = janelaInicioHora(context)
+        val fim = janelaFimHora(context)
+        if (inicio == fim) return true
+        val hora = Calendar.getInstance()
+            .get(Calendar.HOUR_OF_DAY)
+        return if (inicio < fim) {
+            hora in inicio until fim
+        } else {
+            hora >= inicio || hora < fim
+        }
+    }
+
+    // Minutos ate a janela abrir de novo; 0 se ja esta
+    // dentro dela ou o agendamento esta desligado.
+    private fun minutosAteJanela(context: Context): Long {
+        if (dentroDaJanela(context)) return 0L
+        val agora = Calendar.getInstance()
+        val minutosAgora = agora.get(Calendar.HOUR_OF_DAY) * 60 +
+            agora.get(Calendar.MINUTE)
+        val minutosInicio = janelaInicioHora(context) * 60
+        val diferenca = (minutosInicio - minutosAgora + 1440) % 1440
+        return if (diferenca == 0) 1440L else diferenca.toLong()
+    }
+
+    // Ligou/desligou ou mudou a janela: recoloca cada
+    // item pendente no estado certo na hora, sem perder
+    // fila nem parcial, e reagenda o worker.
+    private fun reaplicarJanela(context: Context) {
+        val app = context.applicationContext
+        val dentro = dentroDaJanela(app)
+        var interromperAtual = false
+        synchronized(trava) {
+            registros = registros.map { registro ->
+                val item = registro.item
+                val novoEstado = when {
+                    !dentro &&
+                        item.estado == EstadoDownloadAnime.NA_FILA ->
+                        EstadoDownloadAnime.AGUARDANDO_HORARIO
+                    !dentro &&
+                        item.estado == EstadoDownloadAnime.BAIXANDO -> {
+                        interromperAtual = item.id == idBaixando
+                        EstadoDownloadAnime.AGUARDANDO_HORARIO
+                    }
+                    dentro &&
+                        item.estado ==
+                        EstadoDownloadAnime.AGUARDANDO_HORARIO ->
+                        estadoAoEnfileirar(app)
+                    else -> item.estado
+                }
+                if (novoEstado == item.estado) {
+                    registro
+                } else {
+                    registro.copy(item = item.copy(estado = novoEstado))
+                }
+            }
+            publicarLocked()
+            salvarLocked(app)
+        }
+        if (interromperAtual) chamadaAtual?.cancel()
+        agendar(app)
     }
 
     // Chamado quando o episódio é marcado assistido: só apaga se a
@@ -711,6 +832,26 @@ object AnimeDownloads {
                             .filter { pendente(it.item) }
                             .minByOrNull { it.item.criadoEm }
                     } ?: break
+                    if (!dentroDaJanela(app)) {
+                        synchronized(trava) {
+                            registros = registros.map { registro ->
+                                if (pendente(registro.item)) {
+                                    registro.copy(
+                                        item = registro.item.copy(
+                                            estado =
+                                            EstadoDownloadAnime
+                                                .AGUARDANDO_HORARIO,
+                                        ),
+                                    )
+                                } else {
+                                    registro
+                                }
+                            }
+                            publicarLocked()
+                            salvarLocked(app)
+                        }
+                        break
+                    }
                     if (somenteWifi(app) && !emWifiOuCabo(app)) {
                         synchronized(trava) {
                             registros = registros.map { registro ->
@@ -741,7 +882,9 @@ object AnimeDownloads {
                 registros.filter { pendente(it.item) }
             }
             val baixandoOuNaFila = restantes.any {
-                it.item.estado != EstadoDownloadAnime.AGUARDANDO_WIFI
+                it.item.estado != EstadoDownloadAnime.AGUARDANDO_WIFI &&
+                    it.item.estado !=
+                    EstadoDownloadAnime.AGUARDANDO_HORARIO
             }
             if (!baixandoOuNaFila) {
                 app.cancelNotification(ID_NOTIFICACAO_PROGRESSO)
@@ -1466,6 +1609,19 @@ object AnimeDownloads {
             }
             throw ParadaDownloadException()
         }
+        // INKVERSE pacote 158: janela fechou no meio do
+        // download; aguarda a proxima sem perder o parcial.
+        if (!dentroDaJanela(context)) {
+            synchronized(trava) {
+                atualizarLocked(context, id, salvar = true) {
+                    it.copy(
+                        estado =
+                        EstadoDownloadAnime.AGUARDANDO_HORARIO,
+                    )
+                }
+            }
+            throw ParadaDownloadException()
+        }
     }
 
     private fun verificarEspaco(context: Context) {
@@ -1613,6 +1769,10 @@ object AnimeDownloads {
             .build()
         val pedido = OneTimeWorkRequestBuilder<AnimeDownloadWorker>()
             .setConstraints(restricoes)
+            .setInitialDelay(
+                minutosAteJanela(app),
+                TimeUnit.MINUTES,
+            )
             .addTag(NOME_TRABALHO)
             .build()
         // Rodando: mantém (a fila é relida a cada item). Parado ou
@@ -1838,17 +1998,20 @@ object AnimeDownloads {
     }
 
     private fun estadoAoEnfileirar(context: Context): EstadoDownloadAnime {
-        return if (somenteWifi(context) && !emWifiOuCabo(context)) {
-            EstadoDownloadAnime.AGUARDANDO_WIFI
-        } else {
-            EstadoDownloadAnime.NA_FILA
+        return when {
+            !dentroDaJanela(context) ->
+                EstadoDownloadAnime.AGUARDANDO_HORARIO
+            somenteWifi(context) && !emWifiOuCabo(context) ->
+                EstadoDownloadAnime.AGUARDANDO_WIFI
+            else -> EstadoDownloadAnime.NA_FILA
         }
     }
 
     private fun pendente(item: DownloadAnimeItem): Boolean {
         return item.estado == EstadoDownloadAnime.NA_FILA ||
             item.estado == EstadoDownloadAnime.BAIXANDO ||
-            item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI
+            item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI ||
+            item.estado == EstadoDownloadAnime.AGUARDANDO_HORARIO
     }
 
     // ---- Persistência da fila ----

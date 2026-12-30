@@ -84,6 +84,9 @@ fun AnimeDownloadsScreen() {
     var somenteWifi by remember { mutableStateOf(false) }
     var apagarDepoisAssistir by remember { mutableStateOf(false) }
     var baixarProximos3 by remember { mutableStateOf(false) }
+    var agendarMadrugada by remember { mutableStateOf(false) }
+    var janelaInicio by remember { mutableIntStateOf(2) }
+    var janelaFim by remember { mutableIntStateOf(7) }
     var limiteKbps by remember { mutableIntStateOf(0) }
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
@@ -113,6 +116,15 @@ fun AnimeDownloadsScreen() {
         baixarProximos3 = runCatching {
             AnimeDownloads.baixarProximos3Automatico(context)
         }.getOrDefault(false)
+        agendarMadrugada = runCatching {
+            AnimeDownloads.agendarMadrugada(context)
+        }.getOrDefault(false)
+        janelaInicio = runCatching {
+            AnimeDownloads.janelaInicioHora(context)
+        }.getOrDefault(2)
+        janelaFim = runCatching {
+            AnimeDownloads.janelaFimHora(context)
+        }.getOrDefault(7)
         limiteKbps = runCatching {
             AnimeDownloads.limiteVelocidadeKbps(context)
         }.getOrDefault(0)
@@ -482,6 +494,52 @@ fun AnimeDownloadsScreen() {
                         )
                 },
             )
+            LinhaOpcaoDownload(
+                titulo = stringResource(
+                    MR.strings.ink_agendar_downloads_madrugada,
+                ),
+                subtitulo = stringResource(
+                    MR.strings.ink_a_fila_so_baixa_dentro,
+                ),
+                marcado = agendarMadrugada,
+                onMudar = { valor ->
+                    agendarMadrugada = valor
+                    AnimeDownloads.definirAgendarMadrugada(
+                        context,
+                        valor,
+                    )
+                },
+            )
+            if (agendarMadrugada) {
+                LinhaHoraJanela(
+                    titulo = stringResource(
+                        MR.strings.ink_janela_comeca,
+                    ),
+                    hora = janelaInicio,
+                    onMudar = { hora ->
+                        janelaInicio = hora
+                        AnimeDownloads.definirJanelaMadrugada(
+                            context,
+                            hora,
+                            janelaFim,
+                        )
+                    },
+                )
+                LinhaHoraJanela(
+                    titulo = stringResource(
+                        MR.strings.ink_janela_termina,
+                    ),
+                    hora = janelaFim,
+                    onMudar = { hora ->
+                        janelaFim = hora
+                        AnimeDownloads.definirJanelaMadrugada(
+                            context,
+                            janelaInicio,
+                            hora,
+                        )
+                    },
+                )
+            }
             // INKVERSE pacote 80: apagar de uma vez os
             // baixados ja assistidos, so com confirmacao
             // mostrando quantos e quanto espaco libera.
@@ -788,6 +846,39 @@ private fun LinhaOpcaoDownload(
     }
 }
 
+// INKVERSE pacote 158 (item 37 do PDF): hora da
+// janela de madrugada; tocar avanca uma hora, igual a
+// linha do limite de velocidade.
+@Composable
+private fun LinhaHoraJanela(
+    titulo: String,
+    hora: Int,
+    onMudar: (Int) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onMudar((hora + 1) % 24) }
+            .padding(vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = titulo + " " +
+                    hora.toString().padStart(2, '0') + ":00",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(
+                    MR.strings.ink_toque_pra_mudar_hora,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Composable
 private fun LinhaDownloadAnime(
     item: DownloadAnimeItem,
@@ -875,6 +966,7 @@ private fun LinhaDownloadAnime(
                     EstadoDownloadAnime.BAIXANDO,
                     EstadoDownloadAnime.NA_FILA,
                     EstadoDownloadAnime.AGUARDANDO_WIFI,
+                    EstadoDownloadAnime.AGUARDANDO_HORARIO,
                     -> {
                         IconButton(onClick = onPausar) {
                             Icon(
@@ -990,6 +1082,7 @@ private fun agruparDownloads(
         EstadoDownloadAnime.BAIXANDO to "Baixando agora",
         EstadoDownloadAnime.NA_FILA to "Na fila",
         EstadoDownloadAnime.AGUARDANDO_WIFI to "Aguardando Wi-Fi",
+        EstadoDownloadAnime.AGUARDANDO_HORARIO to "Aguardando o horário",
         EstadoDownloadAnime.PAUSADO to "Pausados",
         EstadoDownloadAnime.ERRO to "Com erro",
         EstadoDownloadAnime.CONCLUIDO to "Baixados",
@@ -1028,6 +1121,7 @@ private fun rotuloEstadoDownload(item: DownloadAnimeItem): String {
         EstadoDownloadAnime.BAIXANDO -> "Baixando"
         EstadoDownloadAnime.PAUSADO -> "Pausado"
         EstadoDownloadAnime.AGUARDANDO_WIFI -> "Aguardando Wi-Fi"
+        EstadoDownloadAnime.AGUARDANDO_HORARIO -> "Aguardando o horário"
         EstadoDownloadAnime.CONCLUIDO -> "Baixado"
         EstadoDownloadAnime.ERRO -> "Erro"
     }
