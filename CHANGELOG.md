@@ -959,3 +959,9 @@ Same as v0.19.6
 - Adicionadas consultas de biblioteca, detalhes e episódios para o módulo Watch.
 - Progresso e estado assistido continuam usando as consultas existentes; nenhuma tabela nova ou migração foi criada.
 - A compilação permanece pendente porque o ambiente não conseguiu baixar o Gradle 9.9.4 de `services.gradle.org`.
+
+## INKVERSE architecture v7
+
+- Added engine-neutral Watch playback snapshot and resume/completion policy.
+- Added unit tests for playback policy and progress conversion.
+- Documented the remaining app-layer adapter work; existing MPV persistence is unchanged.
