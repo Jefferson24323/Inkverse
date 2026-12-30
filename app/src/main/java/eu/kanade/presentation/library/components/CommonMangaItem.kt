@@ -77,6 +77,7 @@ fun MangaCompactGridItem(
     isSelected: Boolean = false,
     title: String? = null,
     onClickContinueReading: (() -> Unit)? = null,
+    readingProgress: Float? = null,
     coverAlpha: Float = 1f,
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
@@ -111,6 +112,12 @@ fun MangaCompactGridItem(
                         modifier = Modifier
                             .padding(ContinueReadingButtonGridPadding)
                             .align(Alignment.BottomEnd),
+                    )
+                }
+                if (readingProgress != null) {
+                    InkverseReadingProgress(
+                        progress = readingProgress,
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             },
@@ -186,6 +193,7 @@ fun MangaComfortableGridItem(
     coverBadgeStart: (@Composable RowScope.() -> Unit)? = null,
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
+    readingProgress: Float? = null,
 ) {
     GridItemSelectable(
         isSelected = isSelected,
@@ -224,6 +232,12 @@ fun MangaComfortableGridItem(
                 minLines = 2,
                 maxLines = titleMaxLines,
             )
+            if (readingProgress != null) {
+                InkverseReadingProgress(
+                    progress = readingProgress,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
         }
     }
 }
@@ -339,6 +353,7 @@ fun MangaListItem(
     isSelected: Boolean = false,
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
+    readingProgress: Float? = null,
 ) {
     Row(
         modifier = Modifier
@@ -357,15 +372,21 @@ fun MangaListItem(
                 .alpha(coverAlpha),
             data = coverData,
         )
-        Text(
-            text = TraducaoAutomatica.textoTraduzido(title),
+        Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        ) {
+            Text(
+                text = TraducaoAutomatica.textoTraduzido(title),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (readingProgress != null) {
+                InkverseReadingProgress(progress = readingProgress)
+            }
+        }
         BadgeGroup(content = badge)
         if (onClickContinueReading != null) {
             ContinueReadingButton(
@@ -375,6 +396,27 @@ fun MangaListItem(
                 modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
             )
         }
+    }
+}
+
+@Composable
+private fun InkverseReadingProgress(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(3.dp)
+                .background(MaterialTheme.colorScheme.primary),
+        )
     }
 }
 

@@ -989,3 +989,8 @@ Same as v0.19.6
 
 - Adicionado adaptador entre `LibraryManga` e o domínio de biblioteca de leitura do INKVERSE (`ReadLibraryEntryMapper`, no módulo `app`).
 - Capítulo/página de retomada não são inventados: ficam nulos até virem do histórico real do leitor; nenhuma tela muda nesta etapa.
+
+## INKVERSE etapa 12 — progresso visual na biblioteca
+
+- Barra de progresso de leitura por obra nos três modos da biblioteca (lista, grade confortável e grade compacta), calculada de `readCount / totalChapters` do agregado existente.
+- Barra oculta quando o total de capítulos é zero/desconhecido; progresso por capítulos, sem segunda fonte de verdade.

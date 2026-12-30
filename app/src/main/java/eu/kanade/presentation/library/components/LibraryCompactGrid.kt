@@ -56,6 +56,12 @@ internal fun LibraryCompactGrid(
                 },
                 onLongClick = { onLongClick(libraryItem.libraryManga) },
                 onClick = { onClick(libraryItem.libraryManga) },
+                readingProgress = libraryItem.libraryManga.totalChapters
+                    .takeIf { it > 0L }
+                    ?.let { total ->
+                        (libraryItem.libraryManga.readCount.toFloat() / total.toFloat())
+                            .coerceIn(0f, 1f)
+                    },
                 onClickContinueReading = if (onClickContinueReading != null && libraryItem.unreadCount > 0) {
                     { onClickContinueReading(libraryItem.libraryManga) }
                 } else {
