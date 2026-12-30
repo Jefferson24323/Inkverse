@@ -35,6 +35,14 @@ class ReadLibraryTest {
         )
     }
 
+    @Test fun `sections filter by explicit content type and summarize counts`() {
+        val summaries = ReadLibrarySections.summarize(entries)
+        assertEquals(listOf(3, 1, 1, 0, 1), summaries.map { it.itemCount })
+        assertEquals(listOf(2L), ReadLibrarySections.filter(entries, ReadLibrarySection.MANHWA).map { it.contentId })
+        assertEquals(listOf(3L), ReadLibrarySections.filter(entries, ReadLibrarySection.COMICS).map { it.contentId })
+        assertEquals(entries, ReadLibrarySections.filter(entries, ReadLibrarySection.ALL))
+    }
+
     @Test fun `clamps counters and identifies continuation`() {
         val entry = ReadLibraryEntry(4, "Delta", ReadContentType.MANHUA, 5, 9, -1, null, 40, 2)
         assertEquals(1f, entry.chapterProgress)

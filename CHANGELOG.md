@@ -994,3 +994,10 @@ Same as v0.19.6
 
 - Barra de progresso de leitura por obra nos três modos da biblioteca (lista, grade confortável e grade compacta), calculada de `readCount / totalChapters` do agregado existente.
 - Barra oculta quando o total de capítulos é zero/desconhecido; progresso por capítulos, sem segunda fonte de verdade.
+
+## INKVERSE etapa 13 — categorias por formato
+
+- Criadas seções de biblioteca para Todos, Mangás, Manhwas, Manhuas e HQs.
+- Adicionadas regras puras de filtragem por tipo e resumo de contagens para a UI.
+- Adicionado teste de filtragem e contagens.
+- Classificação automática e abas visuais ainda dependem de uma fonte confiável do tipo de conteúdo por obra.
