@@ -19,6 +19,24 @@ class ReadLibraryTest {
         assertEquals(listOf(2L), ReadLibraryPolicy.filter(entries, ReadLibraryFilter.COMPLETED).map { it.contentId })
     }
 
+    @Test fun `saved page marks an entry in progress before first chapter is completed`() {
+        val active = ReadLibraryEntry(9, "Delta", ReadContentType.MANGA, 12, 0, 12, 300, null, 4)
+        val noTotals = ReadLibraryEntry(10, "Epsilon", ReadContentType.COMIC, 0, 0, 0, null, null, 2)
+
+        assertEquals(ReadLibraryStatus.IN_PROGRESS, active.status)
+        assertEquals(0, active.progressPercent)
+        assertTrue(active.hasSavedPage)
+        assertEquals(ReadLibraryStatus.IN_PROGRESS, noTotals.status)
+        assertEquals(
+            ReadLibraryStatus.UNKNOWN,
+            ReadLibraryEntry(11, "Zeta", ReadContentType.MANHWA, 0, 0, 0, null, null, 0).status,
+        )
+        assertEquals(
+            listOf(1L, 9L),
+            ReadLibraryPolicy.filter(entries + active, ReadLibraryFilter.IN_PROGRESS).map { it.contentId },
+        )
+    }
+
     @Test fun `sorts by recent title unread and progress`() {
         assertEquals(
             listOf(2L, 1L, 3L),

@@ -1066,3 +1066,9 @@ Same as v0.19.6
 - O histórico passa a transportar o estado persistido do capítulo (`chapter.user_read`) até a tela, sem inferir conclusão apenas pela posição da página.
 - Itens do histórico exibem `Concluído`, `Em andamento` ou `Acessado`; a página salva aparece apenas em capítulo não concluído com progresso positivo.
 - Consultas SQL, modelo de domínio, mapper e dados de preview atualizados na mesma ordem de colunas.
+
+## INKVERSE etapa 24 — estado confiável da biblioteca
+
+- Estado de leitura da biblioteca consolidado em `ReadLibraryStatus` (não iniciada, em andamento, concluída e desconhecida), derivado só dos contadores persistidos e de página salva conhecida.
+- Página salva indica leitura em andamento mesmo antes de um capítulo ser marcado como lido; sem total de capítulos e sem página salva, o estado é desconhecido em vez de inventado.
+- Filtros da biblioteca reutilizam o estado derivado; adicionados percentual inteiro de progresso e testes de leitura parcial e de totais indisponíveis.

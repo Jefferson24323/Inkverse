@@ -25,8 +25,27 @@ public data class ReadLibraryEntry(
     public val safeUnreadChapters: Int get() = unreadChapters.coerceIn(0, totalChapters)
     public val chapterProgress: Float
         get() = if (totalChapters == 0) 0f else (safeReadChapters.toFloat() / totalChapters).coerceIn(0f, 1f)
-    public val canContinue: Boolean get() = lastChapterId != null && lastPageNumber > 0
+
+    /** Percentage rounded for compact UI labels; zero when chapter totals are unavailable. */
+    public val progressPercent: Int get() = (chapterProgress * 100f).toInt()
+
+    /** A saved page is evidence of an active reading session even before a chapter is marked read. */
+    public val hasSavedPage: Boolean get() = lastPageNumber > 0
+
+    public val canContinue: Boolean get() = lastChapterId != null && hasSavedPage
+
+    public val status: ReadLibraryStatus
+        get() = when {
+            totalChapters <= 0 ->
+                if (hasSavedPage) ReadLibraryStatus.IN_PROGRESS else ReadLibraryStatus.UNKNOWN
+            safeReadChapters >= totalChapters -> ReadLibraryStatus.COMPLETED
+            safeReadChapters > 0 || hasSavedPage -> ReadLibraryStatus.IN_PROGRESS
+            else -> ReadLibraryStatus.NOT_STARTED
+        }
 }
+
+/** Reading state derived only from persisted counters and a known saved page. */
+public enum class ReadLibraryStatus { NOT_STARTED, IN_PROGRESS, COMPLETED, UNKNOWN }
 
 public enum class ReadLibraryFilter { ALL, IN_PROGRESS, UNREAD, COMPLETED }
 public enum class ReadLibrarySort { RECENTLY_READ, TITLE, MOST_UNREAD, MOST_PROGRESS }
@@ -37,10 +56,10 @@ public object ReadLibraryPolicy {
         entries.filter { entry ->
             when (filter) {
                 ReadLibraryFilter.ALL -> true
-                ReadLibraryFilter.IN_PROGRESS ->
-                    entry.safeReadChapters > 0 && entry.safeReadChapters < entry.totalChapters
-                ReadLibraryFilter.UNREAD -> entry.safeUnreadChapters > 0 || entry.safeReadChapters == 0
-                ReadLibraryFilter.COMPLETED -> entry.totalChapters > 0 && entry.safeReadChapters >= entry.totalChapters
+                ReadLibraryFilter.IN_PROGRESS -> entry.status == ReadLibraryStatus.IN_PROGRESS
+                ReadLibraryFilter.UNREAD ->
+                    entry.status == ReadLibraryStatus.NOT_STARTED || entry.safeUnreadChapters > 0
+                ReadLibraryFilter.COMPLETED -> entry.status == ReadLibraryStatus.COMPLETED
             }
         }
 
