@@ -1007,3 +1007,10 @@ Same as v0.19.6
 - Segunda faixa de abas Todos/Mangás/Manhwas/Manhuas/HQs com contadores na biblioteca, sem substituir as categorias personalizadas.
 - Filtro de formato atua sobre a lista exibida, usando o adaptador `ReadLibraryEntryMapper`.
 - Classificação editorial continua pendente: o mapper atual marca os itens como `MANGA`, então Manhwas/Manhuas/HQs ficam com contagem zero até existir classificação por metadados ou escolha manual persistida.
+
+## INKVERSE etapa 15 — classificação de conteúdo
+
+- Adicionada política conservadora de classificação por marcadores explícitos nos metadados.
+- O adaptador da biblioteca passou a usar título e gêneros para sugerir o formato, aceitando também uma substituição manual explícita.
+- Adicionados testes unitários para marcadores, prioridade manual e fallback.
+- A persistência e a tela de edição da classificação manual continuam pendentes.
