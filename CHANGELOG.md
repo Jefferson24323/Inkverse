@@ -1371,3 +1371,42 @@ Same as v0.19.6
   cima, igual à fonte de mangá aberta, e o "Abrir
   site da fonte" da engrenagem também abre a WebView
   interna no domínio atual, em vez do navegador.
+
+## INKVERSE pacote 178 — novidades automáticas na release
+
+- Pedido do Jefferson: cada atualização já sai dizendo o
+  que tem de novo e o que melhorou, sem ele colar texto
+  ao montar o APK. Entram dois arquivos na raiz:
+  NOVIDADES.md, onde cada pacote anota o que muda pra
+  quem instala em português e inglês (semeado com os
+  pacotes 175 a 177, que entraram depois da 6.0), e
+  gerar-novidades.py, que monta o texto final: texto
+  colado no campo do Montar manda; campo vazio usa o
+  NOVIDADES.md; sem pendência, usa os títulos das
+  seções do CHANGELOG depois da última versão fechada.
+- O Montar passa a usar o gerador e limpa a lista de
+  pendências depois de publicar: isso é edição manual
+  dele no workflow (arquivo completo entregue junto),
+  porque pacote não altera .github/workflows/.
+
+## INKVERSE pacote 179 — versão automática no Montar
+
+- Pedido do Jefferson: a versão também automática ao
+  montar o APK, junto das novidades automáticas do
+  pacote 178. Campo "versao" vazio = próximo número
+  sozinho, pelo script novo escolher-versao.py na raiz:
+  se a versão do código ainda não virou release, ela
+  mesma sai (nada pula número, nem se uma montagem
+  falhar no meio); se já virou, sobe o segundo número
+  da maior release existente (depois da 6.0 sai 6.1).
+  O versionCode acompanha como já fazia. Campo
+  preenchido continua mandando, pra fechar versão
+  grande quando ele quiser (ex.: 7.0), com as recusas
+  de sempre pra número menor ou release repetida. O
+  texto automático de novidades usa a versão gerada
+  no título.
+- O Montar usar o escolher-versao.py é edição manual
+  dele no workflow (arquivo completo final entregue
+  junto, novidades + versão automáticas num colar só,
+  substituindo o do pacote 178), porque pacote não
+  altera .github/workflows/.
