@@ -1291,3 +1291,24 @@ Same as v0.19.6
 ## INKVERSE pacote 172 — legendas na internet (item 15 do PDF)
 
 - Nova seção "Legenda da internet" na folha de áudio e legendas do player: busca no OpenSubtitles pelo título do anime e número do episódio, nos idiomas preferidos, lista com idioma, release e downloads, e baixar aplica na hora pelo mesmo caminho da legenda de arquivo. A chave do OpenSubtitles é sua, colada em Configurações -> Player e guardada só neste aparelho, nunca no código; sem chave, a folha explica como pegar a gratuita. Sem entrar na conta são 5 downloads por dia; entrar com a conta gratuita aumenta a cota e a senha não fica guardada.
+
+## INKVERSE 6.0 — versão final
+
+- Fecha a leva completa: anime inteiro no app (fontes de anime
+  cadastradas por repositório, biblioteca, histórico, categorias,
+  pastas, downloads offline com fila e limites, migração entre
+  fontes, busca global e busca única mangá+anime, histórico único,
+  monitoramento AniList/MyAnimeList/Kitsu/Shikimori/Bangumi/Simkl,
+  calendário, temporada, trailer, ordem pra assistir, personagens,
+  sinopse traduzida e retrospectiva do ano), player MPV estilo
+  Netflix com pular abertura inteligente, miniatura ao arrastar,
+  Anime4K, Chromecast, gestos configuráveis, legenda de arquivo e
+  legenda da internet pelo OpenSubtitles com a chave do dono,
+  layouts do app inteiro pra escolher (INKVERSE, Netflix,
+  Crunchyroll, Kototoro, Prime Video e Disney+), temas, opções de
+  ícone, idioma seguindo o sistema, Início organizado com
+  Descobrir conteúdo e Continuar lendo e assistindo, biblioteca de
+  leitura com abas de formato e classificação, tela de boas-vindas
+  pra instalação nova e layout pra tablet. Backup na nuvem,
+  Android TV e abrir o mangá do ponto do anime ficam pra depois,
+  a pedido do Jefferson.
