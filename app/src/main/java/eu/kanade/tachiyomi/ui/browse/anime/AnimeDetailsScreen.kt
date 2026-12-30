@@ -1984,6 +1984,16 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                     }
+                    // INKVERSE pacote 101: elenco e
+                    // personagens (AniList), com foto,
+                    // papel e dublador japones.
+                    item(key = "elenco-anime") {
+                        SecaoElencoAnime(
+                            fonteId = fonteId,
+                            animeUrl = animeUrl,
+                            titulo = anime?.title.orEmpty(),
+                        )
+                    }
                 }
             }
         }

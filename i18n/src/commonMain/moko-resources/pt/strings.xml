@@ -1639,4 +1639,11 @@
     <string name="ink_ordem_resumo">Resumo</string>
     <string name="ink_ordem_principal">História principal</string>
     <string name="ink_ordem_compilacao">Compilação</string>
+    <string name="ink_elenco_titulo">Personagens</string>
+    <string name="ink_elenco_dica">Personagem, papel e dobrador japonês · AniList</string>
+    <string name="ink_elenco_buscando">A procurar o elenco…</string>
+    <string name="ink_elenco_erro">Não foi possível carregar o elenco. Verifique a internet e tente outra vez.</string>
+    <string name="ink_elenco_principal">Principal</string>
+    <string name="ink_elenco_apoio">Apoio</string>
+    <string name="ink_elenco_fundo">Fundo</string>
 </resources>

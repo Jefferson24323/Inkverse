@@ -1915,4 +1915,11 @@
     <string name="ink_ordem_resumo">Summary</string>
     <string name="ink_ordem_principal">Main story</string>
     <string name="ink_ordem_compilacao">Compilation</string>
+    <string name="ink_elenco_titulo">Characters</string>
+    <string name="ink_elenco_dica">Character, role and Japanese voice actor · AniList</string>
+    <string name="ink_elenco_buscando">Finding the cast…</string>
+    <string name="ink_elenco_erro">Could not load the cast. Check your connection and try again.</string>
+    <string name="ink_elenco_principal">Main</string>
+    <string name="ink_elenco_apoio">Supporting</string>
+    <string name="ink_elenco_fundo">Background</string>
 </resources>
