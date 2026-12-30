@@ -49,6 +49,24 @@ class HomeDiscoveryTest {
     }
 
     @Test
+    fun `search ranks exact and title matches before subtitle matches`() {
+        val items = listOf(
+            HomeCatalogItem("subtitle", "Aventura", "Solo Leveling", HomeCatalogFormat.MANHWA),
+            HomeCatalogItem("contains", "O Solo Leveling: Ragnarok", format = HomeCatalogFormat.MANHWA),
+            HomeCatalogItem("exact", "Solo Leveling", format = HomeCatalogFormat.MANHWA),
+            HomeCatalogItem("prefix", "Solo Leveling Origins", format = HomeCatalogFormat.MANHWA),
+        )
+        val result = HomeDiscoveryPolicy.search(items, HomeDiscoveryFilter(query = "solo leveling"))
+        assertEquals(listOf("exact", "prefix", "contains", "subtitle"), result.map { it.id })
+    }
+
+    @Test
+    fun `search with blank query preserves filtered catalogue order`() {
+        val result = HomeDiscoveryPolicy.search(catalogue, HomeDiscoveryFilter(format = HomeCatalogFormat.MANGA))
+        assertEquals(listOf("2"), result.map { it.id })
+    }
+
+    @Test
     fun `query is capped at maximum length`() {
         val normalized = HomeDiscoveryPolicy.normalize(
             HomeDiscoveryFilter(query = "x".repeat(HomeDiscoveryPolicy.MAX_QUERY_LENGTH + 20)),

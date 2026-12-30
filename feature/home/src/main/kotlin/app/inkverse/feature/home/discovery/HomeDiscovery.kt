@@ -68,6 +68,37 @@ public object HomeDiscoveryPolicy {
             matchesFormat && matchesGenres && matchesQuery
         }
     }
+
+    /**
+     * Filters and ranks catalogue entries for a user-facing search.
+     * Exact title matches come first, followed by title prefixes, title contains,
+     * and subtitle contains. Equal scores retain the original catalogue order.
+     */
+    public fun search(
+        items: Iterable<HomeCatalogItem>,
+        filter: HomeDiscoveryFilter,
+    ): List<HomeCatalogItem> {
+        val normalized = normalize(filter)
+        val query = normalized.query.lowercase(Locale.ROOT)
+        val filtered = filter(items, normalized)
+        if (query.isEmpty()) return filtered
+
+        fun score(item: HomeCatalogItem): Int {
+            val title = item.title.lowercase(Locale.ROOT)
+            val subtitle = item.subtitle.orEmpty().lowercase(Locale.ROOT)
+            return when {
+                title == query -> 0
+                title.startsWith(query) -> 1
+                query in title -> 2
+                query in subtitle -> 3
+                else -> 4
+            }
+        }
+
+        return filtered.withIndex()
+            .sortedWith(compareBy<IndexedValue<HomeCatalogItem>> { score(it.value) }.thenBy { it.index })
+            .map { it.value }
+    }
 }
 
 /** Explicit source record used at repository boundaries before entering unified discovery. */

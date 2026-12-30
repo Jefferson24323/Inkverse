@@ -1098,3 +1098,8 @@ Same as v0.19.6
 
 - `LibraryHomeCatalogAdapter` no app adapta os `LibraryManga` já persistidos pro modelo de descoberta unificada (`HomeCatalogSourceEntry`/`HomeCatalogAdapter`), com formato pelo `ReadContentClassifier` respeitando o override manual das anotações e ID qualificado por fonte+obra; registros inválidos (ID/fonte não positivos ou título em branco) ficam de fora.
 - Nenhuma tela muda: é adaptador da biblioteca local, sem busca remota, sem enumerar catálogos das fontes e sem anime, que precisa de contrato próprio antes de entrar no catálogo unificado.
+
+## INKVERSE etapa 30 — pesquisa unificada
+
+- `HomeDiscoveryPolicy.search` aplica os filtros existentes (formato e gêneros) e ordena por relevância textual: título exato, prefixo do título, ocorrência no título e ocorrência no subtítulo; empates preservam a ordem original e consulta vazia mantém a ordem filtrada.
+- Nenhuma tela muda: opera sobre `HomeCatalogItem` dos adaptadores, sem rede, sem paginação e sem anime sem adaptador que forneça esses itens.
