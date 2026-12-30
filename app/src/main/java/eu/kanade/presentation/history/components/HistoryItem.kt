@@ -74,19 +74,30 @@ fun HistoryItem(
             val readAt = remember(timeFormatter, history.readAt) {
                 history.readAt?.toTimestampString(timeFormatter) ?: ""
             }
+            val chapterAndDate = if (history.chapterNumber > -1) {
+                stringResource(
+                    MR.strings.recent_manga_time,
+                    formatChapterNumber(history.chapterNumber),
+                    readAt,
+                )
+            } else {
+                readAt
+            }
             Text(
-                text = if (history.chapterNumber > -1) {
-                    stringResource(
-                        MR.strings.recent_manga_time,
-                        formatChapterNumber(history.chapterNumber),
-                        readAt,
-                    )
-                } else {
-                    readAt
-                },
+                text = chapterAndDate,
                 modifier = Modifier.padding(top = 4.dp),
                 style = textStyle,
             )
+            if (history.lastPageRead > 0) {
+                // lastPageRead e indice base 0 gravado pelo leitor; exibir pagina base 1.
+                // Texto fixo em portugues (limite do pacote 75).
+                Text(
+                    text = "Página ${history.lastPageRead + 1}",
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         if (!history.coverData.isMangaFavorite) {

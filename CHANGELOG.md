@@ -1048,3 +1048,9 @@ Same as v0.19.6
 - A ação Continuar lendo prioriza capítulo parcialmente lido (`lastPageRead > 0`), retomando a página salva pelo leitor existente.
 - Sem capítulo parcial, mantém o comportamento legado de abrir o próximo capítulo não lido.
 - Sem armazenamento duplicado; entre vários capítulos parciais a escolha é determinística pelo maior `sourceOrder`, pois não há timestamp de última abertura por capítulo.
+
+## INKVERSE etapa 21 — posição da página no histórico
+
+- O histórico de leitura passa a transportar a última página persistida do capítulo (`chapter.user_last_page_read`) até a tela.
+- Itens do histórico com posição salva exibem `Página N` (índice base 0 gravado pelo leitor, exibido base 1), sem total nem percentual.
+- Consultas SQL, modelo de domínio, mapper e dados de preview atualizados; sem segunda fonte de dados.
