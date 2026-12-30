@@ -968,6 +968,7 @@
     <string name="ink_abrir_na_nova_fonte">Abrir na nova fonte</string>
     <string name="ink_abrir_site">Abrir site</string>
     <string name="ink_abrir_site_da_fonte">Abrir site da fonte</string>
+    <string name="ink_fonte_sem_endereco_webview">Esta fonte não deu o endereço do site dela.</string>
     <string name="ink_abrir_site_do_repositorio">Abrir site do repositório</string>
     <string name="ink_abrir_um_item_aleatorio">Abrir um item aleatório</string>
     <string name="ink_acao_do_toque_duplo_no_lado_direito">Ação do toque duplo no lado direito: %s</string>
@@ -1387,7 +1388,6 @@
     <string name="ink_mostrar_no_catalogo">Mostrar no catálogo</string>
     <string name="ink_mostrar_relogio">Mostrar relógio</string>
     <string name="ink_mostrar_so_18">Mostrar só 18+</string>
-    <string name="ink_mostrar_todas_as_extensoes">Mostrar todas as extensões</string>
     <string name="ink_mostrar_todas_as_fontes">Mostrar todas as fontes</string>
     <string name="ink_motor_de_imagem_novo_do_mpv_se">Motor de imagem novo do MPV. Se o vídeo ficar preto, desligue</string>
     <string name="ink_mudar_a_velocidade_sem_deixar_a_voz">Mudar a velocidade sem deixar a voz fina ou grossa</string>

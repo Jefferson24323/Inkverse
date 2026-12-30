@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,7 +50,10 @@ class AnimeCatalogoState {
     // INKVERSE (auditoria 62): busca da aba Migrar.
     var buscaMigrar by mutableStateOf<String?>(null)
     var filtroIdioma by mutableStateOf("todas")
-    var mostrarAdultas by mutableStateOf(false)
+
+    // INKVERSE pacote 176: nasce mostrando todas; a tela
+    // sincroniza com Configuracoes -> Navegar ao abrir.
+    var mostrarAdultas by mutableStateOf(true)
     var soAdultasFontes by mutableStateOf(false)
     var baixando by mutableStateOf<Set<String>>(emptySet())
     var repositorios by mutableStateOf<List<RepositorioAnime>>(emptyList())
@@ -456,7 +460,13 @@ fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
                 } else {
                     stringResource(MR.strings.ink_mostrar_extensoes_18)
                 },
-                onClick = { estado.mostrarAdultas = !estado.mostrarAdultas },
+                onClick = {
+                    estado.mostrarAdultas = !estado.mostrarAdultas
+                    BuscaAnimePreferencias.definirIncluirFontes18(
+                        context,
+                        estado.mostrarAdultas,
+                    )
+                },
             ),
             AppBar.OverflowAction(
                 title = stringResource(MR.strings.ink_atualizar),

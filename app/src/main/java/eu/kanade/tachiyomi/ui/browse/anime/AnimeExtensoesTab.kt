@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -54,6 +56,11 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     val escopo = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
+        // INKVERSE pacote 176: extensoes 18+ seguem a
+        // escolha de Configuracoes -> Navegar (ligada por
+        // padrao, pacote 163), sem aviso nem botao na tela.
+        estado.mostrarAdultas =
+            BuscaAnimePreferencias.incluirFontes18(context)
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
     ObservarInstalacoesAnime(estado)
@@ -105,27 +112,6 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     }.groupBy { it.idioma }
         .entries
         .sortedBy { prioridadeIdioma(it.key) }
-    // INKVERSE (auditoria 61): extensao escondida pelo
-    // filtro (18+ desligado ou idioma escolhido) nao
-    // some em silencio: a lista avisa quantas sao e
-    // oferece mostrar tudo, igual ao aviso de Fontes.
-    val ocultasAdultas = if (estado.mostrarAdultas) {
-        0
-    } else {
-        estado.extensoes.count { extensao ->
-            extensao.adulta && combinaBusca(extensao)
-        }
-    }
-    val ocultasIdioma = if (estado.filtroIdioma == "todas") {
-        0
-    } else {
-        estado.extensoes.count { extensao ->
-            extensao.pacote !in estado.instaladas &&
-                extensao.idioma != estado.filtroIdioma &&
-                (estado.mostrarAdultas || !extensao.adulta) &&
-                combinaBusca(extensao)
-        }
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (estado.mostrarFiltroExtensoes) {
@@ -165,7 +151,11 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                             )
                             Switch(
                                 checked = estado.mostrarAdultas,
-                                onCheckedChange = { estado.mostrarAdultas = it },
+                                onCheckedChange = {
+                                    estado.mostrarAdultas = it
+                                    BuscaAnimePreferencias
+                                        .definirIncluirFontes18(context, it)
+                                },
                             )
                         }
                     }
@@ -211,47 +201,6 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                     // Lista simples igual as extensoes de manga:
                     // cabecalho de secao e linhas planas, sem
                     // cartao agrupado em volta.
-                    if (ocultasAdultas > 0 || ocultasIdioma > 0) {
-                        item(key = "aviso-ocultas") {
-                            Column(
-                                modifier = Modifier.padding(
-                                    horizontal = 16.dp,
-                                    vertical = 8.dp,
-                                ),
-                            ) {
-                                if (ocultasAdultas > 0) {
-                                    Text(
-                                        text = ocultasAdultas.toString() +
-                                            " extensão(ões) 18+ oculta(s) " +
-                                            "pelo filtro.",
-                                        style = MaterialTheme.typography
-                                            .bodyMedium,
-                                        color = MaterialTheme.colorScheme
-                                            .onSurfaceVariant,
-                                    )
-                                }
-                                if (ocultasIdioma > 0) {
-                                    Text(
-                                        text = ocultasIdioma.toString() +
-                                            " extensão(ões) de outro " +
-                                            "idioma oculta(s) pelo filtro.",
-                                        style = MaterialTheme.typography
-                                            .bodyMedium,
-                                        color = MaterialTheme.colorScheme
-                                            .onSurfaceVariant,
-                                    )
-                                }
-                                TextButton(
-                                    onClick = {
-                                        estado.mostrarAdultas = true
-                                        estado.filtroIdioma = "todas"
-                                    },
-                                ) {
-                                    Text(stringResource(MR.strings.ink_mostrar_todas_as_extensoes))
-                                }
-                            }
-                        }
-                    }
                     if (instaladasVisiveis.isNotEmpty()) {
                         item(key = "secao-instalada") { TituloSecao("Instalada") }
                         items(
@@ -308,6 +257,9 @@ internal fun ItemExtensaoAnime(
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     val navigator = LocalNavigator.current
+    val mensagemSemEndereco = stringResource(
+        MR.strings.ink_fonte_sem_endereco_webview,
+    )
     val versaoInstalada = estado.instaladas[extensao.pacote]
     val temAtualizacao = versaoInstalada != null &&
         compararVersoes(extensao.versao, versaoInstalada) > 0
@@ -420,16 +372,34 @@ internal fun ItemExtensaoAnime(
                 }
             }
         }
-        if (!secaoInstalada) {
-            extensao.siteUrl?.let { site ->
-                IconButton(onClick = { abrirSite(context, site) }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Public,
-                        contentDescription = stringResource(MR.strings.ink_abrir_site_da_fonte),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+        // INKVERSE pacote 177: globo em toda extensao,
+        // instalada ou nao, abrindo a WebView de dentro
+        // do app igual ao lado manga. Antes so a nao
+        // instalada tinha globo, e ele abria o navegador
+        // de fora; a instalada so tinha a engrenagem.
+        val carregadaWeb = estado.fontesCarregadas.firstOrNull {
+            it.pacote == extensao.pacote
+        }
+        IconButton(
+            onClick = {
+                abrirWebViewFonteAnime(
+                    context = context,
+                    navigator = navigator,
+                    nome = carregadaWeb?.nome ?: extensao.nome,
+                    fonteHttp = carregadaWeb?.fonte as? AnimeHttpSource,
+                    siteUrl = extensao.siteUrl,
+                    sourceId = carregadaWeb?.id,
+                    mensagemSemEndereco = mensagemSemEndereco,
+                )
+            },
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Public,
+                contentDescription = stringResource(
+                    MR.strings.action_open_in_web_view,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         when {
             extensao.pacote in estado.baixando -> {

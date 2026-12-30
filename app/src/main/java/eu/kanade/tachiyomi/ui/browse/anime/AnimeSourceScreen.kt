@@ -85,6 +85,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -108,6 +109,7 @@ import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Schedule
@@ -135,6 +137,9 @@ private enum class ListagemAnime { POPULARES, RECENTES, BUSCA }
 fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    val mensagemSemEndereco = stringResource(
+        MR.strings.ink_fonte_sem_endereco_webview,
+    )
     val escopo = rememberCoroutineScope()
 
     var carregada by remember { mutableStateOf(AnimeFontes.fonte(fonteId)) }
@@ -581,6 +586,33 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     Icon(
                         imageVector = MaterialSymbols.Rounded.FlipToBack,
                         contentDescription = stringResource(MR.strings.ink_inverter_selecao),
+                    )
+                }
+            }
+            // INKVERSE pacote 177: globo da WebView na
+            // fonte aberta, igual a fonte de manga aberta.
+            if (!modoSelecao) {
+                IconButton(
+                    onClick = {
+                        abrirWebViewFonteAnime(
+                            context = context,
+                            navigator = navigator,
+                            nome = carregada?.nome
+                                ?: "Fonte de anime",
+                            fonteHttp = carregada?.fonte
+                                as? AnimeHttpSource,
+                            siteUrl = null,
+                            sourceId = fonteId,
+                            mensagemSemEndereco =
+                            mensagemSemEndereco,
+                        )
+                    },
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Public,
+                        contentDescription = stringResource(
+                            MR.strings.action_open_in_web_view,
+                        ),
                     )
                 }
             }

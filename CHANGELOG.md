@@ -1340,3 +1340,34 @@ Same as v0.19.6
   estava. Herói e fileiras usam dados reais (temporada
   do AniList, continuar unificado); sem dado, a seção
   some. Sem logo nem marca de outro app.
+
+## INKVERSE pacote 176 — extensões todas visíveis
+
+- A lista de extensões de anime mostra todas direto,
+  sem o aviso de extensões 18+ ocultas nem o botão
+  "Mostrar todas as extensões". A causa era um estado
+  próprio da tela nascendo desligado, separado da
+  escolha "Incluir fontes 18+" de Configurações →
+  Navegar (pacote 163); agora a lista lê e grava a
+  mesma escolha, ligada por padrão. Só esconde se
+  desligar nas configurações (ou no filtro da tela,
+  que grava a mesma escolha). O lado mangá já
+  mostrava todas.
+
+## INKVERSE pacote 177 — WebView nas extensões de anime
+
+- Pedido do Jefferson: "Tbm colocar um webview na parte
+  das extensoes do anime". Na lista de extensões de
+  anime, toda extensão ganha o globo, instalada ou
+  não, abrindo a WebView de dentro do app igual ao
+  lado mangá. Antes só a não instalada tinha globo, e
+  ele abria o navegador de fora; a instalada só tinha
+  a engrenagem.
+- O endereço vem da fonte carregada (getHomeUrl, com o
+  domínio atual dela); sem fonte carregada, vale o
+  endereço do catálogo. Endereço sem http/https ou sem
+  host não abre nada: aviso em português.
+- A fonte de anime aberta ganha o globo na barra de
+  cima, igual à fonte de mangá aberta, e o "Abrir
+  site da fonte" da engrenagem também abre a WebView
+  interna no domínio atual, em vez do navegador.

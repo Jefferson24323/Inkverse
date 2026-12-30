@@ -23,6 +23,12 @@ object BuscaAnimePreferencias {
         return prefs(context).getBoolean(CHAVE_INCLUIR_18, true)
     }
 
+    // INKVERSE pacote 176: a lista de extensoes de anime
+    // le e grava a mesma escolha das configuracoes.
+    fun definirIncluirFontes18(context: Context, incluir: Boolean) {
+        prefs(context).edit().putBoolean(CHAVE_INCLUIR_18, incluir).apply()
+    }
+
     fun preferenciaIncluirFontes18(context: Context): Preference<Boolean> {
         return PreferenciaLocal(
             prefs = prefs(context),

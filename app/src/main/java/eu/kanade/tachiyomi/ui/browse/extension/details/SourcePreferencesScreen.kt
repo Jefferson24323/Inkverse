@@ -77,6 +77,7 @@ import eu.kanade.tachiyomi.source.displayName
 import eu.kanade.tachiyomi.source.sourcePreferences
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.FonteAnimeCarregada
+import eu.kanade.tachiyomi.ui.browse.anime.abrirWebViewFonteAnime
 import eu.kanade.tachiyomi.util.view.setIncognito
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -150,8 +151,9 @@ fun AnimeSourcePreferencesScreen(
         AnimeSourcePreferencesInkverse(
             titulo = atual?.nome ?: nome ?: pacote ?: "Fonte de anime",
             pacote = atual?.pacote ?: pacote,
-            siteUrl = siteUrl
-                ?: (atual?.fonte as? AnimeHttpSource)?.baseUrl,
+            sourceId = atual?.id ?: sourceId,
+            fonteHttp = atual?.fonte as? AnimeHttpSource,
+            siteUrl = siteUrl,
         )
         return
     }
@@ -181,10 +183,15 @@ fun AnimeSourcePreferencesScreen(
 private fun AnimeSourcePreferencesInkverse(
     titulo: String,
     pacote: String?,
+    sourceId: Long?,
+    fonteHttp: AnimeHttpSource?,
     siteUrl: String?,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    val mensagemSemEndereco = stringResource(
+        MR.strings.ink_fonte_sem_endereco_webview,
+    )
     val prefs = remember {
         context.getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
     }
@@ -268,25 +275,43 @@ private fun AnimeSourcePreferencesInkverse(
                     )
                 }
             }
-            if (!siteUrl.isNullOrBlank()) {
-                PreferenceGroupHeader(title = "Site da fonte")
-                TextPreferenceWidget(
-                    title = "Abrir site da fonte",
-                    subtitle = siteUrl,
-                    onPreferenceClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(siteUrl)),
-                            )
-                        }
-                    },
-                )
+            // INKVERSE pacote 177: "Abrir site da fonte"
+            // abre a WebView de dentro do app, no dominio
+            // atual da fonte carregada, em vez do navegador
+            // de fora. Sem endereco conhecido, o toque
+            // avisa em portugues.
+            val enderecoAtual = runCatching {
+                fonteHttp?.getHomeUrl()
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: siteUrl?.takeIf { it.isNotBlank() }
+            PreferenceGroupHeader(title = "Site da fonte")
+            TextPreferenceWidget(
+                title = stringResource(
+                    MR.strings.ink_abrir_site_da_fonte,
+                ),
+                subtitle = enderecoAtual
+                    ?: stringResource(
+                        MR.strings.ink_fonte_sem_endereco_webview,
+                    ),
+                onPreferenceClick = {
+                    abrirWebViewFonteAnime(
+                        context = context,
+                        navigator = navigator,
+                        nome = titulo,
+                        fonteHttp = fonteHttp,
+                        siteUrl = siteUrl,
+                        sourceId = sourceId,
+                        mensagemSemEndereco = mensagemSemEndereco,
+                    )
+                },
+            )
+            if (enderecoAtual != null) {
                 TextPreferenceWidget(
                     title = "Limpar cookies desta fonte",
                     subtitle = "Útil quando o site pede login ou " +
                         "verificação de novo",
                     onPreferenceClick = {
-                        limparCookiesFonte(siteUrl)
+                        limparCookiesFonte(enderecoAtual)
                         Toast.makeText(
                             context,
                             "Cookies desta fonte limpos.",

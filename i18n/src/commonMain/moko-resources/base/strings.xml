@@ -1161,6 +1161,7 @@
     <string name="ink_abrir_na_nova_fonte">Open on the new source</string>
     <string name="ink_abrir_site">Open website</string>
     <string name="ink_abrir_site_da_fonte">Open source website</string>
+    <string name="ink_fonte_sem_endereco_webview">This source did not provide its website address.</string>
     <string name="ink_abrir_site_do_repositorio">Open repository website</string>
     <string name="ink_abrir_um_item_aleatorio">Open a random item</string>
     <string name="ink_acao_do_toque_duplo_no_lado_direito">Double-tap action on the right side: %s</string>
@@ -1580,7 +1581,6 @@
     <string name="ink_mostrar_no_catalogo">Show in catalog</string>
     <string name="ink_mostrar_relogio">Show clock</string>
     <string name="ink_mostrar_so_18">Show only 18+</string>
-    <string name="ink_mostrar_todas_as_extensoes">Show all extensions</string>
     <string name="ink_mostrar_todas_as_fontes">Show all sources</string>
     <string name="ink_motor_de_imagem_novo_do_mpv_se">MPV\'s new image engine. If the video goes black, turn it off</string>
     <string name="ink_mudar_a_velocidade_sem_deixar_a_voz">Change speed without making voices higher or lower</string>

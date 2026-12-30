@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.core.content.FileProvider
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.util.system.toast
+import mihon.core.navigation.Navigator
+import mihon.core.navigation.WebViewRoute
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -732,6 +736,47 @@ internal fun abrirSite(context: Context, url: String) {
     } catch (e: Exception) {
         // Sem navegador disponível: ignora.
     }
+}
+
+// INKVERSE pacote 177: WebView de dentro do app pro site
+// da fonte de anime, igual ao lado manga (globo Public ->
+// WebViewRoute com getHomeUrl). O endereco vem da fonte
+// carregada, entao o dominio atual dela vale (troca de
+// dominio nas configuracoes recria a instancia, pacote
+// 23); sem fonte carregada, vale o endereco do catalogo.
+// Endereco sem http/https ou sem host nao abre nada:
+// aviso em portugues em vez de cair em busca externa.
+internal fun abrirWebViewFonteAnime(
+    context: Context,
+    navigator: Navigator,
+    nome: String,
+    fonteHttp: AnimeHttpSource?,
+    siteUrl: String?,
+    sourceId: Long?,
+    mensagemSemEndereco: String,
+) {
+    val url = listOf(
+        runCatching { fonteHttp?.getHomeUrl() }.getOrNull(),
+        siteUrl,
+    ).firstNotNullOfOrNull { candidato ->
+        val texto = candidato?.trim().orEmpty()
+        val uri = runCatching { Uri.parse(texto) }.getOrNull()
+        texto.takeIf {
+            (uri?.scheme == "http" || uri?.scheme == "https") &&
+                !uri.host.isNullOrBlank()
+        }
+    }
+    if (url == null) {
+        context.toast(mensagemSemEndereco)
+        return
+    }
+    navigator.push(
+        WebViewRoute(
+            url = url,
+            initialTitle = nome,
+            sourceId = sourceId,
+        ),
+    )
 }
 
 internal fun copiarTexto(context: Context, texto: String) {
