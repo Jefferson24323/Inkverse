@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.inicio.discovery
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +32,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.inkverse.feature.home.discovery.HomeCatalogFormat
 import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import mihon.core.navigation.BrowseSourceRoute
+import mihon.core.navigation.LocalNavigator
 
 // Textos fixos em português (limite do pacote 75: extração pra
 // recursos de idioma fica pra uma passada futura).
 @Composable
 fun SecaoDescoberta() {
     val viewModel = metroViewModel<DiscoveryViewModel>()
+    val navigator = LocalNavigator.current
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -103,8 +107,15 @@ fun SecaoDescoberta() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             visibleItems.forEach { item ->
+                val sourceId = item.id.substringBefore(':').toLongOrNull()
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = sourceId != null) {
+                            sourceId?.let {
+                                navigator.push(BrowseSourceRoute(it, listingQuery = item.title))
+                            }
+                        },
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -148,13 +159,22 @@ fun SecaoDescoberta() {
                         ) {
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${item.format.label()} · ${item.id.substringBefore(':')}",
+                                "${item.format.label()} · Fonte ${item.id.substringBefore(':')}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             item.subtitle?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall)
                             }
+                            Text(
+                                if (sourceId != null) {
+                                    "Toque para abrir esta fonte"
+                                } else {
+                                    "Fonte indisponível"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                             if (item.genreIds.isNotEmpty()) {
                                 Text(
                                     item.genreIds.take(3)

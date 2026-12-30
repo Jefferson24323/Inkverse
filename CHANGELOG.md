@@ -1132,3 +1132,8 @@ Same as v0.19.6
 - `HomeCatalogSourceEntry`/`HomeCatalogItem` ganham `coverUrl` opcional, normalizado no adaptador (em branco vira `null`); o provedor de fontes instaladas transporta `SManga.thumbnail_url`, sem sintetizar URL de capa.
 - Os cartões de resultado da descoberta exibem a capa com Coil 3 `AsyncImage` (76×108, recorte) ou um placeholder neutro quando a fonte não fornece capa, junto de até três gêneros.
 - Limites: o cartão ainda não abre a tela de detalhes (falta o payload de navegação tipado); integração de catálogo de anime e paginação remota fora desta etapa.
+
+## INKVERSE etapa 36 — navegação a partir da descoberta
+
+- Os cartões de descoberta agora são acionáveis quando o identificador da fonte pode ser interpretado como ID numérico; ao tocar, abre a tela da fonte (`BrowseSourceRoute`) com o título como consulta inicial, e a interface sinaliza quando a fonte não pode ser resolvida.
+- Limite deliberado: abre a busca da fonte pelo título, não a ficha exata da obra, e não insere nada na biblioteca. A rota de detalhe remoto (`sourceId` + URL do conteúdo, `fetchMangaDetails`) é a próxima etapa.
