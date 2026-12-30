@@ -1680,4 +1680,10 @@
     <string name="ink_sem_biometria_pin">Este aparelho não tem digital nem PIN configurado, então não dá para proteger a categoria.</string>
     <string name="ink_categoria_agora_protegida">Categoria protegida.</string>
     <string name="ink_protecao_removida">Proteção removida.</string>
+    <string name="ink_widget_titulo">INKVERSE - Próximos episódios</string>
+    <string name="ink_widget_descricao">Episódios novos e próximos episódios dos animes que você acompanha</string>
+    <string name="ink_widget_vazio">Nenhum episódio novo por agora. Abra o INKVERSE para continuar assistindo.</string>
+    <string name="ink_widget_bloqueado">Bloqueado. Abra o INKVERSE para ver seus episódios.</string>
+    <string name="ink_widget_episodio">Episódio %s</string>
+    <string name="ink_widget_novo_em">%1$s - novo em %2$s</string>
 </resources>

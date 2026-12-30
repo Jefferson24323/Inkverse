@@ -1873,4 +1873,10 @@
     <string name="ink_sem_biometria_pin">This device has no fingerprint or PIN set up, so the category cannot be protected.</string>
     <string name="ink_categoria_agora_protegida">Category protected.</string>
     <string name="ink_protecao_removida">Protection removed.</string>
+    <string name="ink_widget_titulo">INKVERSE - Next episodes</string>
+    <string name="ink_widget_descricao">New episodes and next episodes of the anime you follow</string>
+    <string name="ink_widget_vazio">No new episodes right now. Open INKVERSE to keep watching.</string>
+    <string name="ink_widget_bloqueado">Locked. Open INKVERSE to see your episodes.</string>
+    <string name="ink_widget_episodio">Episode %s</string>
+    <string name="ink_widget_novo_em">%1$s - new on %2$s</string>
 </resources>

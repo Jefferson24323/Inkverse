@@ -86,6 +86,7 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.browse.anime.WidgetProximosEpisodios
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.util.system.dpToPx
@@ -195,6 +196,10 @@ class MainActivity : BaseActivity() {
         val splashScreen = if (isLaunch) installSplashScreen() else null
 
         super.onCreate(savedInstanceState)
+
+        // INKVERSE pacote 96: atualiza o widget de
+        // proximos episodios ao abrir o app.
+        WidgetProximosEpisodios.atualizar(this)
 
         lifecycleScope.launch {
             Migrator.awaitAndRelease()

@@ -595,6 +595,77 @@ JOIN anime a ON a.id = e.anime_id
 ORDER BY u.found_at DESC, e.episode_number DESC
 LIMIT 500;
 
+-- INKVERSE pacote 96: widget de proximos episodios
+-- (item 24 do PDF de sugestoes). Primeiro as
+-- atualizacoes nao assistidas, depois o proximo
+-- episodio nao assistido dos animes em andamento.
+-- Anime de categoria protegida (pacote 95) fica
+-- fora: a lista de protegidas vem do aparelho.
+-- Consulta direta e limitada, sem carregar a
+-- biblioteca inteira.
+getAnimeWidgetNext:
+SELECT
+    anime_id, title, thumbnail_url, episode_name,
+    episode_number, kind, at
+FROM (
+    SELECT
+        a.id AS anime_id,
+        a.title AS title,
+        coalesce(a.custom_thumbnail_url, a.thumbnail_url)
+            AS thumbnail_url,
+        e.name AS episode_name,
+        e.episode_number AS episode_number,
+        0 AS kind,
+        u.found_at AS at
+    FROM anime_episode_update u
+    JOIN anime_episode e ON e.id = u.episode_id
+    JOIN anime a ON a.id = e.anime_id
+    WHERE a.favorite = 1 AND e.seen = 0
+        AND NOT EXISTS (
+            SELECT 1 FROM anime_categories ac
+            WHERE ac.anime_id = a.id
+                AND ac.category_id IN :blockedCategoryIds
+        )
+    UNION ALL
+    SELECT
+        a.id AS anime_id,
+        a.title AS title,
+        coalesce(a.custom_thumbnail_url, a.thumbnail_url)
+            AS thumbnail_url,
+        (SELECT e.name FROM anime_episode e
+            WHERE e.anime_id = a.id AND e.seen = 0
+            ORDER BY e.episode_number ASC
+            LIMIT 1) AS episode_name,
+        (SELECT e.episode_number FROM anime_episode e
+            WHERE e.anime_id = a.id AND e.seen = 0
+            ORDER BY e.episode_number ASC
+            LIMIT 1) AS episode_number,
+        1 AS kind,
+        coalesce(
+            (SELECT max(e.last_seen_at) FROM anime_episode e
+                WHERE e.anime_id = a.id),
+            0
+        ) AS at
+    FROM anime a
+    WHERE a.favorite = 1
+        AND EXISTS (
+            SELECT 1 FROM anime_episode e
+            WHERE e.anime_id = a.id
+                AND (e.seen = 1 OR e.last_position_ms > 0)
+        )
+        AND EXISTS (
+            SELECT 1 FROM anime_episode e
+            WHERE e.anime_id = a.id AND e.seen = 0
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM anime_categories ac
+            WHERE ac.anime_id = a.id
+                AND ac.category_id IN :blockedCategoryIds
+        )
+)
+ORDER BY kind ASC, at DESC, episode_number DESC
+LIMIT :limit;
+
 deleteAnimeEpisodeUpdate:
 DELETE FROM anime_episode_update
 WHERE episode_id = :episodeId;

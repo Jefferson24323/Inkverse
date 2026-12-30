@@ -124,6 +124,19 @@ data class LancamentoAnimeSalvo(
     val naoVistos: Long,
 )
 
+// INKVERSE pacote 96: linha do widget de proximos
+// episodios (atualizacao nova ou proximo nao
+// assistido de anime em andamento).
+data class ProximoEpisodioWidget(
+    val animeId: Long,
+    val titulo: String,
+    val capa: String?,
+    val episodioNome: String?,
+    val episodioNumero: Double?,
+    val atualizacao: Boolean,
+    val encontradoEm: Long,
+)
+
 // INKVERSE pacote 91: anime marcado pra assistir
 // depois, na ordem em que foi marcado.
 data class AnimeAssistirDepois(
@@ -748,6 +761,46 @@ object AnimeBanco {
 
     suspend fun limparAtualizacoes(context: Context) {
         banco(context).animeQueries.deleteAllAnimeEpisodeUpdates()
+    }
+
+    // INKVERSE pacote 96: widget de proximos
+    // episodios (item 24 do PDF de sugestoes).
+    // Atualizacoes nao assistidas primeiro, depois o
+    // proximo episodio dos em andamento; um por
+    // anime, no maximo 5. Anime de categoria
+    // protegida (pacote 95) fica fora.
+    suspend fun proximosEpisodiosWidget(
+        context: Context,
+        categoriasBloqueadas: Set<Long>,
+        limite: Int = 5,
+    ): List<ProximoEpisodioWidget> {
+        val bloqueadas = categoriasBloqueadas
+            .ifEmpty { setOf(-1L) }
+            .toList()
+        return banco(context).animeQueries.getAnimeWidgetNext(
+            blockedCategoryIds = bloqueadas,
+            limit = (limite * 3).toLong(),
+        ) {
+                animeId,
+                titulo,
+                capa,
+                episodioNome,
+                episodioNumero,
+                kind,
+                encontradoEm,
+            ->
+            ProximoEpisodioWidget(
+                animeId = animeId,
+                titulo = titulo,
+                capa = capa,
+                episodioNome = episodioNome,
+                episodioNumero = episodioNumero,
+                atualizacao = kind == 0L,
+                encontradoEm = encontradoEm ?: 0L,
+            )
+        }.awaitAsList()
+            .distinctBy { it.animeId }
+            .take(limite)
     }
 
     // INKVERSE pacote 77: fileira "Continuar assistindo" do

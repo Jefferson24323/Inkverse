@@ -215,6 +215,20 @@
             android:name=".data.notification.NotificationReceiver"
             android:exported="false" />
 
+        <!-- INKVERSE pacote 96: widget de proximos episodios -->
+        <receiver
+            android:name=".ui.browse.anime.WidgetProximosEpisodios"
+            android:exported="false"
+            android:label="@string/ink_widget_titulo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_proximos_episodios_info" />
+        </receiver>
+
         <service
             android:name=".extension.util.ExtensionInstallService"
             android:exported="false"
