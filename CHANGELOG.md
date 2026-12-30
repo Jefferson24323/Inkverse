@@ -944,3 +944,10 @@ Same as v0.19.6
 - Added unit tests documenting the legacy-tab mapping.
 - No existing tab labels, destinations, anime flows, reader screens, or player behavior were replaced in this step.
 - Gradle tests could not be executed in the build environment because the Gradle 9.9.4 distribution could not be downloaded (`services.gradle.org` DNS/network unavailable).
+
+## INKVERSE arquitetura — etapa 5
+
+- Adicionados contratos de domínio independentes para Watch: IDs, anime, episódios, pedido de reprodução, progresso e repositório.
+- Documentado o inventário real da implementação legada e as regras para integrar catálogo, persistência e player sem duplicar sistemas.
+- Nenhuma tela, tabela ou implementação de player foi movida nesta etapa.
+- Compilação e testes permanecem pendentes de execução em ambiente com Gradle/Android SDK disponíveis.
