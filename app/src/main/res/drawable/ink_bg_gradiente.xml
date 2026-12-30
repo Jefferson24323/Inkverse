@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INKVERSE pacote 165 (item 50 do PDF): fundo gradiente roxo/ciano. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="45"
+        android:endColor="#06B6D4"
+        android:startColor="#7C3AED"
+        android:type="linear" />
+</shape>

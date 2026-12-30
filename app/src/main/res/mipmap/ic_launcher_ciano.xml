@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INKVERSE pacote 165 (item 50 do PDF): variacao de icone. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ink_bg_ciano" />
+    <foreground android:drawable="@drawable/ink_fg_moldura" />
+</adaptive-icon>

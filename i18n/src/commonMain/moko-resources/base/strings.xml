@@ -1681,6 +1681,15 @@
     <string name="ink_qualidade_preferida">Preferred quality</string>
     <string name="ink_qualidade_automatica_internet">Automatic quality by connection</string>
     <string name="ink_qualidade_automatica_resumo">On Wi-Fi it picks the best quality available; on mobile data it picks an economical one (around 480p). A quality you chose by hand still wins. Off, the preferred quality above applies</string>
+    <string name="ink_icone_do_app">App icon</string>
+    <string name="ink_icone_escolher">Choose the icon</string>
+    <string name="ink_icone_padrao">Default</string>
+    <string name="ink_icone_roxo">Purple</string>
+    <string name="ink_icone_ciano">Cyan</string>
+    <string name="ink_icone_preto">Black</string>
+    <string name="ink_icone_branco">White</string>
+    <string name="ink_icone_gradiente">Gradient</string>
+    <string name="ink_icone_aviso">The home screen icon may take a moment to change. Your icon shortcuts stay the same</string>
     <string name="ink_quando_nao_ha_qualidade_lembrada_daquele">When there is no remembered quality for that server: %s</string>
     <string name="ink_quando_o_episodio_tem_varias_legendas">When the episode has multiple subtitles: %s</string>
     <string name="ink_quando_o_episodio_tem_varios_audios">When the episode has multiple audio tracks: %s</string>

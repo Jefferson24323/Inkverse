@@ -1259,3 +1259,7 @@ Same as v0.19.6
 ## INKVERSE pacote 164 — qualidade automática pela internet (item 46 do PDF)
 
 - Nova opção "Qualidade automática pela internet" em Configurações -> Player, desligada por padrão. Ligada, ao abrir um episódio pela resolução automática (continuar assistindo, histórico) e ao trocar de episódio no player, a qualidade segue a conexão: no Wi-Fi pega a melhor disponível e nos dados móveis (ou rede medida) pega uma econômica, perto de 480p. Qualidade escolhida na mão continua mandando por cima do automático, nada troca no meio do episódio sozinho, e desligada vale a qualidade preferida de sempre.
+
+## INKVERSE pacote 165 — opções de ícone do app (item 50 do PDF)
+
+- Nova opção "Ícone do app" em Configurações -> Aparência, com prévia: a mesma logo INKVERSE com moldura/fundo padrão, roxo, ciano, preto, branco ou gradiente roxo/ciano. O padrão continua sendo o padrão. Tocar troca o ícone da tela inicial (pode levar um instante pra aparecer) e os atalhos ao segurar o ícone continuam os mesmos.

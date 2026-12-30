@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INKVERSE pacote 165 (item 50 do PDF): mesma logo, recuo maior
+     pra moldura colorida do fundo aparecer. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ink_icon"
+    android:inset="22%" />

@@ -13,6 +13,7 @@ import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.TimeFormat
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.widget.AppIconPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppLayoutPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemePreferenceWidget
@@ -46,6 +47,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
             getLayoutGroup(uiPreferences = uiPreferences),
+            getIconGroup(),
             getDisplayGroup(uiPreferences = uiPreferences),
         )
     }
@@ -108,6 +110,23 @@ data object SettingsAppearanceScreen : SearchableSettings {
                         value = appLayout,
                         onItemClick = { appLayoutPref.set(it) },
                     )
+                },
+            ),
+        )
+    }
+
+    // INKVERSE pacote 165 (item 50 do PDF): opcoes de icone.
+    @Composable
+    private fun getIconGroup(): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.ink_icone_do_app),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_icone_escolher,
+                    ),
+                ) {
+                    AppIconPreferenceWidget()
                 },
             ),
         )
