@@ -89,6 +89,9 @@ fun AnimeDownloadsScreen() {
     var janelaFim by remember { mutableIntStateOf(7) }
     var limiteKbps by remember { mutableIntStateOf(0) }
     var limiteEspacoGb by remember { mutableIntStateOf(0) }
+    var baixarSoCarregando by remember {
+        mutableStateOf(false)
+    }
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
     var paraApagar by remember { mutableStateOf<DownloadAnimeItem?>(null) }
@@ -132,12 +135,20 @@ fun AnimeDownloadsScreen() {
         limiteEspacoGb = runCatching {
             AnimeDownloads.limiteEspacoGb(context)
         }.getOrDefault(0)
+        baixarSoCarregando = runCatching {
+            AnimeDownloads.baixarSoCarregando(context)
+        }.getOrDefault(false)
         // INKVERSE pacote 159: abrir a tela recoloca a
         // fila no estado certo do limite de espaco.
         runCatching {
             withContext(Dispatchers.IO) {
                 AnimeDownloads.reaplicarLimiteEspaco(context)
             }
+        }
+        // INKVERSE pacote 160: abrir a tela recoloca a
+        // fila no estado certo do carregador.
+        runCatching {
+            AnimeDownloads.reaplicarCarregando(context)
         }
     }
     // INKVERSE pacote 79: medir espaco (total, livre e por
@@ -628,6 +639,27 @@ fun AnimeDownloadsScreen() {
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
+            // INKVERSE pacote 160 (item 39 do PDF):
+            // baixar so carregando, desligado por
+            // padrao; fora do carregador a fila fica
+            // "Aguardando o carregador" e retoma
+            // sozinha ao plugar.
+            LinhaOpcaoDownload(
+                titulo = stringResource(
+                    MR.strings.ink_baixar_so_carregando,
+                ),
+                subtitulo = stringResource(
+                    MR.strings.ink_a_fila_so_baixa_carregando,
+                ),
+                marcado = baixarSoCarregando,
+                onMudar = { valor ->
+                    baixarSoCarregando = valor
+                    AnimeDownloads.definirBaixarSoCarregando(
+                        context,
+                        valor,
+                    )
+                },
+            )
             // INKVERSE pacote 80: apagar de uma vez os
             // baixados ja assistidos, so com confirmacao
             // mostrando quantos e quanto espaco libera.
@@ -1056,6 +1088,7 @@ private fun LinhaDownloadAnime(
                     EstadoDownloadAnime.AGUARDANDO_WIFI,
                     EstadoDownloadAnime.AGUARDANDO_HORARIO,
                     EstadoDownloadAnime.AGUARDANDO_ESPACO,
+                    EstadoDownloadAnime.AGUARDANDO_CARREGADOR,
                     -> {
                         IconButton(onClick = onPausar) {
                             Icon(
@@ -1173,6 +1206,8 @@ private fun agruparDownloads(
         EstadoDownloadAnime.AGUARDANDO_WIFI to "Aguardando Wi-Fi",
         EstadoDownloadAnime.AGUARDANDO_HORARIO to "Aguardando o horário",
         EstadoDownloadAnime.AGUARDANDO_ESPACO to "Aguardando espaço",
+        EstadoDownloadAnime.AGUARDANDO_CARREGADOR to
+            "Aguardando o carregador",
         EstadoDownloadAnime.PAUSADO to "Pausados",
         EstadoDownloadAnime.ERRO to "Com erro",
         EstadoDownloadAnime.CONCLUIDO to "Baixados",
@@ -1213,6 +1248,8 @@ private fun rotuloEstadoDownload(item: DownloadAnimeItem): String {
         EstadoDownloadAnime.AGUARDANDO_WIFI -> "Aguardando Wi-Fi"
         EstadoDownloadAnime.AGUARDANDO_HORARIO -> "Aguardando o horário"
         EstadoDownloadAnime.AGUARDANDO_ESPACO -> "Aguardando espaço"
+        EstadoDownloadAnime.AGUARDANDO_CARREGADOR ->
+            "Aguardando o carregador"
         EstadoDownloadAnime.CONCLUIDO -> "Baixado"
         EstadoDownloadAnime.ERRO -> "Erro"
     }

@@ -4,10 +4,12 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.os.Build
 import android.os.StatFs
 import androidx.core.app.NotificationCompat
@@ -80,6 +82,12 @@ enum class EstadoDownloadAnime {
     // aguardam ate liberar espaco, sem apagar nada
     // sozinho.
     AGUARDANDO_ESPACO,
+
+    // INKVERSE pacote 160 (item 39 do PDF): baixar so
+    // carregando ligado e aparelho fora do carregador;
+    // a fila aguarda sem perder o lugar nem o parcial
+    // e retoma sozinha ao plugar.
+    AGUARDANDO_CARREGADOR,
     CONCLUIDO,
     ERRO,
 }
@@ -299,6 +307,7 @@ object AnimeDownloads {
                     EstadoDownloadAnime.AGUARDANDO_WIFI,
                     EstadoDownloadAnime.AGUARDANDO_HORARIO,
                     EstadoDownloadAnime.AGUARDANDO_ESPACO,
+                    EstadoDownloadAnime.AGUARDANDO_CARREGADOR,
                     -> return "Este episódio já está na fila de downloads."
                     EstadoDownloadAnime.PAUSADO,
                     EstadoDownloadAnime.ERRO,
@@ -404,6 +413,7 @@ object AnimeDownloads {
                 EstadoDownloadAnime.AGUARDANDO_WIFI,
                 EstadoDownloadAnime.AGUARDANDO_HORARIO,
                 EstadoDownloadAnime.AGUARDANDO_ESPACO,
+                EstadoDownloadAnime.AGUARDANDO_CARREGADOR,
                 -> atualizarLocked(app, id, salvar = true) {
                     it.copy(estado = EstadoDownloadAnime.PAUSADO)
                 }
@@ -424,6 +434,7 @@ object AnimeDownloads {
                 EstadoDownloadAnime.AGUARDANDO_WIFI,
                 EstadoDownloadAnime.AGUARDANDO_HORARIO,
                 EstadoDownloadAnime.AGUARDANDO_ESPACO,
+                EstadoDownloadAnime.AGUARDANDO_CARREGADOR,
                 -> atualizarLocked(app, id, salvar = true) {
                     it.copy(estado = estadoAoEnfileirar(app), erro = null)
                 }
@@ -569,11 +580,19 @@ object AnimeDownloads {
         // INKVERSE pacote 159: com o limite de espaco
         // atingido, o automatico tambem nao resolve
         // servidor nem enfileira.
+        // INKVERSE pacote 160: com "baixar so
+        // carregando" ligado e fora do carregador, o
+        // automatico tambem nao resolve servidor nem
+        // enfileira.
         return (
             !somenteWifi(context) ||
                 emWifiOuCabo(context)
             ) &&
-            !limiteEspacoAtingido(context)
+            !limiteEspacoAtingido(context) &&
+            (
+                !baixarSoCarregando(context) ||
+                    carregando(context)
+                )
     }
 
     // INKVERSE pacote 158 (item 37 do PDF): agendar
@@ -759,6 +778,102 @@ object AnimeDownloads {
                     !atingido &&
                         item.estado ==
                         EstadoDownloadAnime.AGUARDANDO_ESPACO ->
+                        estadoAoEnfileirar(app)
+                    else -> item.estado
+                }
+                if (novoEstado == item.estado) {
+                    registro
+                } else {
+                    registro.copy(
+                        item = item.copy(estado = novoEstado),
+                    )
+                }
+            }
+            publicarLocked()
+            salvarLocked(app)
+        }
+        if (interromperAtual) chamadaAtual?.cancel()
+        agendar(app)
+    }
+
+    // INKVERSE pacote 160 (item 39 do PDF): baixar so
+    // carregando. Nasce desligado; ligado, a fila so
+    // baixa com o aparelho no carregador e fora disso
+    // aguarda sem perder o lugar nem o parcial. A
+    // restricao de carregamento do WorkManager acorda
+    // a fila sozinha ao plugar, mesmo com o app
+    // fechado, sem permissao nova.
+    fun baixarSoCarregando(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("baixar_so_carregando", false)
+    }
+
+    fun definirBaixarSoCarregando(
+        context: Context,
+        valor: Boolean,
+    ) {
+        val app = context.applicationContext
+        inicializar(app)
+        prefs(app).edit()
+            .putBoolean("baixar_so_carregando", valor)
+            .apply()
+        reaplicarCarregando(app)
+    }
+
+    // Plugado (tomada, USB ou sem fio) ou carregando/
+    // cheio no carregador, lido do broadcast sticky da
+    // bateria. Sem leitura, nao trava a fila: a
+    // restricao do WorkManager continua valendo quando
+    // a opcao esta ligada.
+    fun carregando(context: Context): Boolean {
+        return try {
+            val bateria = context.applicationContext
+                .registerReceiver(
+                    null,
+                    IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                ) ?: return true
+            val plugado = bateria.getIntExtra(
+                BatteryManager.EXTRA_PLUGGED,
+                0,
+            )
+            val status = bateria.getIntExtra(
+                BatteryManager.EXTRA_STATUS,
+                -1,
+            )
+            plugado != 0 ||
+                status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    // Ligou/desligou, plugou ou abriu a tela: recoloca
+    // cada pendente no estado certo na hora, sem
+    // perder fila nem parcial, e reagenda o worker.
+    fun reaplicarCarregando(context: Context) {
+        val app = context.applicationContext
+        inicializar(app)
+        val aguardar = baixarSoCarregando(app) &&
+            !carregando(app)
+        var interromperAtual = false
+        synchronized(trava) {
+            registros = registros.map { registro ->
+                val item = registro.item
+                val novoEstado = when {
+                    aguardar &&
+                        item.estado ==
+                        EstadoDownloadAnime.NA_FILA ->
+                        EstadoDownloadAnime.AGUARDANDO_CARREGADOR
+                    aguardar &&
+                        item.estado ==
+                        EstadoDownloadAnime.BAIXANDO -> {
+                        interromperAtual = item.id == idBaixando
+                        EstadoDownloadAnime.AGUARDANDO_CARREGADOR
+                    }
+                    !aguardar &&
+                        item.estado ==
+                        EstadoDownloadAnime.AGUARDANDO_CARREGADOR ->
                         estadoAoEnfileirar(app)
                     else -> item.estado
                 }
@@ -1004,6 +1119,32 @@ object AnimeDownloads {
                     if (limiteEspacoAtingido(app)) {
                         break
                     }
+                    // INKVERSE pacote 160: fora do
+                    // carregador a fila aguarda; a
+                    // restricao do WorkManager retoma
+                    // sozinha ao plugar.
+                    if (baixarSoCarregando(app) &&
+                        !carregando(app)
+                    ) {
+                        synchronized(trava) {
+                            registros = registros.map { registro ->
+                                if (pendente(registro.item)) {
+                                    registro.copy(
+                                        item = registro.item.copy(
+                                            estado =
+                                            EstadoDownloadAnime
+                                                .AGUARDANDO_CARREGADOR,
+                                        ),
+                                    )
+                                } else {
+                                    registro
+                                }
+                            }
+                            publicarLocked()
+                            salvarLocked(app)
+                        }
+                        break
+                    }
                     baixarUm(app, proximo)
                 }
             }
@@ -1019,7 +1160,9 @@ object AnimeDownloads {
                     it.item.estado !=
                     EstadoDownloadAnime.AGUARDANDO_HORARIO &&
                     it.item.estado !=
-                    EstadoDownloadAnime.AGUARDANDO_ESPACO
+                    EstadoDownloadAnime.AGUARDANDO_ESPACO &&
+                    it.item.estado !=
+                    EstadoDownloadAnime.AGUARDANDO_CARREGADOR
             }
             if (!baixandoOuNaFila) {
                 app.cancelNotification(ID_NOTIFICACAO_PROGRESSO)
@@ -1771,6 +1914,22 @@ object AnimeDownloads {
             }
             throw ParadaDownloadException()
         }
+        // INKVERSE pacote 160: saiu do carregador no
+        // meio do download; aguarda plugar de novo sem
+        // perder o parcial.
+        if (baixarSoCarregando(context) &&
+            !carregando(context)
+        ) {
+            synchronized(trava) {
+                atualizarLocked(context, id, salvar = true) {
+                    it.copy(
+                        estado =
+                        EstadoDownloadAnime.AGUARDANDO_CARREGADOR,
+                    )
+                }
+            }
+            throw ParadaDownloadException()
+        }
     }
 
     private fun verificarEspaco(context: Context) {
@@ -1923,6 +2082,10 @@ object AnimeDownloads {
                     NetworkType.CONNECTED
                 },
             )
+            // INKVERSE pacote 160: com a opcao ligada, o
+            // WorkManager so roda carregando e retoma
+            // sozinho ao plugar, mesmo com o app fechado.
+            .setRequiresCharging(baixarSoCarregando(app))
             .build()
         val pedido = OneTimeWorkRequestBuilder<AnimeDownloadWorker>()
             .setConstraints(restricoes)
@@ -2166,6 +2329,9 @@ object AnimeDownloads {
                 EstadoDownloadAnime.AGUARDANDO_ESPACO
             !dentroDaJanela(context) ->
                 EstadoDownloadAnime.AGUARDANDO_HORARIO
+            baixarSoCarregando(context) &&
+                !carregando(context) ->
+                EstadoDownloadAnime.AGUARDANDO_CARREGADOR
             somenteWifi(context) && !emWifiOuCabo(context) ->
                 EstadoDownloadAnime.AGUARDANDO_WIFI
             else -> EstadoDownloadAnime.NA_FILA
@@ -2177,7 +2343,8 @@ object AnimeDownloads {
             item.estado == EstadoDownloadAnime.BAIXANDO ||
             item.estado == EstadoDownloadAnime.AGUARDANDO_WIFI ||
             item.estado == EstadoDownloadAnime.AGUARDANDO_HORARIO ||
-            item.estado == EstadoDownloadAnime.AGUARDANDO_ESPACO
+            item.estado == EstadoDownloadAnime.AGUARDANDO_ESPACO ||
+            item.estado == EstadoDownloadAnime.AGUARDANDO_CARREGADOR
     }
 
     // ---- Persistência da fila ----

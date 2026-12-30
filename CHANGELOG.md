@@ -1237,3 +1237,7 @@ Same as v0.19.6
 ## INKVERSE pacote 159 — limite de espaço dos downloads (item 38 do PDF)
 
 - Nova opção "Limite de espaço dos downloads" em Mais -> Downloads de anime, sem limite por padrão, com limite configurável em GB (toque pra mudar: 1, 2, 5, 10, 20, 50 ou 100 GB). Ao atingir ou passar do limite, a tela de Downloads avisa com o usado e o limite, enfileirar avisa na hora, e os novos downloads ficam "Aguardando espaço" sem baixar até liberar espaço — nada é apagado sozinho; o caminho é apagar os já assistidos ou por anime, que já existia. Download em andamento pausa no limite e continua de onde parou quando liberar. O "baixar só no Wi-Fi", a janela da madrugada e os demais limites continuam valendo.
+
+## INKVERSE pacote 160 — baixar só carregando (item 39 do PDF)
+
+- Nova opção "Baixar só carregando" em Mais -> Downloads de anime, desligada por padrão. Ligada, a fila só baixa com o aparelho no carregador: fora dele os episódios ficam "Aguardando o carregador" sem perder o lugar nem o parcial, o download em andamento pausa ao desplugar e continua de onde parou ao plugar, e a retomada acontece sozinha mesmo com o app fechado. O "baixar só no Wi-Fi", a janela da madrugada, o limite de espaço e os demais limites continuam valendo.
