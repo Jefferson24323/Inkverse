@@ -215,6 +215,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var anotacao by remember { mutableStateOf<String?>(null) }
     var mostrarAnotacao by remember { mutableStateOf(false) }
     var textoAnotacao by remember { mutableStateOf("") }
+    // INKVERSE pacote 99: trailer oficial do anime,
+    // buscado no AniList ao tocar no botao.
+    var buscandoTrailer by remember { mutableStateOf(false) }
+    var trailerUrl by remember { mutableStateOf<String?>(null) }
     var mostrarCategorias by remember { mutableStateOf(false) }
     var mostrarMigracao by remember { mutableStateOf(false) }
     var mostrarMonitoramento by remember {
@@ -1495,6 +1499,81 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         mostrarMonitoramento = true
                                     },
                                 )
+                                // INKVERSE pacote 99: trailer
+                                // oficial (AniList publico),
+                                // abre no YouTube/navegador.
+                                val trailerSemTexto = stringResource(
+                                    MR.strings.ink_trailer_sem,
+                                )
+                                val trailerErroTexto = stringResource(
+                                    MR.strings.ink_trailer_erro,
+                                )
+                                AcaoDetalhesAnime(
+                                    rotulo = if (buscandoTrailer) {
+                                        stringResource(
+                                            MR.strings
+                                                .ink_trailer_buscando,
+                                        )
+                                    } else {
+                                        stringResource(
+                                            MR.strings.ink_trailer,
+                                        )
+                                    },
+                                    icone = MaterialSymbols
+                                        .RoundedFilled.PlayArrow,
+                                    ativo = trailerUrl != null,
+                                    onClick = {
+                                        val atual = anime
+                                            ?: return@AcaoDetalhesAnime
+                                        val conhecida = trailerUrl
+                                        if (conhecida != null) {
+                                            abrirTrailer(
+                                                context,
+                                                conhecida,
+                                                trailerErroTexto,
+                                            )
+                                            return@AcaoDetalhesAnime
+                                        }
+                                        if (buscandoTrailer) {
+                                            return@AcaoDetalhesAnime
+                                        }
+                                        buscandoTrailer = true
+                                        escopo.launch {
+                                            val resultado =
+                                                withContext(
+                                                    Dispatchers.IO,
+                                                ) {
+                                                    runCatching {
+                                                        TrailerAnime.buscar(
+                                                            context,
+                                                            fonteId,
+                                                            animeUrl,
+                                                            atual.title,
+                                                        )
+                                                    }.getOrNull()
+                                                }
+                                            buscandoTrailer = false
+                                            when {
+                                                resultado == null ->
+                                                    context.toast(
+                                                        trailerErroTexto,
+                                                    )
+                                                resultado.isBlank() ->
+                                                    context.toast(
+                                                        trailerSemTexto,
+                                                    )
+                                                else -> {
+                                                    trailerUrl = resultado
+                                                    abrirTrailer(
+                                                        context,
+                                                        resultado,
+                                                        trailerErroTexto,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
                                 // INKVERSE (auditoria 56): igual ao
                                 // manga - a URL vem da fonte
                                 // (getAnimeUrl) e abre na WebView
@@ -2767,6 +2846,21 @@ private fun PilulaGeneroAnime(genero: String, onClick: () -> Unit) {
             },
         )
     }
+}
+
+// INKVERSE pacote 99: abre o trailer no app do
+// YouTube ou no navegador; sem app pra abrir,
+// aviso em portugues em vez de fechar.
+private fun abrirTrailer(
+    context: Context,
+    url: String,
+    erro: String,
+) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+        )
+    }.onFailure { context.toast(erro) }
 }
 
 // INKVERSE (auditoria 55): botao da fileira igual ao do

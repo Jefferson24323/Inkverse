@@ -1620,4 +1620,8 @@
     <string name="ink_temporada_carregando">A carregar os animes da temporada...</string>
     <string name="ink_temporada_erro">Não foi possível carregar a temporada. Verifique a internet.</string>
     <string name="ink_temporada_atualizar">Atualizar</string>
+    <string name="ink_trailer">Trailer</string>
+    <string name="ink_trailer_buscando">A procurar trailer…</string>
+    <string name="ink_trailer_sem">Nenhum trailer encontrado para este anime.</string>
+    <string name="ink_trailer_erro">Não foi possível carregar o trailer. Verifique a internet e tente outra vez.</string>
 </resources>

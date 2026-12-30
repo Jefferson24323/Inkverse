@@ -1896,4 +1896,8 @@
     <string name="ink_temporada_carregando">Loading this season\'s anime...</string>
     <string name="ink_temporada_erro">Could not load this season. Check your connection.</string>
     <string name="ink_temporada_atualizar">Refresh</string>
+    <string name="ink_trailer">Trailer</string>
+    <string name="ink_trailer_buscando">Finding trailer…</string>
+    <string name="ink_trailer_sem">No trailer found for this anime.</string>
+    <string name="ink_trailer_erro">Could not load the trailer. Check your connection and try again.</string>
 </resources>
