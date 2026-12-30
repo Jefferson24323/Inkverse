@@ -47,6 +47,14 @@ data class BrowseSourceRoute(
     val listingQuery: String?,
 ) : NavKey
 
+// INKVERSE etapa 37: detalhes individuais da descoberta.
+@Serializable
+data class DiscoveryMangaDetailsRoute(
+    val sourceId: Long,
+    val mangaUrl: String,
+    val title: String,
+) : NavKey
+
 // INKVERSE fase 2b: fonte de anime aberta e detalhes do anime.
 @Serializable
 data class AnimeSourceRoute(

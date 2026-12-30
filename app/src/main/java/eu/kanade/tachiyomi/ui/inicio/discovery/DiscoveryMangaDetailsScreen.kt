@@ -1,0 +1,158 @@
+package eu.kanade.tachiyomi.ui.inicio.discovery
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import mihon.app.di.appGraph
+import mihon.core.navigation.LocalNavigator
+
+private data class DiscoveryMangaDetailsState(
+    val manga: SManga? = null,
+    val chapters: List<SChapter> = emptyList(),
+    val loading: Boolean = true,
+    val error: String? = null,
+)
+
+// Textos fixos em português (limite do pacote 75: extração pra
+// recursos de idioma fica pra uma passada futura).
+@Composable
+fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String) {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    var state by remember(sourceId, mangaUrl) { mutableStateOf(DiscoveryMangaDetailsState()) }
+
+    LaunchedEffect(sourceId, mangaUrl) {
+        state = DiscoveryMangaDetailsState()
+        try {
+            val source = context.appGraph.sourceManager.getOrStub(sourceId) as? HttpSource
+                ?: error("Esta fonte não está disponível ou não é uma fonte online.")
+            val result = withContext(Dispatchers.IO) {
+                val seed = SManga.create().apply {
+                    url = mangaUrl
+                    this.title = title
+                }
+                // API suspensa atual (fetchMangaDetails/fetchChapterList
+                // devolvem Observable e estão depreciadas).
+                val update = source.getMangaUpdate(
+                    manga = seed,
+                    chapters = emptyList(),
+                    fetchDetails = true,
+                    fetchChapters = true,
+                )
+                val details = update.manga()
+                val chapters = try {
+                    update.chapters()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    // Falha nos capítulos mantém os detalhes.
+                    emptyList()
+                }
+                details to chapters
+            }
+            state = DiscoveryMangaDetailsState(result.first, result.second, loading = false)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            state = DiscoveryMangaDetailsState(
+                loading = false,
+                error = error.message ?: "Não foi possível carregar os detalhes.",
+            )
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Button(onClick = { navigator.pop() }) { Text("Voltar") }
+            Text(
+                state.manga?.title?.takeIf(String::isNotBlank) ?: title,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
+        if (state.loading) {
+            item { CircularProgressIndicator() }
+        }
+        state.error?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
+        }
+        state.manga?.let { manga ->
+            if (!manga.thumbnail_url.isNullOrBlank()) {
+                item {
+                    AsyncImage(
+                        model = manga.thumbnail_url,
+                        contentDescription = "Capa de ${manga.title}",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                    )
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    manga.author?.takeIf(String::isNotBlank)?.let { Text("Autor: $it") }
+                    manga.artist?.takeIf(String::isNotBlank)?.let { Text("Artista: $it") }
+                    Text("Status: ${statusLabel(manga.status)}")
+                    if (manga.genres.isNotEmpty()) {
+                        Text(manga.genres.joinToString(" · "))
+                    }
+                    Text(
+                        manga.description?.takeIf(String::isNotBlank)
+                            ?: "Esta fonte não forneceu uma sinopse.",
+                    )
+                }
+            }
+            item {
+                Text(
+                    "Capítulos (${state.chapters.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            items(state.chapters) { chapter ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(chapter.name, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+private fun statusLabel(status: Int): String = when (status) {
+    SManga.ONGOING -> "Em andamento"
+    SManga.COMPLETED -> "Concluído"
+    SManga.LICENSED -> "Licenciado"
+    SManga.PUBLISHING_FINISHED -> "Publicação encerrada"
+    SManga.CANCELLED -> "Cancelado"
+    SManga.ON_HIATUS -> "Em hiato"
+    SManga.DROPPED -> "Abandonado"
+    SManga.UPCOMING -> "Em breve"
+    else -> "Desconhecido"
+}

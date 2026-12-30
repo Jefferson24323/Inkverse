@@ -42,6 +42,7 @@ import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.inicio.discovery.DiscoveryMangaDetailsScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialog
@@ -94,6 +95,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
         UpcomingScreen()
     }
 
+    entry<DiscoveryMangaDetailsRoute> { route ->
+        DiscoveryMangaDetailsScreen(route.sourceId, route.mangaUrl, route.title)
+    }
     entry<BrowseSourceRoute> { route ->
         LocalAssistContentManager.current.Provide(route) {
             BrowseSourceScreen(route.sourceId, route.listingQuery)

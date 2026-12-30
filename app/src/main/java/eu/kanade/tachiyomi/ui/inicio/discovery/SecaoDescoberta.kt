@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.inkverse.feature.home.discovery.HomeCatalogFormat
 import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import mihon.core.navigation.BrowseSourceRoute
+import mihon.core.navigation.DiscoveryMangaDetailsRoute
 import mihon.core.navigation.LocalNavigator
 
 // Textos fixos em português (limite do pacote 75: extração pra
@@ -113,7 +113,13 @@ fun SecaoDescoberta() {
                         .fillMaxWidth()
                         .clickable(enabled = sourceId != null) {
                             sourceId?.let {
-                                navigator.push(BrowseSourceRoute(it, listingQuery = item.title))
+                                navigator.push(
+                                    DiscoveryMangaDetailsRoute(
+                                        it,
+                                        item.id.substringAfter(':'),
+                                        item.title,
+                                    ),
+                                )
                             }
                         },
                     shape = RoundedCornerShape(12.dp),
@@ -168,7 +174,7 @@ fun SecaoDescoberta() {
                             }
                             Text(
                                 if (sourceId != null) {
-                                    "Toque para abrir esta fonte"
+                                    "Toque para ver detalhes da obra"
                                 } else {
                                     "Fonte indisponível"
                                 },

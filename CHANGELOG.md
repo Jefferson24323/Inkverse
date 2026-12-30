@@ -1137,3 +1137,9 @@ Same as v0.19.6
 
 - Os cartões de descoberta agora são acionáveis quando o identificador da fonte pode ser interpretado como ID numérico; ao tocar, abre a tela da fonte (`BrowseSourceRoute`) com o título como consulta inicial, e a interface sinaliza quando a fonte não pode ser resolvida.
 - Limite deliberado: abre a busca da fonte pelo título, não a ficha exata da obra, e não insere nada na biblioteca. A rota de detalhe remoto (`sourceId` + URL do conteúdo, `fetchMangaDetails`) é a próxima etapa.
+
+## INKVERSE etapa 37 — detalhes individuais na descoberta
+
+- Adicionada a rota serializável `DiscoveryMangaDetailsRoute` (fonte + URL original da obra + título) e a tela de detalhes da descoberta, registrada no `AppNavGraph`; tocar num cartão agora abre a ficha da obra em vez da busca da fonte.
+- A tela resolve a fonte instalada pelo `SourceManager` e consulta detalhes e capítulos em IO pela API suspensa atual (`getMangaUpdate`); exibe capa, título, autor, artista, status, gêneros, sinopse e a lista de capítulos retornada. Falha de fonte aparece como erro na tela; falha nos capítulos mantém os detalhes com lista vazia.
+- Limites: a obra ainda não é inserida na base local nem aparece na biblioteca, e os capítulos ainda não navegam para o leitor; adicionar à biblioteca fica pra integração seguinte com `NetworkToLocalManga` e o fluxo de leitura existente.
