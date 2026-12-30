@@ -1584,4 +1584,7 @@
     <string name="ink_sortear_nao_assistidos">episódio(s) não assistido(s)</string>
     <string name="ink_sortear_vazio">Nenhum anime com episódio não assistido na biblioteca.</string>
     <string name="ink_repetido_outra_fonte">Parece que você já tem este anime na biblioteca pela fonte:</string>
+    <string name="ink_minha_anotacao">Minha anotação</string>
+    <string name="ink_anotacao_dica">Toque para escrever uma anotação sobre este anime</string>
+    <string name="ink_anotacao_exemplo">Ex.: parar no ep 12, filler depois</string>
 </resources>

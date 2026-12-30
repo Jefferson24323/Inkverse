@@ -36,6 +36,9 @@ class BackupAnime(
     // INKVERSE pacote 91: marcado pra assistir depois.
     // Campo novo; backup antigo restaura sem a lista.
     @ProtoNumber(19) var watchLater: Boolean = false,
+    // INKVERSE pacote 94: anotacao livre do anime.
+    // Campo novo; backup antigo restaura sem ela.
+    @ProtoNumber(20) var note: String? = null,
 )
 
 @Serializable

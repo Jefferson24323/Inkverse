@@ -1,0 +1,13 @@
+-- INKVERSE pacote 94: anotacao livre por anime
+-- (item 22 do PDF de sugestoes). Tabela nova,
+-- nenhuma tabela existente e tocada; anime ja
+-- salvo continua como esta, sem anotacao ate o
+-- usuario escrever.
+
+CREATE TABLE anime_note(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    note TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE
+);

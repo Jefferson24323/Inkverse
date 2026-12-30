@@ -59,6 +59,12 @@ class AnimeBackupCreator(
             .awaitAsList()
             .map { it.anime_id }
             .toSet()
+        // INKVERSE pacote 94: anotacao de cada anime,
+        // numa consulta so.
+        val anotacoesPorAnime = queries
+            .getAllAnimeNotesForBackup()
+            .awaitAsList()
+            .associate { it.anime_id to it.note }
         val animes = queries.getAllAnimeForBackup().awaitAsList().map { anime ->
             BackupAnime(
                 source = anime.source_id,
@@ -98,6 +104,7 @@ class AnimeBackupCreator(
                 folders = pastasPorAnime[anime.id].orEmpty()
                     .mapNotNull { nomePasta[it] },
                 watchLater = anime.id in assistirDepoisIds,
+                note = anotacoesPorAnime[anime.id],
                 history = historicoPorAnime[anime.id]?.let { historico ->
                     BackupAnimeHistory(
                         episodeUrl = historico.url,

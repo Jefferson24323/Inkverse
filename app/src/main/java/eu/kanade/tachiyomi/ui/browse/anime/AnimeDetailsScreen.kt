@@ -51,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -210,6 +211,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var repetidoFonteIds by remember {
         mutableStateOf<List<Long>>(emptyList())
     }
+    // INKVERSE pacote 94: anotacao livre do anime.
+    var anotacao by remember { mutableStateOf<String?>(null) }
+    var mostrarAnotacao by remember { mutableStateOf(false) }
+    var textoAnotacao by remember { mutableStateOf("") }
     var mostrarCategorias by remember { mutableStateOf(false) }
     var mostrarMigracao by remember { mutableStateOf(false) }
     var mostrarMonitoramento by remember {
@@ -278,6 +283,14 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         assistirDepois = runCatching {
             AnimeBanco.estaAssistirDepois(context, fonteId, animeUrl)
         }.getOrDefault(false)
+    }
+
+    // INKVERSE pacote 94: anotacao guardada ao abrir
+    // os detalhes.
+    LaunchedEffect(fonteId, animeUrl) {
+        anotacao = runCatching {
+            AnimeBanco.anotacao(context, fonteId, animeUrl)
+        }.getOrDefault(null)
     }
 
     // INKVERSE pacote 93: se o mesmo anime ja esta
@@ -1594,6 +1607,66 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 }
                             }
                             anime?.let { DescricaoAnime(it) }
+                            // INKVERSE pacote 94: anotacao
+                            // livre do anime, editavel e
+                            // apagavel, guardada no banco.
+                            // Tocar abre o editor.
+                            Surface(
+                                modifier = Modifier
+                                    .padding(
+                                        start = 16.dp,
+                                        top = 12.dp,
+                                        end = 16.dp,
+                                    )
+                                    .clickable {
+                                        textoAnotacao = anotacao ?: ""
+                                        mostrarAnotacao = true
+                                    },
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme
+                                    .surfaceVariant,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment =
+                                    Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbols
+                                            .Rounded.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_minha_anotacao,
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.titleSmall,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = anotacao
+                                                ?: stringResource(
+                                                    MR.strings
+                                                        .ink_anotacao_dica,
+                                                ),
+                                            style = MaterialTheme
+                                                .typography.bodyMedium,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
                         if (carregando) {
                             Spacer(Modifier.height(12.dp))
@@ -1880,6 +1953,113 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 }
             }
         }
+    }
+
+    // INKVERSE pacote 94: escrever, editar ou apagar
+    // a anotacao livre do anime. Salvar vazio apaga.
+    if (mostrarAnotacao) {
+        AlertDialog(
+            onDismissRequest = { mostrarAnotacao = false },
+            title = {
+                Text(stringResource(MR.strings.ink_minha_anotacao))
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = textoAnotacao,
+                        onValueChange = { textoAnotacao = it },
+                        placeholder = {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_anotacao_exemplo,
+                                ),
+                            )
+                        },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (anotacao != null) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                val atual = anime
+                                mostrarAnotacao = false
+                                if (atual != null) {
+                                    escopo.launch {
+                                        runCatching {
+                                            AnimeBanco.salvarAnotacao(
+                                                context,
+                                                fonteId,
+                                                atual,
+                                                "",
+                                            )
+                                        }.onSuccess {
+                                            anotacao = null
+                                            context.toast(
+                                                "Anotação apagada.",
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .Rounded.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_apagar,
+                                ),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val atual = anime
+                        mostrarAnotacao = false
+                        if (atual != null) {
+                            escopo.launch {
+                                runCatching {
+                                    AnimeBanco.salvarAnotacao(
+                                        context,
+                                        fonteId,
+                                        atual,
+                                        textoAnotacao,
+                                    )
+                                }.onSuccess { salva ->
+                                    anotacao = salva
+                                    context.toast(
+                                        if (salva == null) {
+                                            "Anotação apagada."
+                                        } else {
+                                            "Anotação salva."
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_salvar))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { mostrarAnotacao = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
     }
 
     dialogoBaixado?.let { (episodio, item) ->

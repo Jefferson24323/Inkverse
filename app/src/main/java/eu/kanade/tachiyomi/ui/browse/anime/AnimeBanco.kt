@@ -950,6 +950,46 @@ object AnimeBanco {
         banco(context).animeQueries.deleteAnimeWatchLater(animeId)
     }
 
+    // INKVERSE pacote 94: anotacao livre por anime
+    // (item 22 do PDF de sugestoes). Guardada no
+    // banco, mostrada nos detalhes, editavel e
+    // apagavel; vai no backup. Anotar nao poe nem
+    // tira da biblioteca.
+    suspend fun anotacao(
+        context: Context,
+        fonteId: Long,
+        url: String,
+    ): String? {
+        return banco(context).animeQueries
+            .getAnimeNoteBySourceAndUrl(fonteId, url)
+            .awaitAsOneOrNull()
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    // Salva a anotacao e devolve o texto guardado;
+    // texto vazio apaga a anotacao e devolve null.
+    suspend fun salvarAnotacao(
+        context: Context,
+        fonteId: Long,
+        anime: SAnime,
+        texto: String,
+    ): String? {
+        val id = sincronizar(context, fonteId, anime, emptyList())
+        if (id < 0) return null
+        val queries = banco(context).animeQueries
+        val limpo = texto.trim()
+        if (limpo.isEmpty()) {
+            queries.deleteAnimeNote(id)
+            return null
+        }
+        queries.upsertAnimeNote(
+            animeId = id,
+            note = limpo,
+            updatedAt = System.currentTimeMillis(),
+        )
+        return limpo
+    }
+
     // INKVERSE pacote 92: sortear episodio. Um anime
     // da biblioteca com episodio nao assistido,
     // sorteado direto no banco: primeiro os marcados

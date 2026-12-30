@@ -1860,4 +1860,7 @@
     <string name="ink_sortear_nao_assistidos">unwatched episode(s)</string>
     <string name="ink_sortear_vazio">No anime with an unwatched episode in your library.</string>
     <string name="ink_repetido_outra_fonte">You may already have this anime in your library from:</string>
+    <string name="ink_minha_anotacao">My note</string>
+    <string name="ink_anotacao_dica">Tap to write a note about this anime</string>
+    <string name="ink_anotacao_exemplo">E.g.: stop at episode 12, filler after that</string>
 </resources>

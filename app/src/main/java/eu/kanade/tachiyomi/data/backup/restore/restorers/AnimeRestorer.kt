@@ -89,6 +89,29 @@ class AnimeRestorer(
                     addedAt = System.currentTimeMillis(),
                 )
             }
+            // INKVERSE pacote 94: anotacao soma ao que
+            // ja esta no aparelho, sem apagar texto que
+            // o backup nao conhece nem duplicar ao
+            // restaurar de novo.
+            val anotacaoBackup = anime.note?.trim()
+                ?.takeIf { it.isNotEmpty() }
+            if (anotacaoBackup != null) {
+                val atual = queries.getAnimeNoteByAnimeId(salvo.id)
+                    .awaitAsOneOrNull()?.trim()
+                val juntada = when {
+                    atual.isNullOrEmpty() -> anotacaoBackup
+                    atual == anotacaoBackup -> atual
+                    atual.contains(anotacaoBackup) -> atual
+                    else -> atual + "\n" + anotacaoBackup
+                }
+                if (juntada != atual) {
+                    queries.upsertAnimeNote(
+                        animeId = salvo.id,
+                        note = juntada,
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                }
+            }
             if (anime.favorite && salvo.favorite != 1L) {
                 queries.setAnimeFavorite(
                     favorite = 1L,

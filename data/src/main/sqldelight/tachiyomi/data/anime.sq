@@ -125,6 +125,18 @@ CREATE TABLE anime_watch_later(
 CREATE INDEX anime_watch_later_added_at_index
 ON anime_watch_later(added_at);
 
+-- INKVERSE pacote 94: anotacao livre por anime
+-- (migracao 28.sqm, item 22 do PDF de sugestoes).
+-- Texto do usuario guardado no banco, mostrado nos
+-- detalhes; anotar nao poe nem tira da biblioteca.
+CREATE TABLE anime_note(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    note TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES anime (id)
+    ON DELETE CASCADE
+);
+
 getAnimeBySourceAndUrl:
 SELECT id, favorite
 FROM anime
@@ -773,3 +785,30 @@ WHERE favorite = 1
         OR title LIKE :like2 ESCAPE '\'
     )
 LIMIT 100;
+
+-- INKVERSE pacote 94: anotacao livre por anime.
+getAnimeNoteBySourceAndUrl:
+SELECT n.note
+FROM anime_note n
+JOIN anime a ON a.id = n.anime_id
+WHERE a.source_id = :sourceId AND a.url = :url;
+
+getAnimeNoteByAnimeId:
+SELECT note
+FROM anime_note
+WHERE anime_id = :animeId;
+
+upsertAnimeNote:
+INSERT INTO anime_note(anime_id, note, updated_at)
+VALUES (:animeId, :note, :updatedAt)
+ON CONFLICT(anime_id) DO UPDATE SET
+    note = excluded.note,
+    updated_at = excluded.updated_at;
+
+deleteAnimeNote:
+DELETE FROM anime_note
+WHERE anime_id = :animeId;
+
+getAllAnimeNotesForBackup:
+SELECT anime_id, note
+FROM anime_note;
