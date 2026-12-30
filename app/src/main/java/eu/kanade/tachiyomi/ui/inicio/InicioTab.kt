@@ -60,6 +60,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoSortearEpisodio
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.home.TabEvent
+import eu.kanade.tachiyomi.ui.inicio.discovery.SecaoDescoberta
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
@@ -198,6 +199,8 @@ fun InicioTab() {
                     }
                 }
             }
+
+            SecaoDescoberta()
 
             SecaoContinuarAssistindo()
 

@@ -1114,3 +1114,9 @@ Same as v0.19.6
 - `InstalledSourceHomeSearchProvider` pesquisa uma `HttpSource` instalada pela API nativa `getSearchManga` (rede em `Dispatchers.IO`) e converte os resultados pra `HomeCatalogSourceEntry`, com identidade qualificada pela fonte, gêneros, autoria e formato pelo `ReadContentClassifier`.
 - `InstalledSourceHomeSearchProviderFactory` obtém as fontes online carregadas pelo `SourceManager`.
 - Nenhuma tela muda: ainda falta injetar o adaptador num ViewModel/rota de descoberta; anime não entra, pois `getOnlineSources()` fornece fontes de mangá.
+
+## INKVERSE etapa 33 — pesquisa na Home
+
+- `DiscoveryViewModel` mantém consulta, carregamento, resultado e erro, criando os provedores a partir das fontes online do `SourceManager` e executando a pesquisa multi-fonte com falhas isoladas por fonte.
+- Nova seção `SecaoDescoberta` no Início: campo de pesquisa, resumo das fontes consultadas/que falharam e até 12 resultados (título, formato, fonte e subtítulo).
+- Limites: resultados ainda sem navegação pra obra, sem filtros interativos de formato/gênero e só fontes de mangá/quadrinhos (`HttpSource`); anime não entra nesta etapa.
