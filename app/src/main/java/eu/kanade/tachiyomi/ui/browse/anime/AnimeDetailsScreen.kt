@@ -130,6 +130,7 @@ import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.HourglassEmpty
 import mihon.icons.materialsymbols.rounded.Image
+import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.rounded.MoreVert
@@ -204,6 +205,11 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var naBiblioteca by remember { mutableStateOf(false) }
     // INKVERSE pacote 91: marcado pra assistir depois.
     var assistirDepois by remember { mutableStateOf(false) }
+    // INKVERSE pacote 93: fontes onde o mesmo anime
+    // ja esta na biblioteca (aviso de repetido).
+    var repetidoFonteIds by remember {
+        mutableStateOf<List<Long>>(emptyList())
+    }
     var mostrarCategorias by remember { mutableStateOf(false) }
     var mostrarMigracao by remember { mutableStateOf(false) }
     var mostrarMonitoramento by remember {
@@ -272,6 +278,27 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         assistirDepois = runCatching {
             AnimeBanco.estaAssistirDepois(context, fonteId, animeUrl)
         }.getOrDefault(false)
+    }
+
+    // INKVERSE pacote 93: se o mesmo anime ja esta
+    // na biblioteca por outra fonte, avisa nos
+    // detalhes sem bloquear salvar nesta. Ja salvo
+    // nesta fonte: sem aviso.
+    val tituloAtual = anime?.title
+    LaunchedEffect(tituloAtual, naBiblioteca) {
+        repetidoFonteIds = if (tituloAtual.isNullOrBlank() ||
+            naBiblioteca
+        ) {
+            emptyList()
+        } else {
+            runCatching {
+                AnimeBanco.repetidosEmOutraFonte(
+                    context,
+                    fonteId,
+                    tituloAtual,
+                ).map { it.fonteId }
+            }.getOrDefault(emptyList())
+        }
     }
 
     LaunchedEffect(fonteId, animeUrl) {
@@ -1515,6 +1542,55 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                             }
                                         },
                                     )
+                                }
+                            }
+                            // INKVERSE pacote 93: aviso de
+                            // repetido entre fontes, sem
+                            // bloquear salvar nesta fonte.
+                            if (repetidoFonteIds.isNotEmpty()) {
+                                val nomeDesconhecida = stringResource(
+                                    MR.strings.ink_fonte_nao_instalada,
+                                )
+                                val nomes = repetidoFonteIds.map { id ->
+                                    AnimeFontes.fonte(id)?.nome
+                                        ?: nomeDesconhecida
+                                }.distinct()
+                                Surface(
+                                    modifier = Modifier.padding(
+                                        start = 16.dp,
+                                        top = 12.dp,
+                                        end = 16.dp,
+                                    ),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme
+                                        .secondaryContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment =
+                                        Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = MaterialSymbols
+                                                .Rounded.Info,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme
+                                                .onSecondaryContainer,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_repetido_outra_fonte,
+                                            ) + " " +
+                                                nomes.joinToString(", "),
+                                            style = MaterialTheme.typography
+                                                .bodyMedium,
+                                            color = MaterialTheme.colorScheme
+                                                .onSecondaryContainer,
+                                        )
+                                    }
                                 }
                             }
                             anime?.let { DescricaoAnime(it) }

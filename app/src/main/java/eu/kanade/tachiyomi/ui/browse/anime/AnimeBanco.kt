@@ -149,6 +149,13 @@ data class AnimeSorteado(
     val naoAssistidos: Long,
 )
 
+// INKVERSE pacote 93: mesmo anime ja na biblioteca
+// vindo de outra fonte (aviso de repetido).
+data class AnimeRepetido(
+    val fonteId: Long,
+    val titulo: String,
+)
+
 // INKVERSE auditoria 36: numeros da tela de estatisticas.
 data class EstatisticasAnime(
     val biblioteca: Long,
@@ -972,6 +979,102 @@ object AnimeBanco {
             )
         }.awaitAsOneOrNull()
     }
+
+    // INKVERSE pacote 93: aviso de repetido entre
+    // fontes. Procura na biblioteca, em outras
+    // fontes, anime com o mesmo titulo normalizado
+    // (sem acento, caixa nem pontuacao, e sem selo
+    // de dublado/legendado/ano). Temporada e parte
+    // continuam no titulo: "Season 2" nao casa com
+    // a primeira. A busca no banco vai por palavra
+    // do titulo, com limite, fora da thread da
+    // tela, sem carregar a biblioteca inteira.
+    suspend fun repetidosEmOutraFonte(
+        context: Context,
+        fonteId: Long,
+        titulo: String,
+    ): List<AnimeRepetido> {
+        val normalizado = normalizarTituloAnime(titulo)
+        if (normalizado.length < 3) return emptyList()
+        val palavras = titulo.split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length >= 3 }
+            .distinctBy { it.lowercase() }
+            .sortedWith(
+                compareByDescending<String> { palavra ->
+                    palavra.all { it.code < 128 }
+                }.thenByDescending { it.length },
+            )
+        val busca1 = palavras.getOrNull(0) ?: titulo.trim()
+        val busca2 = palavras.getOrNull(1) ?: busca1
+        if (busca1.isBlank()) return emptyList()
+        return withContext(Dispatchers.IO) {
+            banco(context).animeQueries
+                .getAnimeLibraryTitleCandidates(
+                    fonteId,
+                    "%" + escaparLike(busca1) + "%",
+                    "%" + escaparLike(busca2) + "%",
+                ) { _, fonte, tituloCandidato ->
+                    AnimeRepetido(
+                        fonteId = fonte,
+                        titulo = tituloCandidato,
+                    )
+                }
+                .awaitAsList()
+                .filter {
+                    normalizarTituloAnime(it.titulo) == normalizado
+                }
+                .distinctBy { it.fonteId }
+                .take(3)
+        }
+    }
+
+    // Titulo comparavel entre fontes: sem acento,
+    // caixa nem pontuacao, e sem selo entre
+    // parenteses/colchetes (dublado, legendado,
+    // ano) nem selo solto no fim. Numero,
+    // temporada e parte ficam, pra temporada
+    // diferente nao casar com a outra.
+    private fun normalizarTituloAnime(titulo: String): String {
+        val selos = setOf(
+            "dublado", "legendado", "dub", "sub", "raw",
+            "pt", "br", "ptbr", "hd", "completo",
+            "completa", "dual", "audio",
+        )
+        val semSelo = titulo.replace(
+            Regex("[\\(\\[]([^\)\\]]*)[\\)\\]]"),
+        ) { achado ->
+            val dentro = Normalizer.normalize(
+                achado.groupValues[1],
+                Normalizer.Form.NFD,
+            ).replace(Regex("\\p{Mn}+"), "")
+                .lowercase()
+                .replace(Regex("[^a-z0-9]+"), " ")
+                .trim()
+            val palavras = dentro.split(" ")
+                .filter { it.isNotBlank() }
+            val soSelo = palavras.isNotEmpty() &&
+                palavras.all { it in selos }
+            val soAno = dentro.matches(Regex("\\d{4}"))
+            if (soSelo || soAno) " " else achado.value
+        }
+        val limpo = Normalizer.normalize(semSelo, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        val palavras = limpo.split(" ")
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        while (palavras.size > 1 && palavras.last() in selos) {
+            palavras.removeAt(palavras.lastIndex)
+        }
+        return palavras.joinToString(" ")
+    }
+
+    private fun escaparLike(texto: String): String =
+        texto.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
 
     // INKVERSE pacote 25: categorias de anime.
 

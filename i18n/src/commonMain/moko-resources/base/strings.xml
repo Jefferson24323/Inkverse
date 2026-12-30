@@ -1859,4 +1859,5 @@
     <string name="ink_sortear_proximo">Next:</string>
     <string name="ink_sortear_nao_assistidos">unwatched episode(s)</string>
     <string name="ink_sortear_vazio">No anime with an unwatched episode in your library.</string>
+    <string name="ink_repetido_outra_fonte">You may already have this anime in your library from:</string>
 </resources>

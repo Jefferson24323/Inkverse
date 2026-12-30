@@ -757,3 +757,19 @@ WHERE a.id = (
         RANDOM()
     LIMIT 1
 );
+
+-- INKVERSE pacote 93: aviso de repetido entre fontes
+-- (item 21 do PDF de sugestoes). Candidatos da
+-- biblioteca em outras fontes com uma palavra do
+-- titulo, pra conferir o titulo normalizado no app
+-- sem carregar a biblioteca inteira.
+getAnimeLibraryTitleCandidates:
+SELECT id, source_id, title
+FROM anime
+WHERE favorite = 1
+    AND source_id != :sourceId
+    AND (
+        title LIKE :like1 ESCAPE '\'
+        OR title LIKE :like2 ESCAPE '\'
+    )
+LIMIT 100;

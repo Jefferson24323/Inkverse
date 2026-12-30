@@ -1666,4 +1666,5 @@
     <string name="ink_sortear_proximo">Próximo:</string>
     <string name="ink_sortear_nao_assistidos">episódio(s) não assistido(s)</string>
     <string name="ink_sortear_vazio">Nenhum anime com episódio não assistido na biblioteca.</string>
+    <string name="ink_repetido_outra_fonte">Parece que você já tem este anime na biblioteca pela fonte:</string>
 </resources>
