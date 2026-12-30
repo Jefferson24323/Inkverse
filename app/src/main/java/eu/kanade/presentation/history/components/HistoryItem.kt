@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import app.inkverse.feature.read.domain.ReadHistoryPolicy
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
@@ -89,10 +90,9 @@ fun HistoryItem(
                 style = textStyle,
             )
             if (history.lastPageRead > 0) {
-                // lastPageRead e indice base 0 gravado pelo leitor; exibir pagina base 1.
                 // Texto fixo em portugues (limite do pacote 75).
                 Text(
-                    text = "Página ${history.lastPageRead + 1}",
+                    text = "Página ${ReadHistoryPolicy.toVisiblePageNumber(history.lastPageRead)}",
                     modifier = Modifier.padding(top = 2.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

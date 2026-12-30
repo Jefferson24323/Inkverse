@@ -1054,3 +1054,9 @@ Same as v0.19.6
 - O histórico de leitura passa a transportar a última página persistida do capítulo (`chapter.user_last_page_read`) até a tela.
 - Itens do histórico com posição salva exibem `Página N` (índice base 0 gravado pelo leitor, exibido base 1), sem total nem percentual.
 - Consultas SQL, modelo de domínio, mapper e dados de preview atualizados; sem segunda fonte de dados.
+
+## INKVERSE etapa 22 — numeração correta da página no histórico
+
+- A página exibida no histórico passa a usar `ReadHistoryPolicy.toVisiblePageNumber` (regra da etapa 19), convertendo o índice base 0 salvo pelo leitor para numeração base 1, sem segunda implementação da conversão.
+- Índice salvo 7 exibe `Página 8`; valor zero continua oculto, pois não distingue capítulo não iniciado de leitura salva na primeira página.
+- Persistência e seleção do capítulo de retomada inalteradas.
