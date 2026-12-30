@@ -965,3 +965,10 @@ Same as v0.19.6
 - Added engine-neutral Watch playback snapshot and resume/completion policy.
 - Added unit tests for playback policy and progress conversion.
 - Documented the remaining app-layer adapter work; existing MPV persistence is unchanged.
+
+## Etapa 8 — experiência de leitura
+
+- Adicionados contratos de layout e direção de leitura ao módulo `feature:read`.
+- Adicionada política pura para normalização de página, progresso e conclusão de capítulo.
+- Adicionados testes unitários para as regras de progresso.
+- Leitor legado e persistência existentes permanecem inalterados; integração com UI e banco fica para etapa posterior.
