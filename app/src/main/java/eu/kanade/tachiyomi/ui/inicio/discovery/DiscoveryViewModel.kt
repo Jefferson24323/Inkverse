@@ -2,9 +2,12 @@ package eu.kanade.tachiyomi.ui.inicio.discovery
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.inkverse.feature.home.discovery.HomeCatalogFormat
 import app.inkverse.feature.home.discovery.HomeCatalogSearchCoordinator
 import app.inkverse.feature.home.discovery.HomeCatalogSearchProvider
 import app.inkverse.feature.home.discovery.HomeCatalogSearchResult
+import app.inkverse.feature.home.discovery.HomeDiscoveryFilter
+import app.inkverse.feature.home.discovery.HomeDiscoveryPolicy
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -25,7 +28,26 @@ data class DiscoveryUiState(
     val isSearching: Boolean = false,
     val result: HomeCatalogSearchResult? = null,
     val errorMessage: String? = null,
-)
+    val selectedFormat: HomeCatalogFormat = HomeCatalogFormat.ALL,
+    val selectedGenreIds: Set<String> = emptySet(),
+    val visibleItemCount: Int = 12,
+) {
+    val filteredItems
+        get() = result?.let { searchResult ->
+            HomeDiscoveryPolicy.search(
+                searchResult.items,
+                HomeDiscoveryFilter(format = selectedFormat, genreIds = selectedGenreIds),
+            )
+        }.orEmpty()
+
+    val availableGenres
+        get() = result?.items.orEmpty()
+            .flatMap { it.genreIds }
+            .map { it.trim().lowercase() }
+            .filter(String::isNotEmpty)
+            .distinct()
+            .sorted()
+}
 
 @Inject
 @ViewModelKey
@@ -43,6 +65,26 @@ class DiscoveryViewModel(
         _state.update { it.copy(query = query.take(120), errorMessage = null) }
     }
 
+    fun selectFormat(format: HomeCatalogFormat) {
+        _state.update { it.copy(selectedFormat = format, visibleItemCount = 12) }
+    }
+
+    fun toggleGenre(genreId: String) {
+        _state.update { current ->
+            val normalized = genreId.trim().lowercase()
+            val selected = if (normalized in current.selectedGenreIds) {
+                current.selectedGenreIds - normalized
+            } else {
+                current.selectedGenreIds + normalized
+            }
+            current.copy(selectedGenreIds = selected, visibleItemCount = 12)
+        }
+    }
+
+    fun showMore() {
+        _state.update { it.copy(visibleItemCount = it.visibleItemCount + 12) }
+    }
+
     fun search() {
         val query = state.value.query.trim().take(120)
         if (query.isBlank()) {
@@ -52,7 +94,15 @@ class DiscoveryViewModel(
 
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            _state.update { it.copy(isSearching = true, errorMessage = null) }
+            _state.update {
+                it.copy(
+                    isSearching = true,
+                    errorMessage = null,
+                    selectedFormat = HomeCatalogFormat.ALL,
+                    selectedGenreIds = emptySet(),
+                    visibleItemCount = 12,
+                )
+            }
             try {
                 val providers: List<HomeCatalogSearchProvider> =
                     InstalledSourceHomeSearchProviderFactory(sourceManager).create()

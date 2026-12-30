@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -64,7 +67,34 @@ fun SecaoDescoberta() {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            result.items.take(12).forEach { item ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(HomeCatalogFormat.entries) { format ->
+                    FilterChip(
+                        selected = state.selectedFormat == format,
+                        onClick = { viewModel.selectFormat(format) },
+                        label = { Text(format.label()) },
+                    )
+                }
+            }
+            if (state.availableGenres.isNotEmpty()) {
+                Text("Gêneros", style = MaterialTheme.typography.labelLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(state.availableGenres) { genre ->
+                        FilterChip(
+                            selected = genre in state.selectedGenreIds,
+                            onClick = { viewModel.toggleGenre(genre) },
+                            label = { Text(genre.replaceFirstChar { it.uppercase() }) },
+                        )
+                    }
+                }
+            }
+            val visibleItems = state.filteredItems.take(state.visibleItemCount)
+            Text(
+                "${state.filteredItems.size} resultado(s)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            visibleItems.forEach { item ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -85,8 +115,13 @@ fun SecaoDescoberta() {
                     }
                 }
             }
-            if (result.items.isEmpty() && result.failedSourceCount == 0) {
-                Text("Nenhum resultado encontrado.", style = MaterialTheme.typography.bodyMedium)
+            if (state.filteredItems.isEmpty() && result.failedSourceCount == 0) {
+                Text("Nenhum resultado corresponde aos filtros.", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (state.filteredItems.size > state.visibleItemCount) {
+                Button(onClick = viewModel::showMore, modifier = Modifier.fillMaxWidth()) {
+                    Text("Mostrar mais resultados")
+                }
             }
         }
     }

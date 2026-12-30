@@ -1120,3 +1120,9 @@ Same as v0.19.6
 - `DiscoveryViewModel` mantém consulta, carregamento, resultado e erro, criando os provedores a partir das fontes online do `SourceManager` e executando a pesquisa multi-fonte com falhas isoladas por fonte.
 - Nova seção `SecaoDescoberta` no Início: campo de pesquisa, resumo das fontes consultadas/que falharam e até 12 resultados (título, formato, fonte e subtítulo).
 - Limites: resultados ainda sem navegação pra obra, sem filtros interativos de formato/gênero e só fontes de mangá/quadrinhos (`HttpSource`); anime não entra nesta etapa.
+
+## INKVERSE etapa 34 — filtros e carregamento progressivo
+
+- A seção de descoberta ganha filtros interativos por formato (FilterChips) e por gêneros derivados dos metadados retornados pelas fontes, sem gênero inventado; vários gêneros podem ser selecionados e todos precisam estar presentes no item.
+- A lista apresenta 12 resultados inicialmente e revela mais 12 por interação ("Mostrar mais resultados"); a filtragem é local sobre o resultado da pesquisa atual, sem paginação remota das extensões.
+- Limites: capas e navegação pra detalhes ainda não ligadas (o `HomeCatalogItem` não transporta rota/capa tipada) e anime fora dos provedores `HttpSource` de mangá.
