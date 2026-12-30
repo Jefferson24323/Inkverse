@@ -78,3 +78,29 @@ public object ReadLibraryPolicy {
             )
         }
 }
+
+/** Aggregate counters for the current library scope; unavailable chapter totals stay explicit. */
+public data class ReadLibraryOverview(
+    val workCount: Int,
+    val inProgressCount: Int,
+    val completedCount: Int,
+    val readChapterCount: Int,
+    val totalChapterCount: Int,
+) {
+    public val progressPercent: Int?
+        get() = if (totalChapterCount <= 0) {
+            null
+        } else {
+            ((readChapterCount.toFloat() / totalChapterCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
+        }
+}
+
+public object ReadLibraryOverviewPolicy {
+    public fun summarize(entries: List<ReadLibraryEntry>): ReadLibraryOverview = ReadLibraryOverview(
+        workCount = entries.size,
+        inProgressCount = entries.count { it.status == ReadLibraryStatus.IN_PROGRESS },
+        completedCount = entries.count { it.status == ReadLibraryStatus.COMPLETED },
+        readChapterCount = entries.sumOf { it.safeReadChapters },
+        totalChapterCount = entries.sumOf { it.totalChapters },
+    )
+}

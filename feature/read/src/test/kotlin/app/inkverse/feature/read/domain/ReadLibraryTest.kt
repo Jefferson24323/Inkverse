@@ -61,6 +61,21 @@ class ReadLibraryTest {
         assertEquals(entries, ReadLibrarySections.filter(entries, ReadLibrarySection.ALL))
     }
 
+    @Test fun `overview summarizes works and chapter progress without inventing unknown totals`() {
+        val overview = ReadLibraryOverviewPolicy.summarize(entries)
+        assertEquals(3, overview.workCount)
+        assertEquals(1, overview.inProgressCount)
+        assertEquals(1, overview.completedCount)
+        assertEquals(13, overview.readChapterCount)
+        assertEquals(24, overview.totalChapterCount)
+        assertEquals(54, overview.progressPercent)
+
+        val unknown = ReadLibraryOverviewPolicy.summarize(
+            listOf(ReadLibraryEntry(20, "Sem capítulos", ReadContentType.MANGA, 0, 0, 0, null, null, 0)),
+        )
+        assertEquals(null, unknown.progressPercent)
+    }
+
     @Test fun `clamps counters and identifies continuation`() {
         val entry = ReadLibraryEntry(4, "Delta", ReadContentType.MANHUA, 5, 9, -1, null, 40, 2)
         assertEquals(1f, entry.chapterProgress)

@@ -1072,3 +1072,9 @@ Same as v0.19.6
 - Estado de leitura da biblioteca consolidado em `ReadLibraryStatus` (não iniciada, em andamento, concluída e desconhecida), derivado só dos contadores persistidos e de página salva conhecida.
 - Página salva indica leitura em andamento mesmo antes de um capítulo ser marcado como lido; sem total de capítulos e sem página salva, o estado é desconhecido em vez de inventado.
 - Filtros da biblioteca reutilizam o estado derivado; adicionados percentual inteiro de progresso e testes de leitura parcial e de totais indisponíveis.
+
+## INKVERSE etapa 25 — resumo da biblioteca
+
+- A biblioteca exibe cartões de resumo da categoria selecionada (obras, em andamento, concluídas, capítulos lidos/total e progresso geral), com rolagem horizontal, reutilizando os itens já carregados sem segunda fonte de dados.
+- Percentual geral indisponível (`—`) quando o total de capítulos é desconhecido, em vez de zero enganoso; obras sem total contam como obras, mas não ampliam o denominador.
+- Agregação no domínio (`ReadLibraryOverview`/`ReadLibraryOverviewPolicy`) com teste de agregação e do caso sem total de capítulos.

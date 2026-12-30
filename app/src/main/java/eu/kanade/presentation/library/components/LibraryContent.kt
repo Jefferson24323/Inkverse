@@ -1,5 +1,7 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -7,10 +9,12 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import app.inkverse.feature.read.ReadContentType
+import app.inkverse.feature.read.domain.ReadLibraryOverviewPolicy
 import app.inkverse.feature.read.domain.ReadLibrarySection
 import app.inkverse.feature.read.domain.ReadLibrarySections
 import eu.kanade.core.preference.PreferenceMutableState
@@ -141,7 +146,7 @@ fun LibraryContent(
             )
         }
 
-        // INKVERSE format filters are separate from the user's existing Mihon categories.
+        // INKVERSE overview and format filters are scoped to the selected existing category.
         if (categories.isNotEmpty()) {
             val currentCategory =
                 categories[pagerState.currentPage.coerceIn(0, categories.lastIndex)]
@@ -150,6 +155,39 @@ fun LibraryContent(
             // conteudo evita remapear a biblioteca inteira a cada recomposicao.
             val entries = remember(currentCategoryItems.size, currentCategoryItems.hashCode()) {
                 currentCategoryItems.map { it.libraryManga.toInkverseReadLibraryEntry() }
+            }
+            // Resumo reutiliza os entries ja memorizados acima; textos fixos
+            // em portugues por enquanto (limite do pacote 75).
+            val overview = remember(entries) { ReadLibraryOverviewPolicy.summarize(entries) }
+            if (entries.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        "Obras" to overview.workCount.toString(),
+                        "Em andamento" to overview.inProgressCount.toString(),
+                        "Concluídas" to overview.completedCount.toString(),
+                        "Capítulos" to "${overview.readChapterCount}/${overview.totalChapterCount}",
+                        "Progresso geral" to (overview.progressPercent?.let { "$it%" } ?: "—"),
+                    ).forEach { (label, value) ->
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(text = value, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
             PrimaryScrollableTabRow(
                 selectedTabIndex = ReadLibrarySection.values()
