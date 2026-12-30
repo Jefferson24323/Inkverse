@@ -972,3 +972,9 @@ Same as v0.19.6
 - Adicionada política pura para normalização de página, progresso e conclusão de capítulo.
 - Adicionados testes unitários para as regras de progresso.
 - Leitor legado e persistência existentes permanecem inalterados; integração com UI e banco fica para etapa posterior.
+
+## INKVERSE etapa 9 — integração do progresso de leitura
+
+- `ReaderViewModel` usa `ReadProgressPolicy` do módulo `feature:read` pra normalizar o índice da página.
+- Numeração visual continua iniciada em 1; conclusão continua na última página e o modo anônimo permanece respeitado.
+- Persistência e histórico existentes preservados, sem segundo banco de progresso.

@@ -14,6 +14,13 @@ class ReadProgressTest {
     }
 
     @Test
+    fun `converts normalized page index to stored one based page number`() {
+        assertEquals(1, ReadProgressPolicy.toStoredPageNumber(0, 12))
+        assertEquals(12, ReadProgressPolicy.toStoredPageNumber(99, 12))
+        assertEquals(0, ReadProgressPolicy.toStoredPageNumber(4, 0))
+    }
+
+    @Test
     fun `calculates progress using reached pages`() {
         assertEquals(0.1f, ReadProgressPolicy.progress(0, 10))
         assertEquals(1f, ReadProgressPolicy.progress(9, 10))

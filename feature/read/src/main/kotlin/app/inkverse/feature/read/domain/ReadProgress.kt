@@ -45,6 +45,10 @@ public object ReadProgressPolicy {
         return pageIndex.coerceIn(0, totalPages - 1)
     }
 
+    /** Converts a zero-based page index to the one-based value stored by the legacy reader. */
+    public fun toStoredPageNumber(pageIndex: Int, totalPages: Int): Int =
+        if (totalPages <= 0) 0 else normalizePageIndex(pageIndex, totalPages) + 1
+
     /** Progress is based on the number of pages reached, in the inclusive range 0f..1f. */
     public fun progress(pageIndex: Int, totalPages: Int): Float {
         if (totalPages <= 0) return 0f

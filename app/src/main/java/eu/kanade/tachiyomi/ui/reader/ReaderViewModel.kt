@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import app.inkverse.feature.read.domain.ReadProgressPolicy
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -649,17 +650,20 @@ class ReaderViewModel(
      * when [saveChapterProgress] is called, so flipping through pages doesn't write to the database on every page.
      */
     private fun updateChapterProgress(readerChapter: ReaderChapter, page: ReaderPage) {
-        val pageIndex = page.index
+        val totalPages = readerChapter.pages?.size ?: 0
+        val pageIndex = ReadProgressPolicy.normalizePageIndex(page.index, totalPages)
 
         mutableState.update {
-            it.copy(currentPage = pageIndex + 1)
+            it.copy(currentPage = ReadProgressPolicy.toStoredPageNumber(pageIndex, totalPages))
         }
         readerChapter.requestedPage = pageIndex
         chapterPageIndex = pageIndex
 
         if (incognitoMode || page.status is Page.State.Error) return
 
-        val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
+        // Keep the existing completion semantics (the final page completes the chapter),
+        // while sharing the feature's bounds-safe page index with the reader.
+        val read = readerChapter.chapter.read || (totalPages > 0 && pageIndex == totalPages - 1)
         // A page change in another chapter would replace that chapter's pending save
         if (pendingProgressChapter != readerChapter) saveChapterProgress()
         readerChapter.update { it.copy(lastPageRead = pageIndex, read = read) }
