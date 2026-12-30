@@ -1241,3 +1241,7 @@ Same as v0.19.6
 ## INKVERSE pacote 160 — baixar só carregando (item 39 do PDF)
 
 - Nova opção "Baixar só carregando" em Mais -> Downloads de anime, desligada por padrão. Ligada, a fila só baixa com o aparelho no carregador: fora dele os episódios ficam "Aguardando o carregador" sem perder o lugar nem o parcial, o download em andamento pausa ao desplugar e continua de onde parou ao plugar, e a retomada acontece sozinha mesmo com o app fechado. O "baixar só no Wi-Fi", a janela da madrugada, o limite de espaço e os demais limites continuam valendo.
+
+## INKVERSE pacote 161 — exportar episódio (item 40 do PDF)
+
+- Botão "Exportar episódio" no download concluído, em Mais -> Downloads de anime: abre o seletor de arquivos do Android e copia o episódio pra onde você escolher, com progresso e botão de cancelar, sem apagar o download original. Arquivo direto (mp4, mkv, webm) copia como está; episódio baixado em trechos (HLS) sem proteção e sem áudio separado é juntado num arquivo só (.ts ou .mp4). Episódio protegido pelo servidor ou com áudio separado não vira arquivo único: o app avisa com clareza e ele continua tocando offline dentro do INKVERSE.

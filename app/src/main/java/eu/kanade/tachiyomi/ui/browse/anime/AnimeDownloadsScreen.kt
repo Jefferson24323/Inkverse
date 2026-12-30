@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +54,9 @@ import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.presentation.theme.cantoCartao
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.LocalNavigator
@@ -62,6 +66,7 @@ import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
@@ -108,6 +113,18 @@ fun AnimeDownloadsScreen() {
         mutableStateOf<BaixadosAssistidos?>(null)
     }
     var aviso by remember { mutableStateOf<String?>(null) }
+    // INKVERSE pacote 161 (item 40 do PDF): exportar
+    // o episodio baixado pelo seletor de arquivos.
+    var planoExportacao by remember {
+        mutableStateOf<ExportacaoEpisodio?>(null)
+    }
+    var exportando by remember { mutableStateOf(false) }
+    var progressoExportacao by remember {
+        mutableStateOf(0f)
+    }
+    var trabalhoExportacao by remember {
+        mutableStateOf<Job?>(null)
+    }
 
     LaunchedEffect(Unit) {
         runCatching { AnimeDownloads.inicializar(context) }
@@ -265,6 +282,100 @@ fun AnimeDownloadsScreen() {
         }
     }
 
+    val seletorExportacao = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*"),
+    ) { destino ->
+        val plano = planoExportacao
+        if (destino == null || plano == null) {
+            planoExportacao = null
+        } else {
+            exportando = true
+            progressoExportacao = 0f
+            trabalhoExportacao = escopo.launch {
+                try {
+                    ExportarEpisodioAnime.exportar(
+                        context,
+                        plano,
+                        destino,
+                    ) { progresso ->
+                        progressoExportacao = progresso
+                    }
+                    aviso = "Episódio exportado. O download " +
+                        "original continua no app, sem apagar nada."
+                } catch (e: CancellationException) {
+                    aviso = "Exportação cancelada. O download " +
+                        "original continua no app."
+                } catch (e: Exception) {
+                    aviso = e.message
+                        ?: "Não consegui exportar o episódio. " +
+                        "Tente de novo."
+                } finally {
+                    exportando = false
+                    planoExportacao = null
+                    trabalhoExportacao = null
+                }
+            }
+        }
+    }
+
+    fun exportar(item: DownloadAnimeItem) {
+        if (exportando) return
+        escopo.launch {
+            val plano = try {
+                withContext(Dispatchers.IO) {
+                    ExportarEpisodioAnime.preparar(item)
+                }
+            } catch (e: Exception) {
+                aviso = e.message
+                    ?: "Não consegui exportar o episódio. " +
+                    "Tente de novo."
+                return@launch
+            }
+            planoExportacao = plano
+            runCatching {
+                seletorExportacao.launch(plano.nomeArquivo)
+            }.onFailure {
+                planoExportacao = null
+                aviso = "Não consegui abrir o seletor de " +
+                    "arquivos agora. Tente de novo."
+            }
+        }
+    }
+
+    if (exportando) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_exportando_episodio,
+                    ),
+                )
+            },
+            text = {
+                Column {
+                    LinearProgressIndicator(
+                        progress = {
+                            progressoExportacao.coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = (progressoExportacao * 100)
+                            .toInt().toString() + "%",
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { trabalhoExportacao?.cancel() },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
     paraApagar?.let { item ->
         AlertDialog(
             onDismissRequest = { paraApagar = null },
@@ -813,6 +924,7 @@ fun AnimeDownloadsScreen() {
                                 )
                             },
                             onAssistir = { assistir(item) },
+                            onExportar = { exportar(item) },
                             onApagar = { paraApagar = item },
                         )
                     }
@@ -1007,6 +1119,7 @@ private fun LinhaDownloadAnime(
     onCancelar: () -> Unit,
     onTentarDeNovo: () -> Unit,
     onAssistir: () -> Unit,
+    onExportar: () -> Unit,
     onApagar: () -> Unit,
 ) {
     Column(
@@ -1156,6 +1269,26 @@ private fun LinhaDownloadAnime(
                             )
                         }
                     }
+                }
+            }
+        }
+        if (item.estado == EstadoDownloadAnime.CONCLUIDO) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onExportar) {
+                    Icon(
+                        MaterialSymbols.Rounded.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(
+                            MR.strings.ink_exportar_episodio,
+                        ),
+                    )
                 }
             }
         }
