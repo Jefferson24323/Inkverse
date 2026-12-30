@@ -1093,3 +1093,8 @@ Same as v0.19.6
 
 - Fronteira de integração da descoberta unificada em `feature/home`: `HomeCatalogSourceEntry` (registro de fonte real, `ALL` rejeitado como formato de conteúdo) e `HomeCatalogAdapter` (`adapt` normaliza texto/gêneros e qualifica o ID com a chave da fonte; `merge` deduplica por ID qualificado preservando a ordem e a primeira ocorrência), com testes.
 - Nenhuma tela muda e nenhum repositório de extensões ou serviço externo é conectado nesta etapa: os chamadores fornecem registros reais, sem títulos, gêneros, URLs ou recomendações fabricados.
+
+## INKVERSE etapa 29 — adaptador da biblioteca pro catálogo da Home
+
+- `LibraryHomeCatalogAdapter` no app adapta os `LibraryManga` já persistidos pro modelo de descoberta unificada (`HomeCatalogSourceEntry`/`HomeCatalogAdapter`), com formato pelo `ReadContentClassifier` respeitando o override manual das anotações e ID qualificado por fonte+obra; registros inválidos (ID/fonte não positivos ou título em branco) ficam de fora.
+- Nenhuma tela muda: é adaptador da biblioteca local, sem busca remota, sem enumerar catálogos das fontes e sem anime, que precisa de contrato próprio antes de entrar no catálogo unificado.
