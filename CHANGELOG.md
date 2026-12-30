@@ -930,3 +930,9 @@ Same as v0.19.6
 [v0.16.2]: https://github.com/mihonapp/mihon/compare/v0.16.1...v0.16.2
 [v0.16.1]: https://github.com/mihonapp/mihon/compare/v0.16.0...v0.16.1
 [v0.16.0]: https://github.com/mihonapp/mihon/compare/a9c7cbf...v0.16.0
+
+## INKVERSE architecture — navigation contract
+
+- Added a framework-agnostic top-level section model for Home, Read, Watch, Discover and Profile.
+- Added immutable navigation state, feature destination identifiers and a pure event reducer in `feature:home`.
+- Documented the adapter boundary to preserve the existing Navigation 3 graph, manga reader and anime player until each integration is migrated and verified.
