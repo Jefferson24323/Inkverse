@@ -5,11 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.inkverse.feature.read.ReadContentType
@@ -23,6 +31,7 @@ internal fun InkverseMangaOverview(
     manga: Manga,
     totalChapters: Int,
     readChapters: Int,
+    onSetContentType: (ReadContentType?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val contentType = ReadContentClassifier.classify(
@@ -36,6 +45,10 @@ internal fun InkverseMangaOverview(
         ReadContentType.MANHUA -> "Manhua"
         ReadContentType.COMIC -> "HQ"
     }
+    var showContentTypeDialog by remember { mutableStateOf(false) }
+    var chosenType by remember(manga.notes) {
+        mutableStateOf<ReadContentType?>(ReadContentTypeOverride.read(manga.notes))
+    }
     val safeTotal = totalChapters.coerceAtLeast(0)
     val safeRead = readChapters.coerceIn(0, safeTotal.coerceAtLeast(0))
     val progress = if (safeTotal > 0) safeRead.toFloat() / safeTotal else 0f
@@ -48,13 +61,19 @@ internal fun InkverseMangaOverview(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("INKVERSE", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    typeLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                // INKVERSE pacote 210: classificar o formato
+                // desta obra tocando no formato do cartao,
+                // igual ao classificar em lote da biblioteca.
+                // Textos fixos em portugues (limite do 75).
+                TextButton(onClick = { showContentTypeDialog = true }) {
+                    Text(
+                        "Classificar: $typeLabel",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
             if (safeTotal > 0) {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -67,5 +86,42 @@ internal fun InkverseMangaOverview(
                 Text("Progresso de leitura indisponível", style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+
+    if (showContentTypeDialog) {
+        AlertDialog(
+            onDismissRequest = { showContentTypeDialog = false },
+            title = { Text("Formato desta obra") },
+            text = {
+                Column {
+                    listOf(
+                        ReadContentType.MANGA to "Mangá",
+                        ReadContentType.MANHWA to "Manhwa",
+                        ReadContentType.MANHUA to "Manhua",
+                        ReadContentType.COMIC to "HQ",
+                        null to "Automático",
+                    ).forEach { (type, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = chosenType == type,
+                                onClick = { chosenType = type },
+                            )
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onSetContentType(chosenType)
+                        showContentTypeDialog = false
+                    },
+                ) { Text("Salvar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showContentTypeDialog = false }) { Text("Cancelar") }
+            },
+        )
     }
 }

@@ -25,4 +25,24 @@ class ReadContentTypeOverrideTest {
         val stored = ReadContentTypeOverride.write("Minha nota", ReadContentType.MANHUA)
         assertEquals("Minha nota", ReadContentTypeOverride.write(stored, null))
     }
+
+    @Test
+    fun `visible notes hide the marker without losing the type`() {
+        val stored = ReadContentTypeOverride.write("Minha nota", ReadContentType.MANHWA)
+        assertEquals("Minha nota", ReadContentTypeOverride.visibleNotes(stored))
+        assertEquals(ReadContentType.MANHWA, ReadContentTypeOverride.read(stored))
+        assertEquals(
+            "",
+            ReadContentTypeOverride.visibleNotes(
+                ReadContentTypeOverride.write("", ReadContentType.COMIC),
+            ),
+        )
+        // Editar a nota visivel e salvar de novo mantem o tipo.
+        val edited = ReadContentTypeOverride.write(
+            ReadContentTypeOverride.visibleNotes(stored) + " editada",
+            ReadContentTypeOverride.read(stored),
+        )
+        assertEquals("Minha nota editada", ReadContentTypeOverride.visibleNotes(edited))
+        assertEquals(ReadContentType.MANHWA, ReadContentTypeOverride.read(edited))
+    }
 }

@@ -2256,3 +2256,22 @@ histórico ou progresso. Doc em
 `docs/architecture/DISCOVERY-CHAPTER-SYNC-209.md`,
 com a fila das fatias restantes da arquitetura.
 NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 210 — marcador de formato escondido e classificar individual
+
+O marcador `[[INKVERSE_CONTENT_TYPE:...]]` do override
+manual de formato não aparece mais nas anotações: a
+descrição da obra e o editor de anotações mostram só
+o texto do usuário (`visibleNotes`), salvar a nota
+regrava o marcador por fora sem perder a
+classificação, e a busca por anotações procura só no
+texto visível. O cartão INKVERSE da obra ganhou
+**Classificar: <formato>**, abrindo o mesmo diálogo
+do lote da biblioteca pra classificar aquela obra
+(Mangá/Manhwa/Manhua/HQ/Automático). O marcador
+continua guardado em `notes`, então backup, migração
+e abas de formato seguem como antes. Sem migração,
+sem apagar dado, biblioteca, histórico ou progresso.
+Doc em `docs/architecture/CONTENT-TYPE-MARKER-210.md`,
+com a fila das fatias restantes da arquitetura.
+NOVIDADES pt/en anotado.

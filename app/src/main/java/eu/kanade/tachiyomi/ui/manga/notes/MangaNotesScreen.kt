@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.inkverse.feature.read.ReadContentType
+import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -72,13 +74,19 @@ class MangaNotesViewModel(
     val mangaMissing: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    // INKVERSE pacote 210: formato classificado guardado
+    // fora do texto editavel, pra salvar a nota sem o
+    // marcador aparecer e sem perder a classificacao.
+    private var contentType: ReadContentType? = null
+
     init {
         viewModelScope.launch {
             val manga = getManga.await(mangaId) ?: run {
                 mangaMissing.value = true
                 return@launch
             }
-            state.value = State(manga, manga.notes)
+            contentType = ReadContentTypeOverride.read(manga.notes)
+            state.value = State(manga, ReadContentTypeOverride.visibleNotes(manga.notes))
         }
     }
 
@@ -98,7 +106,7 @@ class MangaNotesViewModel(
 
         // On Main so the debounced saves and the one on leaving are written in order
         appScope.launch(Dispatchers.Main.immediate) {
-            updateMangaNotes(mangaId, content)
+            updateMangaNotes(mangaId, ReadContentTypeOverride.write(content, contentType))
         }
     }
 

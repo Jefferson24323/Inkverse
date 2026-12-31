@@ -1,5 +1,6 @@
 package mihon.feature.library
 
+import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -47,7 +48,8 @@ private fun GeneralQueryNode.matches(item: LibraryItem): Boolean {
                 item.sourceName.contains(value, ignoreCase = true) ||
                     (value.equals("local", ignoreCase = true) && manga.source == LocalSource.ID)
             }
-            MangaField.NOTES -> manga.notes.contains(value, ignoreCase = true)
+            MangaField.NOTES -> ReadContentTypeOverride.visibleNotes(manga.notes)
+                .contains(value, ignoreCase = true)
 
             // field-only queries; unreachable; added here to make `when` exhaustive
             MangaField.LANGUAGE, MangaField.SOURCE_ID -> error("How did we get here?")
@@ -87,7 +89,7 @@ private fun FieldQueryNode.matches(item: LibraryItem): Boolean {
                 MangaField.AUTHOR -> manga.author
                 MangaField.ARTIST -> manga.artist
                 MangaField.DESCRIPTION -> manga.description
-                MangaField.NOTES -> manga.notes
+                MangaField.NOTES -> ReadContentTypeOverride.visibleNotes(manga.notes)
                 MangaField.LANGUAGE -> item.sourceLanguage
 
                 // unreachable; added here to make `when` exhaustive

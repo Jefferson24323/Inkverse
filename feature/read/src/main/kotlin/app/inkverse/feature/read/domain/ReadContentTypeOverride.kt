@@ -16,8 +16,14 @@ public object ReadContentTypeOverride {
         ?.getOrNull(1)
         ?.let { value -> ReadContentType.values().firstOrNull { it.name == value } }
 
+    // INKVERSE pacote 210: o marcador e interno e nunca
+    // aparece nas anotacoes; toda exibicao/edicao usa
+    // este texto visivel, sem perder a classificacao.
+    public fun visibleNotes(notes: String): String =
+        markerRegex.replace(notes, "").trimEnd('\n', '\r')
+
     public fun write(notes: String, type: ReadContentType?): String {
-        val cleanNotes = markerRegex.replace(notes, "").trimEnd('\n', '\r')
+        val cleanNotes = visibleNotes(notes)
         if (type == null) return cleanNotes
         val marker = "$PREFIX${type.name}$SUFFIX"
         return if (cleanNotes.isBlank()) marker else "$cleanNotes\n$marker"

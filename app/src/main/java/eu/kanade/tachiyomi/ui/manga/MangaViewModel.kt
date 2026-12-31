@@ -12,6 +12,8 @@ import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.inkverse.feature.read.ReadContentType
+import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -101,6 +103,7 @@ import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.source.service.SourceManager
@@ -494,6 +497,18 @@ class MangaViewModel(
                 // Custom intervals are negative
                 manga.copy(fetchInterval = -interval),
             )
+        }
+    }
+
+    // INKVERSE pacote 210: classificar o formato desta
+    // obra pelo cartao INKVERSE, preservando as
+    // anotacoes (o marcador fica guardado nelas, sem
+    // aparecer). Null volta pro automatico.
+    fun setInkverseContentType(contentType: ReadContentType?) {
+        val manga = successState?.manga ?: return
+        viewModelScope.launch {
+            val updatedNotes = ReadContentTypeOverride.write(manga.notes, contentType)
+            updateManga.await(MangaUpdate(manga.id) { notes = updatedNotes })
         }
     }
 
