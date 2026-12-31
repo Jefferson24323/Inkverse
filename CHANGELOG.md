@@ -2304,3 +2304,43 @@ a seção Para você mostra. Teste adaptado de `kotlin.test`
 pra JUnit Jupiter. Sem migração, sem apagar dado. Doc em
 `docs/architecture/HOME-PERSONALIZED-RECOMMENDATIONS-STEP-53.md`.
 NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 213 — adaptador player Watch + roadmap SuperApp registrado
+
+Zip `Inkverse-roadmap` conferido: snapshot do repo com um
+documento novo, `docs/architecture/SUPERAPP-ROADMAP.md`
+(etapas 0 a 6 do SuperApp), registrado como veio; o resto
+é código já no main e não subiu. Fatia 4 da fila da
+arquitetura: MPV e Chromecast gravam posição, assistido e
+histórico pelo `WatchRepository`, via
+`AdaptadorPlayerWatch`, fora da thread da tela e
+preservando modo anônimo global e por extensão, ponto de
+marcar como visto configurável, zerar a posição ao
+terminar, sincronizar trackers, avanço de episódio e
+limpeza de download. `WatchPlaybackProgress` ganhou
+`completionPercent`/`isFinished` e o repositório passou a
+zerar a posição ao terminar, igual ao caminho antigo.
+Sem migração, sem apagar dado. Doc em
+`docs/architecture/WATCH-PLAYER-ADAPTER-213.md`.
+NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 214 — plano SuperApp registrado + inventario Watch
+
+Documento `Plano_Completo_INKVERSE_SuperApp` recebido
+em 2026-12-31, copia datada guardada fora do repo,
+conferido contra o main, o roadmap do pacote 213 e a
+fila das fatias: ele detalha o roadmap em etapas 0 a 8
+sem mudar a direcao. Registrado em
+`docs/architecture/SUPERAPP-PLAN-214.md` com o
+mapeamento etapa x estado (0/1/2/7/8 em andamento ou em
+parte feitos; 3 conta/sincronizacao, 4 IA, 5 comunidade
+e 6 filmes/series esperando decisao/backend/provedor
+do proprietario, sem comecar). Fatia 5 da fila:
+inventario das entradas de anime em
+`docs/architecture/WATCH-INVENTORY-214.md` — contrato
+Watch e secao WATCH ja existem, anime entra por todas
+as telas principais com paridade, e a recomendacao
+registrada e nao criar aba WATCH dedicada agora, pra
+nao duplicar a divisao Mangas | Animes. Somente
+documentacao: sem migracao, sem apagar dado, nenhuma
+tela ou rota mudou. NOVIDADES pt/en anotado.

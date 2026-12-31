@@ -12,7 +12,6 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.foundation.layout.size
 import androidx.core.net.toUri
-import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.apagarDepoisAssistirMantendo
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import `is`.xyz.mpv.MPV
@@ -491,7 +490,10 @@ internal fun salvarPosicaoValores(
         CoroutineScope(Dispatchers.IO).launch {
             if (animeId >= 0) {
                 runCatching {
-                    AnimeBanco.salvarProgresso(
+                    // INKVERSE pacote 213: Chromecast grava
+                    // pelo adaptador Watch, fora da thread
+                    // da tela, igual ao MPV.
+                    AdaptadorPlayerWatch.salvar(
                         context = appContext,
                         animeId = animeId,
                         episodioId = episodioId,
@@ -548,7 +550,10 @@ internal fun salvarPosicao(
         CoroutineScope(Dispatchers.IO).launch {
             if (animeId >= 0) {
                 runCatching {
-                    AnimeBanco.salvarProgresso(
+                    // INKVERSE pacote 213: MPV grava pelo
+                    // adaptador Watch, fora da thread da
+                    // tela (Dispatchers.IO de quem chama).
+                    AdaptadorPlayerWatch.salvar(
                         context = appContext,
                         animeId = animeId,
                         episodioId = episodioId,

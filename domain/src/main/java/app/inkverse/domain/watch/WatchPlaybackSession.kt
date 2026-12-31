@@ -19,12 +19,15 @@ public data class WatchPlaybackSnapshot(
         require(updatedAtEpochMs >= 0L) { "Timestamp cannot be negative" }
     }
 
-    public fun toProgress(): WatchPlaybackProgress =
+    public fun toProgress(
+        completionPercent: Int = WatchPlaybackPolicy.COMPLETION_PERCENT,
+    ): WatchPlaybackProgress =
         WatchPlaybackProgress(
             episodeId = episodeId,
             positionMs = positionMs.coerceAtMost(durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE),
             durationMs = durationMs,
             updatedAtEpochMs = updatedAtEpochMs,
+            completionPercent = completionPercent.coerceIn(50, 100),
         )
 }
 

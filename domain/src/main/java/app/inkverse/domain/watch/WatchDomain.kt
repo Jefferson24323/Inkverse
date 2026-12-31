@@ -53,12 +53,29 @@ public data class WatchPlaybackProgress(
     val positionMs: Long,
     val durationMs: Long,
     val updatedAtEpochMs: Long,
+    // INKVERSE pacote 213: ponto de marcar como visto
+    // configuravel pelo usuario (padrao 90%), o mesmo que
+    // o player ja usava antes do adaptador.
+    val completionPercent: Int = 90,
 ) {
     init {
         require(positionMs >= 0L) { "Playback position cannot be negative" }
         require(durationMs >= 0L) { "Duration cannot be negative" }
         require(updatedAtEpochMs >= 0L) { "Timestamp cannot be negative" }
+        require(completionPercent in 50..100) {
+            "Completion percent out of range"
+        }
     }
+
+    // INKVERSE pacote 213: terminou no ponto configurado
+    // ou nos ultimos 5 segundos, igual ao comportamento
+    // que o player ja tinha.
+    public val isFinished: Boolean
+        get() = durationMs > 0L &&
+            (
+                positionMs >= durationMs - 5_000L ||
+                    positionMs >= durationMs * completionPercent / 100L
+                )
 }
 
 /** Feature-facing repository boundary. Implementations belong in a data integration module. */

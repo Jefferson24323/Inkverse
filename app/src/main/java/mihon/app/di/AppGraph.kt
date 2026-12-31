@@ -1,6 +1,7 @@
 package mihon.app.di
 
 import android.content.Context
+import app.inkverse.domain.watch.WatchRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -135,6 +136,10 @@ interface AppGraph : ViewModelGraph {
     // pelo mesmo caminho do deeplink.
     val updateMangaFromRemote: UpdateMangaFromRemote
     val getChapterByUrlAndMangaId: GetChapterByUrlAndMangaId
+
+    // INKVERSE pacote 213: adaptador do player grava
+    // progresso/historico de anime pelo WatchRepository.
+    val watchRepository: WatchRepository
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

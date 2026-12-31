@@ -120,11 +120,15 @@ class WatchRepositoryImpl(
         val animeId = database.animeQueries
             .getAnimeIdByEpisode(progress.episodeId.value)
             .awaitAsOneOrNull() ?: return
-        val completed = progress.durationMs > 0L &&
-            progress.positionMs >= progress.durationMs * 9 / 10
+        // INKVERSE pacote 213: terminou no ponto
+        // configurado (ou ultimos 5s) marca assistido e
+        // zera a posicao, igual ao caminho antigo do
+        // player, pra proxima vez comecar do inicio.
+        val completed = progress.isFinished
+        val savedPositionMs = if (completed) 0L else progress.positionMs
         database.animeQueries.updateAnimeEpisodeProgress(
             id = progress.episodeId.value,
-            positionMs = progress.positionMs,
+            positionMs = savedPositionMs,
             durationMs = progress.durationMs,
             seen = if (completed) 1L else 0L,
             watchedAt = progress.updatedAtEpochMs,
@@ -132,7 +136,7 @@ class WatchRepositoryImpl(
         database.animeQueries.upsertAnimeHistory(
             animeId = animeId,
             episodeId = progress.episodeId.value,
-            positionMs = progress.positionMs,
+            positionMs = savedPositionMs,
             durationMs = progress.durationMs,
             watchedAt = progress.updatedAtEpochMs,
         )
