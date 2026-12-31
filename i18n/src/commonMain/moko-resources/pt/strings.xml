@@ -1484,6 +1484,16 @@
     <string name="ink_pinch_to_zoom_no_video">Pinch-to-zoom no vídeo</string>
     <string name="ink_pip_automatico_ao_sair">PiP automático ao sair</string>
     <string name="ink_pip_janela_flutuante">PiP (janela flutuante)</string>
+    <string name="ink_play_capacidade_acompanhamento">Acompanhamento</string>
+    <string name="ink_play_capacidade_busca">Busca</string>
+    <string name="ink_play_capacidade_catalogo">Catálogo</string>
+    <string name="ink_play_capacidade_detalhes">Detalhes</string>
+    <string name="ink_play_capacidade_episodios">Episódios</string>
+    <string name="ink_play_capacidade_reproducao">Reprodução</string>
+    <string name="ink_play_dorama">Dorama</string>
+    <string name="ink_play_filme">Filme</string>
+    <string name="ink_play_serie">Série</string>
+    <string name="ink_play_suporta">Suporta</string>
     <string name="ink_player_de_video">Player de vídeo</string>
     <string name="ink_player_interno">Player interno</string>
     <string name="ink_popular">Popular</string>

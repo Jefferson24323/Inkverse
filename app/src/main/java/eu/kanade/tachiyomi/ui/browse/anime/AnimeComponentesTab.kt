@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.inkverse.feature.watch.PlayCapability
+import app.inkverse.feature.watch.PlaySourceCapabilities
+import app.inkverse.feature.watch.WatchContentType
 import coil3.compose.AsyncImage
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
@@ -230,6 +235,78 @@ internal fun SeloAdultoAnime() {
             )
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
+}
+
+// INKVERSE pacote 227 (Etapa 5): central de extensoes
+// mostrando tipo e capacidades do contrato do Play
+// (pacote 226). Extensao de anime atual e LEGACY_ANIME:
+// so ANIME, sem presumir filme, serie ou dorama.
+@Composable
+internal fun rotuloTipoPlay(tipo: WatchContentType): String =
+    stringResource(
+        when (tipo) {
+            WatchContentType.ANIME -> MR.strings.ink_anime
+            WatchContentType.MOVIE -> MR.strings.ink_play_filme
+            WatchContentType.SERIES -> MR.strings.ink_play_serie
+            WatchContentType.DRAMA -> MR.strings.ink_play_dorama
+        },
+    )
+
+@Composable
+internal fun rotuloCapacidadePlay(
+    capacidade: PlayCapability,
+): String =
+    stringResource(
+        when (capacidade) {
+            PlayCapability.CATALOG ->
+                MR.strings.ink_play_capacidade_catalogo
+            PlayCapability.SEARCH ->
+                MR.strings.ink_play_capacidade_busca
+            PlayCapability.DETAILS ->
+                MR.strings.ink_play_capacidade_detalhes
+            PlayCapability.EPISODES ->
+                MR.strings.ink_play_capacidade_episodios
+            PlayCapability.PLAYBACK ->
+                MR.strings.ink_play_capacidade_reproducao
+            PlayCapability.TRACKING ->
+                MR.strings.ink_play_capacidade_acompanhamento
+        },
+    )
+
+@Composable
+internal fun SeloPlay(texto: String) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .background(
+                color = MaterialTheme.colorScheme
+                    .secondaryContainer,
+                shape = MaterialTheme.shapes.small,
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+internal fun SelosCapacidadesPlay(
+    capacidades: PlaySourceCapabilities =
+        PlaySourceCapabilities.LEGACY_ANIME,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        capacidades.contentTypes.forEach { tipo ->
+            SeloPlay(rotuloTipoPlay(tipo))
+        }
+        capacidades.capabilities.forEach { capacidade ->
+            SeloPlay(rotuloCapacidadePlay(capacidade))
+        }
+    }
 }
 
 /**

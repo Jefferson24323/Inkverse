@@ -359,6 +359,23 @@ fun AnimeExtensaoDetalhesScreen(
                     },
                 )
                 HorizontalDivider()
+                // INKVERSE pacote 227: tipo e
+                // capacidades do contrato do Play
+                // (pacote 226) nos detalhes.
+                PreferenceGroupHeader(
+                    title = stringResource(
+                        MR.strings.ink_play_suporta,
+                    ),
+                )
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                        vertical = 8.dp,
+                    ),
+                ) {
+                    SelosCapacidadesPlay()
+                }
+                HorizontalDivider()
                 PreferenceGroupHeader(
                     title = stringResource(MR.strings.label_sources),
                 )

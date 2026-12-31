@@ -2585,3 +2585,17 @@ Conta/sincronizacao segue por ultimo (decisao do
 Jefferson em 2026-12-31), entao listas do Play seguem
 locais e sync nao e simulado. Sem migracao, sem
 mudanca visivel pra quem instala (sem NOVIDADES).
+
+## INKVERSE pacote 227 — Etapa 5 central de extensões
+
+Segunda fatia da Etapa 5 (fila do pacote 226): a
+lista de extensões de anime e os detalhes da extensão
+mostram tipo e capacidades do contrato do Play
+(`LEGACY_ANIME`: Anime + catálogo, busca, detalhes,
+episódios e reprodução), sem presumir filme, série ou
+dorama. Nenhuma extensão existente substituída,
+nenhuma fonte embutida, nenhum scraping, nenhuma tela
+falsa, nenhum dado tocado. Conta/sincronização segue
+por último (decisão do Jefferson em 2026-12-31). Sem
+migração; textos novos nos três idiomas e NOVIDADES
+anotado pt+en.

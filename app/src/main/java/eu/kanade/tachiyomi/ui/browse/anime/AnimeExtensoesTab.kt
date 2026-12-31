@@ -695,6 +695,11 @@ internal fun ItemExtensaoAnime(
                     SeloAdultoAnime()
                 }
             }
+            // INKVERSE pacote 227: tipo e
+            // capacidades que a extensao suporta
+            // (contrato do Play, pacote 226).
+            Spacer(Modifier.height(4.dp))
+            SelosCapacidadesPlay()
         }
         // INKVERSE pacote 177: globo em toda extensao,
         // instalada ou nao, abrindo a WebView de dentro
