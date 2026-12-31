@@ -67,28 +67,8 @@ import java.util.Locale
 private val RetroRoxo = Color(0xFF7C3AED)
 private val RetroCiano = Color(0xFF06B6D4)
 
-// Mesma curva e mesmos titulos do perfil Seu universo.
-private fun nivelRetrospectiva(capitulosLidos: Int): Pair<Int, String> {
-    fun capitulosParaNivel(n: Int): Int {
-        val anterior = n - 1
-        return 8 * anterior * anterior + 20 * anterior
-    }
-    var nivel = 1
-    while (capitulosLidos >= capitulosParaNivel(nivel + 1)) {
-        nivel++
-    }
-    val titulo = when {
-        nivel >= 50 -> "Lenda da Tinta"
-        nivel >= 40 -> "Mestre do Universo"
-        nivel >= 30 -> "Devorador de Capítulos"
-        nivel >= 20 -> "Leitor Voraz"
-        nivel >= 12 -> "Explorador de Mundos"
-        nivel >= 5 -> "Aprendiz de Tinta"
-        else -> "Primeiros Passos"
-    }
-    return nivel to titulo
-}
-
+// INKVERSE pacote 206: o nivel vem da funcao unica do
+// perfil (nivelInkverse), somando capitulos e episodios.
 private fun numeroRetrospectiva(numero: Long): String {
     return java.text.NumberFormat
         .getInstance(Locale("pt", "BR"))
@@ -116,9 +96,18 @@ internal fun LazyItemScope.RetrospectivaInkverseSection(
     val data = state.retrospectiva ?: return
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val (nivel, tituloNivel) = nivelRetrospectiva(
-        state.chapters.readChapterCount,
+    // INKVERSE pacote 206: mesmo nivel do perfil,
+    // somando capitulos e episodios, sem rebaixar.
+    val nivelAtual = nivelInkverse(
+        state.chapters.readChapterCount +
+            (
+                state.anime?.episodiosAssistidos
+                    ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                    ?.toInt() ?: 0
+                ),
     )
+    val nivel = nivelAtual.nivel
+    val tituloNivel = nivelAtual.titulo
     val conquistas = conquistasInkverse(state)
     val conquistasDesbloqueadas = conquistas.count { it.desbloqueada }
     val anime = data.anime

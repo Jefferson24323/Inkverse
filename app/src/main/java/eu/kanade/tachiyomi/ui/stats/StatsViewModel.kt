@@ -202,6 +202,18 @@ class StatsViewModel(
                         assistidos = it.assistidos,
                     )
                 },
+                diasAssistidos = dados.diasAssistidos,
+                animesVinculadosTracker =
+                dados.animesVinculadosTracker,
+                servicosTracker = dados.servicosTracker,
+                atualizacaoAutomaticaLigada =
+                dados.atualizacaoAutomaticaLigada,
+                atualizacaoAutomaticaIntervaloHoras =
+                dados.atualizacaoAutomaticaIntervaloHoras,
+                atualizacaoAutomaticaLimite =
+                dados.atualizacaoAutomaticaLimite,
+                animesNaAtualizacaoAutomatica =
+                dados.animesNaAtualizacaoAutomatica,
             )
         } catch (e: CancellationException) {
             throw e

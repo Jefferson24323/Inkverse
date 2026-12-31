@@ -2167,3 +2167,32 @@ Same as v0.19.6
   nos três idiomas; NOVIDADES pt/en anotado. Sem
   migração, sem apagar dado, função, biblioteca,
   histórico ou progresso.
+
+## INKVERSE pacote 206 — paridade mangá x anime (leva 14)
+
+- Estatísticas/perfil contando anime: o Seu universo soma
+  capítulos lidos e episódios assistidos na mesma curva de
+  nível (função única nivelInkverse, reusada pela
+  retrospectiva no lugar da cópia dela; só soma, então o
+  nível nunca cai — com 12.707 capítulos ele segue no
+  nível 39 e os episódios só aproximam do próximo).
+- Sequência atual/melhor e calendário de 28 dias juntam
+  dias de leitura e dias assistindo (consulta nova
+  getAnimeWatchedDays, dia distinto no banco no fuso
+  atual), sem contar o mesmo dia duas vezes.
+- Conquistas: tempo e sequência somados (tempo assistido
+  com o teto de 6h por episódio dos pacotes 169/189) e
+  conquistas novas de episódios (1/100/1.000/5.000),
+  animes concluídos (1/10) e coleção de animes
+  (100/1.000/10.000).
+- Compartilhar progresso: texto e imagem com episódios
+  assistidos, animes na biblioteca e sequência somada.
+- Aba Animes das Estatísticas ganha bloco de trackers
+  (animes monitorados e serviços usados, só contagem das
+  chaves de vínculo, sem token e sem nota inventada) e
+  bloco de atualização automática (animes na rodada pelo
+  escopo escolhido, ligada a cada quantas horas e limite
+  por rodada), igual aos blocos do mangá. 12 textos novos
+  nos três idiomas; NOVIDADES pt/en anotado. Sem
+  migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.

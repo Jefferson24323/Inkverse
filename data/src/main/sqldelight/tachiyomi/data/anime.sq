@@ -863,6 +863,34 @@ SELECT
         AND (duration_ms = 0 OR duration_ms > 21600000)
     )) AS duracoes_limitadas;
 
+-- INKVERSE pacote 206 (paridade, leva 14): dias em que
+-- assistiu, pro perfil somar sequencia e calendario com
+-- os dias de leitura. O deslocamento e o do fuso atual
+-- do aparelho, passado pelo app; dia distinto no banco,
+-- sem carregar o historico inteiro.
+getAnimeWatchedDays:
+SELECT DISTINCT (watched_at + :deslocamentoMs) / 86400000
+    AS dia
+FROM anime_history
+WHERE watched_at > 0
+ORDER BY dia;
+
+-- INKVERSE pacote 206: quantos animes entram na rodada
+-- de atualizacao automatica com o escopo escolhido, igual
+-- ao "na atualizacao global" do manga. Somente assistindo
+-- e quem ja assistiu ou parou no meio de um episodio.
+getAnimeAutoUpdateCount:
+SELECT count(*) FROM anime a
+WHERE a.favorite = 1
+    AND (
+        :somenteAssistindo = 0
+        OR EXISTS (
+            SELECT 1 FROM anime_episode e
+            WHERE e.anime_id = a.id
+                AND (e.seen = 1 OR e.last_position_ms > 0)
+        )
+    );
+
 -- Fontes mais assistidas: o nome bonito e resolvido no app
 -- (fonte nao instalada junta num grupo so); o limite e maior
 -- que o exibido pra sobrar nome depois dessa juncao.

@@ -161,6 +161,38 @@ object AnimeTrackers {
             .apply()
     }
 
+    // INKVERSE pacote 206 (paridade, leva 14): quantos
+    // animes tem vinculo e em quantos servicos, pras
+    // estatisticas igual ao bloco de trackers do manga.
+    // So contagem das chaves de vinculo: token, usuario e
+    // titulo nao saem daqui.
+    data class ResumoVinculos(
+        val animes: Long,
+        val servicos: Long,
+    )
+
+    fun resumoVinculos(context: Context): ResumoVinculos {
+        val animes = mutableSetOf<String>()
+        val servicos = mutableSetOf<String>()
+        for (chave in prefs(context).all.keys) {
+            if (!chave.startsWith("vinculo:") ||
+                chave.endsWith(":titulo")
+            ) {
+                continue
+            }
+            val resto = chave.removePrefix("vinculo:")
+            val servico = resto.substringBefore(':')
+            val anime = resto.substringAfter(':', "")
+            if (servico.isBlank() || anime.isBlank()) continue
+            servicos += servico
+            animes += anime
+        }
+        return ResumoVinculos(
+            animes = animes.size.toLong(),
+            servicos = servicos.size.toLong(),
+        )
+    }
+
     fun nomeServico(servico: String): String {
         return when (servico) {
             ANILIST -> "AniList"

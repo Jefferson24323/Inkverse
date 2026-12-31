@@ -414,6 +414,85 @@ private fun LazyListScope.animeStatsItems(
             }
         }
     }
+    // INKVERSE pacote 206: bloco de trackers e de
+    // atualizacao automatica do anime, igual aos blocos
+    // do manga (monitorados/usados e na atualizacao
+    // global). Sem nota media: o vinculo de anime nao
+    // guarda nota, entao nada e inventado.
+    item {
+        SectionCard(MR.strings.label_tracker_section) {
+            Row {
+                StatsItem(
+                    formatarNumeroLongoInkverse(
+                        data.animesVinculadosTracker,
+                    ),
+                    stringResource(
+                        MR.strings.ink_stats_anime_monitorados,
+                    ),
+                )
+                StatsItem(
+                    formatarNumeroLongoInkverse(
+                        data.servicosTracker,
+                    ),
+                    stringResource(
+                        MR.strings.ink_stats_anime_servicos,
+                    ),
+                )
+            }
+        }
+    }
+    item {
+        SectionCard {
+            Text(
+                text = stringResource(
+                    MR.strings
+                        .ink_stats_anime_atualizacao_automatica,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row {
+                StatsItem(
+                    formatarNumeroLongoInkverse(
+                        data.animesNaAtualizacaoAutomatica,
+                    ),
+                    stringResource(
+                        MR.strings
+                            .ink_stats_anime_na_atualizacao,
+                    ),
+                )
+                StatsItem(
+                    if (data.atualizacaoAutomaticaLigada) {
+                        stringResource(
+                            MR.strings
+                                .ink_stats_anime_atualizacao_ligada,
+                            data
+                                .atualizacaoAutomaticaIntervaloHoras,
+                        )
+                    } else {
+                        stringResource(
+                            MR.strings
+                                .ink_stats_anime_atualizacao_desligada,
+                        )
+                    },
+                    stringResource(
+                        MR.strings
+                            .ink_stats_anime_atualizacao_automatica,
+                    ),
+                )
+                StatsItem(
+                    formatarNumeroInkverse(
+                        data.atualizacaoAutomaticaLimite,
+                    ),
+                    stringResource(
+                        MR.strings
+                            .ink_stats_anime_atualizacao_limite,
+                    ),
+                )
+            }
+        }
+    }
     if (data.fontesMaisAssistidas.isNotEmpty()) {
         item {
             SectionCard {
@@ -555,6 +634,29 @@ private fun formatarNumeroInkverse(numero: Int): String {
 
 private val InkRoxo = Color(0xFF7C3AED)
 private val InkCiano = Color(0xFF06B6D4)
+
+@Composable
+private fun textoCompartilharPerfil(
+    nivel: Int,
+    tituloNivel: String,
+    capitulosLidos: Int,
+    episodiosAssistidos: Int,
+    obrasBiblioteca: Int,
+    animesBiblioteca: Int,
+    sequenciaDias: Int,
+): String {
+    return stringResource(
+        MR.strings.ink_perfil_compartilhar_texto,
+        nivel,
+        tituloNivel,
+        formatarNumeroInkverse(capitulosLidos),
+        formatarNumeroInkverse(episodiosAssistidos),
+        obrasBiblioteca,
+        animesBiblioteca,
+        sequenciaDias,
+    )
+}
+
 internal data class ConquistaInkverse(
     val titulo: String,
     val descricao: String,
@@ -564,26 +666,31 @@ internal data class ConquistaInkverse(
     val desbloqueada: Boolean get() = atual >= meta
 }
 
-@Composable
-private fun LazyItemScope.PerfilInkverseSection(
-    state: StatsScreenState.Success,
-) {
-    val capitulosLidos = state.chapters.readChapterCount
+// INKVERSE pacote 206 (paridade, leva 14): nivel do Seu
+// universo somando capitulos lidos e episodios
+// assistidos na mesma curva de sempre. Como so soma, o
+// nivel nunca cai: quem ja era veterano na leitura
+// continua no mesmo nivel ou sobe com o que assiste.
+internal data class NivelInkverse(
+    val nivel: Int,
+    val titulo: String,
+    val progresso: Float,
+    val faltam: Int,
+)
 
-    // Curva progressiva: cada nivel pede mais capitulos que o anterior.
-    fun capitulosParaNivel(n: Int): Int {
+internal fun nivelInkverse(pontos: Int): NivelInkverse {
+    // Curva progressiva: cada nivel pede mais que o anterior.
+    fun pontosParaNivel(n: Int): Int {
         val anterior = n - 1
         return 8 * anterior * anterior + 20 * anterior
     }
     var nivel = 1
-    while (capitulosLidos >= capitulosParaNivel(nivel + 1)) {
+    while (pontos >= pontosParaNivel(nivel + 1)) {
         nivel++
     }
-    val baseNivel = capitulosParaNivel(nivel)
-    val proximoNivel = capitulosParaNivel(nivel + 1)
-    val progressoNivel = (capitulosLidos - baseNivel).toFloat() / (proximoNivel - baseNivel)
-    val faltam = proximoNivel - capitulosLidos
-    val tituloNivel = when {
+    val baseNivel = pontosParaNivel(nivel)
+    val proximoNivel = pontosParaNivel(nivel + 1)
+    val titulo = when {
         nivel >= 50 -> "Lenda da Tinta"
         nivel >= 40 -> "Mestre do Universo"
         nivel >= 30 -> "Devorador de Capítulos"
@@ -592,6 +699,68 @@ private fun LazyItemScope.PerfilInkverseSection(
         nivel >= 5 -> "Aprendiz de Tinta"
         else -> "Primeiros Passos"
     }
+    return NivelInkverse(
+        nivel = nivel,
+        titulo = titulo,
+        progresso = (pontos - baseNivel).toFloat() /
+            (proximoNivel - baseNivel),
+        faltam = proximoNivel - pontos,
+    )
+}
+
+// INKVERSE pacote 206: sequencia atual e melhor somando
+// dias de leitura e dias assistindo, sem contar o mesmo
+// dia duas vezes.
+internal fun sequenciasInkverse(
+    dias: Collection<Long>,
+): Pair<Int, Int> {
+    val ordenados = dias.distinct().sorted()
+    val conjunto = ordenados.toHashSet()
+    val fuso = java.util.TimeZone.getDefault()
+    val agora = System.currentTimeMillis()
+    val hoje = (agora + fuso.getOffset(agora)) / 86_400_000L
+    var atual = 0
+    var dia = if (hoje in conjunto) hoje else hoje - 1
+    while (dia in conjunto) {
+        atual++
+        dia--
+    }
+    var melhor = 0
+    var corrida = 0
+    var anterior: Long? = null
+    for (diaAtivo in ordenados) {
+        corrida = if (anterior != null &&
+            diaAtivo == anterior + 1
+        ) {
+            corrida + 1
+        } else {
+            1
+        }
+        if (corrida > melhor) melhor = corrida
+        anterior = diaAtivo
+    }
+    return atual to melhor
+}
+
+@Composable
+private fun LazyItemScope.PerfilInkverseSection(
+    state: StatsScreenState.Success,
+) {
+    val capitulosLidos = state.chapters.readChapterCount
+    val episodiosAssistidos = state.anime
+        ?.episodiosAssistidos
+        ?.coerceAtMost(Int.MAX_VALUE.toLong())
+        ?.toInt() ?: 0
+    val nivelAtual = nivelInkverse(
+        capitulosLidos + episodiosAssistidos,
+    )
+    val nivel = nivelAtual.nivel
+    val tituloNivel = nivelAtual.titulo
+    val progressoNivel = nivelAtual.progresso
+    val faltam = nivelAtual.faltam
+    val diasAtivos = state.profile.readingDays +
+        state.anime?.diasAssistidos.orEmpty()
+    val sequenciaAtual = sequenciasInkverse(diasAtivos).first
     val conquistas = conquistasInkverse(state)
     val context = LocalContext.current
     val nomeLeitor = context
@@ -660,10 +829,17 @@ private fun LazyItemScope.PerfilInkverseSection(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = when (state.profile.currentStreak) {
-                        0 -> "Leia hoje para começar uma sequência"
-                        1 -> "Sequência de 1 dia lendo"
-                        else -> "Sequência de ${state.profile.currentStreak} dias lendo"
+                    text = when (sequenciaAtual) {
+                        0 -> stringResource(
+                            MR.strings.ink_perfil_sequencia_zero,
+                        )
+                        1 -> stringResource(
+                            MR.strings.ink_perfil_sequencia_um,
+                        )
+                        else -> stringResource(
+                            MR.strings.ink_perfil_sequencia_dias,
+                            sequenciaAtual,
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -688,8 +864,13 @@ private fun LazyItemScope.PerfilInkverseSection(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "${formatarNumeroInkverse(capitulosLidos)} capítulos lidos · " +
-                "faltam ${formatarNumeroInkverse(faltam)} para o nível ${nivel + 1}",
+            text = stringResource(
+                MR.strings.ink_perfil_nivel_detalhe,
+                formatarNumeroInkverse(capitulosLidos),
+                formatarNumeroInkverse(episodiosAssistidos),
+                formatarNumeroInkverse(faltam),
+                nivel + 1,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -699,7 +880,7 @@ private fun LazyItemScope.PerfilInkverseSection(
             style = MaterialTheme.typography.titleSmall,
         )
         Spacer(Modifier.height(8.dp))
-        CalendarioLeitura(state.profile.readingDays)
+        CalendarioLeitura(diasAtivos)
         Spacer(Modifier.height(16.dp))
         Text(
             text = "Conquistas · ${conquistas.count { it.desbloqueada }} de ${conquistas.size}",
@@ -770,17 +951,27 @@ private fun LazyItemScope.PerfilInkverseSection(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = {
-                val texto = "Meu universo no INKVERSE: nível $nivel ($tituloNivel), " +
-                    "${formatarNumeroInkverse(capitulosLidos)} capítulos lidos, " +
-                    "${state.overview.libraryMangaCount} obras na biblioteca e " +
-                    "sequência de ${state.profile.currentStreak} dias lendo."
+                val texto = textoCompartilharPerfil(
+                    nivel = nivel,
+                    tituloNivel = tituloNivel,
+                    capitulosLidos = capitulosLidos,
+                    episodiosAssistidos = episodiosAssistidos,
+                    obrasBiblioteca =
+                    state.overview.libraryMangaCount,
+                    animesBiblioteca = state.anime
+                        ?.biblioteca
+                        ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                        ?.toInt() ?: 0,
+                    sequenciaDias = sequenciaAtual,
+                )
                 compartilharProgressoInkverse(
                     context = context,
                     nome = nomeLeitor,
                     nivel = nivel,
                     tituloNivel = tituloNivel,
                     capitulosLidos = capitulosLidos,
-                    sequenciaDias = state.profile.currentStreak,
+                    episodiosAssistidos = episodiosAssistidos,
+                    sequenciaDias = sequenciaAtual,
                     conquistasDesbloqueadas = conquistas.count { it.desbloqueada },
                     totalConquistas = conquistas.size,
                     progressoNivel = progressoNivel,
@@ -828,8 +1019,26 @@ internal fun conquistasInkverse(
     state: StatsScreenState.Success,
 ): List<ConquistaInkverse> {
     val capitulosLidos = state.chapters.readChapterCount
-    val horasLidas =
-        (state.overview.totalReadDuration / 3_600_000L).toInt()
+    // INKVERSE pacote 206: conquistas somam o anime.
+    // Tempo assistido ja vem com teto de 6h por episodio
+    // (pacotes 169/189), sequencia junta dias de leitura
+    // e dias assistindo, e entram conquistas de
+    // episodios, animes concluidos e colecao de animes.
+    val anime = state.anime
+    val episodiosAssistidos = anime
+        ?.episodiosAssistidos
+        ?.coerceAtMost(Int.MAX_VALUE.toLong())
+        ?.toInt() ?: 0
+    val horasTotais = (
+        (
+            state.overview.totalReadDuration +
+                (anime?.tempoAssistidoMs ?: 0L)
+            ) / 3_600_000L
+        ).toInt()
+    val melhorSequencia = sequenciasInkverse(
+        state.profile.readingDays +
+            anime?.diasAssistidos.orEmpty(),
+    ).second
     return listOf(
         ConquistaInkverse("Primeiro capítulo", "Comece a sua jornada", capitulosLidos, 1),
         ConquistaInkverse("Maratonista", "Leia 100 capítulos", capitulosLidos, 100),
@@ -870,25 +1079,104 @@ internal fun conquistasInkverse(
         ),
         ConquistaInkverse(
             "Semana perfeita",
-            "Leia 7 dias seguidos",
-            state.profile.bestStreak,
+            "Leia ou assista 7 dias seguidos",
+            melhorSequencia,
             7,
         ),
         ConquistaInkverse(
             "Mês de Tinta",
-            "Leia 30 dias seguidos",
-            state.profile.bestStreak,
+            "Leia ou assista 30 dias seguidos",
+            melhorSequencia,
             30,
         ),
         ConquistaInkverse(
             "Cem Dias de Tinta",
-            "Leia 100 dias seguidos",
-            state.profile.bestStreak,
+            "Leia ou assista 100 dias seguidos",
+            melhorSequencia,
             100,
         ),
-        ConquistaInkverse("Tempo de tinta", "Some 10 horas de leitura", horasLidas, 10),
-        ConquistaInkverse("Cem Horas de Tinta", "Some 100 horas de leitura", horasLidas, 100),
-        ConquistaInkverse("Eternidade em Tinta", "Some 500 horas de leitura", horasLidas, 500),
+        ConquistaInkverse(
+            "Tempo de tinta",
+            "Some 10 horas lendo e assistindo",
+            horasTotais,
+            10,
+        ),
+        ConquistaInkverse(
+            "Cem Horas de Tinta",
+            "Some 100 horas lendo e assistindo",
+            horasTotais,
+            100,
+        ),
+        ConquistaInkverse(
+            "Eternidade em Tinta",
+            "Some 500 horas lendo e assistindo",
+            horasTotais,
+            500,
+        ),
+        ConquistaInkverse(
+            "Primeiro episódio",
+            "Assista o primeiro episódio",
+            episodiosAssistidos,
+            1,
+        ),
+        ConquistaInkverse(
+            "Maratona de Anime",
+            "Assista 100 episódios",
+            episodiosAssistidos,
+            100,
+        ),
+        ConquistaInkverse(
+            "Mil Episódios",
+            "Assista 1.000 episódios",
+            episodiosAssistidos,
+            1_000,
+        ),
+        ConquistaInkverse(
+            "Cinco Mil Episódios",
+            "Assista 5.000 episódios",
+            episodiosAssistidos,
+            5_000,
+        ),
+        ConquistaInkverse(
+            "Anime concluído",
+            "Conclua um anime da biblioteca",
+            anime?.concluidos
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: 0,
+            1,
+        ),
+        ConquistaInkverse(
+            "Finalizador de Animes",
+            "Conclua 10 animes da biblioteca",
+            anime?.concluidos
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: 0,
+            10,
+        ),
+        ConquistaInkverse(
+            "Colecionador de Animes",
+            "Tenha 100 animes na biblioteca",
+            anime?.biblioteca
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: 0,
+            100,
+        ),
+        ConquistaInkverse(
+            "Universo de Animes",
+            "Tenha 1.000 animes na biblioteca",
+            anime?.biblioteca
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: 0,
+            1_000,
+        ),
+        ConquistaInkverse(
+            "Galáxia de Animes",
+            "Tenha 10.000 animes na biblioteca",
+            anime?.biblioteca
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: 0,
+            10_000,
+        ),
     )
 }
 
@@ -935,6 +1223,7 @@ private fun compartilharProgressoInkverse(
     nivel: Int,
     tituloNivel: String,
     capitulosLidos: Int,
+    episodiosAssistidos: Int,
     sequenciaDias: Int,
     conquistasDesbloqueadas: Int,
     totalConquistas: Int,
@@ -949,6 +1238,7 @@ private fun compartilharProgressoInkverse(
             nivel = nivel,
             tituloNivel = tituloNivel,
             capitulosLidos = capitulosLidos,
+            episodiosAssistidos = episodiosAssistidos,
             sequenciaDias = sequenciaDias,
             conquistasDesbloqueadas = conquistasDesbloqueadas,
             totalConquistas = totalConquistas,
@@ -989,6 +1279,7 @@ private fun gerarImagemProgressoInkverse(
     nivel: Int,
     tituloNivel: String,
     capitulosLidos: Int,
+    episodiosAssistidos: Int,
     sequenciaDias: Int,
     conquistasDesbloqueadas: Int,
     totalConquistas: Int,
@@ -1089,16 +1380,33 @@ private fun gerarImagemProgressoInkverse(
         pincel(0xFFB79CFF.toInt(), 48f, negrito = true),
     )
 
-    // Tres numeros: capitulos, sequencia e conquistas.
+    // Quatro numeros: capitulos, episodios, sequencia e
+    // conquistas (pacote 206: o anime entra na imagem).
     val numeros = listOf(
         formatarNumeroInkverse(capitulosLidos) to "capítulos lidos",
-        sequenciaDias.toString() to if (sequenciaDias == 1) "dia seguido" else "dias seguidos",
+        formatarNumeroInkverse(episodiosAssistidos) to
+            "episódios assistidos",
+        sequenciaDias.toString() to if (sequenciaDias == 1) {
+            "dia seguido"
+        } else {
+            "dias seguidos"
+        },
         "$conquistasDesbloqueadas de $totalConquistas" to "conquistas",
     )
     numeros.forEachIndexed { indice, (valor, rotulo) ->
-        val x = 270f + indice * 270f
-        canvas.drawText(valor, x, 786f, pincel(0xFFFFFFFF.toInt(), 62f, negrito = true))
-        canvas.drawText(rotulo, x, 836f, pincel(0xFF9AA3B8.toInt(), 34f))
+        val x = 192f + indice * 232f
+        canvas.drawText(
+            valor,
+            x,
+            786f,
+            pincel(0xFFFFFFFF.toInt(), 54f, negrito = true),
+        )
+        canvas.drawText(
+            rotulo,
+            x,
+            836f,
+            pincel(0xFF9AA3B8.toInt(), 30f),
+        )
     }
 
     // Barra de progresso ate o proximo nivel.
@@ -1128,7 +1436,8 @@ private fun gerarImagemProgressoInkverse(
         },
     )
     canvas.drawText(
-        "Faltam ${formatarNumeroInkverse(faltam)} capítulos para o nível ${nivel + 1}",
+        "Faltam ${formatarNumeroInkverse(faltam)} capítulos " +
+            "ou episódios para o nível ${nivel + 1}",
         centroX,
         1016f,
         pincel(0xFF9AA3B8.toInt(), 38f),
@@ -1145,7 +1454,7 @@ private fun gerarImagemProgressoInkverse(
         },
     )
     canvas.drawText(
-        "meu universo de leitura",
+        "meu universo de leitura e anime",
         centroX,
         1240f,
         pincel(0xFF9AA3B8.toInt(), 34f),

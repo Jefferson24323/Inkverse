@@ -50,6 +50,18 @@ sealed interface StatsData {
         val downloadsNaFila: Long,
         val downloadsBytes: Long,
         val fontesMaisAssistidas: List<Fonte>,
+        // INKVERSE pacote 206 (paridade, leva 14): o
+        // perfil Seu universo soma o anime: dias em que
+        // assistiu (sequencia e calendario junto da
+        // leitura), vinculos de tracker e o bloco de
+        // atualizacao automatica, igual ao do manga.
+        val diasAssistidos: List<Long> = emptyList(),
+        val animesVinculadosTracker: Long = 0L,
+        val servicosTracker: Long = 0L,
+        val atualizacaoAutomaticaLigada: Boolean = false,
+        val atualizacaoAutomaticaIntervaloHoras: Int = 0,
+        val atualizacaoAutomaticaLimite: Int = 0,
+        val animesNaAtualizacaoAutomatica: Long = 0L,
     ) : StatsData {
         data class Fonte(
             val nome: String,

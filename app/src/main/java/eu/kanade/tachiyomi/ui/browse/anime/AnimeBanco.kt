@@ -207,6 +207,17 @@ data class EstatisticasAnime(
     val downloadsNaFila: Long,
     val downloadsBytes: Long,
     val fontesMaisAssistidas: List<FonteMaisAssistida>,
+    // INKVERSE pacote 206 (paridade, leva 14): dias
+    // assistidos, vinculos de tracker e atualizacao
+    // automatica, pro perfil e pros blocos das
+    // estatisticas de anime igual aos do manga.
+    val diasAssistidos: List<Long> = emptyList(),
+    val animesVinculadosTracker: Long = 0L,
+    val servicosTracker: Long = 0L,
+    val atualizacaoAutomaticaLigada: Boolean = false,
+    val atualizacaoAutomaticaIntervaloHoras: Int = 0,
+    val atualizacaoAutomaticaLimite: Int = 0,
+    val animesNaAtualizacaoAutomatica: Long = 0L,
 )
 
 data class FonteMaisAssistida(
@@ -2143,9 +2154,34 @@ object AnimeBanco {
                     .thenBy { it.nome.lowercase() },
             )
             .take(5)
+        // INKVERSE pacote 206: dias assistidos no fuso
+        // atual, resumo dos vinculos de tracker (so
+        // contagem, nenhum token sai daqui) e a
+        // atualizacao automatica com quantos animes
+        // entram na rodada dela.
+        val deslocamentoMs = java.util.TimeZone
+            .getDefault()
+            .getOffset(System.currentTimeMillis())
+            .toLong()
+        val diasAssistidos = queries
+            .getAnimeWatchedDays(deslocamentoMs)
+            .awaitAsList()
+        val vinculos = AnimeTrackers.resumoVinculos(context)
+        val automatica = AnimeAtualizacaoAutomatica.ler(context)
+        val naAutomatica = queries.getAnimeAutoUpdateCount(
+            if (automatica.somenteAssistindo) 1L else 0L,
+        ).awaitAsOne()
         AnimeDownloads.inicializar(context)
         val downloads = AnimeDownloads.itens.value
         return base.copy(
+            diasAssistidos = diasAssistidos,
+            animesVinculadosTracker = vinculos.animes,
+            servicosTracker = vinculos.servicos,
+            atualizacaoAutomaticaLigada = automatica.ligada,
+            atualizacaoAutomaticaIntervaloHoras =
+            automatica.intervaloHoras,
+            atualizacaoAutomaticaLimite = automatica.limite,
+            animesNaAtualizacaoAutomatica = naAutomatica,
             downloadsConcluidos = downloads.count {
                 it.estado == EstadoDownloadAnime.CONCLUIDO
             }.toLong(),
