@@ -1228,6 +1228,7 @@
     <string name="ink_janela_comeca">Window starts at</string>
     <string name="ink_janela_termina">Window ends at</string>
     <string name="ink_limite_espaco_downloads">Download storage limit</string>
+    <string name="ink_quadrinhos">Comics</string>
     <string name="ink_sem_limite_espaco_toque">No limit. Tap to set a limit in GB</string>
     <string name="ink_limite_espaco_atingido_aviso">Storage limit reached: new downloads wait until you free up space. Nothing is deleted on its own; delete watched episodes below or by anime</string>
     <string name="ink_baixar_so_carregando">Download only while charging</string>

@@ -1,8 +1,11 @@
 package eu.kanade.tachiyomi.ui.inicio
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +20,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,11 +35,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,11 +84,15 @@ import mihon.core.designsystem.utils.isExpandedWidthWindow
 import mihon.core.navigation.BuscaUnificadaRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Notifications
+import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -138,6 +153,87 @@ fun InicioTab() {
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
+                        }
+                    },
+                    // INKVERSE pacote 183: topo do layout
+                    // principal igual ao print: avatar,
+                    // sino de atualizacoes e lupa.
+                    actions = {
+                        if (layout == AppLayout.INKVERSE) {
+                            val fotoPerfil = remember {
+                                val arquivo = File(
+                                    context.filesDir,
+                                    "avatar_inkverse.jpg",
+                                )
+                                if (arquivo.exists()) {
+                                    runCatching {
+                                        BitmapFactory.decodeFile(
+                                            arquivo.absolutePath,
+                                        )
+                                    }.getOrNull()
+                                } else {
+                                    null
+                                }
+                            }
+                            val modificadorAvatar = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = 2.dp,
+                                    brush = Brush.horizontalGradient(
+                                        layout.gradienteDestaque,
+                                    ),
+                                    shape = CircleShape,
+                                )
+                                .clickable {
+                                    resultEventBus.sendResult<TabEvent>(
+                                        TabEvent.More(false),
+                                    )
+                                }
+                            if (fotoPerfil != null) {
+                                Image(
+                                    bitmap = fotoPerfil.asImageBitmap(),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = modificadorAvatar,
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(
+                                        R.drawable.ink_icon,
+                                    ),
+                                    contentDescription = null,
+                                    modifier = modificadorAvatar,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    resultEventBus.sendResult<TabEvent>(
+                                        TabEvent.Updates,
+                                    )
+                                },
+                            ) {
+                                Icon(
+                                    imageVector =
+                                    MaterialSymbols.Rounded.Notifications,
+                                    contentDescription = stringResource(
+                                        MR.strings.ink_atualizacoes,
+                                    ),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    navigator.push(BuscaUnificadaRoute())
+                                },
+                            ) {
+                                Icon(
+                                    imageVector =
+                                    MaterialSymbols.Rounded.Search,
+                                    contentDescription = stringResource(
+                                        MR.strings.ink_buscar,
+                                    ),
+                                )
+                            }
                         }
                     },
                 )
@@ -279,8 +375,23 @@ fun InicioTab() {
                                     layout.espacamentoSecoes,
                                 ),
                             ) {
-                                SecaoDescoberta()
-                                SecaoContinuarUnificado()
+                                SecaoDescoberta(
+                                    estiloPrincipal =
+                                    layout == AppLayout.INKVERSE,
+                                )
+                                SecaoContinuarUnificado(
+                                    onVerTudo =
+                                    if (layout == AppLayout.INKVERSE) {
+                                        {
+                                            resultEventBus
+                                                .sendResult<TabEvent>(
+                                                    TabEvent.History,
+                                                )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
                                 SecaoAnimesTemporada(
                                     onBuscar = { titulo ->
                                         navigator.push(
@@ -327,19 +438,79 @@ fun InicioTab() {
                             }
                         }
                     } else {
-                        SecaoDescoberta()
-
-                        SecaoContinuarUnificado()
-
-                        SecaoAnimesTemporada(
-                            onBuscar = { titulo ->
-                                navigator.push(BuscaUnificadaRoute(titulo, 1))
+                        // INKVERSE pacote 183: chips do print
+                        // (Todos/Mangas/Quadrinhos/Animes/
+                        // Favoritos/Novidades) filtrando as
+                        // secoes do Inicio no layout principal.
+                        var filtroInicio by remember {
+                            mutableIntStateOf(0)
+                        }
+                        val principal = layout == AppLayout.INKVERSE
+                        val mostrarBusca = !principal ||
+                            filtroInicio in listOf(0, 1, 2)
+                        val mostrarContinuar = !principal ||
+                            filtroInicio != 5
+                        val mostrarTemporada = !principal ||
+                            filtroInicio in listOf(0, 3, 5)
+                        val mostrarDepois = !principal ||
+                            filtroInicio in listOf(0, 3, 4)
+                        val mostrarSortear = !principal ||
+                            filtroInicio in listOf(0, 3)
+                        val mostrarNovidades = !principal ||
+                            filtroInicio in listOf(0, 1, 2, 5)
+                        SecaoDescoberta(
+                            mostrarBusca = mostrarBusca,
+                            estiloPrincipal = principal,
+                            abaixoDoCampo = {
+                                if (principal) {
+                                    ChipsFiltroInicio(
+                                        selecionado = filtroInicio,
+                                        onSelecionar = {
+                                            filtroInicio = it
+                                        },
+                                    )
+                                }
                             },
                         )
 
-                        SecaoQueroAssistirDepois()
+                        if (mostrarContinuar) {
+                            SecaoContinuarUnificado(
+                                filtroMidia = when {
+                                    !principal -> null
+                                    filtroInicio in listOf(1, 2) -> 0
+                                    filtroInicio == 3 -> 1
+                                    else -> null
+                                },
+                                onVerTudo = if (principal) {
+                                    {
+                                        resultEventBus
+                                            .sendResult<TabEvent>(
+                                                TabEvent.History,
+                                            )
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
 
-                        SecaoSortearEpisodio()
+                        if (mostrarTemporada) {
+                            SecaoAnimesTemporada(
+                                onBuscar = { titulo ->
+                                    navigator.push(
+                                        BuscaUnificadaRoute(titulo, 1),
+                                    )
+                                },
+                            )
+                        }
+
+                        if (mostrarDepois) {
+                            SecaoQueroAssistirDepois()
+                        }
+
+                        if (mostrarSortear) {
+                            SecaoSortearEpisodio()
+                        }
 
                         if (recentes != null && recentes.isEmpty() &&
                             novidades.isEmpty()
@@ -353,18 +524,23 @@ fun InicioTab() {
                             )
                         }
 
-                        SecaoNovidadesInicio(
-                            novidades = novidades,
-                            layout = layout,
-                            onVerTudo = {
-                                resultEventBus.sendResult<TabEvent>(
-                                    TabEvent.Updates,
-                                )
-                            },
-                            onAbrirManga = { mangaId ->
-                                navigator.push(MangaRoute(mangaId))
-                            },
-                        )
+                        if (mostrarNovidades) {
+                            SecaoNovidadesInicio(
+                                novidades = novidades,
+                                layout = layout,
+                                onVerTudo = {
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent.Updates,
+                                        )
+                                },
+                                onAbrirManga = { mangaId ->
+                                    navigator.push(
+                                        MangaRoute(mangaId),
+                                    )
+                                },
+                            )
+                        }
 
                         CartaoSeuUniversoInicio(
                             dashboard = dashboard,
@@ -523,6 +699,66 @@ private fun CartaoSeuUniversoInicio(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+// INKVERSE pacote 183: chips de filtro do Inicio no layout
+// principal, selecionado em gradiente roxo/ciano como no print.
+@Composable
+private fun ChipsFiltroInicio(
+    selecionado: Int,
+    onSelecionar: (Int) -> Unit,
+) {
+    val rotulos = listOf(
+        stringResource(MR.strings.ink_todos),
+        stringResource(MR.strings.ink_mangas),
+        stringResource(MR.strings.ink_quadrinhos),
+        stringResource(MR.strings.ink_animes),
+        stringResource(MR.strings.ink_favoritos),
+        stringResource(MR.strings.ink_novidades),
+    )
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(rotulos.size) { indice ->
+            val ativo = indice == selecionado
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .then(
+                        if (ativo) {
+                            Modifier.background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                            )
+                        } else {
+                            Modifier.background(
+                                MaterialTheme.colorScheme
+                                    .surfaceContainerHigh,
+                            )
+                        },
+                    )
+                    .clickable { onSelecionar(indice) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = rotulos[indice],
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (ativo) {
+                        FontWeight.Bold
+                    } else {
+                        FontWeight.Normal
+                    },
+                    color = if (ativo) {
+                        Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
         }
     }
 }

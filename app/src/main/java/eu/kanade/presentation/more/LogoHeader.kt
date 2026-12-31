@@ -27,7 +27,7 @@ fun LogoHeader(
             contentDescription = null,
             modifier = Modifier
                 .padding(iconPadding)
-                .size(128.dp),
+                .size(160.dp),
         )
         HorizontalDivider()
     }

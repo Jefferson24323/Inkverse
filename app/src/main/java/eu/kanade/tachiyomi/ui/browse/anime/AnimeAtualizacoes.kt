@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -38,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.CancellationException
@@ -66,11 +74,14 @@ import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
+import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Schedule
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.SimpleDateFormat
@@ -457,32 +468,69 @@ fun DialogoAtualizarBibliotecaAnimes(
 @Composable
 fun HistoricoEAtualizacoesAnimes() {
     var aba by remember { mutableIntStateOf(0) }
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            FilterChip(
-                selected = aba == 0,
-                onClick = { aba = 0 },
-                label = { Text(stringResource(MR.strings.ink_historico)) },
-            )
-            FilterChip(
-                selected = aba == 1,
-                onClick = { aba = 1 },
-                label = { Text(stringResource(MR.strings.ink_atualizacoes)) },
-            )
-            FilterChip(
-                selected = aba == 2,
-                onClick = { aba = 2 },
-                label = {
-                    Text(
-                        stringResource(
-                            MR.strings.ink_calendario_de_lancamentos,
-                        ),
-                    )
-                },
-            )
+            if (principal) {
+                // INKVERSE pacote 183: chips com icone,
+                // selecionado em gradiente, igual ao print.
+                ChipHistoricoAnime(
+                    texto = stringResource(MR.strings.ink_historico),
+                    icone = MaterialSymbols.Rounded.Schedule,
+                    ativo = aba == 0,
+                    onClick = { aba = 0 },
+                )
+                ChipHistoricoAnime(
+                    texto = stringResource(
+                        MR.strings.ink_atualizacoes,
+                    ),
+                    icone = MaterialSymbols.Rounded.Notifications,
+                    ativo = aba == 1,
+                    onClick = { aba = 1 },
+                )
+                ChipHistoricoAnime(
+                    texto = stringResource(
+                        MR.strings.ink_calendario_de_lancamentos,
+                    ),
+                    icone = MaterialSymbols.Rounded.CalendarMonth,
+                    ativo = aba == 2,
+                    onClick = { aba = 2 },
+                )
+            } else {
+                FilterChip(
+                    selected = aba == 0,
+                    onClick = { aba = 0 },
+                    label = {
+                        Text(stringResource(MR.strings.ink_historico))
+                    },
+                )
+                FilterChip(
+                    selected = aba == 1,
+                    onClick = { aba = 1 },
+                    label = {
+                        Text(
+                            stringResource(MR.strings.ink_atualizacoes),
+                        )
+                    },
+                )
+                FilterChip(
+                    selected = aba == 2,
+                    onClick = { aba = 2 },
+                    label = {
+                        Text(
+                            stringResource(
+                                MR.strings
+                                    .ink_calendario_de_lancamentos,
+                            ),
+                        )
+                    },
+                )
+            }
         }
         Box(modifier = Modifier.weight(1f)) {
             when (aba) {
@@ -490,6 +538,71 @@ fun HistoricoEAtualizacoesAnimes() {
                 1 -> AtualizacoesAnimesContent()
                 else -> CalendarioLancamentosContent()
             }
+        }
+    }
+}
+
+// INKVERSE pacote 183: chip do historico de animes no
+// layout principal, selecionado em gradiente roxo/ciano.
+@Composable
+private fun ChipHistoricoAnime(
+    texto: String,
+    icone: ImageVector,
+    ativo: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(
+                if (ativo) {
+                    Modifier.background(
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF7C3AED),
+                                Color(0xFF06B6D4),
+                            ),
+                        ),
+                    )
+                } else {
+                    Modifier.background(
+                        MaterialTheme.colorScheme
+                            .surfaceContainerHigh,
+                    )
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icone,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp),
+                tint = if (ativo) {
+                    Color.White
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Text(
+                text = texto,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (ativo) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Normal
+                },
+                color = if (ativo) {
+                    Color.White
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
         }
     }
 }

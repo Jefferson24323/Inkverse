@@ -1465,3 +1465,48 @@ Same as v0.19.6
 - Correção sem mudar o visual: o `WelcomeStep`
   perde a rolagem própria e quem rola é a tela de
   fora, igual às outras etapas do fluxo.
+
+## INKVERSE pacote 183 — layout principal igual aos prints
+
+- O Jefferson mandou os prints do que vai ser o layout
+  principal do aplicativo e confirmou: app igual aos
+  prints, tela por tela, sem desenho diferente. Onde
+  havia duas variantes da mesma tela, vale a mais
+  completa/colorida em gradiente roxo/ciano. Os outros
+  layouts escolhíveis do pacote 175 continuam existindo
+  e não mudam: tudo aqui só vale no layout INKVERSE.
+- Início: topo com avatar (foto do perfil ou logo),
+  sino de atualizações e lupa da busca única; campo
+  "Pesquisar mangás e quadrinhos" com borda em
+  gradiente e lupa dentro, buscando pelo teclado;
+  chips Todos/Mangás/Quadrinhos/Animes/Favoritos/
+  Novidades filtrando as seções; "Continuar lendo e
+  assistindo" com "Ver tudo >", percentual e barra em
+  gradiente; capas da temporada numeradas e Atualizar
+  em pílula. Cartão Sortear já estava igual ao print.
+- Biblioteca: cartões de resumo com borda em gradiente
+  e ícone; formatos Todos/Mangás/Manhwas/Manhuas/HQs
+  em pílula com contador, selecionado em gradiente;
+  progresso sob o título em gradiente e play escuro no
+  canto da capa. Divisão Mangás|Animes, título com
+  contagem, categorias com contadores e selo de não
+  lidos já estavam iguais aos prints.
+- Histórico de animes em linha do tempo por dia
+  ("Hoje · 28 de dezembro"), miniatura em paisagem,
+  "Continuar de mm:ss • HH:mm", progresso e play em
+  gradiente, busca e lixeira (limpar tudo, com
+  confirmação) no topo; chips Histórico/Atualizações/
+  Calendário de lançamentos com ícone e selecionado em
+  gradiente. Consulta nova `deleteAllAnimeHistory` no
+  `anime.sq`, sem migração.
+- Navegar (extensões com nome, repositório, idioma,
+  versão, selo 18+/Misto e engrenagem), tela Mais
+  (logo grande, interruptores e itens na ordem do
+  print; logo de 128dp pra 160dp) e barra de baixo
+  flutuante com selecionado em gradiente já estavam
+  iguais aos prints e não foram refeitos.
+- Ícone novo `notifications.svg` (Material Symbols,
+  Apache 2.0) pro sino; texto novo `ink_quadrinhos`
+  em inglês, português e pt-BR. Contagens, tempos e
+  capas continuam vindo dos dados reais; nenhum número
+  inventado.

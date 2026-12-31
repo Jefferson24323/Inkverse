@@ -956,6 +956,11 @@ object AnimeBanco {
         banco(context).animeQueries.deleteAnimeHistory(animeId)
     }
 
+    // INKVERSE pacote 183: lixeira do topo do historico.
+    suspend fun limparHistorico(context: Context) {
+        banco(context).animeQueries.deleteAllAnimeHistory()
+    }
+
     // INKVERSE pacote 91: lista "quero assistir
     // depois". Consulta direta e limitada no banco,
     // so os marcados, sem carregar a biblioteca.

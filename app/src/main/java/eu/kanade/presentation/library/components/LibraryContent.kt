@@ -1,16 +1,23 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
@@ -27,17 +34,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.inkverse.feature.read.ReadContentType
 import app.inkverse.feature.read.domain.ReadLibraryOverviewPolicy
 import app.inkverse.feature.read.domain.ReadLibrarySection
 import app.inkverse.feature.read.domain.ReadLibrarySections
 import eu.kanade.core.preference.PreferenceMutableState
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import eu.kanade.tachiyomi.ui.library.inkverse.toInkverseReadLibraryEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Book
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.CollectionsBookmark
+import mihon.icons.materialsymbols.rounded.QueryStats
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
@@ -166,42 +185,204 @@ fun LibraryContent(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(
-                        "Obras" to overview.workCount.toString(),
-                        "Em andamento" to overview.inProgressCount.toString(),
-                        "Concluídas" to overview.completedCount.toString(),
-                        "Capítulos" to "${overview.readChapterCount}/${overview.totalChapterCount}",
-                        "Progresso geral" to (overview.progressPercent?.let { "$it%" } ?: "—"),
-                    ).forEach { (label, value) ->
+                    val principal =
+                        LocalAppLayout.current == AppLayout.INKVERSE
+                    val cartoes: List<Triple<String, String, ImageVector>> =
+                        listOf(
+                            Triple(
+                                "Obras",
+                                overview.workCount.toString(),
+                                MaterialSymbols.Rounded.Book,
+                            ),
+                            Triple(
+                                "Em andamento",
+                                overview.inProgressCount.toString(),
+                                MaterialSymbols.Rounded.QueryStats,
+                            ),
+                            Triple(
+                                "Concluídas",
+                                overview.completedCount.toString(),
+                                MaterialSymbols.Rounded.Check,
+                            ),
+                            Triple(
+                                "Capítulos",
+                                "${overview.readChapterCount}/" +
+                                    overview.totalChapterCount,
+                                MaterialSymbols.Rounded
+                                    .CollectionsBookmark,
+                            ),
+                            Triple(
+                                "Progresso geral",
+                                overview.progressPercent
+                                    ?.let { "$it%" } ?: "—",
+                                MaterialSymbols.Rounded.QueryStats,
+                            ),
+                        )
+                    cartoes.forEach { (label, value, icone) ->
+                        // INKVERSE pacote 183: no layout
+                        // principal os cartoes de resumo tem
+                        // borda em gradiente e icone, igual
+                        // ao print.
                         Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme
+                                .surfaceContainerLow,
+                            border = if (principal) {
+                                BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                )
+                            } else {
+                                null
+                            },
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text(text = value, style = MaterialTheme.typography.titleMedium)
+                            Column(
+                                modifier = Modifier.padding(
+                                    horizontal = 12.dp,
+                                    vertical = 8.dp,
+                                ),
+                            ) {
+                                Row(
+                                    verticalAlignment =
+                                    Alignment.CenterVertically,
+                                    horizontalArrangement =
+                                    Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = value,
+                                        style = MaterialTheme
+                                            .typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    if (principal) {
+                                        Icon(
+                                            imageVector = icone,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(16.dp),
+                                            tint = MaterialTheme
+                                                .colorScheme.primary,
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme
+                                        .typography.labelSmall,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
                                 )
                             }
                         }
                     }
                 }
             }
-            PrimaryScrollableTabRow(
-                selectedTabIndex = ReadLibrarySection.values()
-                    .indexOf(selectedReadSection).coerceAtLeast(0),
-                edgePadding = 0.dp,
-            ) {
-                ReadLibrarySection.values().forEach { section ->
-                    val count = ReadLibrarySections.filter(entries, section).size
-                    Tab(
-                        selected = selectedReadSection == section,
-                        onClick = { selectedReadSection = section },
-                        text = { TabText(text = section.displayName, badgeCount = count) },
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                    )
+            if (LocalAppLayout.current == AppLayout.INKVERSE) {
+                // INKVERSE pacote 183: formatos em pilula,
+                // selecionado em gradiente, igual ao print.
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ReadLibrarySection.values().forEach { section ->
+                        val count =
+                            ReadLibrarySections.filter(entries, section).size
+                        val ativo = selectedReadSection == section
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .then(
+                                    if (ativo) {
+                                        Modifier.background(
+                                            brush = Brush
+                                                .horizontalGradient(
+                                                    listOf(
+                                                        Color(0xFF7C3AED),
+                                                        Color(0xFF06B6D4),
+                                                    ),
+                                                ),
+                                        )
+                                    } else {
+                                        Modifier.background(
+                                            MaterialTheme.colorScheme
+                                                .surfaceContainerHigh,
+                                        )
+                                    },
+                                )
+                                .clickable {
+                                    selectedReadSection = section
+                                }
+                                .padding(
+                                    horizontal = 14.dp,
+                                    vertical = 8.dp,
+                                ),
+                        ) {
+                            Row(
+                                horizontalArrangement =
+                                Arrangement.spacedBy(6.dp),
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = section.displayName,
+                                    style = MaterialTheme
+                                        .typography.labelLarge,
+                                    fontWeight = if (ativo) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    color = if (ativo) {
+                                        Color.White
+                                    } else {
+                                        MaterialTheme.colorScheme
+                                            .onSurfaceVariant
+                                    },
+                                )
+                                Text(
+                                    text = count.toString(),
+                                    style = MaterialTheme
+                                        .typography.labelSmall,
+                                    color = if (ativo) {
+                                        Color.White.copy(alpha = 0.85f)
+                                    } else {
+                                        MaterialTheme.colorScheme
+                                            .onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = ReadLibrarySection.values()
+                        .indexOf(selectedReadSection).coerceAtLeast(0),
+                    edgePadding = 0.dp,
+                ) {
+                    ReadLibrarySection.values().forEach { section ->
+                        val count =
+                            ReadLibrarySections.filter(entries, section).size
+                        Tab(
+                            selected = selectedReadSection == section,
+                            onClick = { selectedReadSection = section },
+                            text = {
+                                TabText(
+                                    text = section.displayName,
+                                    badgeCount = count,
+                                )
+                            },
+                            unselectedContentColor =
+                            MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }

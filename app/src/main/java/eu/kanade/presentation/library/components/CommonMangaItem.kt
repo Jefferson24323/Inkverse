@@ -36,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -415,7 +417,26 @@ private fun InkverseReadingProgress(
             modifier = Modifier
                 .fillMaxWidth(fraction)
                 .height(3.dp)
-                .background(MaterialTheme.colorScheme.primary),
+                .then(
+                    if (
+                        LocalAppLayout.current == AppLayout.INKVERSE
+                    ) {
+                        // INKVERSE pacote 183: progresso em
+                        // gradiente roxo/ciano, igual ao print.
+                        Modifier.background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                        )
+                    } else {
+                        Modifier.background(
+                            MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                ),
         )
     }
 }
@@ -431,10 +452,24 @@ private fun ContinueReadingButton(
         FilledIconButton(
             onClick = onClick,
             shape = MaterialTheme.shapes.small,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                contentColor = contentColorFor(MaterialTheme.colorScheme.primaryContainer),
-            ),
+            colors = if (
+                LocalAppLayout.current == AppLayout.INKVERSE
+            ) {
+                // INKVERSE pacote 183: play escuro no canto
+                // da capa, igual ao print.
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color.Black.copy(alpha = 0.55f),
+                    contentColor = Color.White,
+                )
+            } else {
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme
+                        .primaryContainer.copy(alpha = 0.9f),
+                    contentColor = contentColorFor(
+                        MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                )
+            },
             modifier = Modifier.size(size),
         ) {
             Icon(

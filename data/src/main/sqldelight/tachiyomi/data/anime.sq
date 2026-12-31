@@ -400,6 +400,11 @@ deleteAnimeHistory:
 DELETE FROM anime_history
 WHERE anime_id = :animeId;
 
+-- INKVERSE pacote 183: limpar o historico de animes
+-- inteiro pela lixeira do topo, igual ao print.
+deleteAllAnimeHistory:
+DELETE FROM anime_history;
+
 -- INKVERSE: backup/restauracao de anime.
 getAllAnimeForBackup:
 SELECT id, source_id, url, title, thumbnail_url, author, artist,

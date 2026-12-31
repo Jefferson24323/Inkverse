@@ -21,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -43,6 +46,8 @@ import app.inkverse.domain.progress.ProgressMediaType
 import app.inkverse.domain.progress.UnifiedProgressEntry
 import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoAnimeSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
@@ -50,11 +55,16 @@ import eu.kanade.tachiyomi.ui.browse.anime.retomarEpisodioSalvo
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 // Textos fixos em português (limite do pacote 75: extração pra
 // recursos de idioma fica pra uma passada futura).
 @Composable
-fun SecaoContinuarUnificado() {
+fun SecaoContinuarUnificado(
+    filtroMidia: Int? = null,
+    onVerTudo: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val viewModel = metroViewModel<UnifiedProgressViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -84,10 +94,21 @@ fun SecaoContinuarUnificado() {
         viewModel.refresh()
     }
 
-    val visibleEntries = if (modoAnonimoAtivo(context)) {
+    val semAnonimo = if (modoAnonimoAtivo(context)) {
         state.entries.filter { it.mediaType == ProgressMediaType.MANGA }
     } else {
         state.entries
+    }
+    // INKVERSE pacote 183: chips do Inicio filtram a fileira
+    // (0 = manga, 1 = anime, null = os dois).
+    val visibleEntries = when (filtroMidia) {
+        0 -> semAnonimo.filter {
+            it.mediaType == ProgressMediaType.MANGA
+        }
+        1 -> semAnonimo.filter {
+            it.mediaType == ProgressMediaType.ANIME
+        }
+        else -> semAnonimo
     }
 
     if (state.isLoading && visibleEntries.isEmpty()) {
@@ -105,10 +126,23 @@ fun SecaoContinuarUnificado() {
     if (visibleEntries.isEmpty() && state.errorMessage == null) return
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "Continuar lendo e assistindo",
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Continuar lendo e assistindo",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            if (onVerTudo != null) {
+                TextButton(onClick = onVerTudo) {
+                    Text(
+                        stringResource(MR.strings.ink_ver_tudo) +
+                            " >",
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
         state.errorMessage?.let { message ->
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
@@ -207,10 +241,42 @@ private fun CartaoProgressoUnificado(
                 }
             }
             if (entry.total > 0L) {
-                LinearProgressIndicator(
-                    progress = { entry.progressFraction },
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
-                )
+                if (LocalAppLayout.current == AppLayout.INKVERSE) {
+                    // INKVERSE pacote 183: barra em gradiente
+                    // roxo/ciano, igual ao print.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(Color.Black.copy(alpha = 0.35f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(
+                                    entry.progressFraction
+                                        .coerceIn(0f, 1f),
+                                )
+                                .height(4.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                } else {
+                    LinearProgressIndicator(
+                        progress = { entry.progressFraction },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(4.dp),
+                    )
+                }
             }
         }
         Text(
@@ -237,7 +303,17 @@ private fun CartaoProgressoUnificado(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (entry.total > 0L) {
+                Text(
+                    text = "· " +
+                        (entry.progressFraction * 100).toInt() + "%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

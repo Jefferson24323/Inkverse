@@ -1035,6 +1035,7 @@
     <string name="ink_janela_comeca">A janela começa às</string>
     <string name="ink_janela_termina">A janela termina às</string>
     <string name="ink_limite_espaco_downloads">Limite de espaço dos downloads</string>
+    <string name="ink_quadrinhos">Quadrinhos</string>
     <string name="ink_sem_limite_espaco_toque">Sem limite. Toque pra limitar em GB</string>
     <string name="ink_limite_espaco_atingido_aviso">Limite de espaço atingido: os novos downloads aguardam até liberar espaço. Nada é apagado sozinho; apague os já assistidos abaixo ou por anime</string>
     <string name="ink_baixar_so_carregando">Baixar só carregando</string>

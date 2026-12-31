@@ -16,10 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,12 +33,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import kotlinx.coroutines.Dispatchers
@@ -297,8 +300,27 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
                 )
             }
             if (!carregando && animes.isNotEmpty()) {
-                TextButton(onClick = { carregar(true) }) {
-                    Text(stringResource(MR.strings.ink_temporada_atualizar))
+                if (LocalAppLayout.current == AppLayout.INKVERSE) {
+                    // INKVERSE pacote 183: Atualizar em pilula,
+                    // igual ao print do layout principal.
+                    OutlinedButton(
+                        onClick = { carregar(true) },
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_temporada_atualizar,
+                            ),
+                        )
+                    }
+                } else {
+                    TextButton(onClick = { carregar(true) }) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_temporada_atualizar,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -336,9 +358,13 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
             }
             else -> {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(animes, key = { it.tituloBusca }) { anime ->
+                    itemsIndexed(
+                        animes,
+                        key = { _, anime -> anime.tituloBusca },
+                    ) { indice, anime ->
                         CartaoAnimeTemporada(
                             anime = anime,
+                            posicao = indice + 1,
                             onClick = { onBuscar(anime.tituloBusca) },
                         )
                     }
@@ -351,6 +377,7 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
 @Composable
 private fun CartaoAnimeTemporada(
     anime: AnimeTemporada,
+    posicao: Int,
     onClick: () -> Unit,
 ) {
     Column(modifier = Modifier.width(92.dp)) {
@@ -379,6 +406,28 @@ private fun CartaoAnimeTemporada(
                     text = anime.titulo.take(1).uppercase(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (LocalAppLayout.current == AppLayout.INKVERSE) {
+                // INKVERSE pacote 183: numero da posicao no
+                // canto da capa, igual ao print.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            Color.Black.copy(alpha = 0.65f),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = posicao.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(4.dp))

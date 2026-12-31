@@ -19,15 +19,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.ui.history.HistoryTab
@@ -56,12 +64,15 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -110,6 +121,12 @@ fun HistoricoAnimesContent() {
     var recarregar by remember { mutableIntStateOf(0) }
     var retomandoId by remember { mutableStateOf<Long?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
+    // INKVERSE pacote 183: busca e lixeira do topo no
+    // layout principal, igual ao print.
+    var buscaAberta by remember { mutableStateOf(false) }
+    var busca by remember { mutableStateOf("") }
+    var confirmarLimpar by remember { mutableStateOf(false) }
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
 
     LaunchedEffect(recarregar) {
         historico = runCatching { AnimeBanco.historico(context) }
@@ -243,18 +260,129 @@ fun HistoricoAnimesContent() {
         return
     }
 
+    val historicoVisivel = if (principal && busca.isNotBlank()) {
+        historico.filter {
+            it.animeTitulo.contains(busca, ignoreCase = true) ||
+                it.episodioNome.contains(busca, ignoreCase = true)
+        }
+    } else {
+        historico
+    }
+
+    if (confirmarLimpar) {
+        AlertDialog(
+            onDismissRequest = { confirmarLimpar = false },
+            title = {
+                Text(stringResource(MR.strings.pref_clear_history))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings.clear_history_confirmation,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarLimpar = false
+                        escopo.launch {
+                            runCatching {
+                                AnimeBanco.limparHistorico(context)
+                            }
+                            recarregar++
+                        }
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_limpar))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmarLimpar = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "titulo") {
-            Text(
-                text = stringResource(MR.strings.ink_historico),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-            )
+            if (principal) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(MR.strings.ink_historico),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = {
+                            buscaAberta = !buscaAberta
+                            if (!buscaAberta) busca = ""
+                        },
+                    ) {
+                        Icon(
+                            imageVector =
+                            MaterialSymbols.Rounded.Search,
+                            contentDescription = stringResource(
+                                MR.strings.ink_buscar,
+                            ),
+                        )
+                    }
+                    IconButton(
+                        onClick = { confirmarLimpar = true },
+                    ) {
+                        Icon(
+                            imageVector =
+                            MaterialSymbols.Rounded.Delete,
+                            contentDescription = stringResource(
+                                MR.strings.pref_clear_history,
+                            ),
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = stringResource(MR.strings.ink_historico),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(
+                        horizontal = 4.dp,
+                        vertical = 8.dp,
+                    ),
+                )
+            }
+        }
+        if (principal && buscaAberta) {
+            item(key = "busca") {
+                OutlinedTextField(
+                    value = busca,
+                    onValueChange = { busca = it },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            stringResource(MR.strings.ink_buscar),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         erro?.let { mensagem ->
             item(key = "erro") {
@@ -266,36 +394,164 @@ fun HistoricoAnimesContent() {
                 )
             }
         }
-        items(historico, key = { it.animeId }) { item ->
-            ItemHistoricoAnime(
-                item = item,
-                retomando = retomandoId == item.animeId,
-                onRetomar = { retomar(item) },
-                onAbrirAnime = {
-                    AnimeFontes.lembrarAnime(
-                        item.fonteId,
-                        SAnime.create().apply {
-                            url = item.animeUrl
-                            title = item.animeTitulo
-                            thumbnail_url = item.capa
-                        },
-                    )
-                    navigator.push(AnimeDetailsRoute(item.fonteId, item.animeUrl))
-                },
-                onRemover = {
-                    escopo.launch {
-                        runCatching { AnimeBanco.removerHistorico(context, item.animeId) }
-                        recarregar++
+        if (principal) {
+            // INKVERSE pacote 183: linha do tempo por dia,
+            // igual ao print do layout principal.
+            val grupos = historicoVisivel.groupBy {
+                chaveDiaHistorico(it.assistidoEm)
+            }
+            grupos.forEach { (chave, itensDoDia) ->
+                item(key = "dia-" + chave) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 11.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .primary,
+                                ),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = rotuloDiaHistorico(
+                                itensDoDia.first().assistidoEm,
+                            ),
+                            style = MaterialTheme
+                                .typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
                     }
-                },
-            )
+                }
+                itemsIndexed(
+                    itensDoDia,
+                    key = { _, item -> item.animeId },
+                ) { indice, item ->
+                    Row {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 15.dp)
+                                .width(2.dp)
+                                .height(96.dp)
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .outlineVariant,
+                                ),
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            ItemHistoricoAnime(
+                                item = item,
+                                principal = true,
+                                retomando =
+                                retomandoId == item.animeId,
+                                onRetomar = { retomar(item) },
+                                onAbrirAnime = {
+                                    AnimeFontes.lembrarAnime(
+                                        item.fonteId,
+                                        SAnime.create().apply {
+                                            url = item.animeUrl
+                                            title = item.animeTitulo
+                                            thumbnail_url = item.capa
+                                        },
+                                    )
+                                    navigator.push(
+                                        AnimeDetailsRoute(
+                                            item.fonteId,
+                                            item.animeUrl,
+                                        ),
+                                    )
+                                },
+                                onRemover = {
+                                    escopo.launch {
+                                        runCatching {
+                                            AnimeBanco
+                                                .removerHistorico(
+                                                    context,
+                                                    item.animeId,
+                                                )
+                                        }
+                                        recarregar++
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            items(historicoVisivel, key = { it.animeId }) { item ->
+                ItemHistoricoAnime(
+                    item = item,
+                    principal = false,
+                    retomando = retomandoId == item.animeId,
+                    onRetomar = { retomar(item) },
+                    onAbrirAnime = {
+                        AnimeFontes.lembrarAnime(
+                            item.fonteId,
+                            SAnime.create().apply {
+                                url = item.animeUrl
+                                title = item.animeTitulo
+                                thumbnail_url = item.capa
+                            },
+                        )
+                        navigator.push(
+                            AnimeDetailsRoute(
+                                item.fonteId,
+                                item.animeUrl,
+                            ),
+                        )
+                    },
+                    onRemover = {
+                        escopo.launch {
+                            runCatching {
+                                AnimeBanco.removerHistorico(
+                                    context,
+                                    item.animeId,
+                                )
+                            }
+                            recarregar++
+                        }
+                    },
+                )
+            }
         }
     }
+}
+
+// INKVERSE pacote 183: agrupamento do historico por dia.
+private fun chaveDiaHistorico(millis: Long): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+
+private fun rotuloDiaHistorico(millis: Long): String {
+    val data = Calendar.getInstance().apply {
+        timeInMillis = millis
+    }
+    val hoje = Calendar.getInstance()
+    val mesmoDia = data.get(Calendar.YEAR) ==
+        hoje.get(Calendar.YEAR) &&
+        data.get(Calendar.DAY_OF_YEAR) ==
+        hoje.get(Calendar.DAY_OF_YEAR)
+    val formato = if (
+        data.get(Calendar.YEAR) == hoje.get(Calendar.YEAR)
+    ) {
+        "d 'de' MMMM"
+    } else {
+        "d 'de' MMMM 'de' yyyy"
+    }
+    val texto = SimpleDateFormat(formato, Locale("pt", "BR"))
+        .format(Date(millis))
+    return if (mesmoDia) "Hoje · " + texto else texto
 }
 
 @Composable
 private fun ItemHistoricoAnime(
     item: HistoricoAnimeSalvo,
+    principal: Boolean,
     retomando: Boolean,
     onRetomar: () -> Unit,
     onAbrirAnime: () -> Unit,
@@ -318,7 +574,10 @@ private fun ItemHistoricoAnime(
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 56.dp, height = 80.dp)
+                    .size(
+                        width = if (principal) 96.dp else 56.dp,
+                        height = if (principal) 64.dp else 80.dp,
+                    )
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = onAbrirAnime),
@@ -359,22 +618,66 @@ private fun ItemHistoricoAnime(
                 Text(
                     text = if (item.posicaoMs > 0) {
                         "Continuar de " + formatarTempo(item.posicaoMs) +
-                            " • " + formatarQuando(item.assistidoEm)
+                            " • " + if (principal) {
+                                formatarHora(item.assistidoEm)
+                            } else {
+                                formatarQuando(item.assistidoEm)
+                            }
                     } else {
-                        "Assistido • " + formatarQuando(item.assistidoEm)
+                        "Assistido • " + if (principal) {
+                            formatarHora(item.assistidoEm)
+                        } else {
+                            formatarQuando(item.assistidoEm)
+                        }
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (item.duracaoMs > 0 && item.posicaoMs > 0) {
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = {
-                            (item.posicaoMs.toFloat() / item.duracaoMs.toFloat())
-                                .coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (principal) {
+                        // INKVERSE pacote 183: progresso em
+                        // gradiente roxo/ciano, igual ao print.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .surfaceVariant,
+                                ),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(
+                                        (
+                                            item.posicaoMs.toFloat() /
+                                                item.duracaoMs.toFloat()
+                                            ).coerceIn(0f, 1f),
+                                    )
+                                    .height(4.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFF7C3AED),
+                                                Color(0xFF06B6D4),
+                                            ),
+                                        ),
+                                    ),
+                            )
+                        }
+                    } else {
+                        LinearProgressIndicator(
+                            progress = {
+                                (
+                                    item.posicaoMs.toFloat() /
+                                        item.duracaoMs.toFloat()
+                                    ).coerceIn(0f, 1f)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -385,13 +688,37 @@ private fun ItemHistoricoAnime(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .then(
+                            if (principal) {
+                                Modifier.background(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                )
+                            } else {
+                                Modifier.background(
+                                    MaterialTheme.colorScheme
+                                        .primaryContainer,
+                                )
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                        contentDescription = stringResource(MR.strings.ink_continuar_assistindo),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        imageVector =
+                        MaterialSymbols.RoundedFilled.PlayArrow,
+                        contentDescription = stringResource(
+                            MR.strings.ink_continuar_assistindo,
+                        ),
+                        tint = if (principal) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme
+                                .onPrimaryContainer
+                        },
                     )
                 }
             }
@@ -420,3 +747,8 @@ private fun formatarTempo(ms: Long): String {
 
 private fun formatarQuando(millis: Long): String =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date(millis))
+
+// INKVERSE pacote 183: na linha do tempo o dia ja esta
+// no cabecalho; o item mostra so a hora, igual ao print.
+private fun formatarHora(millis: Long): String =
+    SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(millis))
