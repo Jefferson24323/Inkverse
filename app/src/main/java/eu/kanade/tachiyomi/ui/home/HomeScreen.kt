@@ -330,7 +330,12 @@ fun HomeScreen() {
                     key = "library",
                 ).toTopLevelRoute() ?: TopLevelRoute.Library
             }
-            TabEvent.Updates -> TopLevelRoute.Updates
+            // INKVERSE pacote 222: Atualizacoes resolve pelo
+            // adaptador da secao DISCOVER, sem mudar a rota.
+            TabEvent.Updates -> InkverseDestination(
+                section = InkverseSection.DISCOVER,
+                key = "updates",
+            ).toTopLevelRoute() ?: TopLevelRoute.Updates
             // INKVERSE pacote 221: Historico resolve pelo
             // adaptador da secao READ, sem mudar a rota.
             TabEvent.History -> InkverseDestination(
@@ -339,9 +344,19 @@ fun HomeScreen() {
             ).toTopLevelRoute() ?: TopLevelRoute.History
             is TabEvent.Browse -> {
                 if (it.toExtensions) resultEventBus.sendResult(BrowseShowExtensionsEvent)
-                TopLevelRoute.Browse
+                // INKVERSE pacote 222: Navegar resolve pelo
+                // adaptador da secao DISCOVER, sem mudar a rota.
+                InkverseDestination(
+                    section = InkverseSection.DISCOVER,
+                    key = "browse",
+                ).toTopLevelRoute() ?: TopLevelRoute.Browse
             }
-            is TabEvent.More -> TopLevelRoute.More
+            // INKVERSE pacote 223: Mais resolve pelo
+            // adaptador da secao PROFILE, sem mudar a rota.
+            is TabEvent.More -> InkverseDestination(
+                section = InkverseSection.PROFILE,
+                key = "more",
+            ).toTopLevelRoute() ?: TopLevelRoute.More
             TabEvent.AnimeDownloads -> TopLevelRoute.Inicio
             // INKVERSE pacote 163: a busca global de anime e tela
             // propria; abre direto nela, sem trocar de aba nem

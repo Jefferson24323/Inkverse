@@ -2488,3 +2488,38 @@ criacao do projeto; a Etapa 3 segue bloqueada atras
 dela. Doc em `docs/architecture/APP-ADAPTERS-221.md`.
 Sem migracao, sem apagar dado, sem mudanca visivel
 pra quem instala (sem NOVIDADES).
+
+## INKVERSE pacote 222 — adaptadores em app (DISCOVER) + Etapa 4 registrada
+
+Terceira secao dos adaptadores em `app` (fila do pacote
+215), sem mudar tela nem rota visivel: destino DISCOVER
+resolve pela chave ("updates" pra Atualizacoes, "browse"
+pro Navegar, chave desconhecida devolve null) e
+`TabEvent.Updates`/`TabEvent.Browse` passaram a resolver
+pelo adaptador, com os mesmos efeitos de antes e testes.
+Etapa 4 (Comunidade) registrada com o bloqueio: as
+pre-condicoes (Etapas 1, 2 e 3 integradas e validadas;
+autenticacao, backend, autorizacao e moderacao
+aprovadas) nao estao cumpridas e a conta segue por
+ultimo, por decisao do Jefferson em 2026-12-31 — nenhum
+recurso social, tela, feed ou dado social entrou; so os
+documentos `ETAPA-4-ORIENTACOES-PARA-IMPLEMENTACAO.md`,
+`INKVERSE-COMMUNITY-ARCHITECTURE.md` e
+`INKVERSE-COMMUNITY-SAFETY-PRIVACY.md`. Doc do adaptador
+em `docs/architecture/APP-ADAPTERS-222.md`. Sem migracao,
+sem apagar dado, sem mudanca visivel pra quem instala
+(sem NOVIDADES).
+
+## INKVERSE pacote 223 — adaptadores em app (PROFILE)
+
+Quarta secao dos adaptadores em `app` (fila do pacote
+215), sem mudar tela nem rota visivel: destino PROFILE
+resolve pela chave ("more" pro Mais, chave desconhecida
+devolve null) e `TabEvent.More` passou a resolver pelo
+adaptador, com o mesmo efeito de antes (abrir downloads
+quando pedido) e testes. Conta/sincronizacao segue por
+ultimo, por decisao do Jefferson em 2026-12-31 — nada de
+login, tabelas ou sincronizacao agora. Doc em
+`docs/architecture/APP-ADAPTERS-223.md`. Sem migracao,
+sem apagar dado, sem mudanca visivel pra quem instala
+(sem NOVIDADES).

@@ -46,12 +46,26 @@ class InkverseLegacySectionMappingTest {
     }
 
     @Test
+    fun `discover destinations resolve by key`() {
+        InkverseDestination(InkverseSection.DISCOVER, "updates")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Updates
+        InkverseDestination(InkverseSection.DISCOVER, "browse")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Browse
+        InkverseDestination(InkverseSection.DISCOVER, "unknown")
+            .toTopLevelRoute() shouldBe null
+    }
+
+    @Test
+    fun `profile destination resolves by key`() {
+        InkverseDestination(InkverseSection.PROFILE, "more")
+            .toTopLevelRoute() shouldBe TopLevelRoute.More
+        InkverseDestination(InkverseSection.PROFILE, "unknown")
+            .toTopLevelRoute() shouldBe null
+    }
+
+    @Test
     fun `sections not adapted yet resolve to null`() {
         InkverseDestination(InkverseSection.WATCH, "catalogue")
-            .toTopLevelRoute() shouldBe null
-        InkverseDestination(InkverseSection.DISCOVER, "browse")
-            .toTopLevelRoute() shouldBe null
-        InkverseDestination(InkverseSection.PROFILE, "more")
             .toTopLevelRoute() shouldBe null
     }
 }

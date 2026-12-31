@@ -18,13 +18,15 @@ internal fun TopLevelRoute.toInkverseSection(): InkverseSection = when (this) {
 }
 
 /**
- * INKVERSE pacotes 215/221: adaptador destino -> rota
- * atual, uma secao de cada vez. HOME resolve pra rota
- * do Inicio. READ cobre duas rotas atuais, entao a
- * chave do destino diz qual: "library" pra Biblioteca
- * e "history" pro Historico. Secao ainda nao adaptada
- * (e chave READ desconhecida) devolve null, pra quem
- * chama manter a rota atual em vez de adivinhar.
+ * INKVERSE pacotes 215/221/222/223: adaptador destino
+ * -> rota atual, uma secao de cada vez. HOME resolve
+ * pra rota do Inicio. READ e DISCOVER cobrem duas
+ * rotas atuais cada e PROFILE cobre o Mais, entao a
+ * chave do destino diz qual: "library"/"history",
+ * "updates"/"browse" e "more". Secao ainda nao
+ * adaptada (e chave desconhecida) devolve null, pra
+ * quem chama manter a rota atual em vez de adivinhar
+ * destino.
  */
 internal fun InkverseDestination.toTopLevelRoute(): TopLevelRoute? = when {
     section == InkverseSection.HOME -> TopLevelRoute.Inicio
@@ -32,5 +34,11 @@ internal fun InkverseDestination.toTopLevelRoute(): TopLevelRoute? = when {
         TopLevelRoute.Library
     section == InkverseSection.READ && key == "history" ->
         TopLevelRoute.History
+    section == InkverseSection.DISCOVER && key == "updates" ->
+        TopLevelRoute.Updates
+    section == InkverseSection.DISCOVER && key == "browse" ->
+        TopLevelRoute.Browse
+    section == InkverseSection.PROFILE && key == "more" ->
+        TopLevelRoute.More
     else -> null
 }
