@@ -10,6 +10,8 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.ui.browse.anime.baixarAtualizacoesAnime
+import eu.kanade.tachiyomi.ui.browse.anime.marcarAtualizacoesAnimeAssistidas
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.cancelNotification
@@ -83,6 +85,32 @@ class NotificationReceiver : BroadcastReceiver() {
             ACTION_CANCEL_RESTORE -> cancelRestore(context)
             // Cancel library update and dismiss notification
             ACTION_CANCEL_LIBRARY_UPDATE -> cancelLibraryUpdate(context)
+            // INKVERSE pacote 196: acoes da notificacao de
+            // episodios novos de anime, igual as do manga.
+            ACTION_MARK_ANIME_UPDATES_WATCHED -> {
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
+                if (notificationId > -1) {
+                    dismissNotification(context, notificationId)
+                }
+                val ids = intent.getLongArrayExtra(EXTRA_EPISODE_IDS)
+                if (!ids.isNullOrEmpty()) {
+                    launchAsync {
+                        marcarAtualizacoesAnimeAssistidas(context, ids)
+                    }
+                }
+            }
+            ACTION_DOWNLOAD_ANIME_UPDATES -> {
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
+                if (notificationId > -1) {
+                    dismissNotification(context, notificationId)
+                }
+                val ids = intent.getLongArrayExtra(EXTRA_EPISODE_IDS)
+                if (!ids.isNullOrEmpty()) {
+                    launchAsync {
+                        baixarAtualizacoesAnime(context, ids)
+                    }
+                }
+            }
             // Mark updated manga chapters as read
             ACTION_MARK_AS_READ -> {
                 val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
@@ -225,6 +253,10 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val ACTION_CANCEL_LIBRARY_UPDATE = "$ID.$NAME.CANCEL_LIBRARY_UPDATE"
 
         private const val ACTION_MARK_AS_READ = "$ID.$NAME.MARK_AS_READ"
+        private const val ACTION_MARK_ANIME_UPDATES_WATCHED =
+            "$ID.$NAME.MARK_ANIME_UPDATES_WATCHED"
+        private const val ACTION_DOWNLOAD_ANIME_UPDATES =
+            "$ID.$NAME.DOWNLOAD_ANIME_UPDATES"
         private const val ACTION_DOWNLOAD_CHAPTER = "$ID.$NAME.ACTION_DOWNLOAD_CHAPTER"
 
         private const val ACTION_OPEN_ENTRY = "$ID.$NAME.ACTION_OPEN_ENTRY"
@@ -240,6 +272,45 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val EXTRA_GROUP_ID = "$ID.$NAME.EXTRA_GROUP_ID"
         private const val EXTRA_MANGA_ID = "$ID.$NAME.EXTRA_MANGA_ID"
         private const val EXTRA_CHAPTER_URL = "$ID.$NAME.EXTRA_CHAPTER_URL"
+        private const val EXTRA_EPISODE_IDS = "$ID.$NAME.EXTRA_EPISODE_IDS"
+
+        // INKVERSE pacote 196: acoes da notificacao de
+        // episodios novos de anime.
+        internal fun marcarAtualizacoesAnimePendingBroadcast(
+            context: Context,
+            episodioIds: LongArray,
+            notificationId: Int,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java)
+                .setAction(ACTION_MARK_ANIME_UPDATES_WATCHED)
+                .putExtra(EXTRA_EPISODE_IDS, episodioIds)
+                .putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            return PendingIntent.getBroadcast(
+                context,
+                notificationId + 1,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        internal fun baixarAtualizacoesAnimePendingBroadcast(
+            context: Context,
+            episodioIds: LongArray,
+            notificationId: Int,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java)
+                .setAction(ACTION_DOWNLOAD_ANIME_UPDATES)
+                .putExtra(EXTRA_EPISODE_IDS, episodioIds)
+                .putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+            return PendingIntent.getBroadcast(
+                context,
+                notificationId + 2,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         /**
          * Returns a [PendingIntent] that resumes the download of a chapter

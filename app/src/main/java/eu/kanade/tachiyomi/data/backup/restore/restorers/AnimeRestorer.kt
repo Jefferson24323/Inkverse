@@ -7,8 +7,21 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeDownload
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeFolder
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeStorePreferences
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracker
+import eu.kanade.tachiyomi.data.backup.models.BooleanPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.FloatPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
+import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
+import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.data.Database
@@ -33,6 +46,16 @@ class AnimeRestorer(
         ultimaFonte: Long? = null,
         categorias: List<BackupAnimeCategory> = emptyList(),
         pastas: List<BackupAnimeFolder> = emptyList(),
+        // INKVERSE pacote 197: backup completo, com as
+        // opcoes granulares da tela de restaurar.
+        trackers: List<BackupAnimeTracker> = emptyList(),
+        preferencias: List<BackupAnimeStorePreferences> = emptyList(),
+        preferenciasPrivadas: List<BackupAnimeStorePreferences> = emptyList(),
+        filaDownloads: List<BackupAnimeDownload> = emptyList(),
+        incluirHistorico: Boolean = true,
+        incluirTrackers: Boolean = true,
+        incluirFilaDownloads: Boolean = true,
+        incluirPreferencias: Boolean = true,
     ) {
         val queries = database.animeQueries
         val idCategoriaPorNome = restaurarCategorias(categorias)
@@ -141,7 +164,9 @@ class AnimeRestorer(
                 )
             }
             val historico = anime.history
-            if (historico != null && historico.episodeUrl.isNotBlank()) {
+            if (incluirHistorico && historico != null &&
+                historico.episodeUrl.isNotBlank()
+            ) {
                 val episodioId = queries.getAnimeEpisodeIdByUrl(salvo.id, historico.episodeUrl)
                     .awaitAsOneOrNull()
                 if (episodioId != null) {
@@ -158,6 +183,169 @@ class AnimeRestorer(
         restaurarRepositorios(repositorios)
         restaurarFixadas(fixadas)
         restaurarUltimaFonte(ultimaFonte)
+        if (incluirTrackers) {
+            restaurarTrackers(trackers)
+        }
+        if (incluirPreferencias) {
+            restaurarPreferencias(preferencias)
+            // Privada so existe no arquivo se o backup foi
+            // criado com "configuracoes privadas" ligado,
+            // igual ao manga: restaurar aplica o que veio.
+            restaurarPreferencias(preferenciasPrivadas)
+        }
+        if (incluirFilaDownloads) {
+            restaurarFilaDownloads(filaDownloads)
+        }
+    }
+
+    // INKVERSE pacote 197: vinculo de tracker soma sem
+    // sobrescrever vinculo que ja esta no aparelho
+    // (restaurar backup antigo nao desfaz o atual).
+    private fun restaurarTrackers(
+        trackers: List<BackupAnimeTracker>,
+    ) {
+        if (trackers.isEmpty()) return
+        val prefs = context.getSharedPreferences(
+            AnimeBackupCreator.PREFS_MONITORAMENTO,
+            Context.MODE_PRIVATE,
+        )
+        val editor = prefs.edit()
+        for (tracker in trackers) {
+            if (tracker.service.isBlank() ||
+                tracker.url.isBlank() || tracker.remoteId <= 0
+            ) {
+                continue
+            }
+            val chave = "vinculo:" + tracker.service + ":" +
+                tracker.source + "|" + tracker.url
+            if (prefs.getLong(chave, 0L) > 0) continue
+            editor.putLong(chave, tracker.remoteId)
+            if (tracker.title.isNotBlank()) {
+                editor.putString(chave + ":titulo", tracker.title)
+            }
+        }
+        editor.apply()
+    }
+
+    // INKVERSE pacote 197: preferencias do anime/player/
+    // downloads de volta pros arquivos conhecidos. Nome
+    // de arquivo fora da lista e ignorado, pra backup
+    // adulterado nao escrever em qualquer preferencia.
+    private fun restaurarPreferencias(
+        lista: List<BackupAnimeStorePreferences>,
+    ) {
+        for (arquivo in lista) {
+            if (arquivo.store !in
+                AnimeBackupCreator.ARQUIVOS_PREFERENCIAS
+            ) {
+                continue
+            }
+            val editor = context.getSharedPreferences(
+                arquivo.store,
+                Context.MODE_PRIVATE,
+            ).edit()
+            for (preferencia in arquivo.prefs) {
+                when (val valor = preferencia.value) {
+                    is IntPreferenceValue -> editor.putInt(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is LongPreferenceValue -> editor.putLong(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is FloatPreferenceValue -> editor.putFloat(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is BooleanPreferenceValue -> editor.putBoolean(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is StringPreferenceValue -> editor.putString(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is StringSetPreferenceValue ->
+                        editor.putStringSet(
+                            preferencia.key,
+                            valor.value,
+                        )
+                }
+            }
+            editor.apply()
+        }
+    }
+
+    // INKVERSE pacote 197: fila de downloads de volta
+    // resolvendo o servidor na fonte (link e headers
+    // nao vao no backup). Ja baixado ou ja na fila nao
+    // duplica; fonte nao instalada ou servidor que
+    // falhou pula aquele item sem travar a restauracao.
+    private suspend fun restaurarFilaDownloads(
+        fila: List<BackupAnimeDownload>,
+    ) {
+        val queries = database.animeQueries
+        for (item in fila) {
+            if (item.animeUrl.isBlank() ||
+                item.episodeUrl.isBlank()
+            ) {
+                continue
+            }
+            try {
+                val existente = AnimeDownloads.itemDe(
+                    context,
+                    item.source,
+                    item.animeUrl,
+                    item.episodeUrl,
+                )
+                if (existente != null) continue
+                val anime = queries.getAnimeBySourceAndUrl(
+                    item.source,
+                    item.animeUrl,
+                ).awaitAsOneOrNull() ?: continue
+                val episodioId = queries.getAnimeEpisodeIdByUrl(
+                    anime.id,
+                    item.episodeUrl,
+                ).awaitAsOneOrNull() ?: continue
+                val escolhido = resolverEpisodioVizinho(
+                    context = context,
+                    fonteId = item.source,
+                    animeUrl = item.animeUrl,
+                    animeTitulo = item.animeTitle,
+                    episodio = EpisodioSalvo(
+                        id = episodioId,
+                        url = item.episodeUrl,
+                        nome = item.episodeName,
+                        numero = item.episodeNumber,
+                        assistido = false,
+                        posicaoMs = 0,
+                        duracaoMs = 0,
+                    ),
+                    servidorPreferido = item.server
+                        .takeIf { it.isNotBlank() },
+                    qualidadePreferida = item.quality,
+                ) ?: continue
+                AnimeDownloads.enfileirar(
+                    context = context,
+                    fonteId = item.source,
+                    animeUrl = item.animeUrl,
+                    animeTitulo = item.animeTitle,
+                    capa = item.cover,
+                    episodioUrl = item.episodeUrl,
+                    episodioNome = item.episodeName,
+                    episodioNumero = item.episodeNumber,
+                    animeId = anime.id,
+                    episodioId = episodioId,
+                    escolhivel = escolhido,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Item que nao resolve fica fora da fila;
+                // o resto da restauracao continua.
+            }
+        }
     }
 
     /**

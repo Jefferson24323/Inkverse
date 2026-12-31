@@ -568,6 +568,14 @@ private fun GrupoBuscaGlobal(
         fonteId = fonte.id,
         animes = resultado.animes,
     )
+    // INKVERSE pacote 192: ocultar o que ja esta na
+    // biblioteca tambem na busca global, igual ao manga.
+    val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
+    val animesVisiveis = if (ocultarNaBiblioteca) {
+        resultado.animes.filter { it.url !in urlsBiblioteca }
+    } else {
+        resultado.animes
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -616,13 +624,16 @@ private fun GrupoBuscaGlobal(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            resultado.animes.isEmpty() -> {
+            animesVisiveis.isEmpty() -> {
                 Text(
                     text = stringResource(
-                        if (resultado.ocultosAudio > 0) {
-                            MR.strings.ink_nada_audio_nesta_fonte
-                        } else {
-                            MR.strings.ink_nenhum_resultado_nesta_fonte
+                        when {
+                            resultado.ocultosAudio > 0 ->
+                                MR.strings.ink_nada_audio_nesta_fonte
+                            resultado.animes.isNotEmpty() ->
+                                MR.strings.ink_todos_ocultos_na_biblioteca
+                            else ->
+                                MR.strings.ink_nenhum_resultado_nesta_fonte
                         },
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -634,7 +645,7 @@ private fun GrupoBuscaGlobal(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(
-                        resultado.animes,
+                        animesVisiveis,
                         key = { it.url },
                     ) { anime ->
                         CapaBuscaGlobal(

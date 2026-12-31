@@ -103,7 +103,14 @@ class BackupCreator(
                         sourceIds += manga.source
                     }
                     val anime = if (options.anime) {
-                        animeBackupCreator()
+                        animeBackupCreator(
+                            incluirHistorico = options.animeHistory,
+                            incluirTrackers = options.animeTracking,
+                            incluirFilaDownloads =
+                            options.animeDownloadQueue,
+                            incluirPreferencias = options.animeSettings,
+                            incluirPrivadas = options.privateSettings,
+                        )
                     } else {
                         AnimeBackupCreator.Resultado(emptyList(), emptyList(), emptyList())
                     }
@@ -121,6 +128,11 @@ class BackupCreator(
                             backupAnimeLastUsedSource = anime.ultimaFonte,
                             backupAnimeCategories = anime.categorias,
                             backupAnimeFolders = anime.pastas,
+                            backupAnimeTrackers = anime.trackers,
+                            backupAnimePreferences = anime.preferencias,
+                            backupAnimePrivatePreferences =
+                            anime.preferenciasPrivadas,
+                            backupAnimeDownloadQueue = anime.filaDownloads,
                         ),
                     )
                     if (writer.isEmpty) {

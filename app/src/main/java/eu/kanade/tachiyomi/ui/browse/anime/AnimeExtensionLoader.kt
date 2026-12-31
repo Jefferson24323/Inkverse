@@ -207,6 +207,12 @@ object AnimeFontes {
             val libPelaVersao = pacote.versionName
                 ?.substringBeforeLast('.')
                 ?.toDoubleOrNull()
+            // INKVERSE pacote 193 (paridade mangá x anime):
+            // aviso de conteudo MIXED (1) nao e 18+; adulta
+            // e so NSFW (2), igual ao catalogo das lojas e
+            // ao mangá. Antes qualquer aviso diferente de
+            // zero virava 18+ e a fonte sumia da busca com
+            // o 18+ desligado.
             val adulta = listOf(
                 "tachiyomi.animeextension.nsfw",
                 "aniyomix.contentWarning",
@@ -214,8 +220,14 @@ object AnimeFontes {
             ).any { chave ->
                 when (val valor = meta?.get(chave)) {
                     is Boolean -> valor
-                    is Number -> valor.toInt() != 0
-                    is String -> valor == "1" || valor.equals("true", ignoreCase = true)
+                    is Number -> valor.toInt() >= 2
+                    is String ->
+                        valor == "2" ||
+                            valor.equals("nsfw", ignoreCase = true) ||
+                            (
+                                chave.endsWith(".nsfw") &&
+                                    valor.equals("true", ignoreCase = true)
+                                )
                     else -> false
                 }
             }

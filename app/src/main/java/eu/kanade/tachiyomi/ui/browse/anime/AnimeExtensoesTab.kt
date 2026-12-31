@@ -24,6 +24,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -107,7 +108,7 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     val demais = estado.extensoes.filter { extensao ->
         extensao.pacote !in estado.instaladas &&
             (estado.mostrarAdultas || !extensao.adulta) &&
-            (estado.filtroIdioma == "todas" || extensao.idioma == estado.filtroIdioma) &&
+            extensao.idioma in estado.idiomasAtivos &&
             combinaBusca(extensao)
     }.groupBy { it.idioma }
         .entries
@@ -126,21 +127,149 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        // INKVERSE pacote 190: filtro de
+                        // idiomas igual ao AniZen, so com os
+                        // idiomas que existem nas extensoes
+                        // das lojas dele (com contagem),
+                        // busca e ligar/desligar em massa.
+                        // Nada de lista gigante de idioma
+                        // sem extensao nenhuma.
+                        var buscaIdioma by remember {
+                            mutableStateOf("")
+                        }
+                        val idiomasExistentes = remember(
+                            estado.extensoes,
                         ) {
-                            for ((valor, rotulo) in listOf(
-                                "todas" to "Todas",
-                                "pt-BR" to "Português",
-                                "all" to "Múltiplos",
-                                "en" to "Inglês",
-                            )) {
-                                FilterChip(
-                                    selected = estado.filtroIdioma == valor,
-                                    onClick = { estado.filtroIdioma = valor },
-                                    label = { Text(rotulo) },
+                            estado.extensoes
+                                .groupingBy { it.idioma }
+                                .eachCount()
+                        }
+                        val idiomasVisiveis = idiomasExistentes
+                            .entries
+                            .filter { (idioma, _) ->
+                                buscaIdioma.isBlank() ||
+                                    rotuloIdioma(idioma).contains(
+                                        buscaIdioma,
+                                        ignoreCase = true,
+                                    ) ||
+                                    idioma.contains(
+                                        buscaIdioma,
+                                        ignoreCase = true,
+                                    )
+                            }
+                            .sortedWith(
+                                compareByDescending<
+                                    Map.Entry<String, Int>,
+                                    > {
+                                    it.key in estado.idiomasAtivos
+                                }.thenBy {
+                                    rotuloIdioma(it.key).lowercase()
+                                },
+                            )
+                        OutlinedTextField(
+                            value = buscaIdioma,
+                            onValueChange = { buscaIdioma = it },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_buscar_idioma,
+                                    ),
                                 )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            horizontalArrangement =
+                            Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    estado.definirIdiomasAtivos(
+                                        context,
+                                        idiomasExistentes.keys,
+                                    )
+                                },
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_ligar_todos,
+                                    ),
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    estado.definirIdiomasAtivos(
+                                        context,
+                                        emptySet(),
+                                    )
+                                },
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_desligar_todos,
+                                    ),
+                                )
+                            }
+                        }
+                        LazyColumn(
+                            modifier = Modifier.height(320.dp),
+                        ) {
+                            items(
+                                idiomasVisiveis,
+                                key = { it.key },
+                            ) { (idioma, total) ->
+                                Row(
+                                    verticalAlignment =
+                                    Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f),
+                                    ) {
+                                        Text(
+                                            text = rotuloIdioma(
+                                                idioma,
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.bodyMedium,
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_extensoes_qtd,
+                                                total.toString(),
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.bodySmall,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = idioma in
+                                            estado.idiomasAtivos,
+                                        onCheckedChange = { ligado ->
+                                            estado
+                                                .definirIdiomasAtivos(
+                                                    context,
+                                                    if (ligado) {
+                                                        estado
+                                                            .idiomasAtivos +
+                                                            idioma
+                                                    } else {
+                                                        estado
+                                                            .idiomasAtivos -
+                                                            idioma
+                                                    },
+                                                )
+                                        },
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -366,6 +495,13 @@ internal fun ItemExtensaoAnime(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (secaoInstalada &&
+                    versaoInstalada != null &&
+                    extensao.apkUrl.isBlank()
+                ) {
+                    Spacer(Modifier.width(6.dp))
+                    SeloSemRepositorioAnime()
+                }
                 if (extensao.adulta) {
                     Spacer(Modifier.width(6.dp))
                     SeloAdultoAnime()

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -79,6 +80,15 @@ internal fun AnimeMigrarContent(
     var erroAnimes by remember { mutableStateOf(false) }
     var buscaAnime by remember { mutableStateOf("") }
     var escolhido by remember { mutableStateOf<AnimeSalvo?>(null) }
+    // INKVERSE pacote 190: selecao pra migrar em lote,
+    // igual ao fluxo do AniZen (selecionar animes ->
+    // selecionar fonte de destino -> migrar).
+    var selecionados by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var lote by remember {
+        mutableStateOf<List<AnimeSalvo>?>(null)
+    }
 
     LaunchedEffect(Unit) {
         if (!estado.iniciou) estado.atualizar(context, escopo)
@@ -96,25 +106,73 @@ internal fun AnimeMigrarContent(
     ObservarInstalacoesAnime(estado)
 
     val busca = estado.buscaMigrar.orEmpty()
+    // INKVERSE pacote 190: fonte nao instalada resolve
+    // nome/idioma/icone pelo catalogo das lojas
+    // cadastradas (id da fonte no indice; sem id, o id
+    // gerado do nome/idioma), em vez de mostrar so o
+    // numero. Sem catalogo, rotulo legivel em portugues.
+    val catalogoPorFonte = remember(estado.extensoes) {
+        val mapa =
+            mutableMapOf<Long, Pair<ExtensaoAnime, FonteCatalogoAnime?>>()
+        fun guardar(
+            id: Long,
+            valor: Pair<ExtensaoAnime, FonteCatalogoAnime?>,
+        ) {
+            if (id > 0 && id !in mapa) {
+                mapa[id] = valor
+            }
+        }
+        estado.extensoes.forEach { extensao ->
+            extensao.fontesDoCatalogo.forEach { fonte ->
+                guardar(fonte.id, extensao to fonte)
+            }
+            extensao.fontesDoCatalogo.forEach { fonte ->
+                for (versaoId in 1..3) {
+                    guardar(
+                        idGeradoFonteAnime(
+                            fonte.nome,
+                            fonte.idioma,
+                            versaoId,
+                        ),
+                        extensao to fonte,
+                    )
+                }
+            }
+            for (versaoId in 1..3) {
+                guardar(
+                    idGeradoFonteAnime(
+                        extensao.nome,
+                        extensao.idioma,
+                        versaoId,
+                    ),
+                    extensao to null,
+                )
+            }
+        }
+        mapa
+    }
     val linhas = contagens.entries
         .filter { it.value > 0 }
         .map { (fonteId, total) ->
-            val carregada = estado.fontesCarregadas
-                .firstOrNull { it.id == fonteId }
-            Triple(fonteId, total, carregada)
+            LinhaMigracaoAnime(
+                fonteId = fonteId,
+                total = total,
+                carregada = estado.fontesCarregadas
+                    .firstOrNull { it.id == fonteId },
+                catalogo = catalogoPorFonte[fonteId],
+            )
         }
-        .filter { (_, _, carregada) ->
+        .filter { linha ->
             busca.isBlank() ||
-                (carregada?.nome ?: "Fonte não instalada")
+                linha.nomeExibido
                     .contains(busca, ignoreCase = true)
         }
         .let { lista ->
             when (ordenacao) {
                 1 -> lista.sortedBy {
-                    (it.third?.nome ?: "Fonte não instalada")
-                        .lowercase()
+                    it.nomeExibido.lowercase()
                 }
-                else -> lista.sortedByDescending { it.second }
+                else -> lista.sortedByDescending { it.total }
             }
         }
 
@@ -168,21 +226,19 @@ internal fun AnimeMigrarContent(
                             .calculateBottomPadding() + 16.dp,
                     ),
                 ) {
-                    items(linhas, key = { it.first }) { linha ->
-                        val fonteId = linha.first
-                        val total = linha.second
-                        val carregada = linha.third
+                    items(linhas, key = { it.fonteId }) { linha ->
+                        val fonteId = linha.fonteId
+                        val total = linha.total
+                        val carregada = linha.carregada
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
                                     fonteEscolhida = fonteId to
-                                        (
-                                            carregada?.nome
-                                                ?: "Fonte não instalada"
-                                            )
+                                        linha.nomeExibido
                                     buscaAnime = ""
+                                    selecionados = emptySet()
                                     animes = emptyList()
                                     erroAnimes = false
                                     carregandoAnimes = true
@@ -214,8 +270,9 @@ internal fun AnimeMigrarContent(
                                 ),
                         ) {
                             IconeExtensao(
-                                nome = carregada?.nome ?: "?",
-                                iconeUrl = null,
+                                nome = linha.nomeExibido,
+                                iconeUrl = linha.catalogo
+                                    ?.first?.iconeUrl,
                                 pacoteInstalado = carregada?.pacote,
                             )
                             Column(
@@ -224,19 +281,35 @@ internal fun AnimeMigrarContent(
                                     .weight(1f),
                             ) {
                                 Text(
-                                    text = carregada?.nome
-                                        ?: stringResource(MR.strings.ink_fonte_nao_instalada),
+                                    text = linha.nome.ifBlank {
+                                        stringResource(
+                                            MR.strings
+                                                .ink_fonte_nao_instalada,
+                                        )
+                                    },
                                     style = MaterialTheme.typography
                                         .bodyMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = if (carregada != null) {
-                                        rotuloIdioma(carregada.idioma)
-                                    } else {
-                                        "Toque pra ver e migrar " +
-                                            "estes animes"
+                                    text = when {
+                                        carregada != null ->
+                                            rotuloIdioma(
+                                                carregada.idioma,
+                                            )
+                                        linha.catalogo != null ->
+                                            rotuloIdioma(
+                                                linha.idioma,
+                                            ) + " \u2022 " +
+                                                stringResource(
+                                                    MR.strings
+                                                        .not_installed,
+                                                )
+                                        else -> stringResource(
+                                            MR.strings
+                                                .ink_fonte_nao_instalada_migrar,
+                                        )
                                     },
                                     style = MaterialTheme.typography
                                         .bodySmall,
@@ -281,7 +354,14 @@ internal fun AnimeMigrarContent(
         }
         AlertDialog(
             onDismissRequest = { fonteEscolhida = null },
-            title = { Text("Migrar de " + fonte.second) },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_migrar_de_fonte,
+                        fonte.second,
+                    ),
+                )
+            },
             text = {
                 Column {
                     when {
@@ -309,12 +389,11 @@ internal fun AnimeMigrarContent(
                         }
                         else -> {
                             Text(
-                                text = animes.size.toString() +
-                                    " anime(s) na biblioteca " +
-                                    "nesta fonte. Toque no anime " +
-                                    "pra migrar pra outra fonte, " +
-                                    "ou no i pra ver os detalhes " +
-                                    "salvos.",
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_animes_nesta_fonte_toque,
+                                    animes.size.toString(),
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
@@ -327,7 +406,41 @@ internal fun AnimeMigrarContent(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        selecionados =
+                                            visiveis
+                                                .map { it.id }
+                                                .toSet()
+                                    },
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            MR.strings
+                                                .ink_selecionar_todos,
+                                        ),
+                                    )
+                                }
+                                if (selecionados.isNotEmpty()) {
+                                    TextButton(
+                                        onClick = {
+                                            selecionados = emptySet()
+                                        },
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_limpar_selecao,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                             LazyColumn(
                                 modifier = Modifier.height(320.dp),
                             ) {
@@ -346,6 +459,20 @@ internal fun AnimeMigrarContent(
                                             }
                                             .padding(vertical = 6.dp),
                                     ) {
+                                        Checkbox(
+                                            checked = anime.id in
+                                                selecionados,
+                                            onCheckedChange = { marcado ->
+                                                selecionados =
+                                                    if (marcado) {
+                                                        selecionados +
+                                                            anime.id
+                                                    } else {
+                                                        selecionados -
+                                                            anime.id
+                                                    }
+                                            },
+                                        )
                                         Box(
                                             modifier = Modifier
                                                 .width(42.dp)
@@ -360,7 +487,14 @@ internal fun AnimeMigrarContent(
                                                         .colorScheme
                                                         .surfaceVariant,
                                                 ),
+                                            contentAlignment =
+                                            Alignment.Center,
                                         ) {
+                                            // Capa salva no banco
+                                            // (customizada ou da
+                                            // fonte); sem capa, a
+                                            // inicial do titulo em
+                                            // vez de caixa vazia.
                                             if (!anime.capa
                                                     .isNullOrBlank()
                                             ) {
@@ -372,6 +506,19 @@ internal fun AnimeMigrarContent(
                                                     ContentScale.Crop,
                                                     modifier = Modifier
                                                         .fillMaxSize(),
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = anime.titulo
+                                                        .firstOrNull()
+                                                        ?.uppercase()
+                                                        ?: "?",
+                                                    style = MaterialTheme
+                                                        .typography
+                                                        .titleMedium,
+                                                    color = MaterialTheme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
                                                 )
                                             }
                                         }
@@ -420,6 +567,25 @@ internal fun AnimeMigrarContent(
                 }
             },
             confirmButton = {
+                if (selecionados.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            lote = animes.filter {
+                                it.id in selecionados
+                            }
+                            fonteEscolhida = null
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_migrar_selecionados,
+                                selecionados.size.toString(),
+                            ),
+                        )
+                    }
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { fonteEscolhida = null }) {
                     Text(stringResource(MR.strings.ink_fechar))
                 }
@@ -431,6 +597,11 @@ internal fun AnimeMigrarContent(
             fonteAtualId = anime.fonteId,
             fonteAtualNome = estado.fontesCarregadas
                 .firstOrNull { it.id == anime.fonteId }?.nome
+                ?: catalogoPorFonte[anime.fonteId]
+                    ?.let { (extensao, fonte) ->
+                        fonte?.nome?.takeIf { it.isNotBlank() }
+                            ?: extensao.nome
+                    }
                 ?: "Fonte não instalada",
             animeAtual = SAnime.create().apply {
                 url = anime.url
@@ -456,4 +627,48 @@ internal fun AnimeMigrarContent(
             },
         )
     }
+    lote?.let { lista ->
+        val origemId = lista.firstOrNull()?.fonteId ?: -1L
+        DialogoMigracaoLoteAnime(
+            animes = lista,
+            fonteOrigemId = origemId,
+            onFechar = { lote = null },
+            onConcluido = { migrados ->
+                contagens = contagens.mapValues { (id, total) ->
+                    if (id == origemId) {
+                        (total - migrados.size).coerceAtLeast(0)
+                    } else {
+                        total
+                    }
+                }
+                animes = animes.filterNot { it.id in migrados }
+                selecionados = selecionados - migrados
+            },
+        )
+    }
+}
+
+// INKVERSE pacote 190: linha da lista do Migrar com o
+// nome resolvido (fonte carregada, senao catalogo da
+// loja, senao vazio pra tela mostrar o rotulo legivel).
+private data class LinhaMigracaoAnime(
+    val fonteId: Long,
+    val total: Long,
+    val carregada: FonteAnimeCarregada?,
+    val catalogo: Pair<ExtensaoAnime, FonteCatalogoAnime?>?,
+) {
+    val nome: String
+        get() = carregada?.nome
+            ?: catalogo?.second?.nome?.takeIf { it.isNotBlank() }
+            ?: catalogo?.first?.nome
+            ?: ""
+
+    val nomeExibido: String
+        get() = nome.ifBlank { "Fonte não instalada" }
+
+    val idioma: String
+        get() = carregada?.idioma
+            ?: catalogo?.second?.idioma?.takeIf { it.isNotBlank() }
+            ?: catalogo?.first?.idioma
+            ?: ""
 }

@@ -55,7 +55,9 @@ import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,23 +80,28 @@ import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
 import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Collections
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 // INKVERSE auditoria 26: atualizar a biblioteca de animes e a
-// tela Atualizações, no padrão do manga/Aniyomi. So manual: nada
-// roda sozinho. A biblioteca pode ter dezenas de milhares de
-// animes, entao toda atualizacao tem limite escolhido pela
-// pessoa, progresso visivel e botao de cancelar.
+// tela Atualizações, no padrão do manga/Aniyomi. Pacote 191:
+// a atualização manual nao tem limite de quantidade, igual ao
+// manga (pedido do Jefferson, biblioteca com 94197 animes);
+// progresso verificados/total visivel e botao de cancelar. So
+// a atualizacao automatica agendada mantem o limite dela.
 
 data class EstadoAtualizacaoAnimes(
     val rodando: Boolean = false,
@@ -106,6 +113,150 @@ data class EstadoAtualizacaoAnimes(
     val mensagemFinal: String? = null,
 )
 
+// INKVERSE pacote 196 (paridade manga x anime): selo de
+// novidades das Atualizacoes de anime, igual ao contador
+// do manga (newUpdatesCount). Sobe quando a atualizacao
+// acha episodio novo visivel e zera ao abrir a tela.
+// Guardado no aparelho; modo anonimo nao soma e anime de
+// categoria protegida nao entra na contagem.
+object SeloAtualizacoesAnime {
+
+    private const val CHAVE = "atualizacoes_anime_nao_vistas"
+
+    private val fluxo = MutableStateFlow(0)
+    val contagem: StateFlow<Int> = fluxo
+
+    fun carregar(context: Context) {
+        fluxo.value = context
+            .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+            .getInt(CHAVE, 0)
+            .coerceAtLeast(0)
+    }
+
+    fun somar(context: Context, novos: Int) {
+        if (novos <= 0) return
+        carregar(context)
+        gravar(context, fluxo.value + novos)
+    }
+
+    fun limpar(context: Context) {
+        gravar(context, 0)
+    }
+
+    private fun gravar(context: Context, valor: Int) {
+        fluxo.value = valor.coerceAtLeast(0)
+        context
+            .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+            .edit()
+            .putInt(CHAVE, fluxo.value)
+            .apply()
+    }
+}
+
+// INKVERSE pacote 196: baixar um episodio das
+// Atualizacoes direto, resolvendo o servidor do mesmo
+// jeito do retomar (qualidade efetiva pela internet) e
+// enfileirando na fila existente, que respeita Wi-Fi,
+// madrugada, espaco e carregador. Devolve null se entrou
+// na fila, senao o erro em portugues.
+suspend fun baixarAtualizacaoAnime(
+    context: Context,
+    item: AtualizacaoAnimeSalva,
+): String? {
+    return try {
+        AnimeFontes.carregar(context)
+        val carregada = AnimeFontes.fonte(item.fonteId)
+            ?: return "A fonte deste anime não está mais " +
+                "carregada. Confira em Navegar, Animes, Fontes."
+        val anime = SAnime.create().apply {
+            url = item.animeUrl
+            title = item.animeTitulo
+            thumbnail_url = item.capa
+        }
+        val episodio = SEpisode.create().apply {
+            url = item.episodioUrl
+            name = item.episodioNome
+            episode_number = item.episodioNumero.toFloat()
+        }
+        val escolhido = escolherVideoAutomatico(
+            videos = buscarVideosEpisodio(carregada, anime, episodio),
+            servidorPreferido = null,
+            qualidadePreferida = qualidadeEfetivaPelaInternet(
+                context = context,
+                qualidadeManual = qualidadePreferidaDaFonte(
+                    context,
+                    carregada.pacote,
+                ),
+            ),
+            evitarLocal = true,
+        ) ?: return "Nenhum servidor devolveu vídeo pra " +
+            "este episódio. Abra o anime e escolha o " +
+            "servidor manualmente."
+        AnimeDownloads.enfileirar(
+            context = context,
+            fonteId = item.fonteId,
+            animeUrl = item.animeUrl,
+            animeTitulo = item.animeTitulo,
+            capa = item.capa,
+            episodioUrl = item.episodioUrl,
+            episodioNome = item.episodioNome,
+            episodioNumero = item.episodioNumero,
+            animeId = item.animeId,
+            episodioId = item.episodioId,
+            escolhivel = escolhido,
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        e.message ?: "Não deu pra baixar este episódio."
+    }
+}
+
+// INKVERSE pacote 196: acoes da notificacao de episodios
+// novos, por ids de episodio. Marcar assistidos tira da
+// lista de atualizacoes; baixar resolve um por um e quem
+// nao der fica na lista, sem apagar nada.
+suspend fun marcarAtualizacoesAnimeAssistidas(
+    context: Context,
+    episodioIds: LongArray,
+) {
+    val ids = episodioIds.toSet()
+    if (ids.isEmpty()) return
+    val itens = runCatching { AnimeBanco.atualizações(context) }
+        .getOrDefault(emptyList())
+        .filter { it.episodioId in ids }
+    itens.groupBy { it.animeId }.forEach { (animeId, grupo) ->
+        runCatching {
+            AnimeBanco.marcarEpisodiosAssistidos(
+                context,
+                animeId,
+                grupo.map { it.episodioId },
+                true,
+            )
+        }
+        grupo.forEach { item ->
+            runCatching {
+                AnimeBanco.removerAtualizacao(context, item.episodioId)
+            }
+        }
+    }
+    SeloAtualizacoesAnime.limpar(context)
+}
+
+suspend fun baixarAtualizacoesAnime(
+    context: Context,
+    episodioIds: LongArray,
+) {
+    val ids = episodioIds.toSet()
+    if (ids.isEmpty()) return
+    val itens = runCatching { AnimeBanco.atualizações(context) }
+        .getOrDefault(emptyList())
+        .filter { it.episodioId in ids }
+    itens.forEach { item ->
+        runCatching { baixarAtualizacaoAnime(context, item) }
+    }
+}
+
 object AnimeAtualizador {
 
     private val fluxoEstado = MutableStateFlow(EstadoAtualizacaoAnimes())
@@ -114,7 +265,13 @@ object AnimeAtualizador {
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var tarefa: Job? = null
 
-    fun iniciar(context: Context, somenteAssistindo: Boolean, limite: Int) {
+    // limite null = sem limite (manual); a automatica
+    // agendada passa o limite configurado dela.
+    fun iniciar(
+        context: Context,
+        somenteAssistindo: Boolean,
+        limite: Int? = null,
+    ) {
         if (fluxoEstado.value.rodando) return
         val contextoApp = context.applicationContext
         tarefa = escopo.launch {
@@ -135,11 +292,21 @@ object AnimeAtualizador {
     private suspend fun executar(
         context: Context,
         somenteAssistindo: Boolean,
-        limite: Int,
+        limite: Int?,
     ) {
         fluxoEstado.value = EstadoAtualizacaoAnimes(rodando = true)
         val feitos = AtomicInteger(0)
         val novos = AtomicInteger(0)
+        // INKVERSE pacote 196: so o visivel soma no selo e
+        // vai pra notificacao; categoria protegida nao
+        // vaza titulo nem contagem.
+        val novosVisiveis = AtomicInteger(0)
+        val titulosVisiveis =
+            Collections.synchronizedList(mutableListOf<String>())
+        val idsVisiveis =
+            Collections.synchronizedList(mutableListOf<Long>())
+        val bloqueadas = runCatching { categoriasBloqueadas(context) }
+            .getOrDefault(emptySet())
         val pulados = AtomicInteger(0)
         val erros = Collections.synchronizedList(mutableListOf<String>())
         var total = 0
@@ -166,7 +333,11 @@ object AnimeAtualizador {
             } else {
                 biblioteca.sortedByDescending { it.ultimoEpisodioEm }
             }
-            val selecionados = biblioteca.take(limite.coerceIn(1, 5000))
+            val selecionados = if (limite == null) {
+                biblioteca
+            } else {
+                biblioteca.take(limite.coerceIn(1, 5000))
+            }
             total = selecionados.size
             publicar()
             if (selecionados.isEmpty()) {
@@ -201,7 +372,28 @@ object AnimeAtualizador {
                                         carregada,
                                         anime,
                                     )
-                                    novos.addAndGet(achados)
+                                    novos.addAndGet(achados.size)
+                                    if (achados.isNotEmpty()) {
+                                        val protegida =
+                                            bloqueadas.isNotEmpty() &&
+                                                runCatching {
+                                                    AnimeBanco
+                                                        .categoriasDoAnime(
+                                                            context,
+                                                            anime.id,
+                                                        )
+                                                }.getOrDefault(emptySet())
+                                                    .any { it in bloqueadas }
+                                        if (!protegida) {
+                                            novosVisiveis.addAndGet(
+                                                achados.size,
+                                            )
+                                            titulosVisiveis.add(
+                                                anime.titulo,
+                                            )
+                                            idsVisiveis.addAll(achados)
+                                        }
+                                    }
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (e: Throwable) {
@@ -244,6 +436,27 @@ object AnimeAtualizador {
                 }
             }
             publicar(mensagemFinal = resumo, rodando = false)
+            // INKVERSE pacote 196: selo + notificacao com
+            // acoes, igual ao manga. Modo anonimo nao soma
+            // nem avisa; protegido ja ficou fora acima.
+            if (novosVisiveis.get() > 0 &&
+                !modoAnonimoAtivo(context)
+            ) {
+                SeloAtualizacoesAnime.somar(
+                    context,
+                    novosVisiveis.get(),
+                )
+                AnimeAtualizacaoAutomatica.avisarEpisodiosNovos(
+                    context,
+                    novosVisiveis.get(),
+                    synchronized(titulosVisiveis) {
+                        titulosVisiveis.toList()
+                    },
+                    synchronized(idsVisiveis) {
+                        idsVisiveis.toLongArray()
+                    },
+                )
+            }
         } catch (e: CancellationException) {
             publicar(
                 mensagemFinal = "Atualização cancelada. O que já " +
@@ -259,12 +472,12 @@ object AnimeAtualizador {
         }
     }
 
-    // Devolve quantos episódios novos entraram pra este anime.
+    // Devolve os ids dos episodios novos deste anime.
     private suspend fun atualizarUm(
         context: Context,
         carregada: FonteAnimeCarregada,
         anime: AnimeSalvo,
-    ): Int {
+    ): List<Long> {
         val existentes = AnimeBanco.episodiosSalvos(context, anime.id)
         val base = SAnime.create().apply {
             url = anime.url
@@ -282,14 +495,14 @@ object AnimeAtualizador {
             }
         }
         val episódios = sanitizarEpisodios(resultado.episodes)
-        if (episódios.isEmpty()) return 0
+        if (episódios.isEmpty()) return emptyList()
         AnimeBanco.sincronizarEpisodios(context, anime.id, episódios)
         // Primeira vez que este anime tem episódios salvos: so
         // cria a base. Sem isso, a primeira atualizacao marcaria
         // a biblioteca restaurada inteira como novidade.
-        if (existentes.isEmpty()) return 0
+        if (existentes.isEmpty()) return emptyList()
         val novosEpisodios = episódios.filter { it.url !in existentes }
-        if (novosEpisodios.isEmpty()) return 0
+        if (novosEpisodios.isEmpty()) return emptyList()
         val salvos = AnimeBanco.episodiosSalvos(context, anime.id)
         val ids = novosEpisodios.mapNotNull { salvos[it.url]?.id }
         AnimeBanco.registrarAtualizacoes(
@@ -371,16 +584,14 @@ fun DialogoAtualizarBibliotecaAnimes(
     totalBiblioteca: Int,
     totalAssistindo: Int,
     onFechar: () -> Unit,
-    onConfirmar: (somenteAssistindo: Boolean, limite: Int) -> Unit,
+    onConfirmar: (somenteAssistindo: Boolean) -> Unit,
 ) {
     var somenteAssistindo by remember { mutableStateOf(true) }
-    var limite by remember { mutableIntStateOf(100) }
     val disponiveis = if (somenteAssistindo) {
         totalAssistindo
     } else {
         totalBiblioteca
     }
-    val verificados = minOf(limite, disponiveis)
     AlertDialog(
         onDismissRequest = onFechar,
         title = { Text(stringResource(MR.strings.ink_atualizar_biblioteca)) },
@@ -405,38 +616,21 @@ fun DialogoAtualizarBibliotecaAnimes(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(MR.strings.ink_limite_desta_vez),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(50, 100, 200, 500).forEach { opcao ->
-                        FilterChip(
-                            selected = limite == opcao,
-                            onClick = { limite = opcao },
-                            label = { Text(opcao.toString()) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
                     text = when {
                         disponiveis == 0 && somenteAssistindo ->
                             stringResource(MR.strings.ink_voce_ainda_nao_comecou_nenhum)
                         disponiveis == 0 ->
                             stringResource(MR.strings.ink_sua_biblioteca_de_animes_esta)
                         somenteAssistindo ->
-                            "Vão ser verificados " + verificados +
-                                " de " + disponiveis + " animes que " +
-                                "você já começou, os vistos mais " +
-                                "recentemente primeiro."
+                            stringResource(
+                                MR.strings.ink_verificar_todos_assistindo,
+                                disponiveis,
+                            )
                         else ->
-                            "Sua biblioteca tem " + totalBiblioteca +
-                                " animes. Vão ser verificados so " +
-                                verificados + " desta vez (episódio " +
-                                "mais recente primeiro), pra não " +
-                                "travar o aparelho nem demorar horas."
+                            stringResource(
+                                MR.strings.ink_verificar_biblioteca_toda,
+                                totalBiblioteca,
+                            )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -451,8 +645,8 @@ fun DialogoAtualizarBibliotecaAnimes(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirmar(somenteAssistindo, limite) },
-                enabled = verificados > 0,
+                onClick = { onConfirmar(somenteAssistindo) },
+                enabled = disponiveis > 0,
             ) {
                 Text(stringResource(MR.strings.ink_atualizar_agora))
             }
@@ -467,7 +661,25 @@ fun DialogoAtualizarBibliotecaAnimes(
 
 @Composable
 fun HistoricoEAtualizacoesAnimes() {
-    var aba by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    // INKVERSE pacote 196: a notificacao de episodios
+    // novos grava a aba antes de abrir o app, pra cair
+    // direto nas Atualizacoes de anime.
+    var aba by remember {
+        mutableIntStateOf(
+            context
+                .getSharedPreferences(
+                    "inkverse_anime",
+                    Context.MODE_PRIVATE,
+                )
+                .getInt("historico_aba_anime", 0)
+                .coerceIn(0, 2),
+        )
+    }
+    val selo by SeloAtualizacoesAnime.contagem.collectAsState()
+    LaunchedEffect(Unit) {
+        SeloAtualizacoesAnime.carregar(context)
+    }
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -491,6 +703,7 @@ fun HistoricoEAtualizacoesAnimes() {
                     ),
                     icone = MaterialSymbols.Rounded.Notifications,
                     ativo = aba == 1,
+                    selo = selo,
                     onClick = { aba = 1 },
                 )
                 ChipHistoricoAnime(
@@ -514,7 +727,8 @@ fun HistoricoEAtualizacoesAnimes() {
                     onClick = { aba = 1 },
                     label = {
                         Text(
-                            stringResource(MR.strings.ink_atualizacoes),
+                            stringResource(MR.strings.ink_atualizacoes) +
+                                if (selo > 0) " (" + selo + ")" else "",
                         )
                     },
                 )
@@ -549,6 +763,7 @@ internal fun ChipHistoricoAnime(
     texto: String,
     icone: ImageVector,
     ativo: Boolean,
+    selo: Int = 0,
     onClick: () -> Unit,
 ) {
     Box(
@@ -603,6 +818,23 @@ internal fun ChipHistoricoAnime(
                 },
                 maxLines = 1,
             )
+            if (selo > 0) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error)
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (selo > 99) "99+" else selo.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onError,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -621,11 +853,94 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
     var mostrarDialogo by remember { mutableStateOf(false) }
     var totalBiblioteca by remember { mutableIntStateOf(0) }
     var totalAssistindo by remember { mutableIntStateOf(0) }
+    // INKVERSE pacote 196 (paridade manga x anime):
+    // filtros das Atualizacoes igual aos do manga
+    // (baixados, comecados, categoria), guardados no
+    // aparelho. Categoria protegida nao aparece no
+    // filtro, pra nao vazar nem o nome dela aqui.
+    val prefsAtualizacoes = remember {
+        context.getSharedPreferences(
+            "inkverse_anime",
+            Context.MODE_PRIVATE,
+        )
+    }
+    var filtro by remember {
+        mutableIntStateOf(
+            prefsAtualizacoes
+                .getInt("atualizacoes_filtro", 0)
+                .coerceIn(0, 3),
+        )
+    }
+    var categoriaFiltro by remember {
+        mutableStateOf<Long?>(
+            prefsAtualizacoes
+                .getLong("atualizacoes_categoria", -1L)
+                .takeIf { it >= 0 },
+        )
+    }
+    var categorias by remember {
+        mutableStateOf<List<CategoriaAnime>>(emptyList())
+    }
+    var atribuicoes by remember {
+        mutableStateOf<Map<Long, Set<Long>>>(emptyMap())
+    }
+    var baixadosIds by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var totalReal by remember { mutableStateOf(0L) }
+    var processandoId by remember { mutableStateOf<Long?>(null) }
+    val textoNaFila = stringResource(MR.strings.ink_na_fila_pra_baixar_toque)
 
+    LaunchedEffect(Unit) {
+        // Abrir a tela zera o selo, igual ao manga.
+        SeloAtualizacoesAnime.limpar(context)
+    }
     LaunchedEffect(recarregar, estado.rodando) {
-        atualizações = runCatching { AnimeBanco.atualizações(context) }
+        val lista = runCatching { AnimeBanco.atualizações(context) }
             .getOrDefault(emptyList())
+        atualizações = lista
+        totalReal = runCatching {
+            AnimeBanco.totalAtualizacoes(context)
+        }.getOrDefault(lista.size.toLong())
+        val bloqueadas = categoriasBloqueadas(context)
+        categorias = runCatching { AnimeBanco.categorias(context) }
+            .getOrDefault(emptyList())
+            .filter { it.id !in bloqueadas }
+        atribuicoes = runCatching {
+            AnimeBanco.atribuicoesBiblioteca(context)
+        }.getOrDefault(emptyMap())
+        baixadosIds = withContext(Dispatchers.IO) {
+            lista.filter { item ->
+                AnimeDownloads.baixado(
+                    context,
+                    item.fonteId,
+                    item.animeUrl,
+                    item.episodioUrl,
+                ) != null
+            }.map { it.episodioId }.toSet()
+        }
         carregou = true
+    }
+    val filtradas = remember(
+        atualizações,
+        filtro,
+        categoriaFiltro,
+        atribuicoes,
+        baixadosIds,
+    ) {
+        atualizações.filter { item ->
+            val passaFiltro = when (filtro) {
+                1 -> item.episodioId in baixadosIds
+                2 -> item.comecado
+                3 -> !item.comecado
+                else -> true
+            }
+            val categoriaEscolhida = categoriaFiltro
+            val passaCategoria = categoriaEscolhida == null ||
+                categoriaEscolhida in
+                atribuicoes[item.animeId].orEmpty()
+            passaFiltro && passaCategoria
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         recarregar++
@@ -636,12 +951,11 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
             totalBiblioteca = totalBiblioteca,
             totalAssistindo = totalAssistindo,
             onFechar = { mostrarDialogo = false },
-            onConfirmar = { somenteAssistindo, limite ->
+            onConfirmar = { somenteAssistindo ->
                 mostrarDialogo = false
                 AnimeAtualizador.iniciar(
                     context,
                     somenteAssistindo,
-                    limite,
                 )
             },
         )
@@ -704,82 +1018,274 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
             }
         }
         BannerAtualizacaoAnimes()
-        if (carregou && atualizações.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(MR.strings.ink_nenhum_episodio_novo_por_aqui),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // INKVERSE pacote 196: filtros igual aos do manga,
+        // com a escolha guardada no aparelho.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            listOf(
+                0 to stringResource(MR.strings.ink_todos),
+                1 to stringResource(MR.strings.ink_so_baixados),
+                2 to stringResource(MR.strings.ink_iniciados),
+                3 to stringResource(MR.strings.ink_nao_iniciados),
+            ).forEach { (valor, rotulo) ->
+                FilterChip(
+                    selected = filtro == valor,
+                    onClick = {
+                        filtro = valor
+                        prefsAtualizacoes.edit()
+                            .putInt("atualizacoes_filtro", valor)
+                            .apply()
+                    },
+                    label = { Text(rotulo) },
                 )
             }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(atualizações, key = { it.episodioId }) { item ->
-                    LinhaAtualizacaoAnime(
-                        item = item,
-                        onAbrir = {
-                            AnimeFontes.lembrarAnime(
-                                item.fonteId,
-                                SAnime.create().apply {
-                                    url = item.animeUrl
-                                    title = item.animeTitulo
-                                    thumbnail_url = item.capa
+            if (categorias.isNotEmpty()) {
+                FilterChip(
+                    selected = categoriaFiltro == null,
+                    onClick = {
+                        categoriaFiltro = null
+                        prefsAtualizacoes.edit()
+                            .putLong("atualizacoes_categoria", -1L)
+                            .apply()
+                    },
+                    label = {
+                        Text(stringResource(MR.strings.ink_categorias))
+                    },
+                )
+                categorias.forEach { categoria ->
+                    FilterChip(
+                        selected = categoriaFiltro == categoria.id,
+                        onClick = {
+                            categoriaFiltro = categoria.id
+                            prefsAtualizacoes.edit()
+                                .putLong(
+                                    "atualizacoes_categoria",
+                                    categoria.id,
+                                )
+                                .apply()
+                        },
+                        label = { Text(categoria.nome) },
+                    )
+                }
+            }
+        }
+        if (totalReal > atualizações.size) {
+            Text(
+                text = stringResource(
+                    MR.strings.ink_atualizacoes_mostrando_limite,
+                ) + " " + atualizações.size + " / " + totalReal,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 4.dp,
+                ),
+            )
+        }
+        // Puxar pra baixo atualiza a biblioteca toda,
+        // igual ao manga e a Biblioteca de Animes (191).
+        PullRefresh(
+            refreshing = estado.rodando,
+            enabled = !estado.rodando,
+            onRefresh = {
+                AnimeAtualizador.iniciar(context, false)
+                recarregar++
+            },
+        ) {
+            if (carregou && filtradas.isEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(24.dp),
+                ) {
+                    item {
+                        Text(
+                            text = stringResource(
+                                if (atualizações.isEmpty()) {
+                                    MR.strings
+                                        .ink_nenhum_episodio_novo_por_aqui
+                                } else {
+                                    MR.strings
+                                        .ink_nenhuma_atualizacao_filtro
                                 },
-                            )
-                            navigator.push(
-                                AnimeDetailsRoute(
-                                    item.fonteId,
-                                    item.animeUrl,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                // Agrupado por dia, igual ao manga: Hoje,
+                // Ontem e a data, com a contagem do dia.
+                val grupos = filtradas.groupBy { item ->
+                    inicioDoDiaAtualizacao(item.encontradoEm)
+                }
+                LazyColumn(
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    grupos.forEach { (dia, itens) ->
+                        item(key = "dia-" + dia) {
+                            Text(
+                                text = rotuloDiaAtualizacao(dia) +
+                                    " (" + itens.size + ")",
+                                style = MaterialTheme.typography
+                                    .titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(
+                                    top = 6.dp,
+                                    bottom = 2.dp,
                                 ),
                             )
-                        },
-                        onMarcarVisto = {
-                            escopo.launch {
-                                runCatching {
-                                    AnimeBanco.marcarAssistido(
-                                        context,
-                                        item.episodioId,
-                                        true,
+                        }
+                        items(itens, key = { it.episodioId }) { item ->
+                            LinhaAtualizacaoAnime(
+                                item = item,
+                                baixado = item.episodioId in baixadosIds,
+                                processando = processandoId ==
+                                    item.episodioId,
+                                onAbrir = {
+                                    AnimeFontes.lembrarAnime(
+                                        item.fonteId,
+                                        SAnime.create().apply {
+                                            url = item.animeUrl
+                                            title = item.animeTitulo
+                                            thumbnail_url = item.capa
+                                        },
                                     )
-                                    AnimeBanco.removerAtualizacao(
-                                        context,
-                                        item.episodioId,
+                                    navigator.push(
+                                        AnimeDetailsRoute(
+                                            item.fonteId,
+                                            item.animeUrl,
+                                        ),
                                     )
-                                }
-                                recarregar++
-                            }
-                        },
-                        onRemover = {
-                            escopo.launch {
-                                runCatching {
-                                    AnimeBanco.removerAtualizacao(
-                                        context,
-                                        item.episodioId,
-                                    )
-                                }
-                                recarregar++
-                            }
-                        },
-                    )
+                                },
+                                onAssistir = {
+                                    if (processandoId == null) {
+                                        processandoId = item.episodioId
+                                        escopo.launch {
+                                            val erro =
+                                                retomarEpisodioSalvo(
+                                                    context,
+                                                    HistoricoAnimeSalvo(
+                                                        animeId = item.animeId,
+                                                        fonteId = item.fonteId,
+                                                        animeUrl = item.animeUrl,
+                                                        animeTitulo =
+                                                        item.animeTitulo,
+                                                        capa = item.capa,
+                                                        episodioId =
+                                                        item.episodioId,
+                                                        episodioUrl =
+                                                        item.episodioUrl,
+                                                        episodioNome =
+                                                        item.episodioNome,
+                                                        episodioNumero =
+                                                        item.episodioNumero,
+                                                        episodioMiniatura = null,
+                                                        posicaoMs = 0L,
+                                                        duracaoMs = 0L,
+                                                        assistidoEm = 0L,
+                                                    ),
+                                                )
+                                            if (erro != null) {
+                                                context.toast(erro)
+                                            }
+                                            processandoId = null
+                                            recarregar++
+                                        }
+                                    }
+                                },
+                                onBaixar = {
+                                    if (processandoId == null) {
+                                        processandoId = item.episodioId
+                                        escopo.launch {
+                                            val erro =
+                                                baixarAtualizacaoAnime(
+                                                    context,
+                                                    item,
+                                                )
+                                            context.toast(
+                                                erro ?: textoNaFila,
+                                            )
+                                            processandoId = null
+                                            recarregar++
+                                        }
+                                    }
+                                },
+                                onMarcarVisto = {
+                                    escopo.launch {
+                                        runCatching {
+                                            AnimeBanco.marcarAssistido(
+                                                context,
+                                                item.episodioId,
+                                                true,
+                                            )
+                                            AnimeBanco.removerAtualizacao(
+                                                context,
+                                                item.episodioId,
+                                            )
+                                        }
+                                        recarregar++
+                                    }
+                                },
+                                onRemover = {
+                                    escopo.launch {
+                                        runCatching {
+                                            AnimeBanco.removerAtualizacao(
+                                                context,
+                                                item.episodioId,
+                                            )
+                                        }
+                                        recarregar++
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+private fun inicioDoDiaAtualizacao(millis: Long): Long {
+    val calendario = Calendar.getInstance()
+    calendario.timeInMillis = millis
+    calendario.set(Calendar.HOUR_OF_DAY, 0)
+    calendario.set(Calendar.MINUTE, 0)
+    calendario.set(Calendar.SECOND, 0)
+    calendario.set(Calendar.MILLISECOND, 0)
+    return calendario.timeInMillis
+}
+
+@Composable
+private fun rotuloDiaAtualizacao(dia: Long): String {
+    val hoje = inicioDoDiaAtualizacao(System.currentTimeMillis())
+    val ontem = inicioDoDiaAtualizacao(hoje - 1L)
+    return when (dia) {
+        hoje -> stringResource(MR.strings.ink_hoje)
+        ontem -> stringResource(MR.strings.ink_ontem)
+        else -> SimpleDateFormat(
+            "dd/MM/yyyy",
+            Locale.getDefault(),
+        ).format(Date(dia))
+    }
+}
+
 @Composable
 private fun LinhaAtualizacaoAnime(
     item: AtualizacaoAnimeSalva,
+    baixado: Boolean,
+    processando: Boolean,
     onAbrir: () -> Unit,
+    onAssistir: () -> Unit,
+    onBaixar: () -> Unit,
     onMarcarVisto: () -> Unit,
     onRemover: () -> Unit,
 ) {
@@ -789,14 +1295,18 @@ private fun LinhaAtualizacaoAnime(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onAbrir)
+            // INKVERSE pacote 196: tocar na linha assiste
+            // direto, igual ao capitulo do manga; a capa
+            // abre a tela do anime.
+            .clickable(enabled = !processando, onClick = onAssistir)
             .padding(10.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(width = 52.dp, height = 76.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(onClick = onAbrir),
             contentAlignment = Alignment.Center,
         ) {
             if (!item.capa.isNullOrBlank()) {
@@ -833,9 +1343,40 @@ private fun LinhaAtualizacaoAnime(
             )
             Text(
                 text = "Encontrado em " +
-                    formatarQuandoAtualizacao(item.encontradoEm),
+                    formatarQuandoAtualizacao(item.encontradoEm) +
+                    if (baixado) {
+                        " • " + stringResource(
+                            MR.strings.ink_so_baixados,
+                        )
+                    } else {
+                        ""
+                    },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(
+            onClick = onAssistir,
+            enabled = !processando,
+        ) {
+            Icon(
+                MaterialSymbols.RoundedFilled.PlayArrow,
+                contentDescription = stringResource(
+                    MR.strings.ink_assistir,
+                ),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        IconButton(
+            onClick = onBaixar,
+            enabled = !processando && !baixado,
+        ) {
+            Icon(
+                MaterialSymbols.Rounded.Download,
+                contentDescription = stringResource(
+                    MR.strings.ink_baixar_episodio,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = onMarcarVisto) {

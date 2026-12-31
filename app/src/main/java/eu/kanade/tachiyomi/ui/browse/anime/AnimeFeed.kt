@@ -55,6 +55,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -454,7 +455,13 @@ fun AnimeFeedContent(
             return "A fonte " + fonte.nome + " está oculta pelo " +
                 "filtro de fontes, então esta busca não rodou."
         }
-        if (fonte.adulta && salva.id !in liberadas) {
+        // INKVERSE pacote 193 (paridade mangá x anime): com
+        // "Incluir fontes 18+" ligado nas Configuracoes, o
+        // Feed roda a busca salva sem pedir liberacao toda
+        // vez; desligado, o aviso continua.
+        if (fonte.adulta && salva.id !in liberadas &&
+            !BuscaAnimePreferencias.incluirFontes18(context)
+        ) {
             return "A fonte " + fonte.nome + " é 18+, então esta " +
                 "busca não rodou sozinha."
         }
@@ -807,6 +814,15 @@ private fun GrupoFeed(
         fonteId = salva.fonteId,
         animes = resultado?.animes ?: emptyList(),
     )
+    // INKVERSE pacote 192: ocultar o que ja esta na
+    // biblioteca tambem no Feed, igual ao manga.
+    val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
+    val animesVisiveis = if (ocultarNaBiblioteca) {
+        (resultado?.animes ?: emptyList())
+            .filter { it.url !in urlsBiblioteca }
+    } else {
+        resultado?.animes ?: emptyList()
+    }
     val descricao = when (salva.modo) {
         "popular" -> "Popular"
         "recentes" -> "Recentes"
@@ -922,10 +938,16 @@ private fun GrupoFeed(
                     Text(stringResource(MR.strings.ink_tentar_de_novo))
                 }
             }
-            resultado.animes.isEmpty() -> {
+            animesVisiveis.isEmpty() -> {
                 Text(
                     text = resultado.aviso
-                        ?: stringResource(MR.strings.ink_nenhum_anime_nesta_busca_agora),
+                        ?: stringResource(
+                            if (resultado.animes.isNotEmpty()) {
+                                MR.strings.ink_todos_ocultos_na_biblioteca
+                            } else {
+                                MR.strings.ink_nenhum_anime_nesta_busca_agora
+                            },
+                        ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -947,7 +969,7 @@ private fun GrupoFeed(
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(resultado.animes, key = { it.url }) { anime ->
+                    items(animesVisiveis, key = { it.url }) { anime ->
                         CapaFeed(
                             fonteId = salva.fonteId,
                             anime = anime,

@@ -197,6 +197,23 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         animes = animes,
         versao = versaoSelo,
     )
+    // INKVERSE pacote 192: com a opcao ligada, titulo que
+    // ja esta na biblioteca some da listagem, igual ao
+    // manga. A consulta e a mesma do selo (indice
+    // fonte+url, so as urls da tela), entao nao pesa com
+    // a biblioteca de 94 mil itens.
+    val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
+    val animesVisiveis = remember(
+        animes,
+        urlsBiblioteca,
+        ocultarNaBiblioteca,
+    ) {
+        if (ocultarNaBiblioteca) {
+            animes.filter { it.url !in urlsBiblioteca }
+        } else {
+            animes
+        }
+    }
 
     fun alternarSelecao(anime: SAnime) {
         selecionados = if (anime.url in selecionados) {
@@ -866,6 +883,33 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                     )
                 }
             }
+            animesVisiveis.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_todos_ocultos_na_biblioteca,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (temProxima) {
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = { carregarPagina(proxima = true) },
+                            enabled = !carregandoMais,
+                        ) {
+                            Text(stringResource(MR.strings.ink_carregar_mais))
+                        }
+                    }
+                }
+            }
             else -> {
                 if (modoLista) {
                     LazyColumn(
@@ -881,7 +925,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
-                        animes.forEach { anime ->
+                        animesVisiveis.forEach { anime ->
                             item(key = anime.url) {
                                 ItemAnimeLista(
                                     fonteId = fonteId,
@@ -947,7 +991,7 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
-                        items(animes, key = { it.url }) { anime ->
+                        items(animesVisiveis, key = { it.url }) { anime ->
                             ItemAnimeGrade(
                                 fonteId = fonteId,
                                 anime = anime,

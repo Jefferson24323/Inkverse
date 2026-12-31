@@ -15,6 +15,13 @@ data class BackupOptions(
     val sourceSettings: Boolean = true,
     val privateSettings: Boolean = false,
     val anime: Boolean = true,
+    // INKVERSE pacote 197: opcoes granulares do anime,
+    // iguais as do manga (historico, monitoramento,
+    // fila de downloads e configuracoes separados).
+    val animeHistory: Boolean = true,
+    val animeTracking: Boolean = true,
+    val animeDownloadQueue: Boolean = true,
+    val animeSettings: Boolean = true,
 ) {
 
     fun asBooleanArray() = booleanArrayOf(
@@ -29,6 +36,10 @@ data class BackupOptions(
         sourceSettings,
         privateSettings,
         anime,
+        animeHistory,
+        animeTracking,
+        animeDownloadQueue,
+        animeSettings,
     )
 
     fun canCreate() =
@@ -70,6 +81,38 @@ data class BackupOptions(
                 setter = { options, enabled -> options.copy(anime = enabled) },
             ),
             Entry(
+                label = MR.strings.ink_backup_anime_historico,
+                getter = BackupOptions::animeHistory,
+                setter = { options, enabled ->
+                    options.copy(animeHistory = enabled)
+                },
+                enabled = { it.anime },
+            ),
+            Entry(
+                label = MR.strings.ink_backup_anime_trackers,
+                getter = BackupOptions::animeTracking,
+                setter = { options, enabled ->
+                    options.copy(animeTracking = enabled)
+                },
+                enabled = { it.anime },
+            ),
+            Entry(
+                label = MR.strings.ink_backup_anime_fila_downloads,
+                getter = BackupOptions::animeDownloadQueue,
+                setter = { options, enabled ->
+                    options.copy(animeDownloadQueue = enabled)
+                },
+                enabled = { it.anime },
+            ),
+            Entry(
+                label = MR.strings.ink_backup_anime_configuracoes,
+                getter = BackupOptions::animeSettings,
+                setter = { options, enabled ->
+                    options.copy(animeSettings = enabled)
+                },
+                enabled = { it.anime },
+            ),
+            Entry(
                 label = MR.strings.non_library_settings,
                 getter = BackupOptions::readEntries,
                 setter = { options, enabled -> options.copy(readEntries = enabled) },
@@ -97,7 +140,7 @@ data class BackupOptions(
                 label = MR.strings.private_settings,
                 getter = BackupOptions::privateSettings,
                 setter = { options, enabled -> options.copy(privateSettings = enabled) },
-                enabled = { it.appSettings || it.sourceSettings },
+                enabled = { it.appSettings || it.sourceSettings || it.animeSettings },
             ),
         )
 
@@ -113,6 +156,10 @@ data class BackupOptions(
             sourceSettings = array[8],
             privateSettings = array.getOrElse(9) { false },
             anime = array.getOrElse(10) { true },
+            animeHistory = array.getOrElse(11) { true },
+            animeTracking = array.getOrElse(12) { true },
+            animeDownloadQueue = array.getOrElse(13) { true },
+            animeSettings = array.getOrElse(14) { true },
         )
     }
 

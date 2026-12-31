@@ -160,6 +160,16 @@ internal fun seloDoRepositorio(nome: String, apelido: String?): String {
     }
 }
 
+// INKVERSE pacote 190: fonte do catalogo da loja, com o
+// id que os animes salvos guardam. E ele que resolve o
+// nome de uma fonte nao instalada no Migrar, em vez de
+// mostrar so o numero.
+data class FonteCatalogoAnime(
+    val id: Long,
+    val nome: String,
+    val idioma: String,
+)
+
 data class ExtensaoAnime(
     val nome: String,
     val pacote: String,
@@ -180,6 +190,9 @@ data class ExtensaoAnime(
     // Versao maior existe, mas em loja com assinatura diferente
     // da instalada: o Android recusaria a atualizacao.
     val conflitoAssinatura: Boolean = false,
+    // Fontes que esta extensao traz, como o indice da
+    // loja lista (id/nome/idioma de cada uma).
+    val fontesDoCatalogo: List<FonteCatalogoAnime> = emptyList(),
 )
 
 internal fun prioridadeIdioma(idioma: String): Int = when (idioma) {
@@ -205,6 +218,23 @@ internal fun compararVersoes(a: String, b: String): Int {
     return 0
 }
 
+// INKVERSE pacote 190: mesmo id que a fonte gera na API
+// (MD5 de "nome/idioma/versaoId", bit de sinal zerado).
+// Serve pra casar fonte nao instalada com o catalogo
+// mesmo quando o indice nao traz o id da fonte.
+internal fun idGeradoFonteAnime(
+    nome: String,
+    idioma: String,
+    versaoId: Int = 1,
+): Long {
+    val chave = nome.lowercase() + "/" + idioma + "/" + versaoId
+    val bytes = MessageDigest.getInstance("MD5")
+        .digest(chave.toByteArray())
+    return (0..7).map {
+        bytes[it].toLong() and 0xff shl 8 * (7 - it)
+    }.reduce(Long::or) and Long.MAX_VALUE
+}
+
 internal fun rotuloIdioma(idioma: String): String = when (idioma) {
     "all" -> "Múltiplos"
     "pt-BR" -> "Português (Brasil)"
@@ -214,7 +244,17 @@ internal fun rotuloIdioma(idioma: String): String = when (idioma) {
     "ja" -> "Japonês"
     "ko" -> "Coreano"
     "zh" -> "Chinês"
-    else -> idioma.uppercase()
+    // INKVERSE pacote 190: idioma fora da lista curta
+    // mostra o nome de verdade (ex.: "es" vira Espanhol
+    // pela lista, "de" vira Alemão), nao so o codigo.
+    else -> runCatching {
+        java.util.Locale.forLanguageTag(idioma)
+            .getDisplayLanguage(
+                java.util.Locale.forLanguageTag("pt-BR"),
+            )
+            .replaceFirstChar { it.uppercase() }
+            .ifBlank { idioma.uppercase() }
+    }.getOrDefault(idioma.uppercase())
 }
 
 internal fun baixarTexto(url: String): String {
@@ -392,9 +432,25 @@ internal fun extensaoDoProto(
     val fontes = campos.listaProto(9).map { LeitorProto(it).campos() }
     val idiomas = fontes.mapNotNull { it.textoProto(3) }.toSet()
     val aviso = campos.numeroProto(7)?.toInt() ?: 0
+    val nomeExtensao = campos.textoProto(1)
+        ?.removePrefix("Aniyomi: ")
+        ?.ifBlank { null } ?: pacote
+    // INKVERSE pacote 190: fonte do indice proto e
+    // id(1)/nome(2)/idioma(3)/site(4); guardar os tres
+    // primeiros pra resolver fonte nao instalada.
+    val fontesDoCatalogo = fontes.mapNotNull { fonte ->
+        val id = fonte.numeroProto(1)
+            ?: fonte.textoProto(1)?.toLongOrNull()
+            ?: return@mapNotNull null
+        FonteCatalogoAnime(
+            id = id,
+            nome = fonte.textoProto(2)?.ifBlank { null }
+                ?: nomeExtensao,
+            idioma = fonte.textoProto(3).orEmpty(),
+        )
+    }
     return ExtensaoAnime(
-        nome = campos.textoProto(1)?.removePrefix("Aniyomi: ")
-            ?.ifBlank { null } ?: pacote,
+        nome = nomeExtensao,
         pacote = pacote,
         apk = apkUrl.substringAfterLast('/'),
         idioma = if (idiomas.size == 1) {
@@ -416,6 +472,7 @@ internal fun extensaoDoProto(
             ?: (repositorio.baseUrl + "icon/" + pacote + ".png"),
         siteUrl = fontes.firstOrNull()?.textoProto(4),
         assinaturaRepositorio = meta.assinatura,
+        fontesDoCatalogo = fontesDoCatalogo,
     )
 }
 
@@ -470,10 +527,38 @@ internal fun lerIndiceJson(
         val pacote = item.optString("pkg")
         val apk = item.optString("apk")
         if (pacote.isBlank() || apk.isBlank()) continue
-        val site = item.optJSONArray("sources")
+        val fontesJson = item.optJSONArray("sources")
+        val site = fontesJson
             ?.optJSONObject(0)
             ?.optString("baseUrl")
             ?.ifBlank { null }
+        // INKVERSE pacote 190: id/nome/idioma de cada
+        // fonte do indice, pra resolver fonte nao
+        // instalada no Migrar pelo catalogo.
+        val fontesDoCatalogo = buildList {
+            if (fontesJson != null) {
+                for (j in 0 until fontesJson.length()) {
+                    val fonte = fontesJson.optJSONObject(j)
+                        ?: continue
+                    val id = fonte.optString("id")
+                        .toLongOrNull() ?: continue
+                    add(
+                        FonteCatalogoAnime(
+                            id = id,
+                            nome = fonte.optString("name")
+                                .ifBlank {
+                                    item.optString("name")
+                                        .removePrefix("Aniyomi: ")
+                                },
+                            idioma = fonte.optString(
+                                "lang",
+                                item.optString("lang", "all"),
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
         extensoes += ExtensaoAnime(
             nome = item.optString("name").removePrefix("Aniyomi: ").ifBlank { pacote },
             pacote = pacote,
@@ -492,6 +577,7 @@ internal fun lerIndiceJson(
             iconeUrl = repositorio.baseUrl + "icon/" + pacote + ".png",
             siteUrl = site,
             assinaturaRepositorio = meta.assinatura,
+            fontesDoCatalogo = fontesDoCatalogo,
         )
     }
     return extensoes

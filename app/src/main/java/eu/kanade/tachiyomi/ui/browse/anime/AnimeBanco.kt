@@ -107,6 +107,9 @@ data class AtualizacaoAnimeSalva(
     val episodioNome: String,
     val episodioNumero: Double,
     val encontradoEm: Long,
+    // INKVERSE pacote 196: ja comecou este anime
+    // (assistiu ou parou no meio), pro filtro.
+    val comecado: Boolean = false,
 )
 
 // INKVERSE pacote 78: lancamento do calendario, com a data
@@ -573,6 +576,79 @@ object AnimeBanco {
         }
     }
 
+    // INKVERSE pacote 195 (paridade manga x anime):
+    // marcar varios episodios de uma vez nos detalhes,
+    // igual aos capitulos do manga. Lotes de ids fora
+    // da thread da tela; tracker vinculado acompanha
+    // uma vez so, como no marcar um episodio.
+    suspend fun marcarEpisodiosAssistidos(
+        context: Context,
+        animeId: Long,
+        episodioIds: Collection<Long>,
+        assistido: Boolean,
+    ) {
+        val ids = episodioIds.filter { it > 0 }.distinct()
+        if (ids.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            val queries = banco(context).animeQueries
+            ids.chunked(400).forEach { lote ->
+                if (assistido) {
+                    queries.markAnimeEpisodesSeen(lote)
+                } else {
+                    queries.markAnimeEpisodesUnseen(lote)
+                }
+            }
+        }
+        if (assistido && animeId >= 0) {
+            sincronizarTrackers(context, animeId)
+        }
+    }
+
+    // INKVERSE pacote 194 (paridade manga x anime):
+    // acoes em lote da selecao da Biblioteca de Animes.
+    // Tudo em lotes de ids fora da thread da tela, pra
+    // biblioteca de ~94 mil nao travar nem estourar o
+    // limite de parametros do SQLite.
+    suspend fun marcarAnimesAssistidos(
+        context: Context,
+        animeIds: Collection<Long>,
+        assistido: Boolean,
+    ) {
+        val ids = animeIds.filter { it > 0 }.distinct()
+        if (ids.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            val queries = banco(context).animeQueries
+            ids.chunked(400).forEach { lote ->
+                if (assistido) {
+                    queries.markAnimeEpisodesSeenForAnimes(lote)
+                } else {
+                    queries.markAnimeEpisodesUnseenForAnimes(lote)
+                }
+            }
+        }
+        // Tracker vinculado acompanha, igual ao marcar um
+        // episodio; em lote gigante nao martela o servico
+        // com dezenas de milhares de pedidos.
+        if (assistido && ids.size <= 200) {
+            ids.forEach { sincronizarTrackers(context, it) }
+        }
+    }
+
+    /** Remove da biblioteca sem apagar historico/downloads. */
+    suspend fun removerAnimesDaBiblioteca(
+        context: Context,
+        animeIds: Collection<Long>,
+    ) {
+        val ids = animeIds.filter { it > 0 }.distinct()
+        if (ids.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            val queries = banco(context).animeQueries
+            ids.chunked(400).forEach { lote ->
+                queries.removeAnimesFromLibrary(lote)
+            }
+        }
+    }
+
     // INKVERSE pacote 80: dos episodios pedidos, quais ja
     // estao assistidos - pra tela de Downloads oferecer
     // apagar os baixados ja vistos de uma vez.
@@ -763,6 +839,7 @@ object AnimeBanco {
                 episodioNome,
                 episodioNumero,
                 encontradoEm,
+                comecado,
             ->
             AtualizacaoAnimeSalva(
                 animeId = animeId,
@@ -775,8 +852,17 @@ object AnimeBanco {
                 episodioNome = episodioNome,
                 episodioNumero = episodioNumero,
                 encontradoEm = encontradoEm,
+                comecado = comecado,
             )
         }.awaitAsList()
+    }
+
+    // INKVERSE pacote 196: total real das atualizacoes
+    // (a lista mostra as 500 mais recentes e avisa).
+    suspend fun totalAtualizacoes(context: Context): Long {
+        return banco(context).animeQueries
+            .getAnimeEpisodeUpdatesCount()
+            .awaitAsOne()
     }
 
     suspend fun removerAtualizacao(context: Context, episodioId: Long) {
@@ -1308,6 +1394,20 @@ object AnimeBanco {
         animeIds.forEach { animeId ->
             categoriaIds.forEach { categoriaId ->
                 queries.insertAnimeCategoryLink(animeId, categoriaId)
+            }
+        }
+    }
+
+    /** Soma pastas a varios animes, sem tirar as que ja tem. */
+    suspend fun atribuirPastas(
+        context: Context,
+        animeIds: List<Long>,
+        pastaIds: Set<Long>,
+    ) {
+        val queries = banco(context).animeQueries
+        animeIds.forEach { animeId ->
+            pastaIds.forEach { pastaId ->
+                queries.insertAnimeFolderLink(animeId, pastaId)
             }
         }
     }

@@ -119,6 +119,7 @@ fun AnimeDownloadsScreen() {
         mutableStateOf<ExportacaoEpisodio?>(null)
     }
     var exportando by remember { mutableStateOf(false) }
+    var confirmarCancelarTodos by remember { mutableStateOf(false) }
     var progressoExportacao by remember {
         mutableStateOf(0f)
     }
@@ -557,6 +558,39 @@ fun AnimeDownloadsScreen() {
             },
         )
     }
+    if (confirmarCancelarTodos) {
+        AlertDialog(
+            onDismissRequest = { confirmarCancelarTodos = false },
+            title = {
+                Text(stringResource(MR.strings.ink_cancelar_todos))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_cancelar_todos_confirmar,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarCancelarTodos = false
+                        AnimeDownloads.cancelarTodos(context)
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar_todos))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmarCancelarTodos = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
     aviso?.let { texto ->
         AlertDialog(
             onDismissRequest = { aviso = null },
@@ -595,6 +629,36 @@ fun AnimeDownloadsScreen() {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp),
             )
+        }
+        // INKVERSE pacote 193 (paridade mangá x anime):
+        // pausar, retomar e cancelar a fila toda, igual a
+        // fila do mangá. Cancelar pede confirmacao e nao
+        // apaga episodio ja baixado.
+        if (itens.any {
+                it.estado != EstadoDownloadAnime.CONCLUIDO
+            }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                TextButton(
+                    onClick = { AnimeDownloads.pausarTodos(context) },
+                ) {
+                    Text(stringResource(MR.strings.ink_pausar_todos))
+                }
+                TextButton(
+                    onClick = { AnimeDownloads.retomarTodos(context) },
+                ) {
+                    Text(stringResource(MR.strings.ink_retomar_todos))
+                }
+                TextButton(
+                    onClick = { confirmarCancelarTodos = true },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar_todos))
+                }
+            }
         }
         Column(
             modifier = Modifier

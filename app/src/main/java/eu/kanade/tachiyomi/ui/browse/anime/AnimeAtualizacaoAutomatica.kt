@@ -17,6 +17,8 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.buildNotificationChannel
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
@@ -25,7 +27,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import mihon.app.di.appGraph
+import tachiyomi.core.common.Constants
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
+import tachiyomi.i18n.MR
 import java.util.concurrent.TimeUnit
 
 // INKVERSE (auditoria 33) - atualizacao automatica da
@@ -170,9 +176,19 @@ object AnimeAtualizacaoAutomatica {
         }
     }
 
-    // Aviso so quando a rodada automatica acha episodio novo.
-    // Erro de fonte nao avisa (fica na tela de Atualizacoes).
-    internal fun avisarEpisodiosNovos(context: Context, novos: Int) {
+    // INKVERSE pacote 196 (paridade manga x anime):
+    // aviso de episodios novos com acoes, igual ao do
+    // manga (ver, marcar assistidos, baixar), valendo
+    // pra rodada manual e pra automatica. Quem chama ja
+    // tirou categoria protegida e modo anonimo; aqui o
+    // "ocultar conteudo das notificacoes" do manga
+    // tambem vale: ligado, nenhum titulo aparece.
+    internal fun avisarEpisodiosNovos(
+        context: Context,
+        novos: Int,
+        titulos: List<String>,
+        episodioIds: LongArray,
+    ) {
         if (novos <= 0) return
         try {
             NotificationManagerCompat.from(context)
@@ -187,20 +203,78 @@ object AnimeAtualizacaoAutomatica {
                         },
                     ),
                 )
+            val ocultar = runCatching {
+                context.appGraph.securityPreferences
+                    .hideNotificationContent.get()
+            }.getOrDefault(false)
             val texto = if (novos == 1) {
-                "Encontrei 1 episódio novo. Toque pra abrir o " +
-                    "INKVERSE e ver em Atualizações."
+                context.stringResource(
+                    MR.strings.ink_notif_episodio_novo_um,
+                )
             } else {
-                "Encontrei " + novos + " episódios novos. Toque " +
-                    "pra abrir o INKVERSE e ver em Atualizações."
+                novos.toString() + " " + context.stringResource(
+                    MR.strings.ink_notif_episodios_novos_varios,
+                )
             }
             val notificacao = context.notificationBuilder(CANAL_ID) {
                 setSmallIcon(android.R.drawable.stat_notify_sync)
-                setContentTitle("Episódio novo de anime")
+                setContentTitle(
+                    context.stringResource(
+                        MR.strings.ink_notif_episodios_novos,
+                    ),
+                )
                 setContentText(texto)
-                setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+                if (!ocultar && titulos.isNotEmpty()) {
+                    setStyle(
+                        NotificationCompat.BigTextStyle().bigText(
+                            texto + "\n" + titulos
+                                .distinct()
+                                .take(10)
+                                .joinToString("\n"),
+                        ),
+                    )
+                } else {
+                    setStyle(
+                        NotificationCompat.BigTextStyle().bigText(texto),
+                    )
+                }
                 setAutoCancel(true)
-                intencaoAbrirApp(context)?.let { setContentIntent(it) }
+                intencaoAbrirAtualizacoes(context)?.let {
+                    setContentIntent(it)
+                }
+                addAction(
+                    android.R.drawable.ic_menu_view,
+                    context.stringResource(
+                        MR.strings.ink_ver_atualizacoes,
+                    ),
+                    intencaoAbrirAtualizacoes(context),
+                )
+                if (episodioIds.isNotEmpty()) {
+                    addAction(
+                        android.R.drawable.checkbox_on_background,
+                        context.stringResource(
+                            MR.strings.ink_marcar_assistidos,
+                        ),
+                        NotificationReceiver
+                            .marcarAtualizacoesAnimePendingBroadcast(
+                                context,
+                                episodioIds,
+                                ID_NOTIFICACAO,
+                            ),
+                    )
+                    addAction(
+                        android.R.drawable.stat_sys_download_done,
+                        context.stringResource(
+                            MR.strings.ink_baixar_episodio,
+                        ),
+                        NotificationReceiver
+                            .baixarAtualizacoesAnimePendingBroadcast(
+                                context,
+                                episodioIds,
+                                ID_NOTIFICACAO,
+                            ),
+                    )
+                }
             }.build()
             context.notify(ID_NOTIFICACAO, notificacao)
         } catch (e: Exception) {
@@ -209,15 +283,18 @@ object AnimeAtualizacaoAutomatica {
         }
     }
 
-    private fun intencaoAbrirApp(context: Context): PendingIntent? {
-        val intent = context.packageManager
-            .getLaunchIntentForPackage(context.packageName)
-            ?.apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
-                )
-            } ?: return null
+    // Abre direto nas Atualizacoes de anime (Historico,
+    // lado Animes, aba Atualizacoes), nao so no app.
+    private fun intencaoAbrirAtualizacoes(
+        context: Context,
+    ): PendingIntent? {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction(Constants.SHORTCUT_ANIME_UPDATES)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )
+            .putExtra("notificationId", ID_NOTIFICACAO)
         return PendingIntent.getActivity(
             context,
             ID_NOTIFICACAO,
@@ -337,13 +414,10 @@ class AnimeAtualizacaoAutomaticaWorker(
             delay(1000)
         }
 
-        val novos = AnimeAtualizador.estado.value.novos
-        if (novos > 0) {
-            AnimeAtualizacaoAutomatica.avisarEpisodiosNovos(
-                applicationContext,
-                novos,
-            )
-        }
+        // O aviso com acoes e o selo saem do proprio
+        // AnimeAtualizador ao terminar (pacote 196),
+        // valendo pra manual e pra automatica sem
+        // avisar duas vezes.
         // Erro de fonte nao vira nova tentativa: a proxima
         // rodada do intervalo tenta de novo sozinha.
         return Result.success()

@@ -157,6 +157,7 @@ import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -345,6 +346,25 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         mutableStateOf<Pair<SEpisode, DownloadAnimeItem>?>(null)
     }
     var baixandoProximos by remember { mutableStateOf(false) }
+    // INKVERSE pacote 195 (paridade manga x anime):
+    // selecao em lote de episodios nos detalhes, igual
+    // aos capitulos do manga: segurar entra, tocar
+    // alterna, segurar de novo marca o intervalo.
+    var episodiosSelecionados by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var ultimoEpisodioSelecionado by remember {
+        mutableStateOf<String?>(null)
+    }
+    var processandoEpisodiosLote by remember {
+        mutableStateOf(false)
+    }
+    var mostrarBaixarProximos by remember {
+        mutableStateOf(false)
+    }
+    var confirmarApagarDownloadsEpisodios by remember {
+        mutableStateOf(false)
+    }
     var episodioEscolhido by remember { mutableStateOf<SEpisode?>(null) }
     var videos by remember { mutableStateOf<List<VideoEscolhivel>>(emptyList()) }
     var carregandoVideos by remember { mutableStateOf(false) }
@@ -726,33 +746,67 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
-    fun baixarProximos() {
+    // INKVERSE pacote 195 (paridade manga x anime):
+    // baixar proximos 1/5/10/25 e todos os nao
+    // assistidos, igual aos capitulos do manga (antes
+    // era so "proximos 5" fixo), e baixar os episodios
+    // selecionados em lote. Ja baixado ou ja na fila
+    // nao entra de novo. A fila que ja existe respeita
+    // Wi-Fi, janela da madrugada, limite de espaco e
+    // so carregando: quem nao pode baixar agora entra
+    // aguardando, sem apagar nada. Em modo anonimo,
+    // baixar continua sendo acao manual dele, igual
+    // ao baixar um episodio.
+    fun episodiosNaoAssistidosBaixaveis(): List<SEpisode> {
+        return episodios.sortedWith(
+            compareBy<SEpisode> { it.episode_number }
+                .thenBy { it.date_upload }
+                .thenBy { it.name.lowercase() },
+        ).filter { episodio ->
+            episodiosSalvos[episodio.url]?.assistido != true &&
+                downloads.none { item ->
+                    item.fonteId == fonteId &&
+                        (
+                            item.animeUrl == animeUrl ||
+                                item.animeUrl == anime?.url
+                            ) &&
+                        item.episodioUrl == episodio.url
+                }
+        }
+    }
+
+    fun baixarEpisodiosEmLote(
+        lista: List<SEpisode>,
+        urlsParaLimpar: Set<String> = emptySet(),
+    ) {
         if (baixandoProximos) return
         val atual = carregada
         val animeAtual = anime
         if (atual == null || animeAtual == null) {
-            context.toast("Espere o anime carregar pra baixar.")
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_espere_anime_carregar_baixar,
+                ),
+            )
             return
         }
-        val proximos = episodios.sortedWith(
-            compareBy<SEpisode> { it.episode_number }
-                .thenBy { it.date_upload }
-                .thenBy { it.name.lowercase() },
-        ).filter {
-            episodiosSalvos[it.url]?.assistido != true
-        }.take(5)
-        if (proximos.isEmpty()) {
-            context.toast("Nenhum episódio não assistido pra baixar.")
+        if (lista.isEmpty()) {
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_nenhum_episodio_pra_baixar,
+                ),
+            )
             return
         }
         baixandoProximos = true
         escopo.launch {
             var entraram = 0
             var falharam = 0
+            var aguardandoEspaco = false
             try {
                 val (servidor, qualidade) =
                     escolhaVideoLembrada(context, atual.pacote)
-                for (episodio in proximos) {
+                for (episodio in lista) {
                     try {
                         val existente = runCatching {
                             AnimeDownloads.itemDe(
@@ -784,7 +838,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 escolhido,
                                 lembrar = false,
                             )
-                            if (erro == null) entraram++ else falharam++
+                            when {
+                                erro == null -> entraram++
+                                // Entrou na fila aguardando
+                                // espaco: conta como entrou,
+                                // nao como falha.
+                                erro.startsWith("Entrou na fila") -> {
+                                    entraram++
+                                    aguardandoEspaco = true
+                                }
+                                else -> falharam++
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -797,23 +861,78 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             } finally {
                 baixandoProximos = false
             }
-            val mensagem = when {
-                entraram == 1 ->
-                    "1 episódio entrou na fila de download."
-                entraram > 1 ->
-                    "$entraram episódios entraram na fila de download."
-                else -> "Nenhum episódio entrou na fila de download."
+            if (urlsParaLimpar.isNotEmpty()) {
+                episodiosSelecionados =
+                    episodiosSelecionados - urlsParaLimpar
+                if (episodiosSelecionados.isEmpty()) {
+                    ultimoEpisodioSelecionado = null
+                }
+            }
+            var mensagem = when {
+                entraram == 1 -> context.stringResource(
+                    MR.strings.ink_episodio_entrou_fila,
+                )
+                entraram > 1 -> context.stringResource(
+                    MR.strings.ink_episodios_entraram_fila,
+                    entraram.toString(),
+                )
+                else -> context.stringResource(
+                    MR.strings.ink_nenhum_episodio_entrou_fila,
+                )
+            }
+            if (falharam > 0) {
+                mensagem += " " + context.stringResource(
+                    MR.strings.ink_episodios_nao_baixaram,
+                    falharam.toString(),
+                )
+            }
+            if (aguardandoEspaco) {
+                mensagem += " " + context.stringResource(
+                    MR.strings.ink_downloads_aguardando_espaco,
+                )
             }
             context.toast(
-                text = if (falharam > 0) {
-                    mensagem + " $falharam não deu pra baixar " +
-                        "(já baixado, na fila ou sem servidor)."
-                } else {
-                    mensagem
-                },
+                text = mensagem,
                 duration = Toast.LENGTH_LONG,
             )
         }
+    }
+
+    fun baixarProximos(quantidade: Int?) {
+        val baixaveis = episodiosNaoAssistidosBaixaveis()
+        val proximos = if (quantidade == null) {
+            baixaveis
+        } else {
+            baixaveis.take(quantidade)
+        }
+        if (proximos.isEmpty()) {
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_nenhum_nao_assistido_baixar,
+                ),
+            )
+            return
+        }
+        baixarEpisodiosEmLote(proximos)
+    }
+
+    fun baixarSelecionados() {
+        val urls = episodiosSelecionados
+        val lista = episodios.filter { it.url in urls }
+            .sortedWith(
+                compareBy<SEpisode> { it.episode_number }
+                    .thenBy { it.date_upload }
+                    .thenBy { it.name.lowercase() },
+            )
+        if (lista.isEmpty()) {
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_nenhum_episodio_selecionado,
+                ),
+            )
+            return
+        }
+        baixarEpisodiosEmLote(lista, urls)
     }
 
     // INKVERSE (auditoria 69): sem a extensao da
@@ -963,6 +1082,204 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             .associateBy { it.episodioUrl }
     }
 
+    // INKVERSE pacote 195: selecao em lote de episodios.
+    // Intervalo segue a ordem visivel (filtro/ordenacao
+    // atuais); selecionar todos/inverter valem pro que
+    // esta na lista, igual aos capitulos do manga.
+    fun alternarSelecaoEpisodio(episodio: SEpisode) {
+        episodiosSelecionados =
+            if (episodio.url in episodiosSelecionados) {
+                episodiosSelecionados - episodio.url
+            } else {
+                episodiosSelecionados + episodio.url
+            }
+        ultimoEpisodioSelecionado = episodio.url
+    }
+
+    fun segurarEpisodio(episodio: SEpisode) {
+        val ancora = ultimoEpisodioSelecionado
+        if (episodiosSelecionados.isEmpty() || ancora == null) {
+            episodiosSelecionados =
+                episodiosSelecionados + episodio.url
+        } else {
+            val urlsVisiveis = episodiosOrdenados.map { it.url }
+            val de = urlsVisiveis.indexOf(ancora)
+            val ate = urlsVisiveis.indexOf(episodio.url)
+            episodiosSelecionados = if (de >= 0 && ate >= 0) {
+                val intervalo = urlsVisiveis.subList(
+                    minOf(de, ate),
+                    maxOf(de, ate) + 1,
+                )
+                episodiosSelecionados + intervalo
+            } else {
+                episodiosSelecionados + episodio.url
+            }
+        }
+        ultimoEpisodioSelecionado = episodio.url
+    }
+
+    fun limparSelecaoEpisodios() {
+        episodiosSelecionados = emptySet()
+        ultimoEpisodioSelecionado = null
+    }
+
+    fun marcarEpisodiosEmLote(
+        urls: Set<String>,
+        assistido: Boolean,
+    ) {
+        if (processandoEpisodiosLote || urls.isEmpty()) return
+        val selecionados = episodios.filter { it.url in urls }
+        if (selecionados.isEmpty()) return
+        processandoEpisodiosLote = true
+        escopo.launch {
+            try {
+                val resultado = withContext(Dispatchers.IO) {
+                    var id = animeIdSalvo ?: -1L
+                    var salvos = episodiosSalvos
+                    val atual = anime
+                    if (
+                        (
+                            id < 0 ||
+                                selecionados.any {
+                                    salvos[it.url] == null
+                                }
+                            ) &&
+                        atual != null
+                    ) {
+                        id = AnimeBanco.sincronizar(
+                            context,
+                            fonteId,
+                            atual,
+                            selecionados,
+                        )
+                        if (id >= 0) {
+                            salvos = AnimeBanco.episodiosSalvos(
+                                context,
+                                id,
+                            )
+                        }
+                    }
+                    val ids = selecionados
+                        .mapNotNull { salvos[it.url]?.id }
+                        .distinct()
+                    if (ids.isNotEmpty()) {
+                        AnimeBanco.marcarEpisodiosAssistidos(
+                            context,
+                            id,
+                            ids,
+                            assistido,
+                        )
+                        if (id >= 0) {
+                            salvos = AnimeBanco.episodiosSalvos(
+                                context,
+                                id,
+                            )
+                        }
+                    }
+                    Triple(id, salvos, ids)
+                }
+                if (resultado.first >= 0) {
+                    animeIdSalvo = resultado.first
+                }
+                episodiosSalvos = resultado.second
+                if (resultado.third.isEmpty()) {
+                    context.toast(
+                        context.stringResource(
+                            MR.strings
+                                .ink_nenhum_episodio_pra_marcar,
+                        ),
+                    )
+                } else {
+                    limparSelecaoEpisodios()
+                    context.toast(
+                        context.stringResource(
+                            if (assistido) {
+                                MR.strings
+                                    .ink_episodios_marcados_assistidos
+                            } else {
+                                MR.strings
+                                    .ink_episodios_marcados_nao_assistidos
+                            },
+                            resultado.third.size.toString(),
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toast(
+                    e.message ?: e.javaClass.simpleName,
+                )
+            } finally {
+                processandoEpisodiosLote = false
+            }
+        }
+    }
+
+    fun marcarAnterioresAssistidos() {
+        val url = episodiosSelecionados.singleOrNull() ?: return
+        val ordenados = episodios.sortedWith(
+            compareBy<SEpisode> { it.episode_number }
+                .thenBy { it.date_upload }
+                .thenBy { it.name.lowercase() },
+        )
+        val indice = ordenados.indexOfFirst { it.url == url }
+        val anteriores = if (indice > 0) {
+            ordenados.take(indice).map { it.url }.toSet()
+        } else {
+            emptySet()
+        }
+        if (anteriores.isEmpty()) {
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_nenhum_episodio_anterior,
+                ),
+            )
+            return
+        }
+        marcarEpisodiosEmLote(anteriores, true)
+    }
+
+    fun abrirConfirmacaoApagarDownloadsEpisodios() {
+        val total = downloadsPorEpisodio.count {
+            it.key in episodiosSelecionados
+        }
+        if (total == 0) {
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_nenhum_download_selecionado,
+                ),
+            )
+        } else {
+            confirmarApagarDownloadsEpisodios = true
+        }
+    }
+
+    fun apagarDownloadsEpisodiosSelecionados() {
+        val ids = downloadsPorEpisodio
+            .filterKeys { it in episodiosSelecionados }
+            .values
+            .map { it.id }
+            .distinct()
+        confirmarApagarDownloadsEpisodios = false
+        if (ids.isEmpty()) {
+            context.toast(
+                context.stringResource(
+                    MR.strings.ink_nenhum_download_selecionado,
+                ),
+            )
+            return
+        }
+        AnimeDownloads.apagarDownloads(context, ids)
+        limparSelecaoEpisodios()
+        context.toast(
+            context.stringResource(
+                MR.strings.ink_downloads_apagados_contagem,
+                ids.size.toString(),
+            ),
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1066,7 +1383,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             episodios.isNotEmpty(),
                         onClick = {
                             menuDetalhesAberto = false
-                            baixarProximos()
+                            mostrarBaixarProximos = true
                         },
                     )
                     DropdownMenuItem(
@@ -1178,6 +1495,135 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             }
         }
 
+        if (episodiosSelecionados.isNotEmpty()) {
+            // INKVERSE pacote 195: barra da selecao em
+            // lote de episodios, com as acoes dos
+            // capitulos do manga. Apagar downloads pede
+            // confirmacao antes.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                val ocupado = processandoEpisodiosLote ||
+                    baixandoProximos
+                IconButton(
+                    onClick = { limparSelecaoEpisodios() },
+                    enabled = !ocupado,
+                ) {
+                    Icon(
+                        MaterialSymbols.Rounded.Close,
+                        contentDescription = stringResource(
+                            MR.strings.ink_limpar_selecao,
+                        ),
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_selecionados_contagem,
+                        episodiosSelecionados.size.toString(),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                TextButton(
+                    onClick = {
+                        episodiosSelecionados =
+                            episodiosOrdenados
+                                .map { it.url }
+                                .toSet()
+                    },
+                    enabled = !ocupado,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_selecionar_todos,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        val visiveis = episodiosOrdenados
+                            .map { it.url }
+                            .toSet()
+                        episodiosSelecionados =
+                            visiveis - episodiosSelecionados
+                    },
+                    enabled = !ocupado,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_inverter_selecao,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        marcarEpisodiosEmLote(
+                            episodiosSelecionados,
+                            true,
+                        )
+                    },
+                    enabled = !ocupado,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_marcar_como_assistido,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        marcarEpisodiosEmLote(
+                            episodiosSelecionados,
+                            false,
+                        )
+                    },
+                    enabled = !ocupado,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_marcar_como_nao_assistido,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = { marcarAnterioresAssistidos() },
+                    enabled = !ocupado &&
+                        episodiosSelecionados.size == 1,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_marcar_anteriores_assistidos,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = { baixarSelecionados() },
+                    enabled = !ocupado,
+                ) {
+                    Text(stringResource(MR.strings.ink_baixar))
+                }
+                TextButton(
+                    onClick = {
+                        abrirConfirmacaoApagarDownloadsEpisodios()
+                    },
+                    enabled = !ocupado,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_apagar_downloads_selecionados,
+                        ),
+                    )
+                }
+            }
+        }
+
         if (baixandoProximos) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1191,7 +1637,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = stringResource(MR.strings.ink_buscando_servidores_pra_baixar_os),
+                    text = stringResource(MR.strings.ink_buscando_servidores_pra_baixar),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1912,6 +2358,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     simples = listaSimples,
                                     salvo = episodiosSalvos[episodio.url],
                                     download = downloadsPorEpisodio[episodio.url],
+                                    selecionado = episodio.url in
+                                        episodiosSelecionados,
+                                    selecaoAtiva =
+                                    episodiosSelecionados.isNotEmpty(),
                                     onDownload = {
                                         val item = downloadsPorEpisodio[
                                             episodio.url,
@@ -1950,7 +2400,21 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                             }
                                         }
                                     },
-                                    onClick = { abrirEpisodio(episodio) },
+                                    onClick = {
+                                        if (
+                                            episodiosSelecionados
+                                                .isEmpty()
+                                        ) {
+                                            abrirEpisodio(episodio)
+                                        } else {
+                                            alternarSelecaoEpisodio(
+                                                episodio,
+                                            )
+                                        }
+                                    },
+                                    onLongClick = {
+                                        segurarEpisodio(episodio)
+                                    },
                                 )
                             }
                             HorizontalDivider(
@@ -2199,6 +2663,136 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             dismissButton = {
                 TextButton(
                     onClick = { mostrarAnotacao = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
+    if (mostrarBaixarProximos) {
+        // INKVERSE pacote 195: quantos baixar, com a
+        // contagem real de cada opcao (nao assistidos
+        // que ainda nao estao baixados nem na fila).
+        val baixaveis = episodiosNaoAssistidosBaixaveis()
+        AlertDialog(
+            onDismissRequest = { mostrarBaixarProximos = false },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_baixar_proximos_episodios,
+                    ),
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_baixar_proximos_texto,
+                        ),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    listOf(1, 5, 10, 25).forEach { quantidade ->
+                        val contagem = minOf(
+                            quantidade,
+                            baixaveis.size,
+                        )
+                        TextButton(
+                            onClick = {
+                                mostrarBaixarProximos = false
+                                baixarProximos(quantidade)
+                            },
+                            enabled = contagem > 0 &&
+                                !baixandoProximos,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = if (quantidade == 1) {
+                                    stringResource(
+                                        MR.strings
+                                            .ink_baixar_proximo_1,
+                                        contagem.toString(),
+                                    )
+                                } else {
+                                    stringResource(
+                                        MR.strings
+                                            .ink_baixar_proximos_quantidade,
+                                        quantidade.toString(),
+                                        contagem.toString(),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            mostrarBaixarProximos = false
+                            baixarProximos(null)
+                        },
+                        enabled = baixaveis.isNotEmpty() &&
+                            !baixandoProximos,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_baixar_todos_nao_assistidos,
+                                baixaveis.size.toString(),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { mostrarBaixarProximos = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
+    if (confirmarApagarDownloadsEpisodios) {
+        val totalDownloads = downloadsPorEpisodio.count {
+            it.key in episodiosSelecionados
+        }
+        AlertDialog(
+            onDismissRequest = {
+                confirmarApagarDownloadsEpisodios = false
+            },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_apagar_downloads_selecionados,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings
+                            .ink_apagar_downloads_episodios_confirmar,
+                        totalDownloads.toString(),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        apagarDownloadsEpisodiosSelecionados()
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_apagar))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        confirmarApagarDownloadsEpisodios = false
+                    },
                 ) {
                     Text(stringResource(MR.strings.ink_cancelar))
                 }
@@ -3320,9 +3914,12 @@ private fun ItemEpisodio(
     simples: Boolean = false,
     salvo: EpisodioSalvo?,
     download: DownloadAnimeItem? = null,
+    selecionado: Boolean = false,
+    selecaoAtiva: Boolean = false,
     onDownload: () -> Unit = {},
     onAlternarAssistido: () -> Unit,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val assistido = salvo?.assistido == true
     if (simples) {
@@ -3332,7 +3929,17 @@ private fun ItemEpisodio(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .background(
+                    if (selecionado) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        Color.Transparent
+                    },
+                )
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
                 .padding(vertical = 10.dp),
         ) {
             Column(
@@ -3378,38 +3985,68 @@ private fun ItemEpisodio(
                     )
                 }
             }
-            BotaoDownloadEpisodio(
-                download = download,
-                onClick = onDownload,
-            )
-            IconButton(onClick = onAlternarAssistido) {
+            if (selecaoAtiva) {
                 Icon(
-                    imageVector = MaterialSymbols.Rounded.Check,
-                    contentDescription = if (assistido) {
-                        stringResource(MR.strings.ink_marcar_como_nao_assistido)
+                    imageVector = if (selecionado) {
+                        MaterialSymbols.RoundedFilled.CheckCircle
                     } else {
-                        stringResource(MR.strings.ink_marcar_como_assistido)
+                        MaterialSymbols.Rounded.Check
                     },
-                    tint = if (assistido) {
+                    contentDescription = stringResource(
+                        MR.strings.ink_selecionado,
+                    ),
+                    tint = if (selecionado) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
+            } else {
+                BotaoDownloadEpisodio(
+                    download = download,
+                    onClick = onDownload,
+                )
+                IconButton(onClick = onAlternarAssistido) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Check,
+                        contentDescription = if (assistido) {
+                            stringResource(MR.strings.ink_marcar_como_nao_assistido)
+                        } else {
+                            stringResource(MR.strings.ink_marcar_como_assistido)
+                        },
+                        tint = if (assistido) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
             }
         }
         return
     }
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (selecionado) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
         border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            width = if (selecionado) 2.dp else 1.dp,
+            color = if (selecionado) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+                    .copy(alpha = 0.5f)
+            },
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -3514,38 +4151,56 @@ private fun ItemEpisodio(
                     )
                 }
             }
-            BotaoDownloadEpisodio(
-                download = download,
-                onClick = onDownload,
-            )
-            IconButton(onClick = onAlternarAssistido) {
+            if (selecaoAtiva) {
                 Icon(
-                    imageVector = MaterialSymbols.Rounded.Check,
-                    contentDescription = if (assistido) {
-                        stringResource(MR.strings.ink_marcar_como_nao_assistido)
+                    imageVector = if (selecionado) {
+                        MaterialSymbols.RoundedFilled.CheckCircle
                     } else {
-                        stringResource(MR.strings.ink_marcar_como_assistido)
+                        MaterialSymbols.Rounded.Check
                     },
-                    tint = if (assistido) {
+                    contentDescription = stringResource(
+                        MR.strings.ink_selecionado,
+                    ),
+                    tint = if (selecionado) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
-            }
-            Spacer(Modifier.width(2.dp))
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                    contentDescription = stringResource(MR.strings.ink_assistir),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            } else {
+                BotaoDownloadEpisodio(
+                    download = download,
+                    onClick = onDownload,
                 )
+                IconButton(onClick = onAlternarAssistido) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Check,
+                        contentDescription = if (assistido) {
+                            stringResource(MR.strings.ink_marcar_como_nao_assistido)
+                        } else {
+                            stringResource(MR.strings.ink_marcar_como_assistido)
+                        },
+                        tint = if (assistido) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
+                        contentDescription = stringResource(MR.strings.ink_assistir),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
         }
     }

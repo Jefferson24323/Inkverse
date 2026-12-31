@@ -731,6 +731,18 @@ class MainActivity : BaseActivity() {
                     .apply()
                 TabEvent.AnimeSearch
             }
+            // INKVERSE pacote 196: notificacao de episodios
+            // novos cai no Historico, lado Animes, aba
+            // Atualizacoes.
+            Constants.SHORTCUT_ANIME_UPDATES -> {
+                getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("midia_divisao_historico", 1)
+                    .putInt("historico_aba_anime", 1)
+                    .apply()
+                navigator.popToRoot()
+                TabEvent.History
+            }
             Intent.ACTION_APPLICATION_PREFERENCES -> {
                 navigator.popToRoot()
                 navigator.openSettings(twoPane = resources.configuration.isTabletUi())

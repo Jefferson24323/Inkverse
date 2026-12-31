@@ -10,6 +10,11 @@ data class RestoreOptions(
     val extensionStores: Boolean = true,
     val sourceSettings: Boolean = true,
     val anime: Boolean = true,
+    // INKVERSE pacote 197: opcoes granulares do anime.
+    val animeHistory: Boolean = true,
+    val animeTracking: Boolean = true,
+    val animeDownloadQueue: Boolean = true,
+    val animeSettings: Boolean = true,
 ) {
 
     fun asBooleanArray() = booleanArrayOf(
@@ -19,6 +24,10 @@ data class RestoreOptions(
         extensionStores,
         sourceSettings,
         anime,
+        animeHistory,
+        animeTracking,
+        animeDownloadQueue,
+        animeSettings,
     )
 
     fun canRestore() =
@@ -56,6 +65,34 @@ data class RestoreOptions(
                 getter = RestoreOptions::anime,
                 setter = { options, enabled -> options.copy(anime = enabled) },
             ),
+            Entry(
+                label = MR.strings.ink_backup_anime_historico,
+                getter = RestoreOptions::animeHistory,
+                setter = { options, enabled ->
+                    options.copy(animeHistory = enabled)
+                },
+            ),
+            Entry(
+                label = MR.strings.ink_backup_anime_trackers,
+                getter = RestoreOptions::animeTracking,
+                setter = { options, enabled ->
+                    options.copy(animeTracking = enabled)
+                },
+            ),
+            Entry(
+                label = MR.strings.ink_backup_anime_fila_downloads,
+                getter = RestoreOptions::animeDownloadQueue,
+                setter = { options, enabled ->
+                    options.copy(animeDownloadQueue = enabled)
+                },
+            ),
+            Entry(
+                label = MR.strings.ink_backup_anime_configuracoes,
+                getter = RestoreOptions::animeSettings,
+                setter = { options, enabled ->
+                    options.copy(animeSettings = enabled)
+                },
+            ),
         )
 
         fun fromBooleanArray(array: BooleanArray) = RestoreOptions(
@@ -65,6 +102,10 @@ data class RestoreOptions(
             extensionStores = array[3],
             sourceSettings = array.getOrElse(4) { true },
             anime = array.getOrElse(5) { true },
+            animeHistory = array.getOrElse(6) { true },
+            animeTracking = array.getOrElse(7) { true },
+            animeDownloadQueue = array.getOrElse(8) { true },
+            animeSettings = array.getOrElse(9) { true },
         )
     }
 

@@ -1690,3 +1690,256 @@ Same as v0.19.6
   tinham teto; posição salva e retomada não mudam.
 - Texto novo ink_stats_duracoes_limitadas nos três
   idiomas. Dados reais, nada inventado.
+
+## INKVERSE pacote 190 — migrar anime e filtro de idiomas
+
+- Prints do Jefferson (referência AniZen, Apache 2.0,
+  comportamento adaptado sem copiar arte nem marca):
+  no Migrar de anime, fonte não instalada aparecia só
+  com o número; e o filtro de idiomas das extensões
+  era pra mudar que nem o AniZen.
+- Nome da fonte não instalada resolvido pelo catálogo
+  das lojas cadastradas: o índice (index.min.json e
+  index.pb) agora guarda id/nome/idioma de cada fonte
+  da extensão, e sem id no índice vale o id gerado do
+  nome/idioma (mesma conta da API). Sem catálogo,
+  rótulo legível "Fonte não instalada" com idioma e
+  contagem, nunca o número cru. Ícone do catálogo na
+  linha. Os animes da fonte continuam todos lá.
+- Migração em lote igual ao fluxo de referência:
+  selecionar vários animes da fonte (caixa de seleção,
+  selecionar todos, limpar), selecionar a fonte de
+  destino instalada (busca, fonte selecionada e
+  fontes disponíveis em português/inglês) e migrar
+  todos de uma vez, com progresso e cancelar. Cada
+  anime é buscado pelo título e só migra com título
+  igual ou resultado único; o resto fica onde está e
+  entra na lista de pulados. Assistidos, posição e
+  categorias mantidos pelo mesmo migrarAnime de um em
+  um. Capas da lista vêm do banco (customizada ou da
+  fonte); sem capa salva, inicial do título. Consulta
+  da lista limitada a 2000.
+- Filtro de idiomas das extensões de anime igual ao
+  AniZen: um interruptor por idioma que existe nas
+  lojas dele, com contagem, busca e ligar/desligar em
+  massa, escolha salva no aparelho. Padrão de quem
+  nunca mexeu: Múltiplos, English, Português e
+  Português (Brasil) ligados, como a escolha dele;
+  nada é resetado. Instaladas continuam aparecendo.
+  Idioma fora da lista curta mostra o nome de verdade.
+- Textos dessa área como recurso de idioma: menu
+  "Lojas de extensões", selo "Sem repositório" na
+  instalada fora das lojas (o "Orphaned" da
+  referência), título e explicação do Migrar.
+- Sem migração de banco, sem apagar dado, função,
+  biblioteca, histórico ou progresso.
+
+## INKVERSE pacote 191 — atualizar animes sem limite e puxar pra atualizar
+
+- Print do Jefferson (Biblioteca de Animes com 94197
+  animes, diálogo com "Limite desta vez" 50/100/200/
+  500): "é pra não ter limite de quantos animes eles
+  atualizar normal que nem no manga e AniZen e quando
+  puxa a aba pra baixo ele tbm atualizar".
+- Atualização manual de animes sem teto de itens: o
+  diálogo mantém o escopo (Que estou assistindo /
+  Biblioteca toda) e avisa quantos serão verificados,
+  sem limite, podendo demorar; progresso
+  verificados/total e cancelar no banner, fonte não
+  instalada pulada com aviso e no máximo 3 fontes ao
+  mesmo tempo, um anime por vez em cada fonte.
+- A atualização automática agendada continua como
+  estava (desligada por padrão, com o limite dela):
+  o sem limite é só da manual.
+- Puxar pra baixo na Biblioteca de Animes atualiza a
+  biblioteca toda (PullRefresh do presentation-core,
+  o mesmo do mangá, que já tinha o gesto). Indicador
+  gira enquanto atualiza e o gesto fica desligado
+  durante a rodada.
+- String ink_limite_desta_vez removida dos três
+  idiomas; textos novos ink_verificar_todos_assistindo
+  e ink_verificar_biblioteca_toda nos três idiomas.
+  Sem migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.
+
+## INKVERSE pacote 192 — ocultar na biblioteca também no anime
+
+- Jefferson ativou "Ocultar títulos que já estão na
+  biblioteca" e não funcionava no anime: a opção
+  (browse_hide_in_library_items, Configurações →
+  Navegar) só era lida pelo BrowseSourceViewModel do
+  mangá.
+- Helper ocultarNaBibliotecaAnime() em
+  AnimeSeloBiblioteca.kt lê a mesma preferência ao vivo
+  (changes()), sem opção duplicada: ligar/desligar nas
+  configurações reflete na tela aberta.
+- Vale na fonte de anime aberta (grade e lista), na
+  busca global de anime, no Feed de buscas salvas e na
+  busca única (nos dois lados do grupo). A consulta é a
+  mesma do selo "na biblioteca": índice fonte+url, só
+  as urls da tela, fora da thread principal — não pesa
+  com a biblioteca de 94 mil itens.
+- Página toda oculta na fonte mostra aviso com botão
+  Carregar mais quando há próxima página; grupo todo
+  oculto nas buscas e no Feed mostra o mesmo aviso em
+  vez de "nenhum resultado".
+- Textos novos ink_todos_ocultos_na_biblioteca e
+  ink_carregar_mais nos três idiomas. Sem migração,
+  sem apagar dado, função, biblioteca, histórico ou
+  progresso.
+
+## INKVERSE pacote 193 — paridade mangá x anime (leva 1)
+
+- Jefferson (2026-12-30 23:25): "Tudo que pega na
+  parte de manga faça tbm pegar no anime tudo mesmo".
+  Auditoria completa dos dois lados feita e fila das
+  próximas levas registrada no roteiro do projeto
+  (pacotes 194 a 208). Esta leva fecha as correções
+  pequenas de maior impacto, reusando a mesma
+  configuração do mangá, sem interruptor duplicado.
+- Restaurar backup antigo não regride mais o anime:
+  restoreAnimeEpisodeProgress mantém assistido
+  (max) e só aceita posição/duração de backup tão
+  novo quanto o aparelho; upsertAnimeHistory ignora
+  registro mais antigo que o atual. O player grava
+  sempre com a hora atual, então assistir não muda.
+  (Reassistir já não desmarcava: o SQL do progresso
+  já tinha o CASE que preserva seen.)
+- Atualizações de anime só de anime da biblioteca e
+  episódio ainda não assistido (getAnimeEpisodeUpdates
+  ganha favorite = 1 AND seen = 0), igual ao mangá.
+- Interruptor global "Somente disponíveis offline"
+  (BasePreferences.downloadedOnly, em Mais) filtrando
+  a Biblioteca de Animes ao vivo, somado ao filtro
+  "Só baixados" da folha, sem apagar a escolha dele.
+- Aviso de conteúdo MIXED (1) não é mais 18+ no
+  loader de extensões de anime: adulta é só NSFW (2),
+  igual ao catálogo das lojas e ao mangá. Fonte mista
+  para de sumir da busca com o 18+ desligado.
+- Feed de buscas salvas respeita "Incluir fontes
+  18+" ligado: busca de fonte 18+ roda sem pedir
+  liberação a cada abertura; desligado, o aviso fica.
+- Fila de downloads de anime com Pausar todos,
+  Retomar todos e Cancelar todos (com confirmação;
+  episódio já baixado não é apagado), igual à fila
+  do mangá. Textos novos ink_pausar_todos,
+  ink_retomar_todos, ink_cancelar_todos e
+  ink_cancelar_todos_confirmar nos três idiomas.
+- Sem migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.
+
+## INKVERSE pacote 194 — paridade mangá x anime (leva 2)
+
+- Seleção em lote na Biblioteca de Animes, igual à de
+  mangás: segurar entra na seleção, tocar alterna,
+  segurar de novo marca o intervalo na ordem visível,
+  selecionar todos e inverter valem pro filtro atual.
+  Capa/linha selecionada ganha borda/fundo e selo de
+  marcado. O diálogo antigo de um anime só (Categorias
+  ou Pastas) saiu; as duas ações vivem na barra da
+  seleção, somando sem tirar o que cada um já tem.
+- Ações em lote: categorias, pastas, marcar
+  assistidos/não assistidos (consultas novas
+  markAnimeEpisodesSeen/UnseenForAnimes, tracker
+  vinculado acompanha até 200 de uma vez), apagar
+  downloads (confirmação; reusa apagarDownloads),
+  migrar (reusa a migração em lote do pacote 190,
+  origem mista) e remover da biblioteca
+  (confirmação; removeAnimesFromLibrary só desliga o
+  favorito, histórico e downloads ficam).
+- Tudo em lotes de 400 ids fora da thread da tela,
+  pra biblioteca de ~94 mil não travar. Textos novos
+  ink_selecionados_contagem, ink_remover_da_biblioteca,
+  ink_remover_da_biblioteca_confirmar,
+  ink_apagar_downloads_selecionados e
+  ink_apagar_downloads_confirmar nos três idiomas.
+- Sem migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.
+
+## INKVERSE pacote 195 — paridade mangá x anime (leva 3)
+
+- Seleção em lote de episódios nos detalhes do
+  anime, igual aos capítulos do mangá: segurar entra
+  na seleção, tocar alterna, segurar de novo marca o
+  intervalo na ordem visível, selecionar todos e
+  inverter valem pro filtro atual. Episódio
+  selecionado ganha fundo/borda e selo de marcado
+  nos dois modos de lista.
+- Ações em lote: marcar assistidos/não assistidos
+  (consultas novas markAnimeEpisodesSeen/Unseen por
+  ids de episódio, tracker vinculado acompanha uma
+  vez), marcar anteriores como assistidos (com um
+  episódio selecionado, igual ao mangá), baixar os
+  selecionados e apagar downloads com confirmação e
+  contagem (reusa apagarDownloads).
+- Baixar próximos deixa de ser "5" fixo: diálogo com
+  1/5/10/25 e todos os não assistidos, contagem real
+  de cada opção, já baixado ou na fila não entra de
+  novo. A fila existente respeita Wi-Fi, janela da
+  madrugada, limite de espaço e só carregando (quem
+  não pode baixar agora entra aguardando); download
+  em modo anônimo continua ação manual, igual ao
+  baixar um episódio.
+- Textos novos nos três idiomas, incluindo
+  ink_limpar_selecao e ink_selecionar_todos, que a
+  barra do pacote 194 já usava.
+- Sem migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.
+
+## INKVERSE pacote 196 — paridade mangá x anime (leva 4)
+
+- Atualizações de anime completas, igual às do mangá:
+  filtros baixados/iniciados/não iniciados e por
+  categoria (escolha guardada; categoria protegida
+  fora do filtro), agrupadas por dia (Hoje/Ontem/data)
+  com contagem, puxar pra baixo atualiza a biblioteca
+  toda e aviso quando a lista corta nas 500 mais
+  recentes (total real em getAnimeEpisodeUpdatesCount;
+  comecado vem de EXISTS na consulta, sem migração).
+- Tocar na linha ou no play assiste direto pelo mesmo
+  caminho do retomar; capa abre a tela do anime; botão
+  de baixar resolve o servidor e enfileira na fila
+  existente, sem abrir o anime. Selo de baixado na
+  linha.
+- Selo de novidades no chip Atualizações (contagem
+  guardada no aparelho, zera ao abrir a tela, igual ao
+  newUpdatesCount do mangá).
+- Notificação de episódio novo com ações (ver
+  atualizações abrindo Histórico/Animes/Atualizações,
+  marcar como assistidos e baixar, por ids no
+  NotificationReceiver), valendo pra rodada manual e
+  pra automática sem avisar duas vezes. Modo anônimo
+  não soma selo nem avisa; categoria protegida não
+  entra na contagem nem nos títulos; "ocultar conteúdo
+  das notificações" do mangá também vale aqui.
+- Textos novos nos três idiomas. Sem migração, sem
+  apagar dado, função, biblioteca, histórico ou
+  progresso.
+
+## INKVERSE pacote 197 — paridade mangá x anime (leva 5)
+
+- Backup de anime completo, igual ao do mangá: vínculos
+  de tracker (serviço + fonte/url + id remoto + título,
+  sem token), preferências próprias do anime, do player
+  e dos downloads (arquivos inkverse_anime,
+  inkverse_player, inkverse_anime_downloads,
+  inkverse_busca_anime e inkverse_monitoramento; cache
+  fora) e fila de downloads pendente só com a identidade
+  do episódio (link e headers fora do backup; restaurar
+  resolve o servidor de novo na fonte e não duplica o
+  que já está baixado ou na fila). Campos novos 113-116
+  no Backup; backup antigo restaura sem eles e versão
+  antiga ignora.
+- Segredo só com configurações privadas: chave/token/
+  senha/cookie/usuário de serviço vão pra lista privada
+  (campo 115), escrita só com a opção ligada, igual ao
+  mangá. Restaurar vínculo não sobrescreve o do
+  aparelho; preferência só volta pra arquivo conhecido.
+- Opções granulares na criação e na restauração, iguais
+  às do mangá: histórico, monitoramento, fila de
+  downloads e configurações do anime com interruptor
+  próprio (nascem ligados, dependem do interruptor de
+  animes). Textos novos nos três idiomas. Sem migração,
+  sem apagar dado, função, biblioteca, histórico ou
+  progresso; restaurar não regride assistido/posição
+  (pacote 193 mantido).

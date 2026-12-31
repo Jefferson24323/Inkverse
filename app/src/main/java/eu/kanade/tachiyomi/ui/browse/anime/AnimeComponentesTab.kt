@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.header
 
 @Composable
@@ -189,6 +191,28 @@ internal fun FiltroFontesAnimeContent(
             }
         }
     }
+}
+
+@Composable
+// INKVERSE pacote 190: selo da instalada que nao esta
+// em nenhuma loja cadastrada (o "Orphaned" do AniZen),
+// em portugues.
+@Composable
+internal fun SeloSemRepositorioAnime() {
+    Text(
+        text = stringResource(MR.strings.ink_sem_repositorio),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.error,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .background(
+                color = MaterialTheme.colorScheme.error
+                    .copy(alpha = 0.12f),
+                shape = MaterialTheme.shapes.small,
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }
 
 @Composable

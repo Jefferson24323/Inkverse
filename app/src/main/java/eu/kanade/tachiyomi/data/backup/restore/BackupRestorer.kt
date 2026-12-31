@@ -156,7 +156,7 @@ class BackupRestorer(
                 restoreExtensionStores(backup.backupExtensionStores)
             }
             if (options.anime) {
-                restoreAnime(backup)
+                restoreAnime(backup, options)
             }
 
             // TODO: optionally trigger online library + tracker update
@@ -295,6 +295,7 @@ class BackupRestorer(
     @IgnorableReturnValue
     private fun CoroutineScope.restoreAnime(
         backup: eu.kanade.tachiyomi.data.backup.models.Backup,
+        opcoes: RestoreOptions,
     ) = launch {
         ensureActive()
         try {
@@ -314,6 +315,14 @@ class BackupRestorer(
                     it.toBackupAnimeCategory()
                 },
                 backup.backupAnimeFolders,
+                backup.backupAnimeTrackers,
+                backup.backupAnimePreferences,
+                backup.backupAnimePrivatePreferences,
+                backup.backupAnimeDownloadQueue,
+                opcoes.animeHistory,
+                opcoes.animeTracking,
+                opcoes.animeDownloadQueue,
+                opcoes.animeSettings,
             )
         } catch (e: Exception) {
             ensureActive()

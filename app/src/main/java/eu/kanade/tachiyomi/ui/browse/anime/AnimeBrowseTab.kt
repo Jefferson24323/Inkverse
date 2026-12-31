@@ -49,7 +49,16 @@ class AnimeCatalogoState {
 
     // INKVERSE (auditoria 62): busca da aba Migrar.
     var buscaMigrar by mutableStateOf<String?>(null)
-    var filtroIdioma by mutableStateOf("todas")
+
+    // INKVERSE pacote 190: filtro de idiomas das
+    // extensoes de anime igual ao AniZen: um interruptor
+    // por idioma que existe nas lojas dele, escolha
+    // salva no aparelho. Padrao de quem nunca mexeu:
+    // Multiplos, English, Portugues e Portugues
+    // (Brasil) ligados, como a escolha dele.
+    var idiomasAtivos by mutableStateOf<Set<String>>(
+        setOf("all", "en", "pt", "pt-BR"),
+    )
 
     // INKVERSE pacote 176: nasce mostrando todas; a tela
     // sincroniza com Configuracoes -> Navegar ao abrir.
@@ -103,6 +112,13 @@ class AnimeCatalogoState {
             .getStringSet("repositorios_ocultos", emptySet())
             .orEmpty()
             .toSet()
+        // Escolha salva do filtro de idiomas; sem nada
+        // salvo, fica o padrao (nunca reseta a dele).
+        idiomasAtivos = context
+            .getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .getStringSet("idiomas_extensoes_ativos", null)
+            ?.toSet()
+            ?: setOf("all", "en", "pt", "pt-BR")
         val cadastrados = repositorios
         val escondidos = ocultos
         // Fase 2b: instancia as fontes das extensoes instaladas.
@@ -262,6 +278,16 @@ class AnimeCatalogoState {
             }
             baixando = baixando - extensao.pacote
         }
+    }
+
+    // INKVERSE pacote 190: liga/desliga idiomas do
+    // filtro e salva na hora, pra escolha ficar.
+    fun definirIdiomasAtivos(context: Context, idiomas: Set<String>) {
+        idiomasAtivos = idiomas
+        context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("idiomas_extensoes_ativos", idiomas)
+            .apply()
     }
 
     fun alternarFixada(context: Context, pacote: String) {
@@ -451,7 +477,9 @@ fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
                 onClick = { estado.mostrarFiltroExtensoes = true },
             ),
             AppBar.OverflowAction(
-                title = stringResource(MR.strings.extensionStores),
+                title = stringResource(
+                    MR.strings.ink_lojas_de_extensoes,
+                ),
                 onClick = { estado.mostrarRepositorios = true },
             ),
             AppBar.OverflowAction(

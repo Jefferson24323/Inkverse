@@ -234,7 +234,8 @@ SELECT
     status, favorite_at, last_update
 FROM anime
 WHERE favorite = 1 AND source_id = :sourceId
-ORDER BY title COLLATE NOCASE;
+ORDER BY title COLLATE NOCASE
+LIMIT 2000;
 
 -- Sincroniza o episodio vindo da fonte preservando assistido,
 -- posicao salva e duracao ja gravados.
@@ -289,6 +290,40 @@ UPDATE anime_episode
 SET seen = 0
 WHERE id = :id;
 
+-- INKVERSE pacote 194 (paridade manga x anime):
+-- selecao em lote na Biblioteca de Animes, igual ao
+-- manga. Consultas por conjunto de ids (a tela manda
+-- em lotes), sem apagar episodio, historico ou dado:
+-- remover da biblioteca so desliga o favorito.
+markAnimeEpisodesSeenForAnimes:
+UPDATE anime_episode
+SET seen = 1, last_position_ms = 0
+WHERE anime_id IN :animeIds;
+
+markAnimeEpisodesUnseenForAnimes:
+UPDATE anime_episode
+SET seen = 0
+WHERE anime_id IN :animeIds;
+
+removeAnimesFromLibrary:
+UPDATE anime
+SET favorite = 0, favorite_at = NULL
+WHERE id IN :animeIds;
+
+-- INKVERSE pacote 195 (paridade manga x anime):
+-- selecao em lote de episodios nos detalhes, igual
+-- aos capitulos do manga. Por conjunto de ids de
+-- episodio; nao apaga episodio, historico ou dado.
+markAnimeEpisodesSeen:
+UPDATE anime_episode
+SET seen = 1, last_position_ms = 0
+WHERE id IN :episodeIds;
+
+markAnimeEpisodesUnseen:
+UPDATE anime_episode
+SET seen = 0
+WHERE id IN :episodeIds;
+
 updateAnimeEpisodeProgress:
 UPDATE anime_episode
 SET
@@ -305,7 +340,13 @@ ON CONFLICT(anime_id) DO UPDATE SET
     episode_id = excluded.episode_id,
     position_ms = excluded.position_ms,
     duration_ms = excluded.duration_ms,
-    watched_at = excluded.watched_at;
+    watched_at = excluded.watched_at
+-- INKVERSE pacote 193 (paridade mangá x anime): restaurar
+-- backup antigo nao volta o historico pra tras; so entra
+-- registro tao novo quanto o que ja esta no aparelho
+-- (assistindo agora sempre e mais novo, entao o player
+-- nao muda).
+WHERE excluded.watched_at >= anime_history.watched_at;
 
 getAnimeHistory:
 SELECT
@@ -425,12 +466,33 @@ SELECT h.anime_id, e.url, h.position_ms, h.duration_ms, h.watched_at
 FROM anime_history h
 JOIN anime_episode e ON e.id = h.episode_id;
 
+-- INKVERSE pacote 193 (paridade mangá x anime): restaurar
+-- backup antigo nao desmarca assistido nem volta a
+-- posicao; o mais avancado vence, igual ao mangá. Posicao
+-- e duracao so entram se o backup for tao novo quanto o
+-- aparelho (ou se aqui nunca foi assistido).
 restoreAnimeEpisodeProgress:
 UPDATE anime_episode
-SET seen = :seen,
-    last_position_ms = :positionMs,
-    duration_ms = :durationMs,
-    last_seen_at = :lastSeenAt
+SET seen = max(seen, :seen),
+    last_position_ms = CASE
+        WHEN last_seen_at IS NULL THEN :positionMs
+        WHEN :lastSeenAt IS NOT NULL
+            AND :lastSeenAt >= last_seen_at THEN :positionMs
+        ELSE last_position_ms
+    END,
+    duration_ms = CASE
+        WHEN :durationMs > 0 AND (
+            last_seen_at IS NULL
+            OR (:lastSeenAt IS NOT NULL
+                AND :lastSeenAt >= last_seen_at)
+        ) THEN :durationMs
+        ELSE duration_ms
+    END,
+    last_seen_at = CASE
+        WHEN last_seen_at IS NULL THEN :lastSeenAt
+        WHEN :lastSeenAt IS NULL THEN last_seen_at
+        ELSE max(last_seen_at, :lastSeenAt)
+    END
 WHERE anime_id = :animeId AND url = :url;
 
 getAnimeEpisodeIdByUrl:
@@ -593,12 +655,34 @@ getAnimeEpisodeUpdates:
 SELECT
     a.id, a.source_id, a.url, a.title,
     coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
-    e.id, e.url, e.name, e.episode_number, u.found_at
+    e.id, e.url, e.name, e.episode_number, u.found_at,
+    -- INKVERSE pacote 196 (paridade manga x anime):
+    -- comecado = ja assistiu ou parou no meio de algum
+    -- episodio deste anime, pro filtro das Atualizacoes.
+    EXISTS(
+        SELECT 1 FROM anime_episode e2
+        WHERE e2.anime_id = a.id
+            AND (e2.seen = 1 OR e2.last_position_ms > 0)
+    ) AS started
 FROM anime_episode_update u
 JOIN anime_episode e ON e.id = u.episode_id
 JOIN anime a ON a.id = e.anime_id
+-- INKVERSE pacote 193 (paridade mangá x anime):
+-- atualizacao de anime fora da biblioteca ou de episodio
+-- ja assistido nao aparece, igual ao mangá.
+WHERE a.favorite = 1 AND e.seen = 0
 ORDER BY u.found_at DESC, e.episode_number DESC
 LIMIT 500;
+
+-- INKVERSE pacote 196: total real das atualizacoes, pra
+-- tela avisar quando a lista corta nas 500 mais recentes
+-- em vez de esconder o resto em silencio.
+getAnimeEpisodeUpdatesCount:
+SELECT count(*)
+FROM anime_episode_update u
+JOIN anime_episode e ON e.id = u.episode_id
+JOIN anime a ON a.id = e.anime_id
+WHERE a.favorite = 1 AND e.seen = 0;
 
 -- INKVERSE pacote 96: widget de proximos episodios
 -- (item 24 do PDF de sugestoes). Primeiro as

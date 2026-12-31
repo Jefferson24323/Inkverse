@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import kotlinx.coroutines.CancellationException
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import tachiyomi.presentation.core.components.Badge
@@ -92,4 +94,23 @@ fun capaPersonalizadaAnime(fonteId: Long, url: String): String? {
         }
     }
     return resultado
+}
+
+// INKVERSE pacote 192: a opcao "Ocultar titulos que ja
+// estao na biblioteca" (Configuracoes -> Navegar, a mesma
+// do manga, browse_hide_in_library_items) valendo tambem
+// no anime: fonte aberta, busca global, Feed e busca
+// unica escondem o que ja esta salvo. Leitura ao vivo:
+// ligar ou desligar nas configuracoes reflete na tela
+// aberta, sem reiniciar o app.
+@Composable
+fun ocultarNaBibliotecaAnime(): Boolean {
+    val context = LocalContext.current
+    val preferencia = remember {
+        context.applicationContext.appGraph
+            .sourcePreferences.hideInLibraryItems
+    }
+    val ocultar by preferencia.changes()
+        .collectAsState(initial = preferencia.get())
+    return ocultar
 }

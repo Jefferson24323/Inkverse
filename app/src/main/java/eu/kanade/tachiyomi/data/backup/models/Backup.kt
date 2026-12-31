@@ -23,6 +23,16 @@ data class Backup(
     // INKVERSE pacote 71: pastas de anime (campo novo;
     // backup antigo restaura sem pastas).
     @ProtoNumber(112) var backupAnimeFolders: List<BackupAnimeFolder> = emptyList(),
+    // INKVERSE pacote 197 (paridade manga x anime): backup
+    // de anime completo. Campos novos; backup antigo
+    // restaura sem eles e versao antiga ignora. Segredo
+    // (token/chave) so em backupAnimePrivatePreferences,
+    // que so e escrito com "configuracoes privadas"
+    // ligado, igual ao manga.
+    @ProtoNumber(113) var backupAnimeTrackers: List<BackupAnimeTracker> = emptyList(),
+    @ProtoNumber(114) var backupAnimePreferences: List<BackupAnimeStorePreferences> = emptyList(),
+    @ProtoNumber(115) var backupAnimePrivatePreferences: List<BackupAnimeStorePreferences> = emptyList(),
+    @ProtoNumber(116) var backupAnimeDownloadQueue: List<BackupAnimeDownload> = emptyList(),
     // INKVERSE: backup do AniZen/Aniyomi (so leitura; nunca escrevemos
     // nestes campos). Backup proprio nao os tem e restaura como antes.
     @ProtoNumber(501) var backupAniZenAnime: List<BackupAniZenAnime> = emptyList(),

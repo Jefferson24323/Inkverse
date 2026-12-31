@@ -70,6 +70,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.SeloNaBibliotecaAnime
 import eu.kanade.tachiyomi.ui.browse.anime.chamarFonte
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
+import eu.kanade.tachiyomi.ui.browse.anime.ocultarNaBibliotecaAnime
 import eu.kanade.tachiyomi.ui.browse.anime.sanitizarAnimes
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
@@ -743,6 +744,15 @@ private fun GrupoBuscaUnificada(
     onAbrirFonte: () -> Unit,
     onAbrirItem: (ItemBuscaUnificada) -> Unit,
 ) {
+    // INKVERSE pacote 192: a opcao de ocultar o que ja
+    // esta na biblioteca vale tambem aqui, nos dois lados
+    // do grupo (o selo ja vinha calculado na busca).
+    val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
+    val itensVisiveis = if (ocultarNaBiblioteca) {
+        resultado.itens.filter { !it.naBiblioteca }
+    } else {
+        resultado.itens
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -798,13 +808,16 @@ private fun GrupoBuscaUnificada(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            resultado.itens.isEmpty() -> {
+            itensVisiveis.isEmpty() -> {
                 Text(
                     text = stringResource(
-                        if (resultado.ocultosAudio > 0) {
-                            MR.strings.ink_nada_audio_nesta_fonte
-                        } else {
-                            MR.strings.ink_nenhum_resultado_nesta_fonte
+                        when {
+                            resultado.ocultosAudio > 0 ->
+                                MR.strings.ink_nada_audio_nesta_fonte
+                            resultado.itens.isNotEmpty() ->
+                                MR.strings.ink_todos_ocultos_na_biblioteca
+                            else ->
+                                MR.strings.ink_nenhum_resultado_nesta_fonte
                         },
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -816,7 +829,7 @@ private fun GrupoBuscaUnificada(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(
-                        resultado.itens,
+                        itensVisiveis,
                         key = { it.url },
                     ) { item ->
                         CapaBuscaUnificada(

@@ -83,9 +83,11 @@ import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupport
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -94,6 +96,7 @@ import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Security
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 import kotlin.random.Random
@@ -222,6 +225,17 @@ private fun BibliotecaAnimesContent() {
     var mostrarDialogoAtualizar by remember { mutableStateOf(false) }
     val estadoAtualizacao by AnimeAtualizador.estado.collectAsState()
     val downloads by AnimeDownloads.itens.collectAsState()
+    // INKVERSE pacote 193 (paridade mangá x anime): o
+    // interruptor global "Somente disponiveis offline"
+    // (Mais, o mesmo do mangá) vale tambem na Biblioteca
+    // de Animes, ao vivo, sem opcao duplicada. O filtro
+    // "So baixados" da folha continua valendo por cima.
+    val somenteOfflinePref = remember {
+        context.applicationContext.appGraph
+            .basePreferences.downloadedOnly
+    }
+    val somenteOffline by somenteOfflinePref.changes()
+        .collectAsState(initial = somenteOfflinePref.get())
     // Um conjunto por emissao do motor: capa e filtro "So
     // baixados" so consultam o par fonte+url, sem varrer a
     // lista de downloads a cada anime (nada de N+1 com a
@@ -281,8 +295,33 @@ private fun BibliotecaAnimesContent() {
         stringResource(MR.strings.ink_categoria_agora_protegida)
     val textoProtecaoRemovida =
         stringResource(MR.strings.ink_protecao_removida)
-    var animeParaCategorias by remember {
-        mutableStateOf<AnimeSalvo?>(null)
+    // INKVERSE pacote 194 (paridade manga x anime):
+    // selecao em lote igual a Biblioteca de mangas:
+    // segurar entra na selecao, tocar alterna, segurar
+    // de novo marca o intervalo ate o ultimo tocado.
+    var selecionados by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var ultimoSelecionadoId by remember {
+        mutableStateOf<Long?>(null)
+    }
+    var mostrarCategoriasLote by remember {
+        mutableStateOf(false)
+    }
+    var mostrarPastasLote by remember {
+        mutableStateOf(false)
+    }
+    var confirmarRemoverLote by remember {
+        mutableStateOf(false)
+    }
+    var confirmarApagarDownloadsLote by remember {
+        mutableStateOf(false)
+    }
+    var mostrarMigrarLote by remember {
+        mutableStateOf(false)
+    }
+    var processandoLote by remember {
+        mutableStateOf(false)
     }
     // INKVERSE pacote 71: pastas, no mesmo padrao das
     // categorias. Segurar na capa/linha pergunta antes
@@ -301,12 +340,6 @@ private fun BibliotecaAnimesContent() {
         )
     }
     var mostrarEditarPastas by remember { mutableStateOf(false) }
-    var animeParaPastas by remember {
-        mutableStateOf<AnimeSalvo?>(null)
-    }
-    var animeParaEscolher by remember {
-        mutableStateOf<AnimeSalvo?>(null)
-    }
 
     fun selecionarCategoria(categoriaId: Long?) {
         categoriaSelecionada = categoriaId
@@ -556,6 +589,7 @@ private fun BibliotecaAnimesContent() {
         pastaSelecionada,
         atribuicoesPastas,
         animesBaixados,
+        somenteOffline,
         categoriasBloqueadas,
         categoriasDesbloqueadas,
         atribuicoesCarregadas,
@@ -600,7 +634,7 @@ private fun BibliotecaAnimesContent() {
         if (config.continuar) lista = lista.filter { it.emProgresso }
         if (config.concluidos) lista = lista.filter { it.status == 2L || it.status == 4L }
         if (config.emAndamento) lista = lista.filter { it.status == 1L }
-        if (config.soBaixados) {
+        if (config.soBaixados || somenteOffline) {
             lista = lista.filter {
                 (it.fonteId to it.url) in animesBaixados
             }
@@ -635,6 +669,7 @@ private fun BibliotecaAnimesContent() {
     }
     val filtroAtivo = config.naoVisto || config.iniciados || config.continuar ||
         config.concluidos || config.emAndamento || config.soBaixados ||
+        somenteOffline ||
         config.audio != FiltroAudioAnime.TODOS ||
         config.fonteId >= 0 || busca.isNotBlank() ||
         categoriaSelecionada != null || pastaSelecionada != null
@@ -724,6 +759,68 @@ private fun BibliotecaAnimesContent() {
             .sortedBy { it.second.lowercase() }
     }
 
+    // INKVERSE pacote 194: selecao em lote. Intervalo
+    // segue a ordem visivel (filtrados); selecionar
+    // tudo/inverter valem pro que esta na tela com os
+    // filtros atuais, igual ao manga na categoria aberta.
+    fun alternarSelecao(anime: AnimeSalvo) {
+        selecionados = if (anime.id in selecionados) {
+            selecionados - anime.id
+        } else {
+            selecionados + anime.id
+        }
+        ultimoSelecionadoId = anime.id
+    }
+
+    fun segurarAnime(anime: AnimeSalvo) {
+        val ancora = ultimoSelecionadoId
+        if (selecionados.isEmpty() || ancora == null) {
+            selecionados = selecionados + anime.id
+        } else {
+            val idsVisiveis = filtrados.map { it.id }
+            val de = idsVisiveis.indexOf(ancora)
+            val ate = idsVisiveis.indexOf(anime.id)
+            selecionados = if (de >= 0 && ate >= 0) {
+                val intervalo = idsVisiveis.subList(
+                    minOf(de, ate),
+                    maxOf(de, ate) + 1,
+                )
+                selecionados + intervalo
+            } else {
+                selecionados + anime.id
+            }
+        }
+        ultimoSelecionadoId = anime.id
+    }
+
+    fun limparSelecao() {
+        selecionados = emptySet()
+        ultimoSelecionadoId = null
+    }
+
+    fun marcarSelecionados(assistido: Boolean) {
+        if (processandoLote || selecionados.isEmpty()) return
+        val ids = selecionados.toList()
+        processandoLote = true
+        escopo.launch {
+            try {
+                AnimeBanco.marcarAnimesAssistidos(
+                    context,
+                    ids,
+                    assistido,
+                )
+                limparSelecao()
+                recarregar++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.toast(e.message ?: e.javaClass.simpleName)
+            } finally {
+                processandoLote = false
+            }
+        }
+    }
+
     if (mostrarAtualizacoes) {
         AtualizacoesAnimesContent(
             onVoltar = {
@@ -740,12 +837,11 @@ private fun BibliotecaAnimesContent() {
                 it.assistidos > 0 || it.emProgresso
             },
             onFechar = { mostrarDialogoAtualizar = false },
-            onConfirmar = { somenteAssistindo, limite ->
+            onConfirmar = { somenteAssistindo ->
                 mostrarDialogoAtualizar = false
                 AnimeAtualizador.iniciar(
                     context,
                     somenteAssistindo,
-                    limite,
                 )
             },
         )
@@ -849,6 +945,129 @@ private fun BibliotecaAnimesContent() {
                             menuAberto = false
                             mostrarEditarPastas = true
                         },
+                    )
+                }
+            }
+        }
+        if (selecionados.isNotEmpty()) {
+            // INKVERSE pacote 194: barra da selecao em
+            // lote, com as mesmas acoes da Biblioteca de
+            // mangas. Remover e apagar downloads pedem
+            // confirmacao antes.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                IconButton(
+                    onClick = { limparSelecao() },
+                    enabled = !processandoLote,
+                ) {
+                    Icon(
+                        MaterialSymbols.Rounded.Close,
+                        contentDescription = stringResource(
+                            MR.strings.ink_limpar_selecao,
+                        ),
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_selecionados_contagem,
+                        selecionados.size.toString(),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                TextButton(
+                    onClick = {
+                        selecionados =
+                            filtrados.map { it.id }.toSet()
+                    },
+                    enabled = !processandoLote,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_selecionar_todos,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        val visiveis =
+                            filtrados.map { it.id }.toSet()
+                        selecionados =
+                            visiveis - selecionados
+                    },
+                    enabled = !processandoLote,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_inverter_selecao,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = { mostrarCategoriasLote = true },
+                    enabled = !processandoLote,
+                ) {
+                    Text(stringResource(MR.strings.ink_categorias))
+                }
+                TextButton(
+                    onClick = { mostrarPastasLote = true },
+                    enabled = !processandoLote,
+                ) {
+                    Text(stringResource(MR.strings.ink_pastas))
+                }
+                TextButton(
+                    onClick = { marcarSelecionados(true) },
+                    enabled = !processandoLote,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_marcar_como_assistido,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = { marcarSelecionados(false) },
+                    enabled = !processandoLote,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_marcar_como_nao_assistido,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        confirmarApagarDownloadsLote = true
+                    },
+                    enabled = !processandoLote,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_apagar_downloads_selecionados,
+                        ),
+                    )
+                }
+                TextButton(
+                    onClick = { mostrarMigrarLote = true },
+                    enabled = !processandoLote,
+                ) {
+                    Text(stringResource(MR.strings.ink_migrar))
+                }
+                TextButton(
+                    onClick = { confirmarRemoverLote = true },
+                    enabled = !processandoLote,
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_remover_da_biblioteca,
+                        ),
                     )
                 }
             }
@@ -1232,7 +1451,7 @@ private fun BibliotecaAnimesContent() {
                     Text(
                         text = if (animes.isEmpty()) {
                             stringResource(MR.strings.ink_nenhum_anime_salvo_ainda_abra)
-                        } else if (config.soBaixados) {
+                        } else if (config.soBaixados || somenteOffline) {
                             stringResource(MR.strings.ink_nenhum_anime_com_episodio_baixado)
                         } else {
                             stringResource(MR.strings.ink_nenhum_anime_com_esses_filtros)
@@ -1249,54 +1468,86 @@ private fun BibliotecaAnimesContent() {
                 }
             }
         } else if (config.modo == 2) {
-            LazyColumn(
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
+            // INKVERSE pacote 191: puxar pra baixo atualiza
+            // a biblioteca de animes, igual ao manga.
+            PullRefresh(
+                refreshing = estadoAtualizacao.rodando,
+                enabled = !estadoAtualizacao.rodando,
+                onRefresh = {
+                    AnimeAtualizador.iniciar(context, false)
+                },
             ) {
-                gruposBiblioteca.forEach { (rotulo, itens) ->
-                    if (rotulo != null) {
-                        item(key = "grupo-$rotulo") { TituloGrupo(rotulo) }
-                    }
-                    items(itens, key = { it.id }) { anime ->
-                        LinhaAnimeBiblioteca(
-                            anime = anime,
-                            seloNaoVistos = config.seloNaoVistos,
-                            temBaixado = (anime.fonteId to anime.url) in
-                                animesBaixados,
-                            onClick = { abrir(anime) },
-                            onLongClick = { animeParaEscolher = anime },
-                        )
+                LazyColumn(
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    gruposBiblioteca.forEach { (rotulo, itens) ->
+                        if (rotulo != null) {
+                            item(key = "grupo-$rotulo") { TituloGrupo(rotulo) }
+                        }
+                        items(itens, key = { it.id }) { anime ->
+                            LinhaAnimeBiblioteca(
+                                anime = anime,
+                                seloNaoVistos = config.seloNaoVistos,
+                                temBaixado = (anime.fonteId to anime.url) in
+                                    animesBaixados,
+                                selecionado = anime.id in selecionados,
+                                onClick = {
+                                    if (selecionados.isEmpty()) {
+                                        abrir(anime)
+                                    } else {
+                                        alternarSelecao(anime)
+                                    }
+                                },
+                                onLongClick = { segurarAnime(anime) },
+                            )
+                        }
                     }
                 }
             }
         } else {
-            LazyVerticalGrid(
-                columns = if (config.colunas > 0) {
-                    GridCells.Fixed(config.colunas)
-                } else {
-                    GridCells.Adaptive(minSize = 110.dp)
+            PullRefresh(
+                refreshing = estadoAtualizacao.rodando,
+                enabled = !estadoAtualizacao.rodando,
+                onRefresh = {
+                    AnimeAtualizador.iniciar(context, false)
                 },
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
             ) {
-                gruposBiblioteca.forEach { (rotulo, itens) ->
-                    if (rotulo != null) {
-                        item(key = "grupo-$rotulo", span = { GridItemSpan(maxLineSpan) }) {
-                            TituloGrupo(rotulo)
+                LazyVerticalGrid(
+                    columns = if (config.colunas > 0) {
+                        GridCells.Fixed(config.colunas)
+                    } else {
+                        GridCells.Adaptive(minSize = 110.dp)
+                    },
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    gruposBiblioteca.forEach { (rotulo, itens) ->
+                        if (rotulo != null) {
+                            item(key = "grupo-$rotulo", span = { GridItemSpan(maxLineSpan) }) {
+                                TituloGrupo(rotulo)
+                            }
                         }
-                    }
-                    items(itens, key = { it.id }) { anime ->
-                        CapaAnimeBiblioteca(
-                            anime = anime,
-                            config = config,
-                            temBaixado = (anime.fonteId to anime.url) in
-                                animesBaixados,
-                            onClick = { abrir(anime) },
-                            onLongClick = { animeParaEscolher = anime },
-                        )
+                        items(itens, key = { it.id }) { anime ->
+                            CapaAnimeBiblioteca(
+                                anime = anime,
+                                config = config,
+                                temBaixado = (anime.fonteId to anime.url) in
+                                    animesBaixados,
+                                selecionado = anime.id in selecionados,
+                                onClick = {
+                                    if (selecionados.isEmpty()) {
+                                        abrir(anime)
+                                    } else {
+                                        alternarSelecao(anime)
+                                    }
+                                },
+                                onLongClick = { segurarAnime(anime) },
+                            )
+                        }
                     }
                 }
             }
@@ -1324,22 +1575,27 @@ private fun BibliotecaAnimesContent() {
         )
     }
 
-    animeParaCategorias?.let { anime ->
+    if (mostrarCategoriasLote) {
+        // Soma as categorias escolhidas a todos os
+        // selecionados, sem tirar as que cada um ja tem.
         DialogoCategoriasAnime(
-            iniciais = atribuicoes[anime.id].orEmpty(),
+            iniciais = emptySet(),
             onSalvar = { escolhidas ->
+                val ids = selecionados.toList()
+                mostrarCategoriasLote = false
                 escopo.launch {
                     runCatching {
-                        AnimeBanco.definirCategorias(
+                        AnimeBanco.atribuirCategorias(
                             context,
-                            anime.id,
+                            ids,
                             escolhidas,
                         )
+                        limparSelecao()
                         recarregar++
                     }
                 }
             },
-            onFechar = { animeParaCategorias = null },
+            onFechar = { mostrarCategoriasLote = false },
         )
     }
 
@@ -1350,56 +1606,159 @@ private fun BibliotecaAnimesContent() {
         )
     }
 
-    animeParaEscolher?.let { anime ->
-        AlertDialog(
-            onDismissRequest = { animeParaEscolher = null },
-            title = { Text(anime.titulo) },
-            text = {
-                Column {
-                    TextButton(
-                        onClick = {
-                            animeParaCategorias = anime
-                            animeParaEscolher = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(MR.strings.ink_categorias))
-                    }
-                    TextButton(
-                        onClick = {
-                            animeParaPastas = anime
-                            animeParaEscolher = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(MR.strings.ink_pastas))
+    if (mostrarPastasLote) {
+        DialogoPastasAnime(
+            iniciais = emptySet(),
+            onSalvar = { escolhidas ->
+                val ids = selecionados.toList()
+                mostrarPastasLote = false
+                escopo.launch {
+                    runCatching {
+                        AnimeBanco.atribuirPastas(
+                            context,
+                            ids,
+                            escolhidas,
+                        )
+                        limparSelecao()
+                        recarregar++
                     }
                 }
             },
+            onFechar = { mostrarPastasLote = false },
+        )
+    }
+
+    if (confirmarRemoverLote) {
+        AlertDialog(
+            onDismissRequest = { confirmarRemoverLote = false },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_remover_da_biblioteca,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings
+                            .ink_remover_da_biblioteca_confirmar,
+                        selecionados.size.toString(),
+                    ),
+                )
+            },
             confirmButton = {
-                TextButton(onClick = { animeParaEscolher = null }) {
+                TextButton(
+                    onClick = {
+                        val ids = selecionados.toList()
+                        confirmarRemoverLote = false
+                        processandoLote = true
+                        escopo.launch {
+                            try {
+                                AnimeBanco
+                                    .removerAnimesDaBiblioteca(
+                                        context,
+                                        ids,
+                                    )
+                                limparSelecao()
+                                recarregar++
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                context.toast(
+                                    e.message
+                                        ?: e.javaClass.simpleName,
+                                )
+                            } finally {
+                                processandoLote = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_remover_da_biblioteca,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmarRemoverLote = false },
+                ) {
                     Text(stringResource(MR.strings.ink_cancelar))
                 }
             },
         )
     }
 
-    animeParaPastas?.let { anime ->
-        DialogoPastasAnime(
-            iniciais = atribuicoesPastas[anime.id].orEmpty(),
-            onSalvar = { escolhidas ->
-                escopo.launch {
-                    runCatching {
-                        AnimeBanco.definirPastas(
+    if (confirmarApagarDownloadsLote) {
+        AlertDialog(
+            onDismissRequest = {
+                confirmarApagarDownloadsLote = false
+            },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings
+                            .ink_apagar_downloads_selecionados,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_apagar_downloads_confirmar,
+                        selecionados.size.toString(),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val ids = downloads
+                            .filter { it.animeId in selecionados }
+                            .map { it.id }
+                        confirmarApagarDownloadsLote = false
+                        AnimeDownloads.apagarDownloads(
                             context,
-                            anime.id,
-                            escolhidas,
+                            ids,
                         )
+                        limparSelecao()
                         recarregar++
-                    }
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_apagar))
                 }
             },
-            onFechar = { animeParaPastas = null },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        confirmarApagarDownloadsLote = false
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
+    if (mostrarMigrarLote) {
+        // Reusa a migracao em lote do pacote 190; origem
+        // mista (varias fontes) entra com -1, entao todas
+        // as fontes instaladas sao destino possivel e
+        // quem ja esta na fonte escolhida e pulado pelo
+        // proprio migrarAnime.
+        DialogoMigracaoLoteAnime(
+            animes = remember(selecionados, animes) {
+                animes.filter { it.id in selecionados }
+            },
+            fonteOrigemId = -1L,
+            onFechar = { mostrarMigrarLote = false },
+            onConcluido = { migrados ->
+                selecionados = selecionados - migrados
+                recarregar++
+            },
         )
     }
 }
@@ -1792,6 +2151,7 @@ private fun CapaAnimeBiblioteca(
     anime: AnimeSalvo,
     config: ConfigBibliotecaAnimes,
     temBaixado: Boolean = false,
+    selecionado: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1808,7 +2168,14 @@ private fun CapaAnimeBiblioteca(
                 .aspectRatio(0.68f)
                 .clip(RoundedCornerShape(canto))
                 .then(
-                    if (principal) {
+                    if (selecionado) {
+                        Modifier.border(
+                            width = 3.dp,
+                            color = MaterialTheme.colorScheme
+                                .primary,
+                            shape = RoundedCornerShape(canto),
+                        )
+                    } else if (principal) {
                         Modifier.border(
                             width = 1.dp,
                             brush = Brush.horizontalGradient(
@@ -1871,6 +2238,25 @@ private fun CapaAnimeBiblioteca(
                             shape = RoundedCornerShape(50),
                         )
                         .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            if (selecionado) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Check,
+                    contentDescription = stringResource(
+                        MR.strings.ink_selecionado,
+                    ),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme
+                                .primary,
+                            shape = RoundedCornerShape(50),
+                        )
+                        .padding(4.dp)
+                        .size(16.dp),
                 )
             }
             if (principal && config.modo != 0) {
@@ -1939,6 +2325,7 @@ private fun LinhaAnimeBiblioteca(
     anime: AnimeSalvo,
     seloNaoVistos: Boolean,
     temBaixado: Boolean = false,
+    selecionado: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1947,7 +2334,13 @@ private fun LinhaAnimeBiblioteca(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(
+                if (selecionado) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+            )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(10.dp),
     ) {
@@ -2009,6 +2402,23 @@ private fun LinhaAnimeBiblioteca(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (selecionado) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Check,
+                contentDescription = stringResource(
+                    MR.strings.ink_selecionado,
+                ),
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .background(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(50),
+                    )
+                    .padding(4.dp)
+                    .size(16.dp),
+            )
+            Spacer(Modifier.width(8.dp))
         }
         if (seloNaoVistos && anime.totalEpisodios > 0 && anime.naoAssistidos > 0) {
             Text(

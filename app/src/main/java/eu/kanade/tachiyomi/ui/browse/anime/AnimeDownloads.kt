@@ -444,6 +444,41 @@ object AnimeDownloads {
         agendar(app)
     }
 
+    // INKVERSE pacote 193 (paridade mangá x anime):
+    // pausar, retomar e cancelar a fila toda de uma vez,
+    // igual a fila de downloads do mangá. Cancelar tudo
+    // nao apaga episodio ja baixado (concluido fica).
+    fun pausarTodos(context: Context) {
+        val app = context.applicationContext
+        inicializar(app)
+        val ids = synchronized(trava) {
+            registros.map { it.item.id }
+        }
+        ids.forEach { pausar(app, it) }
+    }
+
+    fun retomarTodos(context: Context) {
+        val app = context.applicationContext
+        inicializar(app)
+        val ids = synchronized(trava) {
+            registros.map { it.item.id }
+        }
+        ids.forEach { retomar(app, it) }
+    }
+
+    fun cancelarTodos(context: Context) {
+        val app = context.applicationContext
+        inicializar(app)
+        val ids = synchronized(trava) {
+            registros
+                .filter {
+                    it.item.estado != EstadoDownloadAnime.CONCLUIDO
+                }
+                .map { it.item.id }
+        }
+        ids.forEach { cancelar(app, it) }
+    }
+
     // Remove da fila e apaga parcial/arquivo. Se é o que está
     // baixando, o worker apaga a pasta ao interromper a chamada.
     fun cancelar(context: Context, id: String) {

@@ -26,4 +26,8 @@ object Constants {
     const val SHORTCUT_ANIME_LIBRARY = "eu.kanade.tachiyomi.SHOW_ANIME_LIBRARY"
     const val SHORTCUT_ANIME_DOWNLOADS = "eu.kanade.tachiyomi.SHOW_ANIME_DOWNLOADS"
     const val SHORTCUT_ANIME_SEARCH = "eu.kanade.tachiyomi.SHOW_ANIME_SEARCH"
+
+    // INKVERSE pacote 196: notificacao de episodios
+    // novos abre direto nas Atualizacoes de anime.
+    const val SHORTCUT_ANIME_UPDATES = "eu.kanade.tachiyomi.SHOW_ANIME_UPDATES"
 }

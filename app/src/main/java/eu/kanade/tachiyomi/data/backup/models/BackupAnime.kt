@@ -84,3 +84,45 @@ class BackupAnimeRepository(
     @ProtoNumber(1) var name: String = "",
     @ProtoNumber(2) var indexUrl: String = "",
 )
+
+// INKVERSE pacote 197: vinculo de tracker do anime
+// (servico + fonte/url + id remoto + titulo). Sem
+// token nem senha: login continua sendo do aparelho,
+// igual ao vinculo de manga no backup.
+@Serializable
+class BackupAnimeTracker(
+    @ProtoNumber(1) var service: String = "",
+    @ProtoNumber(2) var source: Long = 0,
+    @ProtoNumber(3) var url: String = "",
+    @ProtoNumber(4) var remoteId: Long = 0,
+    @ProtoNumber(5) var title: String = "",
+)
+
+// INKVERSE pacote 197: preferencias proprias do anime,
+// do player e dos downloads, que vivem em arquivos de
+// preferencias separados dos do manga e por isso nao
+// entravam no backup de configuracoes. So arquivos da
+// lista conhecida; cache nao entra.
+@Serializable
+class BackupAnimeStorePreferences(
+    @ProtoNumber(1) var store: String = "",
+    @ProtoNumber(2) var prefs: List<BackupPreference> = emptyList(),
+)
+
+// INKVERSE pacote 197: fila de downloads de anime
+// pendente, so a identidade do episodio. Link do
+// video e headers NAO vao no backup (podem ter cookie
+// e expiram); ao restaurar, o servidor e resolvido de
+// novo na fonte, igual ao baixar proximos.
+@Serializable
+class BackupAnimeDownload(
+    @ProtoNumber(1) var source: Long = 0,
+    @ProtoNumber(2) var animeUrl: String = "",
+    @ProtoNumber(3) var animeTitle: String = "",
+    @ProtoNumber(4) var cover: String? = null,
+    @ProtoNumber(5) var episodeUrl: String = "",
+    @ProtoNumber(6) var episodeName: String = "",
+    @ProtoNumber(7) var episodeNumber: Double = 0.0,
+    @ProtoNumber(8) var server: String = "",
+    @ProtoNumber(9) var quality: Int? = null,
+)

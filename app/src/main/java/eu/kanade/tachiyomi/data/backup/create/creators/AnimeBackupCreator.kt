@@ -5,10 +5,22 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeDownload
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeEpisode
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeFolder
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeStorePreferences
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracker
+import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BooleanPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.FloatPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
+import eu.kanade.tachiyomi.ui.browse.anime.EstadoDownloadAnime
 import org.json.JSONArray
 import tachiyomi.data.Database
 
@@ -30,9 +42,25 @@ class AnimeBackupCreator(
         val ultimaFonte: Long? = null,
         val categorias: List<BackupAnimeCategory> = emptyList(),
         val pastas: List<BackupAnimeFolder> = emptyList(),
+        // INKVERSE pacote 197: backup completo.
+        val trackers: List<BackupAnimeTracker> = emptyList(),
+        val preferencias: List<BackupAnimeStorePreferences> = emptyList(),
+        val preferenciasPrivadas: List<BackupAnimeStorePreferences> = emptyList(),
+        val filaDownloads: List<BackupAnimeDownload> = emptyList(),
     )
 
-    suspend operator fun invoke(): Resultado {
+    // INKVERSE pacote 197: opcoes granulares iguais as
+    // do manga (historico, monitoramento, fila e
+    // configuracoes do anime separados da biblioteca).
+    // Segredo so sai com incluirPrivadas, que e a opcao
+    // "configuracoes privadas" do backup.
+    suspend operator fun invoke(
+        incluirHistorico: Boolean = true,
+        incluirTrackers: Boolean = true,
+        incluirFilaDownloads: Boolean = true,
+        incluirPreferencias: Boolean = true,
+        incluirPrivadas: Boolean = false,
+    ): Resultado {
         val queries = database.animeQueries
         val episodiosPorAnime = queries.getAllAnimeEpisodesForBackup().awaitAsList()
             .groupBy { it.anime_id }
@@ -105,13 +133,17 @@ class AnimeBackupCreator(
                     .mapNotNull { nomePasta[it] },
                 watchLater = anime.id in assistirDepoisIds,
                 note = anotacoesPorAnime[anime.id],
-                history = historicoPorAnime[anime.id]?.let { historico ->
-                    BackupAnimeHistory(
-                        episodeUrl = historico.url,
-                        positionMs = historico.position_ms,
-                        durationMs = historico.duration_ms,
-                        watchedAt = historico.watched_at,
-                    )
+                history = if (!incluirHistorico) {
+                    null
+                } else {
+                    historicoPorAnime[anime.id]?.let { historico ->
+                        BackupAnimeHistory(
+                            episodeUrl = historico.url,
+                            positionMs = historico.position_ms,
+                            durationMs = historico.duration_ms,
+                            watchedAt = historico.watched_at,
+                        )
+                    }
                 },
             )
         }
@@ -147,14 +179,182 @@ class AnimeBackupCreator(
                 flags = pasta.flags,
             )
         }
+        val preferencias = if (incluirPreferencias) {
+            preferenciasAnime(incluirPrivadas)
+        } else {
+            PreferenciasSeparadas(emptyList(), emptyList())
+        }
         return Resultado(
-            animes,
-            repositorios,
-            fixadas,
-            ultimaFonte,
-            categorias,
-            pastas,
+            animes = animes,
+            repositorios = repositorios,
+            fixadas = fixadas,
+            ultimaFonte = ultimaFonte,
+            categorias = categorias,
+            pastas = pastas,
+            trackers = if (incluirTrackers) {
+                vinculosTracker()
+            } else {
+                emptyList()
+            },
+            preferencias = preferencias.normais,
+            preferenciasPrivadas = preferencias.privadas,
+            filaDownloads = if (incluirFilaDownloads) {
+                filaDownloads()
+            } else {
+                emptyList()
+            },
         )
+    }
+
+    private data class PreferenciasSeparadas(
+        val normais: List<BackupAnimeStorePreferences>,
+        val privadas: List<BackupAnimeStorePreferences>,
+    )
+
+    // INKVERSE pacote 197: vinculos de tracker guardados
+    // em inkverse_monitoramento como
+    // "vinculo:<servico>:<fonteId>|<url>" (+ ":titulo").
+    // So o vinculo; token/senha nao entram.
+    private fun vinculosTracker(): List<BackupAnimeTracker> {
+        val prefs = context.getSharedPreferences(
+            PREFS_MONITORAMENTO,
+            Context.MODE_PRIVATE,
+        )
+        return prefs.all.entries.mapNotNull { (chave, valor) ->
+            if (!chave.startsWith("vinculo:") ||
+                chave.endsWith(":titulo")
+            ) {
+                return@mapNotNull null
+            }
+            val remoteId = (valor as? Long) ?: return@mapNotNull null
+            if (remoteId <= 0) return@mapNotNull null
+            val resto = chave.removePrefix("vinculo:")
+            val servico = resto.substringBefore(":")
+            val fonteEUrl = resto.substringAfter(":", "")
+            val fonteId = fonteEUrl.substringBefore("|")
+                .toLongOrNull() ?: return@mapNotNull null
+            val url = fonteEUrl.substringAfter("|", "")
+            if (servico.isBlank() || url.isBlank()) {
+                return@mapNotNull null
+            }
+            BackupAnimeTracker(
+                service = servico,
+                source = fonteId,
+                url = url,
+                remoteId = remoteId,
+                title = prefs.getString(chave + ":titulo", "")
+                    .orEmpty(),
+            )
+        }
+    }
+
+    // INKVERSE pacote 197: preferencias do anime, do
+    // player e dos downloads (arquivos separados dos do
+    // manga). Chave sensivel (token, chave, senha,
+    // cookie, usuario de servico) so entra na lista
+    // privada, e a privada so e escrita com a opcao de
+    // configuracoes privadas ligada, igual ao manga.
+    // Repositorios/fixadas/ultima fonte ja tem campo
+    // proprio no backup e nao repetem aqui.
+    private fun preferenciasAnime(
+        incluirPrivadas: Boolean,
+    ): PreferenciasSeparadas {
+        val normais = mutableListOf<BackupAnimeStorePreferences>()
+        val privadas = mutableListOf<BackupAnimeStorePreferences>()
+        for (arquivo in ARQUIVOS_PREFERENCIAS) {
+            val todas = context.getSharedPreferences(
+                arquivo,
+                Context.MODE_PRIVATE,
+            ).all
+            val normaisArquivo = mutableListOf<BackupPreference>()
+            val privadasArquivo = mutableListOf<BackupPreference>()
+            for ((chave, valor) in todas) {
+                if (chave in CHAVES_JA_NO_BACKUP) continue
+                if (arquivo == PREFS_MONITORAMENTO &&
+                    chave.startsWith("vinculo:")
+                ) {
+                    continue
+                }
+                val preferencia = when (valor) {
+                    is Int -> BackupPreference(
+                        chave,
+                        IntPreferenceValue(valor),
+                    )
+                    is Long -> BackupPreference(
+                        chave,
+                        LongPreferenceValue(valor),
+                    )
+                    is Float -> BackupPreference(
+                        chave,
+                        FloatPreferenceValue(valor),
+                    )
+                    is Boolean -> BackupPreference(
+                        chave,
+                        BooleanPreferenceValue(valor),
+                    )
+                    is String -> BackupPreference(
+                        chave,
+                        StringPreferenceValue(valor),
+                    )
+                    is Set<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val textos = valor as? Set<String>
+                        textos?.let {
+                            BackupPreference(
+                                chave,
+                                StringSetPreferenceValue(it),
+                            )
+                        }
+                    }
+                    else -> null
+                } ?: continue
+                if (chaveSensivel(chave)) {
+                    privadasArquivo += preferencia
+                } else {
+                    normaisArquivo += preferencia
+                }
+            }
+            if (normaisArquivo.isNotEmpty()) {
+                normais += BackupAnimeStorePreferences(
+                    store = arquivo,
+                    prefs = normaisArquivo,
+                )
+            }
+            if (incluirPrivadas && privadasArquivo.isNotEmpty()) {
+                privadas += BackupAnimeStorePreferences(
+                    store = arquivo,
+                    prefs = privadasArquivo,
+                )
+            }
+        }
+        return PreferenciasSeparadas(normais, privadas)
+    }
+
+    private fun chaveSensivel(chave: String): Boolean {
+        val minuscula = chave.lowercase()
+        return minuscula.startsWith("__private_") ||
+            TRECHOS_SENSIVEIS.any { it in minuscula }
+    }
+
+    // INKVERSE pacote 197: fila pendente (concluido nao
+    // e fila). Sem link do video nem headers.
+    private fun filaDownloads(): List<BackupAnimeDownload> {
+        AnimeDownloads.inicializar(context)
+        return AnimeDownloads.itens.value
+            .filter { it.estado != EstadoDownloadAnime.CONCLUIDO }
+            .map { item ->
+                BackupAnimeDownload(
+                    source = item.fonteId,
+                    animeUrl = item.animeUrl,
+                    animeTitle = item.animeTitulo,
+                    cover = item.capa,
+                    episodeUrl = item.episodioUrl,
+                    episodeName = item.episodioNome,
+                    episodeNumber = item.episodioNumero,
+                    server = item.servidor,
+                    quality = item.qualidade,
+                )
+            }
     }
 
     companion object {
@@ -162,5 +362,35 @@ class AnimeBackupCreator(
         const val CHAVE_REPOSITORIOS = "repositorios_anime"
         const val CHAVE_FIXADAS = "fontes_anime_fixadas"
         const val CHAVE_ULTIMA_FONTE = "fonte_anime_ultima_utilizada"
+        const val PREFS_MONITORAMENTO = "inkverse_monitoramento"
+
+        // Arquivos de preferencias do anime/player/
+        // downloads que entram no backup (cache fica
+        // fora: temporada, elenco, ordem, trailer,
+        // AniSkip e contador de dados).
+        val ARQUIVOS_PREFERENCIAS = listOf(
+            PREFS_ANIME,
+            "inkverse_player",
+            "inkverse_anime_downloads",
+            "inkverse_busca_anime",
+            PREFS_MONITORAMENTO,
+        )
+
+        private val CHAVES_JA_NO_BACKUP = setOf(
+            CHAVE_REPOSITORIOS,
+            CHAVE_FIXADAS,
+            CHAVE_ULTIMA_FONTE,
+        )
+
+        private val TRECHOS_SENSIVEIS = listOf(
+            "token",
+            "senha",
+            "password",
+            "api_key",
+            "client_id",
+            "cookie",
+            "secret",
+            "_usuario",
+        )
     }
 }
