@@ -113,7 +113,10 @@ private fun Context.defaultBrowserPackageName(): String? {
 }
 
 fun Context.createFileInCacheDir(name: String): File {
-    val file = File(externalCacheDir, name)
+    // INKVERSE pacote 245 (Etapa 11): subpasta propria, que e
+    // o unico caminho do cache externo no FileProvider.
+    val pasta = File(externalCacheDir, "compartilhado").apply { mkdirs() }
+    val file = File(pasta, name)
     if (file.exists()) {
         file.delete()
     }

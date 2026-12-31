@@ -1,53 +1,4 @@
-# Pacote 247 - Etapa 11: procedimento de incidente.
-# Ultima fatia de codigo da etapa. A fila do pacote 246
-# tinha dois itens: auditoria de dependencias/analise
-# estatica no pipeline (workflow e edicao manual do
-# proprietario, entregue como arquivo colavel fora do
-# pacote) e procedimento de incidente (este pacote).
-# So documentacao no repositorio: nenhum codigo, nenhuma
-# tela, nada muda pra quem instala, entao sem NOVIDADES.
-# Sem chave/token no app, nada destrutivo, conta por
-# ultimo, Etapa 6 dispensada.
-import pathlib
-import sys
-
-raiz = pathlib.Path.cwd()
-changelog = raiz / "CHANGELOG.md"
-if not changelog.exists() or "## INKVERSE pacote 246" not in changelog.read_text(encoding="utf-8"):
-    print("Pacote 246 ainda nao aplicado; abortando sem escrever.")
-    sys.exit(1)
-
-
-def editar(caminho, antigo, novo):
-    p = raiz / caminho
-    texto = p.read_text(encoding="utf-8")
-    if novo in texto:
-        return
-    if texto.count(antigo) != 1:
-        print(f"Ancora nao unica ou ausente em {caminho}: {antigo[:80]!r}")
-        sys.exit(1)
-    p.write_text(texto.replace(antigo, novo), encoding="utf-8")
-
-
-def novo_arquivo(caminho, conteudo):
-    p = raiz / caminho
-    if p.exists():
-        if p.read_text(encoding="utf-8") == conteudo:
-            return
-        print(f"Arquivo existente diferente: {caminho}")
-        sys.exit(1)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(conteudo, encoding="utf-8")
-
-
-# 1) Procedimento de incidente no repositorio: o que fazer
-# se uma release, uma loja/repositorio de extensoes ou uma
-# extensao for comprometida. Ordem fixa: conter, revogar,
-# avisar, corrigir, publicar, registrar. Sem apagar
-# evidencia e sem expor segredo em aviso publico.
-novo_arquivo(
-    "docs/architecture/ETAPA-11-INCIDENTE-247.md",
-    """# Etapa 11 - Procedimento de incidente (pacote 247)
+# Etapa 11 - Procedimento de incidente (pacote 247)
 
 O que fazer se uma release, uma loja/repositorio de
 extensoes ou uma extensao for comprometida. Vale tambem
@@ -171,31 +122,3 @@ publicar, registrar**. Nada de apagar evidencia pra
   a ela; o app reduz o risco (loja e APK so https,
   assinatura conferida, WebView sem arquivo local), mas
   nao transforma fonte desconhecida em fonte confiavel.
-""",
-)
-
-# 2) Changelog. Sem NOVIDADES: documento interno, nada
-# muda na tela de quem instala.
-editar(
-    "CHANGELOG.md",
-    "## INKVERSE pacote 246\n",
-    """## INKVERSE pacote 247
-
-Etapa 11, ultima fatia de codigo: procedimento de
-incidente documentado no repositorio
-(`docs/architecture/ETAPA-11-INCIDENTE-247.md`) - conter,
-revogar, avisar, corrigir, publicar e registrar se uma
-release, loja ou extensao for comprometida, sem trocar
-assinatura/applicationId no susto e sem segredo em aviso
-publico. A auditoria de dependencias/analise estatica do
-pipeline vai como workflow colavel de edicao manual do
-proprietario, fora do pacote. Com o 247 verde, a parte de
-codigo da Etapa 11 fecha; restam a validacao no aparelho
-e ele colar o workflow. Sem chave/token no app, conta
-por ultimo, Etapa 6 dispensada.
-
-## INKVERSE pacote 246
-""",
-)
-
-print("Pacote 247 aplicado: Etapa 11, procedimento de incidente.")

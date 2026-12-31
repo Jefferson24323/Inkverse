@@ -88,7 +88,9 @@ class WebViewViewModel(
     fun clearCookies(url: String) {
         url.toHttpUrlOrNull()?.let {
             val cleared = network.cookieJar.remove(it)
-            logcat { "Cleared $cleared cookies for: $url" }
+            // INKVERSE pacote 246: log so com o host, sem
+            // caminho nem parametro da URL.
+            logcat { "Cleared $cleared cookies for host: ${it.host}" }
         }
     }
 

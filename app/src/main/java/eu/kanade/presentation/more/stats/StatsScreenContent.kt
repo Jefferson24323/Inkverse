@@ -1385,7 +1385,9 @@ private fun compartilharProgressoInkverse(
             progressoNivel = progressoNivel,
             faltam = faltam,
         )
-        val arquivo = File(context.cacheDir, "inkverse-progresso.png")
+        val pastaCompartilhado = File(context.cacheDir, "compartilhado")
+        pastaCompartilhado.mkdirs()
+        val arquivo = File(pastaCompartilhado, "inkverse-progresso.png")
         FileOutputStream(arquivo).use { saida ->
             imagem.compress(Bitmap.CompressFormat.PNG, 100, saida)
         }

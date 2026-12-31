@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- INKVERSE pacote 245 (Etapa 11): so as pastas que
+     compartilhar, instalar e abrir em outro app usam.
+     Sem cache inteiro, sem externo inteiro e sem a raiz
+     de armazenamento. -->
 <paths>
     <cache-path
-        name="cache_files"
-        path="." />
-    <external-path
-        name="ext"
-        path="." />
+        name="cache_compartilhado"
+        path="compartilhado/" />
+    <cache-path
+        name="cache_shared_image"
+        path="shared_image/" />
+    <cache-path
+        name="cache_anime_extensions"
+        path="anime-extensions/" />
     <external-cache-path
-        name="ext_cache_files"
-        path="." />
+        name="ext_cache_compartilhado"
+        path="compartilhado/" />
     <external-files-path
-        name="ext_files"
-        path="." />
-    <!--suppress AndroidElementNotAllowed -->
-    <root-path
-        name="ext_storage"
-        path="/storage/" />
+        name="ext_anime_downloads"
+        path="anime-downloads/" />
+    <external-files-path
+        name="ext_pictures_inkverse"
+        path="Pictures/INKVERSE/" />
 </paths>

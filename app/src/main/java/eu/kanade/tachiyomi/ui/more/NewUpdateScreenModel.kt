@@ -62,7 +62,13 @@ class NewUpdateScreenModel(
     }
 
     private val apkFile: File
-        get() = File(context.externalCacheDir, "update.apk")
+        get() {
+            // INKVERSE pacote 245 (Etapa 11): subpasta propria,
+            // unico caminho do cache externo no FileProvider.
+            val pasta = File(context.externalCacheDir, "compartilhado")
+            pasta.mkdirs()
+            return File(pasta, "update.apk")
+        }
 
     private var downloadJob: Job? = null
 

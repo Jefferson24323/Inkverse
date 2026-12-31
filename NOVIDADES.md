@@ -13,6 +13,12 @@
 
 ## Português
 
+- O banner "Em alta" do Início agora gira sozinho entre as suas leituras recentes e troca de item arrastando pro lado. Com "Reduzir animações" ligado, ele só troca no arrastar.
+
+- Segurança: o site da fonte aberto dentro do app não alcança arquivos do aparelho nem outros aplicativos, e os registros internos não guardam mais o endereço completo das páginas visitadas. Login nas fontes continua igual.
+
+- Segurança: o compartilhamento de arquivos do app agora só alcança as pastas que ele realmente compartilha, em vez do armazenamento inteiro. Compartilhar progresso, backup e episódio baixado continua igual.
+
 - Segurança: o download do APK de extensão de mangá agora só aceita endereço https, igual ao de anime. Extensão já instalada continua como está.
 
 - Segurança: loja de extensões de mangá agora só aceita endereço https, igual à de anime, pra ninguém trocar o índice da loja no caminho. Loja já salva continua como está.
@@ -24,6 +30,12 @@
 - O modo noturno com preto absoluto agora funciona de verdade em qualquer layout do app: com ele ligado, o fundo das telas fica preto puro, mantendo as cores de destaque e os cartões. Ligar e desligar muda na hora.
 
 ## English
+
+- The "Trending" banner on Home now rotates on its own through your recent reads and switches items when you swipe sideways. With "Reduce animations" on, it only switches when you swipe.
+
+- Security: a source website opened inside the app can no longer reach files on the device or other apps, and internal logs no longer keep the full address of visited pages. Signing in to sources works the same.
+
+- Security: file sharing in the app now only reaches the folders it actually shares, instead of the whole storage. Sharing progress, backups and downloaded episodes works the same.
 
 - Security: manga extension APK downloads now only accept https addresses, like anime already did. Extensions already installed stay as they are.
 

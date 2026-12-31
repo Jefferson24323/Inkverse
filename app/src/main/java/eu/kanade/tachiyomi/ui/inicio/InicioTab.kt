@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +94,9 @@ import eu.kanade.tachiyomi.ui.inicio.discovery.SecaoDescoberta
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.core.designsystem.utils.LarguraConteudoTablet
 import mihon.core.designsystem.utils.isExpandedWidthWindow
@@ -1107,10 +1112,47 @@ private fun BannerEmAltaInicio(
         }
     }
     if (itens.isEmpty()) return
-    var indice by remember(itens.first().chave) {
-        mutableIntStateOf(0)
+    // INKVERSE pacote 248: banner com arrastar pro lado
+    // e rotacao automatica entre os recentes, o mais
+    // recente primeiro como ja era. Leu um manga novo,
+    // volta pro primeiro sozinho. A rotacao pausa
+    // enquanto ele arrasta/troca na mao e nao roda com
+    // "Reduzir animacoes" ligado; o arrastar continua.
+    val contextBanner = LocalContext.current
+    val reduzirAnimacoes by remember {
+        contextBanner.appGraph.uiPreferences.reduceAnimations
+    }.collectAsState()
+    val pagerState = rememberPagerState { itens.size }
+    val escopoBanner = rememberCoroutineScope()
+    val indice = pagerState.currentPage
+        .coerceIn(0, itens.lastIndex)
+    LaunchedEffect(itens.first().chave) {
+        if (pagerState.currentPage != 0) {
+            pagerState.scrollToPage(0)
+        }
     }
-    val atual = itens[indice.coerceIn(0, itens.lastIndex)]
+    LaunchedEffect(
+        itens.first().chave,
+        itens.size,
+        reduzirAnimacoes,
+    ) {
+        if (itens.size > 1 && !reduzirAnimacoes) {
+            var paginaEsperada = pagerState.currentPage
+            while (true) {
+                delay(5000)
+                if (pagerState.isScrollInProgress) continue
+                if (pagerState.currentPage != paginaEsperada) {
+                    // Ele trocou na mao: espera outro ciclo
+                    // inteiro antes de rodar sozinho.
+                    paginaEsperada = pagerState.currentPage
+                    continue
+                }
+                paginaEsperada =
+                    (pagerState.currentPage + 1) % itens.size
+                pagerState.animateScrollToPage(paginaEsperada)
+            }
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1127,124 +1169,146 @@ private fun BannerEmAltaInicio(
                 ),
                 shape = RoundedCornerShape(24.dp),
             )
-            .clickable { onContinuarLendo(atual.mangaId, atual.chapterId) }
             .padding(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFF7C3AED),
-                                    Color(0xFF06B6D4),
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(196.dp),
+        ) { pagina ->
+            val atual = itens[pagina.coerceIn(0, itens.lastIndex)]
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable {
+                        onContinuarLendo(
+                            atual.mangaId,
+                            atual.chapterId,
+                        )
+                    },
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
                                 ),
-                            ),
-                        )
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.ink_em_alta),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = atual.titulo,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    fontStyle = FontStyle.Italic,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (atual.capitulo > -1) {
-                    Text(
-                        text = stringResource(
-                            MR.strings.ink_capitulo,
-                        ) + " " + formatChapterNumber(
-                            atual.capitulo,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.8f),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFF7C3AED),
-                                    Color(0xFF06B6D4),
-                                ),
-                            ),
-                        )
-                        .clickable { onContinuarLendo(atual.mangaId, atual.chapterId) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector =
-                            MaterialSymbols.RoundedFilled.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
+                            )
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    ) {
                         Text(
-                            text = stringResource(
-                                MR.strings.ink_continuar_lendo,
-                            ),
+                            text = stringResource(MR.strings.ink_em_alta),
                             color = Color.White,
-                            fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
-                }
-                if (itens.size > 1) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = atual.titulo,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (atual.capitulo > -1) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_capitulo,
+                            ) + " " + formatChapterNumber(
+                                atual.capitulo,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.8f),
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
-                    Row(
-                        horizontalArrangement =
-                        Arrangement.spacedBy(6.dp),
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                            )
+                            .clickable { onContinuarLendo(atual.mangaId, atual.chapterId) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
-                        itens.forEachIndexed { i, _ ->
-                            Box(
-                                modifier = Modifier
-                                    .size(
-                                        width = if (i == indice) {
-                                            18.dp
-                                        } else {
-                                            8.dp
-                                        },
-                                        height = 8.dp,
-                                    )
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (i == indice) {
-                                            Color(0xFF06B6D4)
-                                        } else {
-                                            Color.White
-                                                .copy(alpha = 0.35f)
-                                        },
-                                    )
-                                    .clickable { indice = i },
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector =
+                                MaterialSymbols.RoundedFilled.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_continuar_lendo,
+                                ),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
+                    if (itens.size > 1) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            horizontalArrangement =
+                            Arrangement.spacedBy(6.dp),
+                        ) {
+                            itens.forEachIndexed { i, _ ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(
+                                            width = if (i == indice) {
+                                                18.dp
+                                            } else {
+                                                8.dp
+                                            },
+                                            height = 8.dp,
+                                        )
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (i == indice) {
+                                                Color(0xFF06B6D4)
+                                            } else {
+                                                Color.White
+                                                    .copy(alpha = 0.35f)
+                                            },
+                                        )
+                                        .clickable {
+                                            escopoBanner.launch {
+                                                pagerState
+                                                    .animateScrollToPage(i)
+                                            }
+                                        },
+                                )
+                            }
+                        }
+                    }
                 }
+                Spacer(Modifier.width(12.dp))
+                MangaCover.Book(
+                    data = atual.coverData,
+                    modifier = Modifier.width(104.dp),
+                    onClick = { onContinuarLendo(atual.mangaId, atual.chapterId) },
+                )
             }
-            Spacer(Modifier.width(12.dp))
-            MangaCover.Book(
-                data = atual.coverData,
-                modifier = Modifier.width(104.dp),
-                onClick = { onContinuarLendo(atual.mangaId, atual.chapterId) },
-            )
         }
     }
 }

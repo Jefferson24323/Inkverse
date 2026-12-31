@@ -98,6 +98,7 @@ suspend fun WebView.getHtml(): String = suspendCancellableCoroutine {
 }
 
 @SuppressLint("SetJavaScriptEnabled")
+@Suppress("DEPRECATION")
 fun WebView.setDefaultSettings() {
     with(settings) {
         javaScriptEnabled = true
@@ -105,6 +106,15 @@ fun WebView.setDefaultSettings() {
         useWideViewPort = true
         loadWithOverviewMode = true
         cacheMode = WebSettings.LOAD_DEFAULT
+
+        // INKVERSE pacote 246: pagina de fonte nao abre
+        // arquivo local nem conteudo de outro app.
+        // JavaScript, DOM e cookie de terceiro seguem
+        // ligados pro login e pro Cloudflare da fonte.
+        allowFileAccess = false
+        allowContentAccess = false
+        allowFileAccessFromFileURLs = false
+        allowUniversalAccessFromFileURLs = false
 
         // Handle popups properly
         setSupportMultipleWindows(true)

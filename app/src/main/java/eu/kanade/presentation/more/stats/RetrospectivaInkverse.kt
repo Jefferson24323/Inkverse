@@ -465,7 +465,9 @@ private fun compartilharRetrospectiva(
             destaques = destaques,
             generos = generos,
         )
-        val arquivo = File(context.cacheDir, "inkverse-retrospectiva.png")
+        val pastaCompartilhado = File(context.cacheDir, "compartilhado")
+        pastaCompartilhado.mkdirs()
+        val arquivo = File(pastaCompartilhado, "inkverse-retrospectiva.png")
         FileOutputStream(arquivo).use { saida ->
             imagem.compress(Bitmap.CompressFormat.PNG, 100, saida)
         }

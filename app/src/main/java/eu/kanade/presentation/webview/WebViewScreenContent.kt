@@ -147,18 +147,21 @@ fun WebViewScreenContent(
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
 
-                // Ignore intents urls
-                if (url.startsWith("intent://")) return true
+                // INKVERSE pacote 246: so esquema web navega
+                // aqui dentro. file://, content://,
+                // intent:// e afins sao barrados em vez de
+                // a WebView tentar abrir arquivo local ou
+                // outro app a partir da pagina da fonte.
+                val scheme = request.url.scheme?.lowercase()
+                if (scheme == "about") return false
+                if (scheme != "http" && scheme != "https") return true
 
                 // Only send source headers to the source itself
                 if (!request.url.host.equals(headersHost, ignoreCase = true)) return false
 
-                // Only open valid web urls
-                if (url.startsWith("http") || url.startsWith("https")) {
-                    if (url != view?.url) {
-                        view?.loadUrl(url, headers)
-                        return true
-                    }
+                if (url != view?.url) {
+                    view?.loadUrl(url, headers)
+                    return true
                 }
 
                 return false
@@ -168,7 +171,8 @@ fun WebViewScreenContent(
                 // Not handling it kills the app along with the page
                 logcat(LogPriority.ERROR) {
                     "WebView renderer gone: crashed=${detail.didCrash()}, " +
-                        "priority=${detail.rendererPriorityAtExit()}, url=$currentUrl"
+                        "priority=${detail.rendererPriorityAtExit()}, " +
+                        "host=${currentUrl.toUri().host}"
                 }
                 view.context.toast(MR.strings.information_webview_crashed, Toast.LENGTH_LONG)
                 onNavigateUp()

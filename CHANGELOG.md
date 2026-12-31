@@ -2857,6 +2857,58 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 247
+
+Etapa 11, ultima fatia de codigo: procedimento de
+incidente documentado no repositorio
+(`docs/architecture/ETAPA-11-INCIDENTE-247.md`) - conter,
+revogar, avisar, corrigir, publicar e registrar se uma
+release, loja ou extensao for comprometida, sem trocar
+assinatura/applicationId no susto e sem segredo em aviso
+publico. A auditoria de dependencias/analise estatica do
+pipeline vai como workflow colavel de edicao manual do
+proprietario, fora do pacote. Com o 247 verde, a parte de
+codigo da Etapa 11 fecha; restam a validacao no aparelho
+e ele colar o workflow. Sem chave/token no app, conta
+por ultimo, Etapa 6 dispensada.
+
+## INKVERSE pacote 248
+
+Banner Em alta do Inicio com rotacao automatica e
+arrastar pro lado, pedido do proprietario com print: o
+conteudo virou pager horizontal entre os 5 recentes (o
+mais recente primeiro, lendo um novo volta pro primeiro),
+rotacao a cada 5 segundos pausando enquanto ele arrasta
+ou troca na mao e desligada com "Reduzir animacoes"
+ligado, pontinhos acompanhando e clicaveis, Continuar
+lendo abrindo o capitulo do item mostrado. NOVIDADES
+anotado pt+en.
+
+## INKVERSE pacote 246
+
+Etapa 11, quarta fatia: WebView e logs com URL. Os
+cabecalhos da fonte ja so iam pro host da pagina aberta;
+agora a WebView tambem nao abre arquivo local nem conteudo
+de outro app, navegacao interna so aceita http/https e os
+logs da WebView registram so o host, sem caminho nem
+parametro. Login de fonte e Cloudflare continuam iguais.
+Sem chave/token no app, conta por ultimo, Etapa 6
+dispensada. NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 245
+
+Etapa 11, terceira fatia: caminhos do FileProvider
+estreitos. Antes o provedor de arquivos compartilhados
+expunha cache inteiro, armazenamento externo inteiro e a
+raiz de armazenamento; agora so as pastas que compartilhar
+progresso/retrospectiva/backup, instalar atualizacao e
+extensao de anime, abrir episodio baixado em outro player e
+compartilhar captura/GIF realmente usam, com os arquivos
+temporarios movidos pra subpastas proprias. Exportar
+episodio e abrir backup nao mudam. Sem chave/token no app,
+conta por ultimo, Etapa 6 dispensada.
+NOVIDADES anotado pt+en.
+
 ## INKVERSE pacote 244
 
 Etapa 11, segunda fatia: endereco do APK da extensao so
