@@ -12,6 +12,8 @@
 
 ## Português
 
+- O número da versão entrou na sequência nova: esta é a 0.6.5, seguindo 0.6.6, 0.6.7 até 0.6.9, depois 0.7.0. Instala por cima da anterior normalmente, sem perder nada.
+
 - Menu inferior personalizável em Configurações → Aparência: mostre, oculte e reordene os itens da barra de baixo com pré-visualização, sem perder os essenciais.
 
 - Recomendações controladas em Configurações → Aparência: desligue a personalização do Para você e limpe os dados locais aprendidos, sem tocar na biblioteca, no histórico nem no progresso.
@@ -39,6 +41,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- The version number moved to the new sequence: this is 0.6.5, followed by 0.6.6, 0.6.7 up to 0.6.9, then 0.7.0. It installs over the previous one as usual, losing nothing.
 
 - Customizable bottom menu in Settings → Appearance: show, hide and reorder the bottom bar items with a preview, keeping the essentials.
 

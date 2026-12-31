@@ -2809,3 +2809,25 @@ de categorias explicitamente. Varredura nos pacotes
 226-236: so o 233 tinha awaitAsList com mapper, nenhum
 outro caso. Conta por ultimo; sem migracao, sem apagar
 dado e sem mudanca visivel pra quem instala.
+
+## INKVERSE pacote 238
+
+Numero da versao na sequencia do Jefferson: ele
+corrigiu em 2026-12-31 que era pra comecar 0.6.4 em
+vez de 6.1.4 (esquema 0.6.x -> 0.7.0 ... 0.9.9 ->
+1.0.0). Estado conferido: ultima release v6.1.4,
+codigo em 6.1.5 com versionCode 89 (bump do Montar
+que falhou na compilacao, corrigido no pacote 237).
+O pacote renomeia o codigo pra 0.6.5 subindo o
+versionCode pra 90: o Android instala por cima pelo
+versionCode, nao pelo nome, entao o nome menor
+instala normal sobre a 6.1.4 e o codigo interno
+continua sempre subindo. O escolher-versao.py mapeia
+as releases antigas (1.2 ate 6.1.4) pra posicao
+equivalente na sequencia nova (6.1.4 -> 0.6.4) antes
+de escolher, com a virada 0.6.9 -> 0.7.0 e 0.9.9 ->
+1.0.0; campo versao vazio automatico e preenchido
+mandando, como antes. Workflow do Montar sem mudanca
+(a trava de versao menor que a do codigo passa com o
+codigo ja renomeado). NOVIDADES anotado pt+en. Sem
+migracao, sem apagar dado, conta por ultimo.
