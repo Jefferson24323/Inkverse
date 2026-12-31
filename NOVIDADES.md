@@ -8,9 +8,11 @@
 
 
 
-<!-- ate-pacote: 229 -->
+<!-- ate-pacote: 230 -->
 
 ## Português
+
+- Minhas listas chegou no Mais: quero assistir, assistindo, pausado, concluído e abandonado, agrupados por tipo e guardados no aparelho.
 
 - O catálogo e a ficha do conteúdo agora mostram o tipo do Play (filme, série, anime ou dorama) declarado pela fonte.
 
@@ -25,6 +27,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- My lists arrived in More: want to watch, watching, paused, completed and dropped, grouped by type and kept on this device.
 
 - The catalog and the title page now show the Play type (movie, series, anime or drama) declared by the source.
 

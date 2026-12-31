@@ -2634,3 +2634,24 @@ scraping, nenhuma tela falsa, nenhum dado tocado.
 Conta/sincronização segue por último (decisão do
 Jefferson em 2026-12-31). Sem migração; NOVIDADES
 anotado pt+en.
+
+## INKVERSE pacote 230 — Etapa 5 listas locais por tipo
+
+Ultima fatia da Etapa 5 (fila do pacote 229): tela
+Minhas listas no Mais agrupando quero assistir
+(status planejado do monitoramento + assistir
+depois, sem duplicar), assistindo, pausado,
+concluido e abandonado, com chips por tipo
+(Todos/Filme/Serie/Anime/Dorama), mover de lista e
+tirar preservando a nota, e tocar abrindo a ficha
+existente. Regra por tipo: filme so quero assistir
+e assistido; serie, anime e dorama as cinco listas.
+Tipo sem fonte que o declare mostra o aviso honesto
+existente, sem lista inventada — a extensao de anime
+atual declara `LEGACY_ANIME`. Tudo local, sem
+simular sincronizacao com a conta por ultimo
+(decisao do Jefferson em 2026-12-31). Nenhuma
+extensao existente substituida, nenhuma fonte
+embutida, nenhum scraping, nenhuma tela falsa,
+nenhum dado tocado. Sem migracao; NOVIDADES anotado
+pt+en. Com o 230 fecha a Etapa 5.

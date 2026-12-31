@@ -1771,6 +1771,14 @@
     <string name="ink_play_serie">Series</string>
     <string name="ink_play_suporta">Supports</string>
     <string name="ink_play_sem_fonte_categoria">No enabled source supports this category yet. Installed anime extensions only declare Anime; movies, series and dramas appear when a source declares them.</string>
+    <string name="ink_listas_vazia">Nothing in your lists yet. Set a status in the title page monitoring or mark want to watch later.</string>
+    <string name="ink_listas_local">Local lists, on this device</string>
+    <string name="ink_lista_assistido">Watched</string>
+    <string name="ink_lista_abandonado">Dropped</string>
+    <string name="ink_lista_concluido">Completed</string>
+    <string name="ink_lista_pausado">Paused</string>
+    <string name="ink_lista_assistindo">Watching</string>
+    <string name="ink_lista_quero_assistir">Want to watch</string>
     <string name="ink_player_de_video">Video player</string>
     <string name="ink_player_interno">Built-in player</string>
     <string name="ink_popular">Popular</string>

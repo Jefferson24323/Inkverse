@@ -101,6 +101,11 @@ data class AnimeDetailsRoute(
 @Serializable
 data object AnimeDownloadsRoute : NavKey
 
+// INKVERSE pacote 230 (Etapa 5): Minhas listas do Play,
+// listas e acompanhamento locais por tipo.
+@Serializable
+data object MinhasListasPlayRoute : NavKey
+
 // INKVERSE: configurações de uma fonte de anime (engrenagem em
 // Fontes e Extensões). Pacote, nome e site acompanham pra tela
 // funcionar mesmo quando a extensão não oferece configurações

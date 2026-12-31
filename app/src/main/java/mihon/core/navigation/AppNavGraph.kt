@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeExtensaoDetalhesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeLojasConfiguracoesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.DiagnosticoScreen
+import eu.kanade.tachiyomi.ui.browse.anime.MinhasListasPlayScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
@@ -128,6 +129,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<AnimeDownloadsRoute> {
         AnimeDownloadsScreen()
+    }
+    entry<MinhasListasPlayRoute> {
+        MinhasListasPlayScreen()
     }
     entry<AnimeSourcePreferencesRoute> { route ->
         AnimeSourcePreferencesScreen(

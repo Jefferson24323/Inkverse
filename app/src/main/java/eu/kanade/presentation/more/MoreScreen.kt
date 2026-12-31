@@ -39,6 +39,7 @@ fun MoreScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickAnimeDownloads: () -> Unit,
+    onClickMinhasListas: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
     onClickDataAndStorage: () -> Unit,
@@ -118,6 +119,15 @@ fun MoreScreen(
                     subtitle = "Episódios baixados pra assistir offline",
                     icon = MaterialSymbols.Rounded.Download,
                     onPreferenceClick = onClickAnimeDownloads,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    cartaoNeon = principal,
+                    title = stringResource(MR.strings.ink_minhas_listas),
+                    subtitle = stringResource(MR.strings.ink_listas_local),
+                    icon = MaterialSymbols.AutoMirroredRounded.Label,
+                    onPreferenceClick = onClickMinhasListas,
                 )
             }
             item {

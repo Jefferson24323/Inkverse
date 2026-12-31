@@ -117,6 +117,29 @@ object AnimeMonitoramento {
             )
             .apply()
     }
+
+    // INKVERSE pacote 230 (Etapa 5): todo o status
+    // local ja guardado, pra tela Minhas listas
+    // agrupar por lista sem tabela nova. Chave
+    // status:<fonteId>|<url>; url pode ter |, entao
+    // separa so no primeiro.
+    fun todosStatus(
+        context: Context,
+    ): List<Triple<Long, String, String>> {
+        return prefs(context).all.entries.mapNotNull { (chave, valor) ->
+            if (!chave.startsWith("status:")) {
+                return@mapNotNull null
+            }
+            val status = valor as? String ?: return@mapNotNull null
+            if (status.isBlank()) return@mapNotNull null
+            val resto = chave.removePrefix("status:")
+            val fonteId = resto.substringBefore("|")
+                .toLongOrNull() ?: return@mapNotNull null
+            val url = resto.substringAfter("|", "")
+            if (url.isBlank()) return@mapNotNull null
+            Triple(fonteId, url, status)
+        }
+    }
 }
 
 @Composable

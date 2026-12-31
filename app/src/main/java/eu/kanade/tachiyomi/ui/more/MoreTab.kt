@@ -35,6 +35,7 @@ import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.MinhasListasPlayRoute
 import mihon.core.navigation.NewUpdateRoute
 import mihon.core.navigation.StatsRoute
 import mihon.presentation.core.util.isTabletUi
@@ -58,6 +59,9 @@ fun MoreTab() {
         onIncognitoModeChange = { viewModel.incognitoMode = it },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickAnimeDownloads = { navigator.push(AnimeDownloadsRoute) },
+        onClickMinhasListas = {
+            navigator.push(MinhasListasPlayRoute)
+        },
         onClickCategories = { navigator.push(CategoryRoute) },
         onClickStats = { navigator.push(StatsRoute) },
         onClickDataAndStorage = {
