@@ -193,7 +193,6 @@ internal fun FiltroFontesAnimeContent(
     }
 }
 
-@Composable
 // INKVERSE pacote 190: selo da instalada que nao esta
 // em nenhuma loja cadastrada (o "Orphaned" do AniZen),
 // em portugues.

@@ -2541,3 +2541,27 @@ de login, tabelas ou sincronizacao agora. Doc em
 `docs/architecture/APP-ADAPTERS-224.md`. Sem migracao,
 sem apagar dado, sem mudanca visivel pra quem instala
 (sem NOVIDADES).
+
+## INKVERSE pacote 225 — correcao da compilacao do Montar
+
+Log do Montar de 2026-12-31 (11:23 UTC, versao
+automatica 6.1.4): `:app:compileReleaseKotlin` falhou
+com 20 erros de codigo em 8 arquivos, acumulados das
+levas sem Montar desde a 6.1.3 — nao foi rede nem push
+recusado. Correcoes: import de `dp` no TabbedScreen
+(185); parametro `onSetContentType` que faltava no
+MangaScreenLargeImpl (210); `estadoMidia` inexistente
+no ClearDatabaseScreen, a variavel e `midia` (208);
+texto de compartilhar lido no contexto composable, fora
+do clique (206); `LongArray` sem `isNullOrEmpty` no
+NotificationReceiver (196/205); `ensureActive()` via
+`currentCoroutineContext()` no atualizador paginado
+(207); `@Composable` duplicado removido do
+SeloSemRepositorioAnime (resto do 190b); e `coverData`
+do banner tipado com o MangaCover do dominio (185).
+Varredura do mesmo tipo sem outro caso. Conta/
+sincronizacao segue por ultimo, por decisao do
+Jefferson em 2026-12-31. Sem migracao, sem apagar
+dado, sem mudanca visivel pra quem instala (sem
+NOVIDADES; a lista acumulada segue pra proxima
+release).

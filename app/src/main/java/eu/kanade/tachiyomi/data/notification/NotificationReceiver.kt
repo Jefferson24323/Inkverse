@@ -94,7 +94,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     dismissNotification(context, notificationId)
                 }
                 val ids = intent.getLongArrayExtra(EXTRA_EPISODE_IDS)
-                if (!ids.isNullOrEmpty()) {
+                if (ids != null && ids.isNotEmpty()) {
                     launchAsync {
                         marcarAtualizacoesAnimeAssistidas(context, ids)
                     }
@@ -106,7 +106,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     dismissNotification(context, notificationId)
                 }
                 val ids = intent.getLongArrayExtra(EXTRA_EPISODE_IDS)
-                if (!ids.isNullOrEmpty()) {
+                if (ids != null && ids.isNotEmpty()) {
                     launchAsync {
                         baixarAtualizacoesAnime(context, ids)
                     }

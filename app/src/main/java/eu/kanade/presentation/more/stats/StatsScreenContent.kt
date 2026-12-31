@@ -949,21 +949,24 @@ private fun LazyItemScope.PerfilInkverseSection(
             }
         }
         Spacer(Modifier.height(12.dp))
+        // INKVERSE pacote 225: o texto e lido aqui, no
+        // contexto composable (stringResource), e nao
+        // dentro do clique do botao.
+        val texto = textoCompartilharPerfil(
+            nivel = nivel,
+            tituloNivel = tituloNivel,
+            capitulosLidos = capitulosLidos,
+            episodiosAssistidos = episodiosAssistidos,
+            obrasBiblioteca =
+            state.overview.libraryMangaCount,
+            animesBiblioteca = state.anime
+                ?.biblioteca
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: 0,
+            sequenciaDias = sequenciaAtual,
+        )
         Button(
             onClick = {
-                val texto = textoCompartilharPerfil(
-                    nivel = nivel,
-                    tituloNivel = tituloNivel,
-                    capitulosLidos = capitulosLidos,
-                    episodiosAssistidos = episodiosAssistidos,
-                    obrasBiblioteca =
-                    state.overview.libraryMangaCount,
-                    animesBiblioteca = state.anime
-                        ?.biblioteca
-                        ?.coerceAtMost(Int.MAX_VALUE.toLong())
-                        ?.toInt() ?: 0,
-                    sequenciaDias = sequenciaAtual,
-                )
                 compartilharProgressoInkverse(
                     context = context,
                     nome = nomeLeitor,

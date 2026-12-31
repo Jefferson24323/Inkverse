@@ -1002,7 +1002,7 @@ private data class ItemBannerInicio(
     val chapterId: Long,
     val titulo: String,
     val capitulo: Double,
-    val coverData: MangaCover,
+    val coverData: tachiyomi.domain.manga.model.MangaCover,
 )
 
 // INKVERSE pacote 185 (v53): banner Em alta do conceito,

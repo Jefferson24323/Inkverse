@@ -180,7 +180,7 @@ fun ClearDatabaseScreen() {
             ) { contentPadding ->
                 Column(modifier = Modifier.padding(contentPadding)) {
                     DivisaoMangasAnimes(
-                        midia = estadoMidia.intValue,
+                        midia = midia,
                         onMudar = { midia = it },
                     )
                     if (s.items.isEmpty()) {
