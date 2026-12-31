@@ -16,10 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +45,7 @@ import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import tachiyomi.i18n.MR
@@ -264,6 +269,46 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // INKVERSE pacote 203 (print dele): campo de
+        // pesquisar fontes com o botao 18+ ao lado, na
+        // faixa logo abaixo das abas Fontes/Extensoes/
+        // Migrar, igual a referencia.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            OutlinedTextField(
+                value = estado.buscaFontes.orEmpty(),
+                onValueChange = { estado.buscaFontes = it },
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_pesquisar_reticencias,
+                        ),
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Search,
+                        contentDescription = null,
+                    )
+                },
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            FilterChip(
+                selected = estado.soAdultasFontes,
+                onClick = {
+                    estado.soAdultasFontes =
+                        !estado.soAdultasFontes
+                },
+                label = { Text("18+") },
+            )
+        }
         if (estado.carregandoFontes) {
             Text(
                 text = stringResource(MR.strings.ink_carregando_fontes_instaladas),
@@ -346,7 +391,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                         }
                     }
                     if (fixadas.isNotEmpty()) {
-                        item(key = "secao-fixadas") { TituloSecao("Fixadas") }
+                        item(key = "secao-fixadas") { TituloSecao("Fixado") }
                         items(fixadas, key = { it.chave }) { fonte ->
                             ItemFonteAnime(
                                 fonte = fonte,
@@ -390,114 +435,123 @@ internal fun ItemFonteAnime(
     onRecentes: () -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
-    // Linha plana igual as fontes de manga: sem cartao em volta,
-    // icone quadrado arredondado, nome e idioma, Recentes e pin.
-    Row(
+    // INKVERSE pacote 203 (print dele): fonte em
+    // cartao arredondado, igual a referencia, com
+    // Recentes, engrenagem e pin dentro do cartao.
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        IconeExtensao(
-            nome = fonte.nome,
-            iconeUrl = fonte.iconeUrl,
-            pacoteInstalado = fonte.pacote,
-        )
-        Column(
+        Row(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .weight(1f),
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = fonte.nome,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            IconeExtensao(
+                nome = fonte.nome,
+                iconeUrl = fonte.iconeUrl,
+                pacoteInstalado = fonte.pacote,
             )
-            // Subtitulo numa linha so: o texto encolhe com
-            // reticencias e o selo nunca quebra na vertical
-            // (era o cartao "Nyaa Sukebein" quebrado).
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .weight(1f),
+            ) {
                 Text(
-                    text = rotuloIdioma(fonte.idioma) +
-                        (fonte.nomeExtensao?.let { " \u2022 " + it } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = fonte.nome,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                fonte.aviso?.let { aviso ->
-                    Spacer(Modifier.width(6.dp))
+                // Subtitulo numa linha so: o texto encolhe com
+                // reticencias e o selo nunca quebra na vertical
+                // (era o cartao "Nyaa Sukebein" quebrado).
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = aviso,
+                        text = rotuloIdioma(fonte.idioma) +
+                            (fonte.nomeExtensao?.let { " \u2022 " + it } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (aviso == "MIXED") {
-                            Color(0xFF8FE388)
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    fonte.aviso?.let { aviso ->
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = aviso,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (aviso == "MIXED") {
+                                Color(0xFF8FE388)
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                if (fonte.erro != null) {
+                    Text(
+                        text = fonte.erro + " Toque para tentar de novo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
-            if (fonte.erro != null) {
-                Text(
-                    text = fonte.erro + " Toque para tentar de novo.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+            if (fonte.erro == null && fonte.suportaRecentes) {
+                TextButton(onClick = onRecentes) {
+                    Text(
+                        text = stringResource(MR.strings.ink_recentes),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            // INKVERSE (auditoria 54): engrenagem em toda fonte
+            // instalada, tenha ela configuracoes proprias ou nao.
+            IconButton(
+                onClick = {
+                    navigator.push(
+                        AnimeSourcePreferencesRoute(
+                            sourceId = fonte.fonteId ?: 0L,
+                            pacote = fonte.pacote,
+                            nome = fonte.nome,
+                            siteUrl = fonte.siteUrl,
+                        ),
+                    )
+                },
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Settings,
+                    contentDescription = stringResource(MR.strings.ink_configuracoes_da_fonte),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (fonte.erro == null && fonte.suportaRecentes) {
-            TextButton(onClick = onRecentes) {
-                Text(
-                    text = stringResource(MR.strings.ink_recentes),
-                    color = MaterialTheme.colorScheme.primary,
+            IconButton(onClick = onFixar) {
+                Icon(
+                    imageVector = if (fixada) {
+                        MaterialSymbols.RoundedFilled.Keep
+                    } else {
+                        MaterialSymbols.Rounded.Keep
+                    },
+                    contentDescription = if (fixada) {
+                        stringResource(MR.strings.ink_desafixar)
+                    } else {
+                        stringResource(MR.strings.ink_fixar)
+                    },
+                    tint = if (fixada) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
-        }
-        // INKVERSE (auditoria 54): engrenagem em toda fonte
-        // instalada, tenha ela configuracoes proprias ou nao.
-        IconButton(
-            onClick = {
-                navigator.push(
-                    AnimeSourcePreferencesRoute(
-                        sourceId = fonte.fonteId ?: 0L,
-                        pacote = fonte.pacote,
-                        nome = fonte.nome,
-                        siteUrl = fonte.siteUrl,
-                    ),
-                )
-            },
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.Settings,
-                contentDescription = stringResource(MR.strings.ink_configuracoes_da_fonte),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onFixar) {
-            Icon(
-                imageVector = if (fixada) {
-                    MaterialSymbols.RoundedFilled.Keep
-                } else {
-                    MaterialSymbols.Rounded.Keep
-                },
-                contentDescription = if (fixada) {
-                    stringResource(MR.strings.ink_desafixar)
-                } else {
-                    stringResource(MR.strings.ink_fixar)
-                },
-                tint = if (fixada) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
         }
     }
 }

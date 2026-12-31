@@ -100,6 +100,9 @@ data class HistoricoAnimeSalvo(
     val posicaoMs: Long,
     val duracaoMs: Long,
     val assistidoEm: Long,
+    // INKVERSE pacote 203: coracao de favoritar no
+    // historico, igual ao manga.
+    val naBiblioteca: Boolean = false,
 )
 
 data class AtualizacaoAnimeSalva(
@@ -176,6 +179,10 @@ data class AnimeSorteado(
 data class AnimeRepetido(
     val fonteId: Long,
     val titulo: String,
+    // INKVERSE pacote 203: id e url do duplicado, pra
+    // migrar ele pra fonte aberta sem salvar duplicado.
+    val animeId: Long = -1L,
+    val url: String = "",
 )
 
 // INKVERSE auditoria 36: numeros da tela de estatisticas.
@@ -859,6 +866,7 @@ object AnimeBanco {
                 posicao,
                 duracao,
                 assistidoEm,
+                favorito,
             ->
             HistoricoAnimeSalvo(
                 animeId = animeId,
@@ -874,6 +882,7 @@ object AnimeBanco {
                 posicaoMs = posicao,
                 duracaoMs = duracao,
                 assistidoEm = assistidoEm,
+                naBiblioteca = favorito == 1L,
             )
         }.awaitAsList()
     }
@@ -1317,10 +1326,12 @@ object AnimeBanco {
                     fonteId,
                     "%" + escaparLike(busca1) + "%",
                     "%" + escaparLike(busca2) + "%",
-                ) { _, fonte, tituloCandidato ->
+                ) { idCandidato, fonte, tituloCandidato, url ->
                     AnimeRepetido(
                         fonteId = fonte,
                         titulo = tituloCandidato,
+                        animeId = idCandidato,
+                        url = url,
                     )
                 }
                 .awaitAsList()

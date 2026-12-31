@@ -69,9 +69,11 @@ import mihon.core.navigation.UpcomingRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -183,6 +185,11 @@ fun HistoricoAnimesContent() {
     var buscaAberta by remember { mutableStateOf(false) }
     var busca by remember { mutableStateOf("") }
     var confirmarLimpar by remember { mutableStateOf(false) }
+    // INKVERSE pacote 203: confirmar remover do
+    // historico, igual ao manga.
+    var removerPendente by remember {
+        mutableStateOf<HistoricoAnimeSalvo?>(null)
+    }
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
 
     LaunchedEffect(recarregar) {
@@ -194,12 +201,74 @@ fun HistoricoAnimesContent() {
         recarregar++
     }
 
-    fun retomar(item: HistoricoAnimeSalvo) {
+    fun retomar(
+        item: HistoricoAnimeSalvo,
+        proximo: Boolean = false,
+    ) {
         if (retomandoId != null) return
         retomandoId = item.animeId
         erro = null
         escopo.launch {
             try {
+                // INKVERSE pacote 203: oferecer o proximo
+                // episodio quando este ja terminou, e
+                // retomar pelo download quando ele ja
+                // esta no aparelho, igual ao manga.
+                var alvo = item
+                if (proximo) {
+                    val salvos = AnimeBanco.episodiosSalvos(
+                        context,
+                        item.animeId,
+                    ).values
+                    val seguinte = salvos
+                        .filter {
+                            it.numero > item.episodioNumero &&
+                                !it.assistido
+                        }
+                        .minByOrNull { it.numero }
+                    if (seguinte == null) {
+                        erro = "Não há próximo episódio " +
+                            "salvo deste anime. Abra o anime " +
+                            "pra atualizar a lista."
+                        retomandoId = null
+                        return@launch
+                    }
+                    alvo = item.copy(
+                        episodioId = seguinte.id,
+                        episodioUrl = seguinte.url,
+                        episodioNome = seguinte.nome,
+                        episodioNumero = seguinte.numero,
+                        posicaoMs = seguinte.posicaoMs,
+                        duracaoMs = seguinte.duracaoMs,
+                    )
+                }
+                val baixado = AnimeDownloads.itemDe(
+                    context,
+                    alvo.fonteId,
+                    alvo.animeUrl,
+                    alvo.episodioUrl,
+                )
+                if (
+                    baixado != null &&
+                    baixado.estado ==
+                    EstadoDownloadAnime.CONCLUIDO
+                ) {
+                    val intent = intentOfflineAnime(
+                        context = context,
+                        item = baixado,
+                        animeTitulo = alvo.animeTitulo,
+                        episodioNome = alvo.episodioNome,
+                        animeId = alvo.animeId,
+                        episodioId = alvo.episodioId,
+                        posicaoMs = alvo.posicaoMs,
+                    )
+                    if (intent != null) {
+                        context.startActivity(intent)
+                        retomandoId = null
+                        return@launch
+                    }
+                }
+                val item = alvo
                 AnimeFontes.carregar(context)
                 val carregada = AnimeFontes.fonte(item.fonteId)
                     ?: throw IllegalStateException(
@@ -317,7 +386,7 @@ fun HistoricoAnimesContent() {
         return
     }
 
-    val historicoVisivel = if (principal && busca.isNotBlank()) {
+    val historicoVisivel = if (busca.isNotBlank()) {
         historico.filter {
             it.animeTitulo.contains(busca, ignoreCase = true) ||
                 it.episodioNome.contains(busca, ignoreCase = true)
@@ -364,13 +433,65 @@ fun HistoricoAnimesContent() {
         )
     }
 
+    removerPendente?.let { item ->
+        AlertDialog(
+            onDismissRequest = { removerPendente = null },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_remover_do_historico,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings
+                            .ink_remover_do_historico_confirmar,
+                        item.animeTitulo,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removerPendente = null
+                        escopo.launch {
+                            runCatching {
+                                AnimeBanco.removerHistorico(
+                                    context,
+                                    item.animeId,
+                                )
+                            }
+                            recarregar++
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(MR.strings.ink_remover),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { removerPendente = null },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "titulo") {
-            if (principal) {
+            // INKVERSE pacote 203: historico completo
+            // (busca e limpar) em todos os layouts.
+            run {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -414,19 +535,9 @@ fun HistoricoAnimesContent() {
                         )
                     }
                 }
-            } else {
-                Text(
-                    text = stringResource(MR.strings.ink_historico),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(
-                        horizontal = 4.dp,
-                        vertical = 8.dp,
-                    ),
-                )
             }
         }
-        if (principal && buscaAberta) {
+        if (buscaAberta) {
             item(key = "busca") {
                 OutlinedTextField(
                     value = busca,
@@ -451,9 +562,10 @@ fun HistoricoAnimesContent() {
                 )
             }
         }
-        if (principal) {
+        run {
             // INKVERSE pacote 183: linha do tempo por dia,
-            // igual ao print do layout principal.
+            // igual ao print do layout principal. Pacote
+            // 203: agrupado em todos os layouts.
             val grupos = historicoVisivel.groupBy {
                 chaveDiaHistorico(it.assistidoEm)
             }
@@ -527,7 +639,7 @@ fun HistoricoAnimesContent() {
                         Box(modifier = Modifier.weight(1f)) {
                             ItemHistoricoAnime(
                                 item = item,
-                                principal = true,
+                                principal = principal,
                                 retomando =
                                 retomandoId == item.animeId,
                                 onRetomar = { retomar(item) },
@@ -548,57 +660,38 @@ fun HistoricoAnimesContent() {
                                     )
                                 },
                                 onRemover = {
+                                    removerPendente = item
+                                },
+                                onFavoritar = {
                                     escopo.launch {
                                         runCatching {
                                             AnimeBanco
-                                                .removerHistorico(
+                                                .alternarBiblioteca(
                                                     context,
-                                                    item.animeId,
+                                                    item.fonteId,
+                                                    SAnime.create()
+                                                        .apply {
+                                                            url =
+                                                                item
+                                                                    .animeUrl
+                                                            title =
+                                                                item
+                                                                    .animeTitulo
+                                                            thumbnail_url =
+                                                                item.capa
+                                                        },
                                                 )
                                         }
                                         recarregar++
                                     }
                                 },
+                                onProximo = {
+                                    retomar(item, proximo = true)
+                                },
                             )
                         }
                     }
                 }
-            }
-        } else {
-            items(historicoVisivel, key = { it.animeId }) { item ->
-                ItemHistoricoAnime(
-                    item = item,
-                    principal = false,
-                    retomando = retomandoId == item.animeId,
-                    onRetomar = { retomar(item) },
-                    onAbrirAnime = {
-                        AnimeFontes.lembrarAnime(
-                            item.fonteId,
-                            SAnime.create().apply {
-                                url = item.animeUrl
-                                title = item.animeTitulo
-                                thumbnail_url = item.capa
-                            },
-                        )
-                        navigator.push(
-                            AnimeDetailsRoute(
-                                item.fonteId,
-                                item.animeUrl,
-                            ),
-                        )
-                    },
-                    onRemover = {
-                        escopo.launch {
-                            runCatching {
-                                AnimeBanco.removerHistorico(
-                                    context,
-                                    item.animeId,
-                                )
-                            }
-                            recarregar++
-                        }
-                    },
-                )
             }
         }
     }
@@ -648,7 +741,11 @@ private fun ItemHistoricoAnime(
     onRetomar: () -> Unit,
     onAbrirAnime: () -> Unit,
     onRemover: () -> Unit,
+    onFavoritar: () -> Unit = {},
+    onProximo: () -> Unit = {},
 ) {
+    val terminou = item.duracaoMs > 0 &&
+        item.posicaoMs >= item.duracaoMs * 9 / 10
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -862,12 +959,51 @@ private fun ItemHistoricoAnime(
                     )
                 }
             }
-            IconButton(onClick = onRemover) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Delete,
-                    contentDescription = stringResource(MR.strings.ink_remover_do_historico),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // INKVERSE pacote 203: coracao de
+                // favoritar pelo historico, igual ao
+                // manga.
+                IconButton(onClick = onFavoritar) {
+                    Icon(
+                        imageVector = if (item.naBiblioteca) {
+                            MaterialSymbols.RoundedFilled.Favorite
+                        } else {
+                            MaterialSymbols.Rounded.Favorite
+                        },
+                        contentDescription = stringResource(
+                            if (item.naBiblioteca) {
+                                MR.strings.ink_na_biblioteca
+                            } else {
+                                MR.strings
+                                    .ink_adicionar_a_biblioteca
+                            },
+                        ),
+                        tint = if (item.naBiblioteca) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme
+                                .onSurfaceVariant
+                        },
+                    )
+                }
+                IconButton(onClick = onRemover) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Delete,
+                        contentDescription = stringResource(MR.strings.ink_remover_do_historico),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (terminou) {
+                    TextButton(onClick = onProximo) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_proximo_episodio,
+                            ),
+                        )
+                    }
+                }
             }
         }
     }

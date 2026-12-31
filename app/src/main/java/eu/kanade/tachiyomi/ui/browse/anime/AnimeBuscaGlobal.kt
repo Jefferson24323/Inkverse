@@ -78,6 +78,9 @@ import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.DoneAll
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Keep
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -476,6 +479,13 @@ fun AnimeBuscaGlobalContent(
                     }
                 },
                 label = { Text(stringResource(MR.strings.pinned_sources)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Keep,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
             )
             FilterChip(
                 selected = !somenteFixadas,
@@ -488,6 +498,14 @@ fun AnimeBuscaGlobalContent(
                     }
                 },
                 label = { Text(stringResource(MR.strings.all)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector =
+                        MaterialSymbols.Rounded.DoneAll,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
             )
             FilterChip(
                 selected = somenteComResultado,
@@ -498,6 +516,14 @@ fun AnimeBuscaGlobalContent(
                         .set(somenteComResultado)
                 },
                 label = { Text(stringResource(MR.strings.has_results)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector =
+                        MaterialSymbols.Rounded.FilterList,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
             )
         }
         Text(

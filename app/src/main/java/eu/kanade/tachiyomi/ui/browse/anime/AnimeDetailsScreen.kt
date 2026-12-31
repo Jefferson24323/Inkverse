@@ -206,20 +206,66 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var tarefaRelacionados by remember { mutableStateOf<Job?>(null) }
     var carregando by remember { mutableStateOf(true) }
     var erro by remember { mutableStateOf<String?>(null) }
-    var ordemCrescente by remember { mutableStateOf(true) }
+    // INKVERSE pacote 203: filtros e ordenacao de
+    // episodios salvos por anime (e como padrao),
+    // igual aos capitulos do manga.
+    val filtrosIniciais = remember {
+        lerFiltrosEpisodios(context, fonteId, animeUrl)
+    }
+    var ordemCrescente by remember {
+        mutableStateOf(filtrosIniciais.ordemCrescente)
+    }
     var mostrarFolhaEpisodios by remember { mutableStateOf(false) }
-    var somenteNaoVistos by remember { mutableStateOf(false) }
-    var somenteFiller by remember { mutableStateOf(false) }
-    var scannerFiltro by remember { mutableStateOf<String?>(null) }
-    var listaSimples by remember { mutableStateOf(true) }
+    var somenteNaoVistos by remember {
+        mutableStateOf(filtrosIniciais.somenteNaoVistos)
+    }
+    var somenteFiller by remember {
+        mutableStateOf(filtrosIniciais.somenteFiller)
+    }
+    var scannerFiltro by remember {
+        mutableStateOf(filtrosIniciais.scanner)
+    }
+    var listaSimples by remember {
+        mutableStateOf(filtrosIniciais.listaSimples)
+    }
+    var confirmarRemoverBiblioteca by remember {
+        mutableStateOf(false)
+    }
+    var apagarDownloadsAoRemover by remember {
+        mutableStateOf(false)
+    }
+    var mostrarIntervalo by remember { mutableStateOf(false) }
+    var repetidoParaMigrar by remember {
+        mutableStateOf<AnimeRepetido?>(null)
+    }
+    LaunchedEffect(
+        ordemCrescente,
+        somenteNaoVistos,
+        somenteFiller,
+        scannerFiltro,
+        listaSimples,
+    ) {
+        salvarFiltrosEpisodios(
+            context,
+            fonteId,
+            animeUrl,
+            FiltrosEpisodiosAnime(
+                ordemCrescente = ordemCrescente,
+                somenteNaoVistos = somenteNaoVistos,
+                somenteFiller = somenteFiller,
+                scanner = scannerFiltro,
+                listaSimples = listaSimples,
+            ),
+        )
+    }
     var animeIdSalvo by remember { mutableStateOf<Long?>(null) }
     var naBiblioteca by remember { mutableStateOf(false) }
     // INKVERSE pacote 91: marcado pra assistir depois.
     var assistirDepois by remember { mutableStateOf(false) }
     // INKVERSE pacote 93: fontes onde o mesmo anime
     // ja esta na biblioteca (aviso de repetido).
-    var repetidoFonteIds by remember {
-        mutableStateOf<List<Long>>(emptyList())
+    var repetidos by remember {
+        mutableStateOf<List<AnimeRepetido>>(emptyList())
     }
     // INKVERSE pacote 94: anotacao livre do anime.
     var anotacao by remember { mutableStateOf<String?>(null) }
@@ -313,7 +359,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     // nesta fonte: sem aviso.
     val tituloAtual = anime?.title
     LaunchedEffect(tituloAtual, naBiblioteca) {
-        repetidoFonteIds = if (tituloAtual.isNullOrBlank() ||
+        repetidos = if (tituloAtual.isNullOrBlank() ||
             naBiblioteca
         ) {
             emptyList()
@@ -323,7 +369,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     context,
                     fonteId,
                     tituloAtual,
-                ).map { it.fonteId }
+                )
             }.getOrDefault(emptyList())
         }
     }
@@ -1442,6 +1488,27 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             },
                         )
                         DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_intervalo_atualizacao,
+                                    ),
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols
+                                        .Rounded.Schedule,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuDetalhesAberto = false
+                                mostrarIntervalo = true
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.ink_migrar_pra_outra_fonte)) },
                             leadingIcon = {
                                 Icon(
@@ -1740,6 +1807,34 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             )
         }
 
+        repetidoParaMigrar?.let { repetido ->
+            DialogoMigracaoAnime(
+                fonteAtualId = repetido.fonteId,
+                fonteAtualNome = AnimeFontes.fonte(repetido.fonteId)
+                    ?.nome
+                    ?: stringResource(
+                        MR.strings.ink_fonte_nao_instalada,
+                    ),
+                animeAtual = SAnime.create().apply {
+                    url = repetido.url
+                    title = repetido.titulo
+                },
+                animeAtualId = repetido.animeId,
+                onFechar = { repetidoParaMigrar = null },
+                onConcluido = { _, _ ->
+                    repetidoParaMigrar = null
+                    repetidos = emptyList()
+                    naBiblioteca = true
+                },
+                onAbrirDestino = { fonteDestinoId, urlDestino ->
+                    repetidoParaMigrar = null
+                    navigator.push(
+                        AnimeDetailsRoute(fonteDestinoId, urlDestino),
+                    )
+                },
+            )
+        }
+
         if (mostrarMigracao) {
             val atualMigracao = anime
             if (atualMigracao != null) {
@@ -1759,6 +1854,183 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     },
                 )
             }
+        }
+
+        if (confirmarRemoverBiblioteca) {
+            val baixados = downloadsPorEpisodio.values
+            AlertDialog(
+                onDismissRequest = {
+                    confirmarRemoverBiblioteca = false
+                },
+                title = {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_remover_da_biblioteca,
+                        ),
+                    )
+                },
+                text = {
+                    Column {
+                        Text(
+                            stringResource(
+                                MR.strings
+                                    .ink_remover_da_biblioteca_confirmar,
+                                "1",
+                            ),
+                        )
+                        if (baixados.isNotEmpty()) {
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked =
+                                    apagarDownloadsAoRemover,
+                                    onCheckedChange = {
+                                        apagarDownloadsAoRemover =
+                                            it
+                                    },
+                                )
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_apagar_downloads_do_anime,
+                                    ) + " (" + baixados.size + ")",
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmarRemoverBiblioteca = false
+                            val atual = anime
+                            if (atual != null) {
+                                escopo.launch {
+                                    runCatching {
+                                        naBiblioteca = AnimeBanco
+                                            .alternarBiblioteca(
+                                                context,
+                                                fonteId,
+                                                atual,
+                                            )
+                                        if (
+                                            apagarDownloadsAoRemover
+                                        ) {
+                                            AnimeDownloads
+                                                .apagarDownloads(
+                                                    context,
+                                                    baixados.map {
+                                                        it.id
+                                                    },
+                                                )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_remover_da_biblioteca,
+                            ),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            confirmarRemoverBiblioteca = false
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.ink_cancelar))
+                    }
+                },
+            )
+        }
+
+        if (mostrarIntervalo) {
+            val atualIntervalo = remember {
+                lerIntervaloAnime(context, fonteId, animeUrl)
+            }
+            AlertDialog(
+                onDismissRequest = { mostrarIntervalo = false },
+                title = {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_intervalo_atualizacao,
+                        ),
+                    )
+                },
+                text = {
+                    Column {
+                        Text(
+                            stringResource(
+                                MR.strings
+                                    .ink_intervalo_atualizacao_explicacao,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        listOf(0, 1, 3, 7, 14, 30).forEach { dias ->
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        salvarIntervaloAnime(
+                                            context,
+                                            fonteId,
+                                            animeUrl,
+                                            dias,
+                                        )
+                                        mostrarIntervalo = false
+                                    }
+                                    .padding(vertical = 6.dp),
+                            ) {
+                                RadioButton(
+                                    selected =
+                                    atualIntervalo == dias,
+                                    onClick = {
+                                        salvarIntervaloAnime(
+                                            context,
+                                            fonteId,
+                                            animeUrl,
+                                            dias,
+                                        )
+                                        mostrarIntervalo = false
+                                    },
+                                )
+                                Text(
+                                    text = if (dias == 0) {
+                                        stringResource(
+                                            MR.strings.ink_padrao,
+                                        )
+                                    } else {
+                                        stringResource(
+                                            MR.strings.ink_dias_intervalo,
+                                            dias.toString(),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(
+                        onClick = { mostrarIntervalo = false },
+                    ) {
+                        Text(stringResource(MR.strings.ink_cancelar))
+                    }
+                },
+            )
         }
 
         if (mostrarMonitoramento) {
@@ -1879,6 +2151,17 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     onClick = {
                                         val atual = anime
                                             ?: return@AcaoDetalhesAnime
+                                        if (naBiblioteca) {
+                                            // INKVERSE pacote 203:
+                                            // remover pede
+                                            // confirmacao, igual
+                                            // ao manga.
+                                            apagarDownloadsAoRemover =
+                                                false
+                                            confirmarRemoverBiblioteca =
+                                                true
+                                            return@AcaoDetalhesAnime
+                                        }
                                         escopo.launch {
                                             runCatching {
                                                 val entrou = AnimeBanco
@@ -2100,12 +2383,12 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             // INKVERSE pacote 93: aviso de
                             // repetido entre fontes, sem
                             // bloquear salvar nesta fonte.
-                            if (repetidoFonteIds.isNotEmpty()) {
+                            if (repetidos.isNotEmpty()) {
                                 val nomeDesconhecida = stringResource(
                                     MR.strings.ink_fonte_nao_instalada,
                                 )
-                                val nomes = repetidoFonteIds.map { id ->
-                                    AnimeFontes.fonte(id)?.nome
+                                val nomes = repetidos.map { rep ->
+                                    AnimeFontes.fonte(rep.fonteId)?.nome
                                         ?: nomeDesconhecida
                                 }.distinct()
                                 Surface(
@@ -2142,7 +2425,25 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                                 .bodyMedium,
                                             color = MaterialTheme.colorScheme
                                                 .onSecondaryContainer,
+                                            modifier =
+                                            Modifier.weight(1f),
                                         )
+                                        // INKVERSE pacote 203:
+                                        // duplicado com acao de
+                                        // migrar pra esta fonte,
+                                        // sem salvar duplicado.
+                                        TextButton(
+                                            onClick = {
+                                                repetidoParaMigrar =
+                                                    repetidos.first()
+                                            },
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    MR.strings.ink_migrar,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2354,27 +2655,45 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                     horizontal = 16.dp,
                                 ),
                             ) {
-                                ItemEpisodio(
-                                    episodio = episodio,
-                                    simples = listaSimples,
-                                    salvo = episodiosSalvos[episodio.url],
-                                    download = downloadsPorEpisodio[episodio.url],
-                                    selecionado = episodio.url in
-                                        episodiosSelecionados,
-                                    selecaoAtiva =
-                                    episodiosSelecionados.isNotEmpty(),
-                                    onDownload = {
+                                SwipeEpisodioAnime(
+                                    assistido =
+                                    episodiosSalvos[episodio.url]
+                                        ?.assistido == true,
+                                    onAlternarAssistido = {
+                                        val salvo =
+                                            episodiosSalvos[episodio.url]
+                                        if (salvo != null) {
+                                            escopo.launch {
+                                                runCatching {
+                                                    AnimeBanco
+                                                        .marcarAssistido(
+                                                            context,
+                                                            salvo.id,
+                                                            !salvo.assistido,
+                                                        )
+                                                    episodiosSalvos =
+                                                        AnimeBanco
+                                                            .episodiosSalvos(
+                                                                context,
+                                                                animeIdSalvo
+                                                                    ?: -1L,
+                                                            )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onBaixar = {
                                         val item = downloadsPorEpisodio[
                                             episodio.url,
                                         ]
                                         when {
-                                            item == null ->
-                                                buscarVideos(
-                                                    episodio,
-                                                    baixar = true,
-                                                )
+                                            item == null -> buscarVideos(
+                                                episodio,
+                                                baixar = true,
+                                            )
                                             item.estado ==
-                                                EstadoDownloadAnime.CONCLUIDO ->
+                                                EstadoDownloadAnime
+                                                    .CONCLUIDO ->
                                                 dialogoBaixado =
                                                     episodio to item
                                             else -> navigator.push(
@@ -2382,41 +2701,71 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                             )
                                         }
                                     },
-                                    onAlternarAssistido = {
-                                        val salvo = episodiosSalvos[episodio.url]
-                                        if (salvo != null) {
-                                            escopo.launch {
-                                                runCatching {
-                                                    AnimeBanco.marcarAssistido(
-                                                        context,
-                                                        salvo.id,
-                                                        !salvo.assistido,
+                                ) {
+                                    ItemEpisodio(
+                                        episodio = episodio,
+                                        simples = listaSimples,
+                                        salvo = episodiosSalvos[episodio.url],
+                                        download = downloadsPorEpisodio[episodio.url],
+                                        selecionado = episodio.url in
+                                            episodiosSelecionados,
+                                        selecaoAtiva =
+                                        episodiosSelecionados.isNotEmpty(),
+                                        onDownload = {
+                                            val item = downloadsPorEpisodio[
+                                                episodio.url,
+                                            ]
+                                            when {
+                                                item == null ->
+                                                    buscarVideos(
+                                                        episodio,
+                                                        baixar = true,
                                                     )
-                                                    episodiosSalvos =
-                                                        AnimeBanco.episodiosSalvos(
+                                                item.estado ==
+                                                    EstadoDownloadAnime.CONCLUIDO ->
+                                                    dialogoBaixado =
+                                                        episodio to item
+                                                else -> navigator.push(
+                                                    AnimeDownloadsRoute,
+                                                )
+                                            }
+                                        },
+                                        onAlternarAssistido = {
+                                            val salvo = episodiosSalvos[episodio.url]
+                                            if (salvo != null) {
+                                                escopo.launch {
+                                                    runCatching {
+                                                        AnimeBanco.marcarAssistido(
                                                             context,
-                                                            animeIdSalvo ?: -1L,
+                                                            salvo.id,
+                                                            !salvo.assistido,
                                                         )
+                                                        episodiosSalvos =
+                                                            AnimeBanco.episodiosSalvos(
+                                                                context,
+                                                                animeIdSalvo ?: -1L,
+                                                            )
+                                                    }
                                                 }
                                             }
-                                        }
-                                    },
-                                    onClick = {
-                                        if (
-                                            episodiosSelecionados
-                                                .isEmpty()
-                                        ) {
-                                            abrirEpisodio(episodio)
-                                        } else {
-                                            alternarSelecaoEpisodio(
-                                                episodio,
-                                            )
-                                        }
-                                    },
-                                    onLongClick = {
-                                        segurarEpisodio(episodio)
-                                    },
-                                )
+                                        },
+                                        onClick = {
+                                            if (
+                                                episodiosSelecionados
+                                                    .isEmpty()
+                                            ) {
+                                                abrirEpisodio(episodio)
+                                            } else {
+                                                alternarSelecaoEpisodio(
+                                                    episodio,
+                                                )
+                                            }
+                                        },
+                                        onLongClick = {
+                                            segurarEpisodio(episodio)
+                                        },
+                                    )
+                                }
                             }
                             HorizontalDivider(
                                 modifier = Modifier.padding(
@@ -2952,6 +3301,60 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             rotulo = stringResource(MR.strings.ink_com_miniatura),
                             selecionado = !listaSimples,
                             onClick = { listaSimples = false },
+                        )
+                    }
+                }
+                // INKVERSE pacote 203: a escolha fica salva
+                // neste anime; aqui da pra virar o padrao
+                // dos outros ou voltar este pro padrao.
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    horizontalArrangement =
+                    Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(
+                        onClick = {
+                            salvarFiltrosPadrao(
+                                context,
+                                FiltrosEpisodiosAnime(
+                                    ordemCrescente = ordemCrescente,
+                                    somenteNaoVistos =
+                                    somenteNaoVistos,
+                                    somenteFiller = somenteFiller,
+                                    scanner = scannerFiltro,
+                                    listaSimples = listaSimples,
+                                ),
+                            )
+                            context.toast(
+                                "Filtro salvo como padrão.",
+                            )
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_usar_como_padrao,
+                            ),
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            val padrao = limparFiltrosEpisodios(
+                                context,
+                                fonteId,
+                                animeUrl,
+                            )
+                            ordemCrescente = padrao.ordemCrescente
+                            somenteNaoVistos =
+                                padrao.somenteNaoVistos
+                            somenteFiller = padrao.somenteFiller
+                            scannerFiltro = padrao.scanner
+                            listaSimples = padrao.listaSimples
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_voltar_ao_padrao,
+                            ),
                         )
                     }
                 }
@@ -3645,13 +4048,12 @@ private fun DialogoCapaAnime(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.92f)),
         ) {
-            AsyncImage(
-                model = capaExibida,
-                contentDescription = anime.title,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = onFechar),
+            // INKVERSE pacote 203: zoom de pinca na
+            // capa, igual a capa do manga.
+            CapaComZoomAnime(
+                modelo = capaExibida,
+                descricao = anime.title,
+                onFechar = onFechar,
             )
             Row(
                 modifier = Modifier

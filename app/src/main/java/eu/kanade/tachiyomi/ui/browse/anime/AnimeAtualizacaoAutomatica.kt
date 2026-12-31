@@ -389,6 +389,7 @@ class AnimeAtualizacaoAutomaticaWorker(
             applicationContext,
             config.somenteAssistindo,
             config.limite,
+            automatica = true,
         )
 
         // Espera a rodada comecar (ou terminar tao rapido que

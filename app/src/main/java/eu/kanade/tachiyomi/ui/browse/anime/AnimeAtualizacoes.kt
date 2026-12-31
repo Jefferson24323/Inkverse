@@ -271,11 +271,17 @@ object AnimeAtualizador {
         context: Context,
         somenteAssistindo: Boolean,
         limite: Int? = null,
+        automatica: Boolean = false,
     ) {
         if (fluxoEstado.value.rodando) return
         val contextoApp = context.applicationContext
         tarefa = escopo.launch {
-            executar(contextoApp, somenteAssistindo, limite)
+            executar(
+                contextoApp,
+                somenteAssistindo,
+                limite,
+                automatica,
+            )
         }
     }
 
@@ -293,6 +299,7 @@ object AnimeAtualizador {
         context: Context,
         somenteAssistindo: Boolean,
         limite: Int?,
+        automatica: Boolean = false,
     ) {
         fluxoEstado.value = EstadoAtualizacaoAnimes(rodando = true)
         val feitos = AtomicInteger(0)
@@ -333,10 +340,24 @@ object AnimeAtualizador {
             } else {
                 biblioteca.sortedByDescending { it.ultimoEpisodioEm }
             }
-            val selecionados = if (limite == null) {
-                biblioteca
+            // INKVERSE pacote 203: intervalo por obra
+            // so pula na rodada automatica; a manual
+            // verifica tudo, sem limite.
+            val devidos = if (automatica) {
+                biblioteca.filter {
+                    intervaloAnimeVencido(
+                        context,
+                        it.fonteId,
+                        it.url,
+                    )
+                }
             } else {
-                biblioteca.take(limite.coerceIn(1, 5000))
+                biblioteca
+            }
+            val selecionados = if (limite == null) {
+                devidos
+            } else {
+                devidos.take(limite.coerceIn(1, 5000))
             }
             total = selecionados.size
             publicar()
@@ -402,6 +423,11 @@ object AnimeAtualizador {
                                         primeiroErro = mensagemErroFonte(e)
                                     }
                                 }
+                                registrarVerificacaoAnime(
+                                    context,
+                                    anime.fonteId,
+                                    anime.url,
+                                )
                                 feitos.incrementAndGet()
                                 publicar()
                             }

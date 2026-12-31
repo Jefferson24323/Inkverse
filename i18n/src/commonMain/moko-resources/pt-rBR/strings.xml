@@ -1962,6 +1962,13 @@
     <string name="ink_comece_assistir_e1">Comece a assistir E1</string>
     <string name="ink_animes_em_alta">Animes em alta</string>
     <string name="ink_pesquisar_reticencias">Pesquisar...</string>
+    <string name="ink_usar_como_padrao">Usar como padrão</string>
+    <string name="ink_voltar_ao_padrao">Voltar ao padrão</string>
+    <string name="ink_intervalo_atualizacao">Intervalo de atualização</string>
+    <string name="ink_intervalo_atualizacao_explicacao">De quanto em quanto tempo a atualização automática procura episódios novos deste anime. Atualizar na mão sempre procura.</string>
+    <string name="ink_dias_intervalo">A cada %1$s dias</string>
+    <string name="ink_remover_do_historico_confirmar">Remover %1$s do histórico? Episódios assistidos e posição continuam salvos.</string>
+    <string name="ink_remover">Remover</string>
     <string name="ink_em_alta">Em alta</string>
     <string name="ink_para_voce">Para você</string>
     <string name="ink_animes_recomendados">Animes Recomendados</string>

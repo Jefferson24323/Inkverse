@@ -2082,3 +2082,31 @@ Same as v0.19.6
   Histórico. Textos novos nos três idiomas. Sem
   migração, sem apagar dado, função, biblioteca,
   histórico ou progresso.
+
+## INKVERSE pacote 203 — paridade mangá x anime (leva 11)
+
+- Detalhes do anime: filtros e ordenação de episódios
+  salvos por anime e como padrão (usar como padrão /
+  voltar ao padrão na folha), swipe no episódio com as
+  mesmas ações configuradas pros capítulos (marcar
+  assistido e baixar; favoritar episódio não existe),
+  confirmar remover da biblioteca oferecendo apagar os
+  downloads, aviso de duplicado com ação de migrar pra
+  fonte aberta, zoom de pinça na capa ampliada e
+  intervalo de atualização por obra (menu, só na
+  biblioteca) valendo na rodada automática — a manual
+  continua sem limite e verifica tudo.
+- Histórico de anime completo em todos os layouts
+  (busca, limpar e agrupamento por dia), coração de
+  favoritar pelo histórico, confirmar remoção de um
+  item, retomar pelo download quando o episódio já
+  está no aparelho e botão Próximo episódio quando o
+  episódio do histórico já terminou.
+- Navegar → Animes → Fontes igual ao print dele:
+  campo Pesquisar... com botão 18+ ao lado logo abaixo
+  das abas Fontes/Extensões/Migrar, fonte em cartão
+  arredondado com Recentes, engrenagem e pin, seções
+  Última utilizada/Fixado/idiomas; chips da busca
+  global com ícone (Fixado/Todas/Há resultados).
+  Arquivo novo AnimeDetalhesFinos.kt; 7 textos novos
+  nos três idiomas; NOVIDADES pt/en anotado.

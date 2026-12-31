@@ -2155,6 +2155,13 @@
     <string name="ink_comece_assistir_e1">Start watching E1</string>
     <string name="ink_animes_em_alta">Trending anime</string>
     <string name="ink_pesquisar_reticencias">Search...</string>
+    <string name="ink_usar_como_padrao">Use as default</string>
+    <string name="ink_voltar_ao_padrao">Back to default</string>
+    <string name="ink_intervalo_atualizacao">Update interval</string>
+    <string name="ink_intervalo_atualizacao_explicacao">How often the automatic update checks this anime for new episodes. Updating by hand always checks.</string>
+    <string name="ink_dias_intervalo">Every %1$s days</string>
+    <string name="ink_remover_do_historico_confirmar">Remove %1$s from history? Watched episodes and position stay saved.</string>
+    <string name="ink_remover">Remove</string>
     <string name="ink_em_alta">Trending</string>
     <string name="ink_para_voce">For you</string>
     <string name="ink_animes_recomendados">Recommended Anime</string>

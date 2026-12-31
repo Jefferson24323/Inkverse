@@ -366,7 +366,7 @@ SELECT
     a.id, a.source_id, a.url, a.title,
     coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
     e.id, e.url, e.name, e.episode_number, e.preview_url,
-    h.position_ms, h.duration_ms, h.watched_at
+    h.position_ms, h.duration_ms, h.watched_at, a.favorite
 FROM anime_history h
 JOIN anime a ON a.id = h.anime_id
 JOIN anime_episode e ON e.id = h.episode_id
@@ -967,7 +967,7 @@ WHERE a.id = (
 -- titulo, pra conferir o titulo normalizado no app
 -- sem carregar a biblioteca inteira.
 getAnimeLibraryTitleCandidates:
-SELECT id, source_id, title
+SELECT id, source_id, title, url
 FROM anime
 WHERE favorite = 1
     AND source_id != :sourceId
