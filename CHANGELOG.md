@@ -1637,3 +1637,27 @@ Same as v0.19.6
   recentes), sem migração e sem varrer a biblioteca
   inteira; cálculo fora da thread da tela. Texto novo
   como recurso de idioma nos três idiomas.
+
+## INKVERSE pacote 188 — v55 biblioteca e organização
+
+- Biblioteca de Mangás (layout principal): os cartões
+  de resumo viraram filtro de verdade — Obras limpa,
+  Em andamento, Concluídas e o novo Não iniciadas
+  filtram a grade combinando com o formato escolhido;
+  tocar de novo no cartão ativo desfaz. Contagens de
+  formato memorizadas (antes cada recomposição
+  refiltrava a categoria cinco vezes) e filtro de
+  formato+status numa passada só.
+- Biblioteca de Animes (layout principal): ganhou os
+  cartões de resumo neon que só o mangá tinha —
+  Animes, Continuar, Em andamento, Concluídos, Não
+  visto e Episódios assistidos/total — tocáveis como
+  filtro, contados numa passada memorizada e sem
+  vazar anime de categoria protegida fechada.
+  Categorias e pastas em pílula com gradiente igual
+  ao mangá; capa da grade com borda neon e play em
+  gradiente. Agrupamento e lista de fontes da folha
+  memorizados (antes reagrupava a biblioteca inteira
+  a cada recomposição).
+- Sem migração, sem apagar função, biblioteca,
+  histórico ou progresso; outros layouts intactos.

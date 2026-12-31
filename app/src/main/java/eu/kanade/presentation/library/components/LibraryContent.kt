@@ -48,6 +48,7 @@ import app.inkverse.feature.read.ReadContentType
 import app.inkverse.feature.read.domain.ReadLibraryOverviewPolicy
 import app.inkverse.feature.read.domain.ReadLibrarySection
 import app.inkverse.feature.read.domain.ReadLibrarySections
+import app.inkverse.feature.read.domain.ReadLibraryStatus
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
@@ -63,8 +64,10 @@ import mihon.icons.materialsymbols.rounded.QueryStats
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.TabText
+import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -101,6 +104,12 @@ fun LibraryContent(
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
         var selectedReadSection by remember { mutableStateOf(ReadLibrarySection.ALL) }
+        // INKVERSE pacote 188 (v55): status escolhido nos
+        // cartoes de resumo da Biblioteca (layout
+        // principal). Null = todos os status.
+        var selectedStatus by remember {
+            mutableStateOf<ReadLibraryStatus?>(null)
+        }
         var showContentTypeDialog by remember { mutableStateOf(false) }
 
         // INKVERSE: textos fixos em portugues (limite do pacote 75).
@@ -181,6 +190,19 @@ fun LibraryContent(
             // Resumo reutiliza os entries ja memorizados acima; textos fixos
             // em portugues por enquanto (limite do pacote 75).
             val overview = remember(entries) { ReadLibraryOverviewPolicy.summarize(entries) }
+            // INKVERSE pacote 188 (v55): contagens de
+            // formato e de nao iniciadas memorizadas por
+            // categoria; antes cada recomposicao refiltrava
+            // a categoria inteira cinco vezes.
+            val contagensFormato = remember(entries) {
+                ReadLibrarySections.summarize(entries)
+                    .associate { it.section to it.itemCount }
+            }
+            val naoIniciadas = remember(entries) {
+                entries.count {
+                    it.status == ReadLibraryStatus.NOT_STARTED
+                }
+            }
             if (entries.isNotEmpty()) {
                 Row(
                     modifier = Modifier
@@ -208,6 +230,13 @@ fun LibraryContent(
                                 MaterialSymbols.Rounded.Check,
                             ),
                             Triple(
+                                stringResource(
+                                    MR.strings.ink_nao_iniciadas,
+                                ),
+                                naoIniciadas.toString(),
+                                MaterialSymbols.Rounded.Book,
+                            ),
+                            Triple(
                                 "Capítulos",
                                 "${overview.readChapterCount}/" +
                                     overview.totalChapterCount,
@@ -221,18 +250,64 @@ fun LibraryContent(
                                 MaterialSymbols.Rounded.QueryStats,
                             ),
                         )
-                    cartoes.forEach { (label, value, icone) ->
+                    cartoes.forEachIndexed { indice, (label, value, icone) ->
                         // INKVERSE pacote 183: no layout
                         // principal os cartoes de resumo tem
                         // borda em gradiente e icone, igual
-                        // ao print.
+                        // ao print. Pacote 188 (v55): os
+                        // quatro primeiros cartoes filtram a
+                        // grade de verdade (Obras limpa,
+                        // Em andamento, Concluidas e Nao
+                        // iniciadas); tocar de novo desfaz.
+                        val statusCartao = when (indice) {
+                            1 -> ReadLibraryStatus.IN_PROGRESS
+                            2 -> ReadLibraryStatus.COMPLETED
+                            3 -> ReadLibraryStatus.NOT_STARTED
+                            else -> null
+                        }
+                        val cartaoAtivo = principal && (
+                            (
+                                indice == 0 &&
+                                    selectedStatus == null &&
+                                    selectedReadSection ==
+                                    ReadLibrarySection.ALL
+                                ) ||
+                                (
+                                    statusCartao != null &&
+                                        selectedStatus == statusCartao
+                                    )
+                            )
                         Surface(
+                            modifier = if (principal && indice <= 3) {
+                                Modifier.clickable {
+                                    if (indice == 0) {
+                                        selectedStatus = null
+                                        selectedReadSection =
+                                            ReadLibrarySection.ALL
+                                    } else {
+                                        selectedStatus =
+                                            if (selectedStatus ==
+                                                statusCartao
+                                            ) {
+                                                null
+                                            } else {
+                                                statusCartao
+                                            }
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
                             shape = MaterialTheme.shapes.large,
                             color = MaterialTheme.colorScheme
                                 .surfaceContainerLow,
                             border = if (principal) {
                                 BorderStroke(
-                                    width = 1.dp,
+                                    width = if (cartaoAtivo) {
+                                        2.dp
+                                    } else {
+                                        1.dp
+                                    },
                                     brush = Brush.horizontalGradient(
                                         listOf(
                                             Color(0xFF7C3AED),
@@ -335,8 +410,7 @@ fun LibraryContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ReadLibrarySection.values().forEach { section ->
-                        val count =
-                            ReadLibrarySections.filter(entries, section).size
+                        val count = contagensFormato[section] ?: 0
                         val ativo = selectedReadSection == section
                         Box(
                             modifier = Modifier
@@ -411,8 +485,7 @@ fun LibraryContent(
                     edgePadding = 0.dp,
                 ) {
                     ReadLibrarySection.values().forEach { section ->
-                        val count =
-                            ReadLibrarySections.filter(entries, section).size
+                        val count = contagensFormato[section] ?: 0
                         Tab(
                             selected = selectedReadSection == section,
                             onClick = { selectedReadSection = section },
@@ -446,7 +519,9 @@ fun LibraryContent(
             LibraryPager(
                 state = pagerState,
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                hasActiveFilters = hasActiveFilters,
+                hasActiveFilters = hasActiveFilters ||
+                    selectedStatus != null ||
+                    selectedReadSection != ReadLibrarySection.ALL,
                 selection = selection,
                 searchQuery = searchQuery,
                 onGlobalSearchClicked = onGlobalSearchClicked,
@@ -455,14 +530,28 @@ fun LibraryContent(
                 getColumnsForOrientation = getColumnsForOrientation,
                 getItemsForCategory = { category ->
                     val items = getItemsForCategory(category)
-                    if (selectedReadSection == ReadLibrarySection.ALL) {
+                    if (selectedReadSection == ReadLibrarySection.ALL &&
+                        selectedStatus == null
+                    ) {
                         items
                     } else {
-                        val matchingIds = ReadLibrarySections.filter(
-                            items.map { it.libraryManga.toInkverseReadLibraryEntry() },
-                            selectedReadSection,
-                        ).mapTo(hashSetOf()) { it.contentId }
-                        items.filter { it.id in matchingIds }
+                        // INKVERSE pacote 188 (v55): formato
+                        // e status filtram numa passada so,
+                        // sem montar lista intermediaria da
+                        // categoria inteira.
+                        val tipo = selectedReadSection.contentType
+                        items.filter { item ->
+                            val entry = item.libraryManga
+                                .toInkverseReadLibraryEntry()
+                            (
+                                tipo == null ||
+                                    entry.contentType == tipo
+                                ) &&
+                                (
+                                    selectedStatus == null ||
+                                        entry.status == selectedStatus
+                                    )
+                        }
                     }
                 },
                 onClickManga = { category, manga ->

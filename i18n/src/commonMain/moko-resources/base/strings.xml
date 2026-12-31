@@ -2070,4 +2070,5 @@
     <string name="ink_dias_atras">days ago</string>
     <string name="ink_acessado_agora">Accessed now</string>
     <string name="ink_baseado_no_que_voce_le">Based on what you read and watch:</string>
+    <string name="ink_nao_iniciadas">Not started</string>
 </resources>

@@ -16,6 +16,7 @@
 - Visual novo neon roxo e ciano nas cinco telas: Início com banner Em alta do que você está lendo, atalhos, Para você e Animes Recomendados; Biblioteca com cartões e gêneros; Histórico com grupos Hoje/Ontem/Mais antigo e contagem; Navegar com fontes em cartões; Mais com logo e itens em cartões.
 - Cabeçalho só com o nome INKVERSE, sem lema.
 - A seção Para você do Início agora recomenda de verdade: ela aprende os gêneros do que você lê e assiste e mostra primeiro as novidades que combinam com você, sem repetir o que já está no Continuar.
+- Biblioteca mais organizada: os cartões de resumo agora filtram de verdade. Nos mangás, toque em Em andamento, Concluídas ou Não iniciadas pra ver só essas obras; nos animes, os cartões novos mostram quantos você tem, quantos está continuando e os episódios assistidos, e também filtram ao tocar. Categorias e pastas de anime ficaram em pílulas coloridas iguais às dos mangás.
 
 ## English
 
@@ -24,3 +25,4 @@
 - New purple and cyan neon look across all five screens: Home with a Trending banner from what you are reading, shortcuts, For you and Recommended Anime; Library with cards and genres; History with Today/Yesterday/Older groups and counts; Browse with sources in cards; More with logo and items in cards.
 - Header with just the INKVERSE name, no motto.
 - The For you section on Home now truly recommends: it learns the genres of what you read and watch and shows first the new chapters that match you, without repeating what is already in Continue.
+- A better organized Library: the summary cards now truly filter. In manga, tap In progress, Completed or Not started to see only those works; in anime, the new cards show how many you have, how many you are continuing and watched episodes, and also filter on tap. Anime categories and folders became colored pills like manga.

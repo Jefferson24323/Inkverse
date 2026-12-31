@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -41,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +72,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation3.runtime.result.ResultEffect
 import coil3.compose.AsyncImage
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -88,6 +92,7 @@ import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Security
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
@@ -621,12 +626,9 @@ private fun BibliotecaAnimesContent() {
         }
         if (config.ordem != 6 && !config.crescente) ordenada.reversed() else ordenada
     }
-    // INKVERSE pacote 95: grupo de categoria
-    // protegida fechada nao aparece no agrupamento.
-    val categoriasVisiveis = categorias.filter {
-        it.id !in categoriasBloqueadas ||
-            it.id in categoriasDesbloqueadas
-    }
+    // INKVERSE pacote 95: grupo de categoria protegida
+    // fechada nao aparece no agrupamento (pacote 188:
+    // calculado dentro do agrupamento memorizado).
     val categoriaFechada = categoriaSelecionada?.takeIf {
         it in categoriasBloqueadas &&
             it !in categoriasDesbloqueadas
@@ -636,6 +638,91 @@ private fun BibliotecaAnimesContent() {
         config.audio != FiltroAudioAnime.TODOS ||
         config.fonteId >= 0 || busca.isNotBlank() ||
         categoriaSelecionada != null || pastaSelecionada != null
+    // INKVERSE pacote 188 (v55): resumo da Biblioteca de
+    // animes igual ao do manga, contado numa passada so e
+    // memorizado; anime de categoria protegida fechada
+    // nao entra na contagem, pra nao vazar nem o numero.
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    val resumoAnimes = remember(
+        animes,
+        atribuicoes,
+        categoriasBloqueadas,
+        categoriasDesbloqueadas,
+        atribuicoesCarregadas,
+    ) {
+        val fechadas = categoriasBloqueadas -
+            categoriasDesbloqueadas
+        var total = 0
+        var continuar = 0
+        var andamento = 0
+        var concluidos = 0
+        var naoVistos = 0
+        var episodios = 0L
+        var assistidos = 0L
+        if (fechadas.isEmpty() || atribuicoesCarregadas) {
+            animes.forEach { anime ->
+                val protegido = fechadas.isNotEmpty() &&
+                    atribuicoes[anime.id].orEmpty()
+                        .any { it in fechadas }
+                if (!protegido) {
+                    total++
+                    if (anime.emProgresso) continuar++
+                    if (anime.status == 1L) andamento++
+                    if (anime.status == 2L ||
+                        anime.status == 4L
+                    ) {
+                        concluidos++
+                    }
+                    if (anime.totalEpisodios > 0 &&
+                        anime.naoAssistidos > 0
+                    ) {
+                        naoVistos++
+                    }
+                    episodios +=
+                        anime.totalEpisodios.coerceAtLeast(0L)
+                    assistidos +=
+                        anime.assistidos.coerceAtLeast(0L)
+                }
+            }
+        }
+        ResumoBibliotecaAnimes(
+            total = total,
+            continuar = continuar,
+            andamento = andamento,
+            concluidos = concluidos,
+            naoVistos = naoVistos,
+            episodiosAssistidos = assistidos,
+            episodiosTotal = episodios,
+        )
+    }
+    // INKVERSE pacote 188 (v55): agrupamento e lista de
+    // fontes da folha memorizados; antes a biblioteca
+    // inteira era reagrupada a cada recomposicao.
+    val gruposBiblioteca = remember(
+        filtrados,
+        config.grupo,
+        nomesFontes,
+        categorias,
+        categoriasBloqueadas,
+        categoriasDesbloqueadas,
+        atribuicoes,
+    ) {
+        agrupar(
+            filtrados,
+            config.grupo,
+            nomesFontes,
+            categorias.filter {
+                it.id !in categoriasBloqueadas ||
+                    it.id in categoriasDesbloqueadas
+            },
+            atribuicoes,
+        )
+    }
+    val fontesFolha = remember(animes, nomesFontes) {
+        animes.map { it.fonteId }.distinct()
+            .map { id -> id to (nomesFontes[id] ?: "Fonte $id") }
+            .sortedBy { it.second.lowercase() }
+    }
 
     if (mostrarAtualizacoes) {
         AtualizacoesAnimesContent(
@@ -795,49 +882,79 @@ private fun BibliotecaAnimesContent() {
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
-                FilterChip(
-                    selected = categoriaSelecionada == null,
-                    onClick = { selecionarCategoria(null) },
-                    label = { Text("Todas (${animes.size})") },
-                )
+                if (principal) {
+                    PilulaNeonBiblioteca(
+                        rotulo = "Todas (${animes.size})",
+                        selecionada = categoriaSelecionada == null,
+                        onClick = { selecionarCategoria(null) },
+                    )
+                } else {
+                    FilterChip(
+                        selected = categoriaSelecionada == null,
+                        onClick = { selecionarCategoria(null) },
+                        label = { Text("Todas (${animes.size})") },
+                    )
+                }
                 categorias.forEach { categoria ->
                     val protegida =
                         categoria.id in categoriasBloqueadas
                     val fechada = protegida &&
                         categoria.id !in categoriasDesbloqueadas
-                    FilterChip(
-                        selected = categoriaSelecionada == categoria.id,
-                        onClick = {
-                            selecionarCategoriaComBloqueio(
-                                categoria.id,
-                            )
-                        },
-                        leadingIcon = if (protegida) {
-                            {
-                                Icon(
-                                    imageVector = MaterialSymbols
-                                        .Rounded.Security,
-                                    contentDescription = stringResource(
-                                        MR.strings
-                                            .ink_categoria_protegida,
-                                    ),
-                                    modifier = Modifier.size(18.dp),
+                    if (principal) {
+                        PilulaNeonBiblioteca(
+                            rotulo = if (fechada) {
+                                categoria.nome
+                            } else {
+                                "${categoria.nome} " +
+                                    "(${categoria.total})"
+                            },
+                            selecionada =
+                            categoriaSelecionada == categoria.id,
+                            protegida = protegida,
+                            onClick = {
+                                selecionarCategoriaComBloqueio(
+                                    categoria.id,
                                 )
-                            }
-                        } else {
-                            null
-                        },
-                        label = {
-                            Text(
-                                if (fechada) {
-                                    categoria.nome
-                                } else {
-                                    "${categoria.nome} " +
-                                        "(${categoria.total})"
-                                },
-                            )
-                        },
-                    )
+                            },
+                        )
+                    } else {
+                        FilterChip(
+                            selected =
+                            categoriaSelecionada == categoria.id,
+                            onClick = {
+                                selecionarCategoriaComBloqueio(
+                                    categoria.id,
+                                )
+                            },
+                            leadingIcon = if (protegida) {
+                                {
+                                    Icon(
+                                        imageVector = MaterialSymbols
+                                            .Rounded.Security,
+                                        contentDescription =
+                                        stringResource(
+                                            MR.strings
+                                                .ink_categoria_protegida,
+                                        ),
+                                        modifier =
+                                        Modifier.size(18.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            label = {
+                                Text(
+                                    if (fechada) {
+                                        categoria.nome
+                                    } else {
+                                        "${categoria.nome} " +
+                                            "(${categoria.total})"
+                                    },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -849,19 +966,166 @@ private fun BibliotecaAnimesContent() {
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
-                FilterChip(
-                    selected = pastaSelecionada == null,
-                    onClick = { selecionarPasta(null) },
-                    label = { Text(stringResource(MR.strings.ink_todas_as_pastas)) },
-                )
-                pastas.forEach { pasta ->
+                if (principal) {
+                    PilulaNeonBiblioteca(
+                        rotulo = stringResource(
+                            MR.strings.ink_todas_as_pastas,
+                        ),
+                        selecionada = pastaSelecionada == null,
+                        onClick = { selecionarPasta(null) },
+                    )
+                } else {
                     FilterChip(
-                        selected = pastaSelecionada == pasta.id,
-                        onClick = { selecionarPasta(pasta.id) },
+                        selected = pastaSelecionada == null,
+                        onClick = { selecionarPasta(null) },
                         label = {
-                            Text("${pasta.nome} (${pasta.total})")
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_todas_as_pastas,
+                                ),
+                            )
                         },
                     )
+                }
+                pastas.forEach { pasta ->
+                    if (principal) {
+                        PilulaNeonBiblioteca(
+                            rotulo = "${pasta.nome} (${pasta.total})",
+                            selecionada =
+                            pastaSelecionada == pasta.id,
+                            onClick = { selecionarPasta(pasta.id) },
+                        )
+                    } else {
+                        FilterChip(
+                            selected = pastaSelecionada == pasta.id,
+                            onClick = { selecionarPasta(pasta.id) },
+                            label = {
+                                Text("${pasta.nome} (${pasta.total})")
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (principal && carregou && animes.isNotEmpty() &&
+            categoriaFechada == null
+        ) {
+            // INKVERSE pacote 188 (v55): cartoes de resumo
+            // neon iguais aos do manga; tocar filtra de
+            // verdade usando os filtros que ja existiam.
+            val cartoesResumo = listOf(
+                Triple(
+                    stringResource(MR.strings.ink_animes),
+                    resumoAnimes.total.toString(),
+                    !config.continuar && !config.emAndamento &&
+                        !config.concluidos && !config.naoVisto,
+                ),
+                Triple(
+                    stringResource(
+                        MR.strings.ink_continuar_assistindo,
+                    ),
+                    resumoAnimes.continuar.toString(),
+                    config.continuar,
+                ),
+                Triple(
+                    stringResource(MR.strings.ink_em_andamento),
+                    resumoAnimes.andamento.toString(),
+                    config.emAndamento,
+                ),
+                Triple(
+                    stringResource(MR.strings.ink_concluido),
+                    resumoAnimes.concluidos.toString(),
+                    config.concluidos,
+                ),
+                Triple(
+                    stringResource(MR.strings.ink_nao_visto),
+                    resumoAnimes.naoVistos.toString(),
+                    config.naoVisto,
+                ),
+                Triple(
+                    stringResource(MR.strings.ink_episodios),
+                    resumoAnimes.episodiosAssistidos
+                        .toString() + "/" +
+                        resumoAnimes.episodiosTotal.toString(),
+                    false,
+                ),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                cartoesResumo.forEachIndexed { indice, cartao ->
+                    val (rotulo, valor, ativo) = cartao
+                    Surface(
+                        modifier = if (indice <= 4) {
+                            Modifier.clickable {
+                                atualizar(
+                                    when (indice) {
+                                        0 -> config.copy(
+                                            continuar = false,
+                                            emAndamento = false,
+                                            concluidos = false,
+                                            naoVisto = false,
+                                        )
+                                        1 -> config.copy(
+                                            continuar =
+                                            !config.continuar,
+                                        )
+                                        2 -> config.copy(
+                                            emAndamento =
+                                            !config.emAndamento,
+                                        )
+                                        3 -> config.copy(
+                                            concluidos =
+                                            !config.concluidos,
+                                        )
+                                        else -> config.copy(
+                                            naoVisto =
+                                            !config.naoVisto,
+                                        )
+                                    },
+                                )
+                            }
+                        } else {
+                            Modifier
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme
+                            .surfaceContainerLow,
+                        border = BorderStroke(
+                            width = if (ativo) 2.dp else 1.dp,
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(
+                                horizontal = 14.dp,
+                                vertical = 10.dp,
+                            ),
+                        ) {
+                            Text(
+                                text = valor,
+                                style = MaterialTheme.typography
+                                    .titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = rotulo,
+                                style = MaterialTheme.typography
+                                    .labelSmall,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -990,14 +1254,7 @@ private fun BibliotecaAnimesContent() {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val grupos = agrupar(
-                    filtrados,
-                    config.grupo,
-                    nomesFontes,
-                    categoriasVisiveis,
-                    atribuicoes,
-                )
-                grupos.forEach { (rotulo, itens) ->
+                gruposBiblioteca.forEach { (rotulo, itens) ->
                     if (rotulo != null) {
                         item(key = "grupo-$rotulo") { TituloGrupo(rotulo) }
                     }
@@ -1025,14 +1282,7 @@ private fun BibliotecaAnimesContent() {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val grupos = agrupar(
-                    filtrados,
-                    config.grupo,
-                    nomesFontes,
-                    categoriasVisiveis,
-                    atribuicoes,
-                )
-                grupos.forEach { (rotulo, itens) ->
+                gruposBiblioteca.forEach { (rotulo, itens) ->
                     if (rotulo != null) {
                         item(key = "grupo-$rotulo", span = { GridItemSpan(maxLineSpan) }) {
                             TituloGrupo(rotulo)
@@ -1057,9 +1307,7 @@ private fun BibliotecaAnimesContent() {
         ModalBottomSheet(onDismissRequest = { mostrarFolha = false }) {
             FolhaConfigBiblioteca(
                 config = config,
-                fontes = animes.map { it.fonteId }.distinct()
-                    .map { id -> id to (nomesFontes[id] ?: "Fonte $id") }
-                    .sortedBy { it.second.lowercase() },
+                fontes = fontesFolha,
                 onMudar = { atualizar(it) },
             )
         }
@@ -1188,6 +1436,85 @@ private fun agrupar(
     }
     else -> listOf(null to lista)
 }
+
+// INKVERSE pacote 188 (v55): pilula de categoria/pasta
+// com gradiente no selecionado, igual aos formatos da
+// Biblioteca de mangas.
+@Composable
+private fun PilulaNeonBiblioteca(
+    rotulo: String,
+    selecionada: Boolean,
+    protegida: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .then(
+                if (selecionada) {
+                    Modifier.background(
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF7C3AED),
+                                Color(0xFF06B6D4),
+                            ),
+                        ),
+                    )
+                } else {
+                    Modifier.background(
+                        MaterialTheme.colorScheme
+                            .surfaceContainerHigh,
+                    )
+                },
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (protegida) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Security,
+                    contentDescription = stringResource(
+                        MR.strings.ink_categoria_protegida,
+                    ),
+                    modifier = Modifier.size(16.dp),
+                    tint = if (selecionada) {
+                        Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Text(
+                text = rotulo,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selecionada) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Normal
+                },
+                color = if (selecionada) {
+                    Color.White
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+}
+
+private data class ResumoBibliotecaAnimes(
+    val total: Int,
+    val continuar: Int,
+    val andamento: Int,
+    val concluidos: Int,
+    val naoVistos: Int,
+    val episodiosAssistidos: Long,
+    val episodiosTotal: Long,
+)
 
 @Composable
 private fun TituloGrupo(rotulo: String) {
@@ -1468,6 +1795,8 @@ private fun CapaAnimeBiblioteca(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    val canto = LocalAppLayout.current.cantoCapa
     Column(
         modifier = Modifier.combinedClickable(
             onClick = onClick,
@@ -1477,7 +1806,23 @@ private fun CapaAnimeBiblioteca(
         Box(
             modifier = Modifier
                 .aspectRatio(0.68f)
-                .clip(RoundedCornerShape(LocalAppLayout.current.cantoCapa))
+                .clip(RoundedCornerShape(canto))
+                .then(
+                    if (principal) {
+                        Modifier.border(
+                            width = 1.dp,
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                            shape = RoundedCornerShape(canto),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (!anime.capa.isNullOrBlank()) {
@@ -1526,6 +1871,31 @@ private fun CapaAnimeBiblioteca(
                             shape = RoundedCornerShape(50),
                         )
                         .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            if (principal && config.modo != 0) {
+                // INKVERSE pacote 188 (v55): play em
+                // gradiente no canto da capa, igual ao
+                // cartao da Biblioteca de mangas.
+                Icon(
+                    imageVector =
+                    MaterialSymbols.RoundedFilled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                        )
+                        .padding(6.dp)
+                        .size(16.dp),
                 )
             }
             if (config.modo == 0) {
