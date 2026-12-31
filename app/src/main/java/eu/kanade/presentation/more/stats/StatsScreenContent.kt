@@ -335,7 +335,20 @@ private fun LazyListScope.animeStatsItems(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = notaTempoAnime(data),
+                text = notaTempoAnime(
+                    data,
+                    if (data.duracoesLimitadas > 0L) {
+                        stringResource(
+                            MR.strings
+                                .ink_stats_duracoes_limitadas,
+                            formatarNumeroLongoInkverse(
+                                data.duracoesLimitadas,
+                            ),
+                        )
+                    } else {
+                        null
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -458,9 +471,17 @@ private fun LazyListScope.animeStatsItems(
     }
 }
 
-private fun notaTempoAnime(data: StatsData.Anime): String {
+private fun notaTempoAnime(
+    data: StatsData.Anime,
+    notaLimitadas: String?,
+): String {
     val base = "O tempo soma a duração salva dos episódios " +
-        "assistidos e a posição dos que você começou."
+        "assistidos e a posição dos que você começou." +
+        if (notaLimitadas != null) {
+            " " + notaLimitadas
+        } else {
+            ""
+        }
     val semDuracao = data.assistidosSemDuracao
     return when {
         semDuracao == 0L -> base

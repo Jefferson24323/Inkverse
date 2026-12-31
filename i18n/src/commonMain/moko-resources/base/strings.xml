@@ -2011,6 +2011,7 @@
     <string name="ink_retro_episodios_qtd">%1$s episodes</string>
     <string name="ink_retro_compartilhar">Share year in review</string>
     <string name="ink_retro_nota">Watched time is an estimate: absurd imported durations are capped per episode.</string>
+    <string name="ink_stats_duracoes_limitadas">%1$s episodes had an absurd imported duration and were capped at 6h in this total.</string>
     <string name="ink_retro_carregando_anime">Counting your anime...</string>
     <string name="ink_retro_sem_anime">Could not count anime right now; the reading part is here.</string>
     <string name="ink_retro_formato_manga">Manga</string>

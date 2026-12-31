@@ -745,7 +745,19 @@ private fun ItemHistoricoAnime(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (item.posicaoMs > 0) {
-                        "Continuar de " + formatarTempo(item.posicaoMs) +
+                        // Posicao exibida nunca passa da
+                        // duracao (backup importado traz
+                        // posicao absurda; percentual e barra
+                        // ja tinham teto).
+                        "Continuar de " + formatarTempo(
+                            if (item.duracaoMs > 0) {
+                                item.posicaoMs.coerceAtMost(
+                                    item.duracaoMs,
+                                )
+                            } else {
+                                item.posicaoMs
+                            },
+                        ) +
                             " • " + if (principal) {
                                 formatarHora(item.assistidoEm)
                             } else {

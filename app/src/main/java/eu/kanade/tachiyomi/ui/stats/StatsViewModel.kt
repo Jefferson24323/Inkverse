@@ -187,6 +187,7 @@ class StatsViewModel(
                 episodiosAssistidos = dados.episodiosAssistidos,
                 tempoAssistidoMs = dados.tempoAssistidoMs,
                 assistidosSemDuracao = dados.assistidosSemDuracao,
+                duracoesLimitadas = dados.duracoesLimitadas,
                 episodiosBiblioteca = dados.episodiosBiblioteca,
                 emAndamento = dados.emAndamento,
                 concluidos = dados.concluidos,

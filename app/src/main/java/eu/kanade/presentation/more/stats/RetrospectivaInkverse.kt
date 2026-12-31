@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,8 @@ import androidx.core.content.FileProvider
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.R
+import mihon.core.navigation.BuscaUnificadaRoute
+import mihon.core.navigation.LocalNavigator
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.i18n.stringResource
@@ -112,6 +115,7 @@ internal fun LazyItemScope.RetrospectivaInkverseSection(
 ) {
     val data = state.retrospectiva ?: return
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val (nivel, tituloNivel) = nivelRetrospectiva(
         state.chapters.readChapterCount,
     )
@@ -252,6 +256,13 @@ internal fun LazyItemScope.RetrospectivaInkverseSection(
                     MR.strings.ink_retro_capitulos_qtd,
                     numeroRetrospectiva(destaque.total),
                 ),
+                // INKVERSE pacote 189 (v56): tocar no
+                // destaque busca a obra nas fontes.
+                onClick = {
+                    navigator.push(
+                        BuscaUnificadaRoute(destaque.titulo, 0),
+                    )
+                },
             )
         }
         anime?.animeMaisAssistido?.let { destaque ->
@@ -265,6 +276,11 @@ internal fun LazyItemScope.RetrospectivaInkverseSection(
                     MR.strings.ink_retro_episodios_qtd,
                     numeroRetrospectiva(destaque.total),
                 ),
+                onClick = {
+                    navigator.push(
+                        BuscaUnificadaRoute(destaque.titulo, 1),
+                    )
+                },
             )
         }
         if (data.generosLeitura.isNotEmpty()) {
@@ -349,8 +365,20 @@ private fun DestaqueRetrospectiva(
     rotulo: String,
     titulo: String,
     detalhe: String,
+    onClick: (() -> Unit)? = null,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = if (onClick != null) {
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(vertical = 4.dp)
+        } else {
+            Modifier
+        },
+    ) {
         Box(
             modifier = Modifier
                 .size(32.dp)

@@ -486,7 +486,13 @@ private fun detalheAnime(item: HistoricoAnimeSalvo): String {
         stringResource(MR.strings.ink_episodio)
     }
     return if (item.posicaoMs > 0) {
-        episodio + " • " + formatarTempoUnificado(item.posicaoMs)
+        episodio + " • " + formatarTempoUnificado(
+            if (item.duracaoMs > 0) {
+                item.posicaoMs.coerceAtMost(item.duracaoMs)
+            } else {
+                item.posicaoMs
+            },
+        )
     } else {
         episodio + " • " + stringResource(MR.strings.ink_assistido)
     }

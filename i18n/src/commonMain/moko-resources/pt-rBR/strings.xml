@@ -1818,6 +1818,7 @@
     <string name="ink_retro_episodios_qtd">%1$s episódios</string>
     <string name="ink_retro_compartilhar">Compartilhar retrospectiva</string>
     <string name="ink_retro_nota">Tempo assistido é estimativa: duração absurda de backup importado é limitada por episódio.</string>
+    <string name="ink_stats_duracoes_limitadas">%1$s episódios tinham duração absurda importada e foram limitados a 6h nesta conta.</string>
     <string name="ink_retro_carregando_anime">Contando seus animes...</string>
     <string name="ink_retro_sem_anime">Não consegui contar os animes agora; a parte de leitura está aqui.</string>
     <string name="ink_retro_formato_manga">Mangá</string>

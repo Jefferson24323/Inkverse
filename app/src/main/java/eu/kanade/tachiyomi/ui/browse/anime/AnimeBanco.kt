@@ -175,6 +175,9 @@ data class EstatisticasAnime(
     val episodiosAssistidos: Long,
     val tempoAssistidoMs: Long,
     val assistidosSemDuracao: Long,
+    // INKVERSE pacote 189 (v56): episodios cuja duracao
+    // absurda foi limitada a 6h na conta do tempo.
+    val duracoesLimitadas: Long,
     val episodiosBiblioteca: Long,
     val emAndamento: Long,
     val concluidos: Long,
@@ -1868,12 +1871,17 @@ object AnimeBanco {
                 concluidos,
                 historico,
                 categorias,
+                duracoesLimitadas,
             ->
             EstatisticasAnime(
                 biblioteca = biblioteca,
                 episodiosAssistidos = assistidos,
-                tempoAssistidoMs = tempoAssistidosMs + tempoParcialMs,
+                // sum(min(...)) volta Double no SQLDelight
+                // (licao do pacote 174).
+                tempoAssistidoMs =
+                (tempoAssistidosMs + tempoParcialMs).toLong(),
                 assistidosSemDuracao = assistidosSemDuracao,
+                duracoesLimitadas = duracoesLimitadas,
                 episodiosBiblioteca = episodiosBiblioteca,
                 emAndamento = emAndamento,
                 concluidos = concluidos,

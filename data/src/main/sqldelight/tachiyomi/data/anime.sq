@@ -691,6 +691,12 @@ WHERE id = :id;
 -- houver) e episodio comecado e nao terminado conta a
 -- posicao salva. Assistido sem duracao nem posicao nao
 -- entra no tempo e vem contado a parte, pra tela avisar.
+-- INKVERSE pacote 189 (v56): tempo assistido com o
+-- mesmo teto de 6h por episodio da retrospectiva
+-- (pacote 169): duracao absurda de backup importado
+-- (os 6076 dias) nao vira numero; quantos episodios
+-- foram limitados vem contado a parte pra tela avisar,
+-- sem apagar nem mudar dado nenhum.
 -- Em andamento e concluido olham so a biblioteca e exigem
 -- episodio salvo: anime sem episodio nao conta como
 -- concluido.
@@ -699,20 +705,22 @@ SELECT
     (SELECT count(*) FROM anime WHERE favorite = 1) AS biblioteca,
     (SELECT count(*) FROM anime_episode WHERE seen = 1)
         AS assistidos,
-    (SELECT coalesce(sum(
+    (SELECT coalesce(sum(min(
         CASE
             WHEN duration_ms > 0 THEN duration_ms
             ELSE last_position_ms
-        END
-    ), 0) FROM anime_episode WHERE seen = 1)
+        END,
+        21600000
+    )), 0) FROM anime_episode WHERE seen = 1)
         AS tempo_assistidos_ms,
-    (SELECT coalesce(sum(
+    (SELECT coalesce(sum(min(
         CASE
             WHEN duration_ms > 0 AND last_position_ms > duration_ms
                 THEN duration_ms
             ELSE last_position_ms
-        END
-    ), 0) FROM anime_episode
+        END,
+        21600000
+    )), 0) FROM anime_episode
     WHERE seen = 0 AND last_position_ms > 0) AS tempo_parcial_ms,
     (SELECT count(*) FROM anime_episode
     WHERE seen = 1 AND duration_ms = 0 AND last_position_ms = 0)
@@ -742,7 +750,17 @@ SELECT
             WHERE u.anime_id = a.id AND u.seen = 0
         )) AS concluidos,
     (SELECT count(*) FROM anime_history) AS historico,
-    (SELECT count(*) FROM anime_category) AS categorias;
+    (SELECT count(*) FROM anime_category) AS categorias,
+    (SELECT count(*) FROM anime_episode
+    WHERE (
+        seen = 1 AND (
+            duration_ms > 21600000
+            OR (duration_ms = 0 AND last_position_ms > 21600000)
+        )
+    ) OR (
+        seen = 0 AND last_position_ms > 21600000
+        AND (duration_ms = 0 OR duration_ms > 21600000)
+    )) AS duracoes_limitadas;
 
 -- Fontes mais assistidas: o nome bonito e resolvido no app
 -- (fonte nao instalada junta num grupo so); o limite e maior

@@ -40,6 +40,7 @@ sealed interface StatsData {
         val episodiosAssistidos: Long,
         val tempoAssistidoMs: Long,
         val assistidosSemDuracao: Long,
+        val duracoesLimitadas: Long,
         val episodiosBiblioteca: Long,
         val emAndamento: Long,
         val concluidos: Long,

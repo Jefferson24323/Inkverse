@@ -1661,3 +1661,32 @@ Same as v0.19.6
   a cada recomposição).
 - Sem migração, sem apagar função, biblioteca,
   histórico ou progresso; outros layouts intactos.
+
+## INKVERSE pacote 189 — v56 histórico e estatísticas
+
+- "Próximo" do Jefferson: a v56 do documento mestre
+  dele (evolução do histórico e estatísticas). Só
+  layout principal; sem migração, sem apagar função,
+  biblioteca, histórico ou progresso.
+- Tempo assistido das Estatísticas de anime com o
+  mesmo teto de 6h por episódio da retrospectiva
+  (pacote 169): a consulta getAnimeStats somava a
+  duração salva sem limite e mostrava número
+  impossível vindo do backup importado (6076 dias).
+  Agora cada episódio conta no máximo 6h, quantos
+  foram limitados vem contado e a tela avisa em
+  português e inglês; nenhum dado é apagado ou
+  mudado.
+- Estatísticas e Retrospectiva no padrão neon do
+  layout principal: cada número vira cartão com borda
+  em gradiente roxo/ciano e ícone em círculo em
+  gradiente; nos outros layouts fica como estava.
+  Tocar na obra mais lida ou no anime mais assistido
+  da retrospectiva abre a busca única pelo título, no
+  lado certo (mangá ou anime).
+- Histórico de Animes e aba Tudo: a posição exibida
+  em "Continuar de" nunca passa da duração do
+  episódio, igual ao percentual e à barra que já
+  tinham teto; posição salva e retomada não mudam.
+- Texto novo ink_stats_duracoes_limitadas nos três
+  idiomas. Dados reais, nada inventado.
