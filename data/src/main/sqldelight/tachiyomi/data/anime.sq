@@ -207,7 +207,8 @@ SELECT
     (SELECT max(e.last_seen_at) FROM anime_episode e WHERE e.anime_id = a.id)
         AS last_seen_at,
     (SELECT max(e.date_upload) FROM anime_episode e WHERE e.anime_id = a.id)
-        AS latest_episode_at
+        AS latest_episode_at,
+    a.author, a.artist, a.genre
 FROM anime a
 WHERE a.favorite = 1
 ORDER BY a.title COLLATE NOCASE;
@@ -219,10 +220,22 @@ getAnimeLibrarySimple:
 SELECT
     id, source_id, url, title,
     coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url,
-    status, favorite_at, last_update
+    status, favorite_at, last_update, author, artist, genre
 FROM anime
 WHERE favorite = 1
 ORDER BY title COLLATE NOCASE;
+
+-- INKVERSE pacote 202: episodio pra continuar da capa
+-- da biblioteca: em andamento primeiro, senao o
+-- proximo nao assistido, na ordem da fonte.
+getAnimeContinueEpisode:
+SELECT id, url, name, episode_number, preview_url,
+    last_position_ms, duration_ms, last_seen_at
+FROM anime_episode
+WHERE anime_id = :animeId AND seen = 0
+ORDER BY (last_position_ms > 0) DESC,
+    episode_number ASC, id ASC
+LIMIT 1;
 
 -- INKVERSE (auditoria 69): animes da biblioteca de
 -- uma fonte so, pra aba Migrar abrir tambem a fonte

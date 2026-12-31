@@ -2055,3 +2055,30 @@ Same as v0.19.6
   mangá (Fixadas/Todas/Com resultado). Sem migração,
   sem apagar dado, função, biblioteca, histórico ou
   progresso.
+
+## INKVERSE pacote 202 — paridade mangá x anime (leva 10)
+
+- Biblioteca de Animes fina igual à Biblioteca de
+  mangás: filtros tri-estado (desligado, só esses,
+  esconder esses) em não vistos, iniciados, continuar,
+  concluídos, em andamento e só baixados, com a
+  escolha antiga liga/desliga virando "só esses".
+- Ordenação por categoria (cada categoria guarda a
+  sua ordem) e categoria padrão: anime novo que entra
+  na biblioteca vai pra ela sozinho, sem categoria
+  escolhida na seleção em lote; categoria excluída
+  não recebe nada.
+- Busca da biblioteca por título, autor, artista e
+  gêneros, sem acento e por palavras, com índice
+  montado fora da thread da tela; filtrar, buscar e
+  ordenar também fora da thread da tela, com a lista
+  anterior visível enquanto calcula.
+- Selos configuráveis de baixados e de idioma da
+  fonte, colunas separadas pra retrato e paisagem
+  (a escolha antiga vale pros dois), rolagem rápida
+  na grade e na lista e botão continuar na capa e na
+  lista, abrindo o episódio em andamento ou o próximo
+  não assistido na posição salva pelo caminho do
+  Histórico. Textos novos nos três idiomas. Sem
+  migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.

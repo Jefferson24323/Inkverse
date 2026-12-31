@@ -38,6 +38,12 @@ data class AnimeSalvo(
     val emProgresso: Boolean = false,
     val vistoPorUltimo: Long = 0,
     val ultimoEpisodioEm: Long = 0,
+    // INKVERSE pacote 202: autor, artista e generos
+    // salvos, pra busca da biblioteca achar sem acento
+    // igual a Biblioteca de mangas.
+    val autor: String? = null,
+    val artista: String? = null,
+    val generos: String? = null,
 )
 
 // INKVERSE (auditoria 69): detalhes salvos de um
@@ -348,6 +354,7 @@ object AnimeBanco {
             favoriteAt = if (novo) System.currentTimeMillis() else null,
             id = id,
         )
+        if (novo) aplicarCategoriaPadrao(context, id)
         return novo
     }
 
@@ -368,7 +375,70 @@ object AnimeBanco {
             favoriteAt = System.currentTimeMillis(),
             id = id,
         )
+        aplicarCategoriaPadrao(context, id)
         return true
+    }
+
+    // INKVERSE pacote 202: categoria padrao do anime,
+    // igual a do manga (defaultCategory): anime novo na
+    // biblioteca entra nela sozinho. -1 = nenhuma, o
+    // comportamento de antes.
+    fun categoriaPadrao(context: Context): Long {
+        return context.getSharedPreferences(
+            "inkverse_anime",
+            Context.MODE_PRIVATE,
+        ).getLong("bib_categoria_padrao", -1L)
+    }
+
+    fun definirCategoriaPadrao(context: Context, categoriaId: Long) {
+        context.getSharedPreferences(
+            "inkverse_anime",
+            Context.MODE_PRIVATE,
+        ).edit()
+            .putLong("bib_categoria_padrao", categoriaId)
+            .apply()
+    }
+
+    private suspend fun aplicarCategoriaPadrao(
+        context: Context,
+        animeId: Long,
+    ) {
+        val padrao = categoriaPadrao(context)
+        if (padrao < 0) return
+        val existe = runCatching {
+            categorias(context).any { it.id == padrao }
+        }.getOrDefault(false)
+        if (existe) {
+            atribuirCategorias(context, listOf(animeId), setOf(padrao))
+        }
+    }
+
+    // INKVERSE pacote 202: episodio pra continuar da
+    // capa da biblioteca: o em andamento ou o proximo
+    // nao assistido, com a posicao salva, no mesmo
+    // formato que o retomar do Historico usa.
+    suspend fun episodioParaContinuar(
+        context: Context,
+        anime: AnimeSalvo,
+    ): HistoricoAnimeSalvo? {
+        val episodio = banco(context).animeQueries
+            .getAnimeContinueEpisode(anime.id)
+            .awaitAsOneOrNull() ?: return null
+        return HistoricoAnimeSalvo(
+            animeId = anime.id,
+            fonteId = anime.fonteId,
+            animeUrl = anime.url,
+            animeTitulo = anime.titulo,
+            capa = anime.capa,
+            episodioId = episodio.id,
+            episodioUrl = episodio.url,
+            episodioNome = episodio.name,
+            episodioNumero = episodio.episode_number,
+            episodioMiniatura = episodio.preview_url,
+            posicaoMs = episodio.last_position_ms,
+            duracaoMs = episodio.duration_ms,
+            assistidoEm = episodio.last_seen_at ?: 0L,
+        )
     }
 
     suspend fun biblioteca(context: Context): List<AnimeSalvo> {
@@ -397,6 +467,9 @@ object AnimeBanco {
                 status,
                 incluidoEm,
                 atualizadoEm,
+                autor,
+                artista,
+                generos,
             ->
             AnimeSalvo(
                 id = id,
@@ -408,6 +481,9 @@ object AnimeBanco {
                 naoAssistidos = 0,
                 status = status,
                 incluidoEm = incluidoEm ?: atualizadoEm,
+                autor = autor,
+                artista = artista,
+                generos = generos,
             )
         }.awaitAsList()
     }
@@ -430,6 +506,9 @@ object AnimeBanco {
                 emProgresso,
                 vistoPorUltimo,
                 ultimoEpisodioEm,
+                autor,
+                artista,
+                generos,
             ->
             AnimeSalvo(
                 id = id,
@@ -445,6 +524,9 @@ object AnimeBanco {
                 emProgresso = emProgresso,
                 vistoPorUltimo = vistoPorUltimo ?: 0L,
                 ultimoEpisodioEm = ultimoEpisodioEm ?: 0L,
+                autor = autor,
+                artista = artista,
+                generos = generos,
             )
         }.awaitAsList()
     }
@@ -1615,6 +1697,10 @@ object AnimeBanco {
         }
         if (categoriaIds.isNotEmpty()) {
             atribuirCategorias(context, listOf(id), categoriaIds)
+        } else if (!jaEstava) {
+            // Sem categoria escolhida na selecao, vale a
+            // categoria padrao, igual ao manga.
+            aplicarCategoriaPadrao(context, id)
         }
         return !jaEstava
     }
