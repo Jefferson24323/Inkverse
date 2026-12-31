@@ -182,6 +182,10 @@ data class NewUpdateRoute(
     val changelogInfo: String,
     val releaseLink: String,
     val downloadLink: String,
+    val publishedAt: String = "",
+    val channel: String = "stable",
+    val downloadSize: Long = 0,
+    val sha256: String = "",
 ) : NavKey
 
 @Serializable

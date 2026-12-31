@@ -464,6 +464,10 @@ class MainActivity : BaseActivity() {
                                 changelogInfo = result.release.info,
                                 releaseLink = result.release.releaseLink,
                                 downloadLink = result.release.downloadLink,
+                                publishedAt = result.release.publishedAt,
+                                channel = result.release.channel,
+                                downloadSize = result.release.downloadSize,
+                                sha256 = result.release.sha256,
                             )
                             navigator.push(updateRoute)
                         }

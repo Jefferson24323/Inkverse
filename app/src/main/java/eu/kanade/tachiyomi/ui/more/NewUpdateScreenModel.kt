@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.ui.more
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,11 +35,13 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import java.io.File
+import java.security.MessageDigest
 
 @AssistedInject
 class NewUpdateScreenModel(
     @Assisted changelogInfo: String,
     @Assisted private val downloadLink: String,
+    @Assisted private val sha256: String,
     private val context: Context,
     private val network: NetworkHelper,
     private val preferences: BasePreferences,
@@ -50,7 +54,11 @@ class NewUpdateScreenModel(
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(changelogInfo: String, downloadLink: String): NewUpdateScreenModel
+        fun create(
+            changelogInfo: String,
+            downloadLink: String,
+            sha256: String,
+        ): NewUpdateScreenModel
     }
 
     private val apkFile: File
@@ -58,9 +66,8 @@ class NewUpdateScreenModel(
 
     private var downloadJob: Job? = null
 
-    init {
-        startDownload()
-    }
+    // INKVERSE (Etapa 10): nada baixa ao abrir a tela; o download
+    // so comeca no toque de aceitar, depois de ver os detalhes.
 
     fun startDownload() {
         if (downloadJob?.isActive == true) return
@@ -68,7 +75,10 @@ class NewUpdateScreenModel(
         downloadJob = viewModelScope.launch {
             state.update { it.copy(downloadProgress = 0, stage = Stage.Downloading) }
             try {
-                withContext(Dispatchers.IO) { downloadApk() }
+                withContext(Dispatchers.IO) {
+                    downloadApk()
+                    verificarApkBaixado()
+                }
                 state.update { it.copy(downloadProgress = 100, stage = Stage.Downloaded) }
             } catch (e: CancellationException) {
                 throw e
@@ -101,6 +111,49 @@ class NewUpdateScreenModel(
 
         val response = network.client.newCachelessCallWithProgress(GET(downloadLink), progressListener).awaitSuccess()
         response.body.source().saveTo(apkFile)
+    }
+
+    // INKVERSE (Etapa 10): integridade antes de oferecer instalar.
+    // SHA-256 do GitHub quando disponivel, mesmo pacote e mesma
+    // assinatura do app instalado; qualquer divergencia descarta.
+    private fun verificarApkBaixado() {
+        if (sha256.isNotBlank()) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            apkFile.inputStream().use { entrada ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val lidos = entrada.read(buffer)
+                    if (lidos <= 0) break
+                    digest.update(buffer, 0, lidos)
+                }
+            }
+            val calculado = digest.digest().joinToString("") { "%02x".format(it) }
+            require(calculado == sha256.lowercase()) { "SHA-256 divergente" }
+        }
+        val pm = context.packageManager
+        val novo = pm.getPackageArchiveInfo(
+            apkFile.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        ) ?: error("APK ilegivel")
+        require(novo.packageName == context.packageName) { "Pacote divergente" }
+        // Assinatura via signingInfo existe do Android 9 em diante;
+        // antes disso valem pacote, SHA-256 e a tela do instalador.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        fun assinaturas(info: android.content.pm.PackageInfo): Set<String> {
+            return info.signingInfo?.apkContentsSigners.orEmpty().map { certificado ->
+                MessageDigest.getInstance("SHA-256")
+                    .digest(certificado.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            }.toSet()
+        }
+        val atual = pm.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+        val assinaturasNovas = assinaturas(novo)
+        require(assinaturasNovas.isNotEmpty() && assinaturasNovas == assinaturas(atual)) {
+            "Assinatura divergente"
+        }
     }
 
     fun skipUpdate(versionName: String) {

@@ -2298,4 +2298,10 @@
     <string name="ink_ultimo_capitulo">Last read: %1$s</string>
     <string name="ink_ultimo_capitulo_numero">Chapter %1$s</string>
     <string name="ink_ultimo_capitulo_pagina">page %1$d</string>
+    <string name="ink_atualizacao_origem">Source: GitHub Releases · channel %1$s</string>
+    <string name="ink_atualizacao_data">Published: %1$s</string>
+    <string name="ink_atualizacao_tamanho">Download size: %1$s MB</string>
+    <string name="ink_atualizacao_sha256">SHA-256 verified before installing: %1$s…</string>
+    <string name="ink_historico_versoes">Version history</string>
+    <string name="ink_historico_versoes_sub">All INKVERSE releases on GitHub</string>
 </resources>

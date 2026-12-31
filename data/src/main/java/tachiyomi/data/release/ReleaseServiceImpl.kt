@@ -34,7 +34,14 @@ class ReleaseServiceImpl(
             }
         }
 
-        val downloadLink = getDownloadLink(release = release, isFoss = arguments.isFoss) ?: return null
+        val asset = getAsset(release = release, isFoss = arguments.isFoss) ?: return null
+        // INKVERSE (Etapa 10): so aceita links oficiais do repositorio.
+        val base = "https://github.com/${arguments.repository}/releases/"
+        if (!release.releaseLink.startsWith(base) ||
+            !asset.downloadLink.startsWith(base + "download/")
+        ) {
+            return null
+        }
 
         return Release(
             version = release.version,
@@ -44,13 +51,17 @@ class ReleaseServiceImpl(
                 },
             ),
             releaseLink = release.releaseLink,
-            downloadLink = downloadLink,
+            downloadLink = asset.downloadLink,
+            publishedAt = release.publishedAt,
+            channel = if (release.prerelease) "beta" else "stable",
+            downloadSize = asset.size,
+            sha256 = asset.digest?.removePrefix("sha256:")?.lowercase().orEmpty(),
         )
     }
 
-    private fun getDownloadLink(release: GithubRelease, isFoss: Boolean): String? {
+    private fun getAsset(release: GithubRelease, isFoss: Boolean): GitHubAsset? {
         val map = release.assets.associate { asset ->
-            BUILD_TYPES.find { "-$it" in asset.name } to asset.downloadLink
+            BUILD_TYPES.find { "-$it" in asset.name } to asset
         }
 
         return if (!isFoss) {

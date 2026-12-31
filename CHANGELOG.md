@@ -2857,6 +2857,17 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 241
+
+Etapa 10, primeira fatia: atualizacoes proprias via GitHub
+Releases, sem Play Store. Comparacao na sequencia 0.6.x mapeando
+a numeracao antiga (6.1.4 vale 0.6.4); detalhes antes de baixar
+(origem, canal, data, tamanho, SHA-256); download so apos aceitar;
+integridade conferida (SHA-256, pacote e assinatura) antes de
+instalar pelo Android; links so do repositorio oficial; historico
+de versoes na tela Sobre. Sem token/chave no app, assinatura e
+applicationId intactos. Fila no documento da etapa.
+
 ## INKVERSE pacote 240
 
 Etapa 8, primeira fatia: auditoria objetiva das etapas

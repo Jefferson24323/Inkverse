@@ -16,6 +16,10 @@ data class GithubRelease(
     val releaseLink: String,
     @SerialName("assets")
     val assets: List<GitHubAsset>,
+    @SerialName("published_at")
+    val publishedAt: String = "",
+    @SerialName("prerelease")
+    val prerelease: Boolean = false,
 )
 
 /**
@@ -26,4 +30,6 @@ data class GitHubAsset(
     val name: String,
     @SerialName("browser_download_url")
     val downloadLink: String,
+    val size: Long = 0,
+    val digest: String? = null,
 )

@@ -40,17 +40,30 @@ class GetApplicationRelease(
             // Release builds: based on releases in "mihonapp/mihon" repo
             // tagged as something like "v0.1.2"
             val oldVersion = versionName.replace("[^\\d.]".toRegex(), "")
-
-            val newSemVer = newVersion.split(".").map { it.toInt() }
-            val oldSemVer = oldVersion.split(".").map { it.toInt() }
-
-            oldSemVer.forEachIndexed { index, i ->
-                if (newSemVer[index] > i) {
-                    return true
-                }
+            val nova = normalizarVersao(newVersion)
+            val atual = normalizarVersao(oldVersion)
+            if (nova.isEmpty() || atual.isEmpty()) return false
+            val tamanho = maxOf(nova.size, atual.size)
+            for (index in 0 until tamanho) {
+                val n = nova.getOrElse(index) { 0 }
+                val a = atual.getOrElse(index) { 0 }
+                if (n != a) return n > a
             }
-
             false
+        }
+    }
+
+    // INKVERSE: numeracao antiga (6.1.4, 5.4) e mapeada para a
+    // sequencia atual (0.6.4, 0.5.4) antes de comparar.
+    private fun normalizarVersao(versao: String): List<Int> {
+        val partes = versao.split(".").mapNotNull { it.toIntOrNull() }
+        if (partes.isEmpty()) return emptyList()
+        return if (partes[0] == 0) {
+            partes
+        } else if (partes.size >= 3) {
+            listOf(0, partes[0], partes[2])
+        } else {
+            listOf(0) + partes
         }
     }
 

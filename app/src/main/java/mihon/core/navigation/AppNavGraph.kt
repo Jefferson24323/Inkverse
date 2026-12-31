@@ -194,6 +194,10 @@ fun EntryProviderScope<NavKey>.appEntries() {
             changelogInfo = route.changelogInfo,
             releaseLink = route.releaseLink,
             downloadLink = route.downloadLink,
+            publishedAt = route.publishedAt,
+            channel = route.channel,
+            downloadSize = route.downloadSize,
+            sha256 = route.sha256,
         )
     }
     entry<OnboardingRoute> {

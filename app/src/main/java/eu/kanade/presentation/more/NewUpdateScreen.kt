@@ -35,6 +35,10 @@ import tachiyomi.presentation.core.screens.InfoScreen
 fun NewUpdateScreen(
     versionName: String,
     changelogInfo: String,
+    publishedAt: String = "",
+    channel: String = "stable",
+    downloadSize: Long = 0,
+    sha256: String = "",
     stage: NewUpdateScreenModel.Stage,
     downloadProgress: () -> Int,
     onOpenInBrowser: () -> Unit,
@@ -98,6 +102,27 @@ fun NewUpdateScreen(
                 .fillMaxWidth()
                 .padding(vertical = MaterialTheme.padding.large),
         ) {
+            Text(text = stringResource(MR.strings.ink_atualizacao_origem, channel))
+            if (publishedAt.length >= 10) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_atualizacao_data,
+                        publishedAt.substring(0, 10),
+                    ),
+                )
+            }
+            if (downloadSize > 0) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_atualizacao_tamanho,
+                        "%.1f".format(downloadSize / 1_000_000.0),
+                    ),
+                )
+            }
+            if (sha256.isNotBlank()) {
+                Text(text = stringResource(MR.strings.ink_atualizacao_sha256, sha256.take(16)))
+            }
+            Spacer(modifier = Modifier.padding(top = MaterialTheme.padding.small))
             MarkdownRender(
                 content = changelogInfo,
                 flavour = remember { GFMFlavourDescriptor() },

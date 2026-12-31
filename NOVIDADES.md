@@ -13,8 +13,12 @@
 
 ## Português
 
+- A tela de atualização ficou mais segura e clara: mostra origem, data, tamanho e a conferência de integridade, só baixa quando você aceita e confere o arquivo antes de instalar. Em Configurações → Sobre entrou o Histórico de versões.
+
 - O modo noturno com preto absoluto agora funciona de verdade em qualquer layout do app: com ele ligado, o fundo das telas fica preto puro, mantendo as cores de destaque e os cartões. Ligar e desligar muda na hora.
 
 ## English
+
+- The update screen is safer and clearer: it shows source, date, size and the integrity check, downloads only when you accept, and verifies the file before installing. Settings → About now has the Version history.
 
 - Absolute-black night mode now truly works in every app layout: with it on, screen backgrounds are pure black while accent colors and cards stay. Toggling it applies right away.

@@ -15,12 +15,16 @@ fun NewUpdateScreen(
     changelogInfo: String,
     releaseLink: String,
     downloadLink: String,
+    publishedAt: String = "",
+    channel: String = "stable",
+    downloadSize: Long = 0,
+    sha256: String = "",
 ) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val viewModel =
         assistedMetroViewModel<NewUpdateScreenModel, NewUpdateScreenModel.Factory> {
-            create(changelogInfo = changelogInfo, downloadLink = downloadLink)
+            create(changelogInfo = changelogInfo, downloadLink = downloadLink, sha256 = sha256)
         }
 
     val state by viewModel.state.collectAsState()
@@ -30,6 +34,10 @@ fun NewUpdateScreen(
         stage = state.stage,
         downloadProgress = { state.downloadProgress },
         changelogInfo = state.changelogInfo,
+        publishedAt = publishedAt,
+        channel = channel,
+        downloadSize = downloadSize,
+        sha256 = sha256,
         onOpenInBrowser = { context.openInBrowser(releaseLink) },
         onAcceptUpdate = {
             when (state.stage) {
