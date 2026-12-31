@@ -42,6 +42,7 @@ import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.MobileLandscape
 import mihon.icons.materialsymbols.rounded.Palette
+import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Security
 import mihon.icons.materialsymbols.rounded.Storage
@@ -210,6 +211,12 @@ data object SettingsMainScreen : NavKey {
             subtitleRes = MR.strings.pref_tracking_summary,
             icon = MaterialSymbols.Rounded.Sync,
             screen = SettingsTrackingScreen,
+        ),
+        Item(
+            titleRes = MR.strings.ink_conta_titulo,
+            subtitleRes = MR.strings.ink_conta_resumo,
+            icon = MaterialSymbols.Rounded.Person,
+            screen = SettingsContaScreen,
         ),
         Item(
             titleRes = MR.strings.browse,

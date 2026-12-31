@@ -117,3 +117,23 @@ pre-condicao obrigatoria do proprio documento:
   login nem contrato de sincronizacao.
 - Sem migracao, sem tocar banco, backups, progresso ou
   as integracoes de monitoramento existentes.
+
+## Decisao de backend e fundacao (pacote 220)
+
+Em 2026-12-31 o Jefferson decidiu o backend:
+**Supabase**. A fundacao entrou no pacote 220 sem
+conectar nada de verdade: contrato neutro de conta
+(`eu.kanade.domain.account`), configuracao vazia por
+padrao guardada so no aparelho (URL e chave publica
+anon coladas pelo dono; service_role recusada e
+nunca no aplicativo), secao Configuracoes > Conta
+INKVERSE mostrando o estado real sem tela falsa de
+login, e os entregaveis
+`docs/architecture/ACCOUNT-SYNC-DECISION.md`,
+`ACCOUNT-SYNC-DESIGN.md` e
+`ACCOUNT-SYNC-THREAT-MODEL.md`, mais o passo a passo
+`docs/implementation/ETAPA-2-SUPABASE-PASSO-A-PASSO.md`.
+Login, tabelas/RLS e sincronizacao real entram nas
+proximas fatias, depois que o projeto Supabase do
+dono existir. Local-first segue valendo: sem conta,
+o app funciona inteiro.

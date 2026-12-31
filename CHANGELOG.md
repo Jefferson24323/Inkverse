@@ -2447,3 +2447,27 @@ e dos tres documentos exigidos:
 `docs/architecture/INKVERSE-AI-THREAT-MODEL.md`.
 Sem codigo de producao, sem migracao, sem apagar
 dado e sem mudanca visivel para quem instala.
+
+## INKVERSE pacote 220 — Etapa 2: fundacao Supabase
+
+O Jefferson decidiu o backend da Etapa 2 em
+2026-12-31: Supabase. A fundacao entrou sem conectar
+nada de verdade, como o documento da etapa manda:
+contrato neutro de conta e sincronizacao
+(`eu.kanade.domain.account.ContaRepositorio`,
+`EstadoConta`, `ContaLocalRepositorio`), configuracao
+vazia por padrao guardada so no aparelho
+(`ContaPreferences`: URL do projeto e chave publica
+anon coladas pelo dono em Configuracoes > Conta
+INKVERSE; URL sem https e chave service_role sao
+recusadas antes de guardar), secao de conta mostrando
+o estado real (nao configurada ou desconectada) sem
+tela falsa de login, e os entregaveis da etapa:
+`docs/architecture/ACCOUNT-SYNC-DECISION.md`,
+`ACCOUNT-SYNC-DESIGN.md`, `ACCOUNT-SYNC-THREAT-MODEL.md`
+e o passo a passo
+`docs/implementation/ETAPA-2-SUPABASE-PASSO-A-PASSO.md`.
+Decisao registrada tambem nos documentos das Etapas 2
+e 3. Local-first: sem conta o app funciona inteiro;
+nenhum SDK, login, sincronizacao, migracao ou segredo
+entrou.

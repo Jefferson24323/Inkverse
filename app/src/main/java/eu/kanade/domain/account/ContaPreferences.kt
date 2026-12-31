@@ -1,0 +1,26 @@
+package eu.kanade.domain.account
+
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
+
+// INKVERSE pacote 220 (Etapa 2, backend Supabase
+// decidido pelo Jefferson em 2026-12-31): configuracao
+// da conta guardada so neste aparelho. Nasce vazia:
+// sem URL e sem chave publica, nada conecta e o app
+// segue local, sem login obrigatorio. A chave de
+// servico (service_role) nunca entra no aplicativo.
+@Inject
+@SingleIn(AppScope::class)
+class ContaPreferences(
+    preferenceStore: PreferenceStore,
+) {
+
+    val supabaseUrl: Preference<String> =
+        preferenceStore.getString("pref_conta_supabase_url", "")
+
+    val supabaseChavePublica: Preference<String> =
+        preferenceStore.getString("pref_conta_supabase_chave_publica", "")
+}

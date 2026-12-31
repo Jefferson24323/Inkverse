@@ -1318,6 +1318,17 @@
     <string name="ink_layout_do_app">Layout do app</string>
     <string name="ink_reduzir_animacoes">Reduzir animações</string>
     <string name="ink_reduzir_animacoes_resumo">Os cartões de espera ficam parados, sem pulsar</string>
+    <string name="ink_conta_titulo">Conta INKVERSE</string>
+    <string name="ink_conta_resumo">Conta e sincronização (em preparação)</string>
+    <string name="ink_conta_grupo">Conta e sincronização</string>
+    <string name="ink_conta_estado_nao_configurada">Conta não configurada. O app continua funcionando local, sem login.</string>
+    <string name="ink_conta_estado_desconectada">Configuração salva neste aparelho. Login e sincronização ainda não estão ativos.</string>
+    <string name="ink_conta_url">URL do projeto Supabase</string>
+    <string name="ink_conta_url_resumo">Guardada só neste aparelho</string>
+    <string name="ink_conta_chave_publica">Chave pública (anon)</string>
+    <string name="ink_conta_chave_resumo">Guardada só neste aparelho. Nunca cole a service_role.</string>
+    <string name="ink_conta_valor_invalido">Valor inválido — confira e tente de novo</string>
+    <string name="ink_conta_info">A conta é opcional: leitura, biblioteca e player funcionam sem ela. A chave de serviço (service_role) nunca entra no aplicativo.</string>
     <string name="ink_layout_desc_inkverse">App inteiro no visual INKVERSE, pílula flutuante roxo/ciano</string>
     <string name="ink_layout_desc_netflix">App inteiro escuro de streaming, destaque vermelho e cantos quase quadrados</string>
     <string name="ink_layout_desc_crunchyroll">App inteiro azul-marinho escuro com destaque laranja</string>

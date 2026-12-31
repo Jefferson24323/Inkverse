@@ -143,3 +143,13 @@ pre-condicao obrigatoria do proprio documento:
   aprovar o gateway que guarda as chaves no
   servidor. So entao a primeira experiencia entra,
   como pacote numerado, sem chave privada no APK.
+
+## Atualizacao do bloqueio (pacote 220)
+
+O backend foi decidido pelo Jefferson em 2026-12-31:
+**Supabase**, e a fundacao da Etapa 2 entrou no
+pacote 220 (contrato neutro, configuracao vazia no
+aparelho, secao de conta sem login falso). A Etapa 3
+continua bloqueada ate a Etapa 2 estar integrada e
+validada no aparelho com login/sincronizacao reais e
+o gateway aprovado guardando as chaves no servidor.
