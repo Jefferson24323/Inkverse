@@ -161,28 +161,15 @@ fun InicioTab() {
                                     .clip(RoundedCornerShape(10.dp)),
                             )
                             Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "INKVERSE",
-                                    style = MaterialTheme
-                                        .typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    fontStyle = FontStyle.Italic,
-                                )
-                                if (layout == AppLayout.INKVERSE) {
-                                    Text(
-                                        text = stringResource(
-                                            MR.strings
-                                                .ink_ler_assistir_descobrir,
-                                        ),
-                                        style = MaterialTheme
-                                            .typography.labelSmall,
-                                        color = MaterialTheme
-                                            .colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
+                            // INKVERSE pacote 186: cabecalho
+                            // so com o nome, sem lema.
+                            Text(
+                                text = "INKVERSE",
+                                style = MaterialTheme
+                                    .typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                fontStyle = FontStyle.Italic,
+                            )
                         }
                     },
                     // INKVERSE pacote 183: topo do layout

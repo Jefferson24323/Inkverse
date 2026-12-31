@@ -24,8 +24,6 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.R
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun LogoHeader(
@@ -33,7 +31,7 @@ fun LogoHeader(
 ) {
     if (LocalAppLayout.current == AppLayout.INKVERSE) {
         // INKVERSE pacote 185 (v53): logo ao lado do nome
-        // com o lema, igual ao conceito da tela Mais.
+        // na tela Mais. Pacote 186: so o nome, sem lema.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -48,19 +46,12 @@ fun LogoHeader(
                     .clip(RoundedCornerShape(24.dp)),
             )
             Spacer(Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = "INKVERSE",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    fontStyle = FontStyle.Italic,
-                )
-                Text(
-                    text = stringResource(MR.strings.ink_sua_jornada),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = "INKVERSE",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                fontStyle = FontStyle.Italic,
+            )
         }
         return
     }

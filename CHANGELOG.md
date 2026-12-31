@@ -1603,3 +1603,17 @@ Same as v0.19.6
   baixo já tinha borda e selecionado em gradiente.
 - Textos novos como recurso de idioma em inglês,
   português e pt-BR. Dados reais, nada inventado.
+
+## INKVERSE pacote 186 — cabeçalho sem lema
+
+- O Jefferson disse que não quer o lema
+  "LER • ASSISTIR • DESCOBRIR" do pacote 185.
+  Removido do cabeçalho do Início e as variantes do
+  mesmo estilo nas outras telas: "Navegar • Descobrir
+  • Ler" no Navegar e "Sua jornada, do seu jeito!"
+  na tela Mais. Fica só o nome INKVERSE no cabeçalho,
+  resto do visual neon intacto, só no layout
+  principal; os outros layouts continuam como estavam.
+- Strings dos três lemas removidas dos recursos de
+  idioma (inglês, português e pt-BR), sem referência
+  quebrada. Sem migração.

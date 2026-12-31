@@ -2057,19 +2057,16 @@
     <string name="ink_comece_assistir_e1">Start watching E1</string>
     <string name="ink_animes_em_alta">Trending anime</string>
     <string name="ink_pesquisar_reticencias">Search...</string>
-    <string name="ink_ler_assistir_descobrir">READ • WATCH • DISCOVER</string>
     <string name="ink_em_alta">Trending</string>
     <string name="ink_para_voce">For you</string>
     <string name="ink_animes_recomendados">Recommended Anime</string>
     <string name="ink_descubra_ainda_mais">Discover even more!</string>
     <string name="ink_descubra_mais_sub">Get personalized recommendations based on your history.</string>
     <string name="ink_ver_mais">See more</string>
-    <string name="ink_sua_jornada">Your journey, your way!</string>
     <string name="ink_fontes_disponiveis">Available Sources</string>
     <string name="ink_fontes_disponiveis_sub">Explore your favorite manga sources</string>
     <string name="ink_continue_onde_parou">Continue where you left off</string>
     <string name="ink_mais_antigo">Older</string>
     <string name="ink_dias_atras">days ago</string>
     <string name="ink_acessado_agora">Accessed now</string>
-    <string name="ink_navegar_descobrir_ler">Browse • Discover • Read</string>
 </resources>

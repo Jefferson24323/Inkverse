@@ -68,18 +68,13 @@ fun TabbedScreen(
             val searchEnabled = tab.searchEnabled
 
             // INKVERSE pacote 185 (v53): cabecalho do
-            // Navegar com identidade e lema no layout
-            // principal, igual ao conceito.
+            // Navegar com identidade no layout principal.
+            // Pacote 186: so o nome, sem lema.
             val principal = LocalAppLayout.current == AppLayout.INKVERSE
             SearchToolbar(
                 titleContent = {
                     if (principal) {
-                        AppBarTitle(
-                            title = "INKVERSE",
-                            subtitle = stringResource(
-                                MR.strings.ink_navegar_descobrir_ler,
-                            ),
-                        )
+                        AppBarTitle(title = "INKVERSE")
                     } else {
                         AppBarTitle(stringResource(titleRes))
                     }
