@@ -13,4 +13,8 @@
 
 ## Português
 
+- O modo noturno com preto absoluto agora funciona de verdade em qualquer layout do app: com ele ligado, o fundo das telas fica preto puro, mantendo as cores de destaque e os cartões. Ligar e desligar muda na hora.
+
 ## English
+
+- Absolute-black night mode now truly works in every app layout: with it on, screen backgrounds are pure black while accent colors and cards stay. Toggling it applies right away.

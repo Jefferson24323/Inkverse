@@ -2831,3 +2831,28 @@ mandando, como antes. Workflow do Montar sem mudanca
 (a trava de versao menor que a do codigo passa com o
 codigo ja renomeado). NOVIDADES anotado pt+en. Sem
 migracao, sem apagar dado, conta por ultimo.
+
+## INKVERSE pacote 239
+
+Preto absoluto em qualquer layout: o Jefferson mandou
+print de Configuracoes -> Aparencia em 2026-12-31 com
+o interruptor ligado, layout Disney+ e tema Padrao, e
+disse que o modo absoluto parecia nao pegar - o fundo
+continuava azul-marinho. Causa conferida no main
+pos-238: o AMOLED entra no esquema base do tema de
+cor, mas a paleta do layout (pacotes 156/175) era
+aplicada depois e sobrescrevia background, surface e
+containers com o fundo da paleta; so o layout
+INKVERSE, sem paleta propria, mostrava preto de
+verdade. O aplicarLayout agora recebe pretoAbsoluto:
+ligado, fundo, superficie e containers baixos sao
+preto puro em qualquer layout e o container da barra
+vira cinza quase preto neutro, mantendo destaque,
+cartoes, texto e bordas da paleta; desligado, volta
+exatamente ao que era. O TachiyomiTheme le o
+interruptor de forma reativa (collectAsState), entao
+muda na hora sem reiniciar, valendo no tema escuro do
+sistema e nos layouts de streaming (escuros mesmo com
+tema claro); INKVERSE com tema claro continua claro.
+NOVIDADES anotado pt+en. Sem migracao, sem apagar
+dado, conta por ultimo.

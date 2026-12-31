@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CatppuccinColorScheme
@@ -47,21 +48,35 @@ fun TachiyomiTheme(
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
     val appLayout by uiPreferences.appLayout.collectAsState()
+    // INKVERSE pacote 239: preto absoluto reativo,
+    // igual ao layout; ligar/desligar muda na hora.
+    val pretoAbsolutoPref by uiPreferences
+        .themeDarkAmoled.collectAsState()
+    val sistemaEscuro = isSystemInDarkTheme()
+    val pretoAbsoluto = (amoled ?: pretoAbsolutoPref) &&
+        (sistemaEscuro || appLayout != AppLayout.INKVERSE)
     val densidadePercentual by uiPreferences
         .visualDensityPercent.collectAsState()
     val textoPercentual by uiPreferences
         .textSizePercent.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme.get(),
-        isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get(),
+        isAmoled = amoled ?: pretoAbsolutoPref,
         content = {
             CompositionLocalProvider(LocalAppLayout provides appLayout) {
                 // Layout pinta o app inteiro: paleta e tipografia dele
                 // sobre o tema de cor escolhido, em todas as telas.
                 val esquemaBase = MaterialTheme.colorScheme
                 val tipografiaBase = MaterialTheme.typography
-                val esquema = remember(appLayout, esquemaBase) {
-                    esquemaBase.aplicarLayout(appLayout)
+                val esquema = remember(
+                    appLayout,
+                    esquemaBase,
+                    pretoAbsoluto,
+                ) {
+                    esquemaBase.aplicarLayout(
+                        appLayout,
+                        pretoAbsoluto,
+                    )
                 }
                 val tipografia = remember(appLayout, tipografiaBase) {
                     appLayout.tipografia(tipografiaBase)

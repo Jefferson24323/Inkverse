@@ -116,34 +116,56 @@ val AppLayout.paletaLayout: PaletaLayout?
 // O terciario continua sendo o do tema de cor (pacote 72) e o
 // Kototoro mantem tambem o destaque dele; nos layouts de streaming o
 // fundo e escuro como nos apps de referencia, mesmo com tema claro.
-fun ColorScheme.aplicarLayout(layout: AppLayout): ColorScheme {
-    val paleta = layout.paletaLayout ?: return this
+// INKVERSE pacote 239: com o preto absoluto ligado, fundo,
+// superficie e containers baixos sao preto puro em qualquer layout
+// (antes a paleta sobrescrevia o AMOLED do tema base e o fundo
+// continuava azul-marinho no Disney+). Destaque, cartoes, texto e
+// bordas continuam os da paleta, legiveis sobre o preto.
+fun ColorScheme.aplicarLayout(
+    layout: AppLayout,
+    pretoAbsoluto: Boolean = false,
+): ColorScheme {
+    val paleta = layout.paletaLayout
+    if (paleta == null) {
+        if (!pretoAbsoluto) return this
+        return copy(
+            background = Color.Black,
+            onBackground = Color.White,
+            surface = Color.Black,
+            onSurface = Color.White,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color.Black,
+        )
+    }
     val manterDestaque = layout == AppLayout.KOTOTORO
+    val fundo = if (pretoAbsoluto) Color.Black else paleta.fundo
+    val superficie = if (pretoAbsoluto) Color.Black else paleta.superficie
+    val container = if (pretoAbsoluto) Color(0xFF0C0C0C) else paleta.cartao
     return copy(
         primary = if (manterDestaque) primary else paleta.destaque,
         onPrimary = if (manterDestaque) onPrimary else paleta.sobreDestaque,
         primaryContainer = paleta.cartaoAlto,
         onPrimaryContainer = paleta.texto,
         secondary = if (manterDestaque) secondary else paleta.secundaria,
-        onSecondary = if (manterDestaque) onSecondary else paleta.fundo,
+        onSecondary = if (manterDestaque) onSecondary else fundo,
         secondaryContainer = paleta.cartaoAlto,
         onSecondaryContainer = paleta.texto,
         surfaceTint = paleta.destaque,
-        background = paleta.fundo,
+        background = fundo,
         onBackground = paleta.texto,
-        surface = paleta.superficie,
+        surface = superficie,
         onSurface = paleta.texto,
         surfaceVariant = paleta.cartao,
         onSurfaceVariant = paleta.textoSuave,
-        surfaceContainerLowest = paleta.fundo,
-        surfaceContainerLow = paleta.superficie,
-        surfaceContainer = paleta.cartao,
+        surfaceContainerLowest = fundo,
+        surfaceContainerLow = superficie,
+        surfaceContainer = container,
         surfaceContainerHigh = paleta.cartaoAlto,
         surfaceContainerHighest = paleta.cartaoAlto,
         outline = paleta.borda,
         outlineVariant = paleta.borda,
         inverseSurface = paleta.texto,
-        inverseOnSurface = paleta.fundo,
+        inverseOnSurface = fundo,
         inversePrimary = paleta.destaque,
     )
 }
