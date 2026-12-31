@@ -1510,3 +1510,42 @@ Same as v0.19.6
   em inglês, português e pt-BR. Contagens, tempos e
   capas continuam vindo dos dados reais; nenhum número
   inventado.
+
+## INKVERSE pacote 184 — Histórico de Mangás igual ao de Animes
+
+- O Jefferson mandou de novo o print do Histórico de
+  Animes em linha do tempo e disse: "Na parte de manga
+  pode ser igual". Só muda o layout principal INKVERSE;
+  os outros layouts escolhíveis continuam como estavam.
+- Histórico de Mangás igual ao de Animes do print:
+  chips Histórico/Atualizações/Calendário de
+  lançamentos com ícone e selecionado em gradiente
+  (Atualizações é a tela de atualizações de mangá que
+  já existe e Calendário abre os próximos lançamentos
+  que já existem; nenhum chip morto), título com ícone,
+  busca e lixeira de limpar tudo no topo com a
+  confirmação e a limpeza que já existiam, linha do
+  tempo por dia ("Hoje · 28 de dezembro"), cartões com
+  miniatura em paisagem, título, capítulo e página ou
+  concluído, hora, barra de progresso em gradiente
+  roxo/ciano, botão de continuar em gradiente,
+  coração de favoritar quando a obra não está na
+  biblioteca e lixeira por item (diálogo que já
+  existia). Tocar no cartão continua a leitura e tocar
+  na miniatura abre a obra.
+- O total de páginas do capítulo não fica salvo, então
+  não há fração real de progresso pra mostrar:
+  capítulo concluído enche a barra em gradiente e
+  capítulo em andamento mostra o gradiente suave, sem
+  inventar percentual. Dados reais, nada inventado.
+- A aba Tudo segue misturando mangá e anime, agora na
+  mesma linha do tempo por dia e nos mesmos cartões em
+  paisagem com progresso e continuar em gradiente e
+  hora no item; selo Mangá/Anime, tocar pra retomar,
+  capa pra abrir a obra e lixeira por item mantidos.
+  Item sem data conhecida cai num grupo próprio.
+- Textos reaproveitados dos recursos de idioma que já
+  existiam (histórico, atualizações, calendário,
+  capítulo, página, concluído, em andamento, hoje,
+  buscar, continuar lendo, sem data conhecida); nenhum
+  texto novo. Sem migração e sem consulta nova.

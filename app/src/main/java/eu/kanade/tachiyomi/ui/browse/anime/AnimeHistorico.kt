@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -59,11 +61,15 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.launch
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.UpcomingRoute
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -101,11 +107,62 @@ fun HistoricoComAnimes() {
         )
         Box(modifier = Modifier.weight(1f)) {
             when (midia) {
-                0 -> HistoryTab()
+                0 -> HistoricoEAtualizacoesMangas()
                 1 -> HistoricoEAtualizacoesAnimes()
                 // INKVERSE pacote 170 (item 58 do PDF):
                 // historico unico, manga e anime por data.
                 else -> HistoricoUnificadoContent()
+            }
+        }
+    }
+}
+
+// INKVERSE pacote 184: o lado de mangas ganha os mesmos
+// chips com icone do lado de animes, no layout principal.
+// Atualizacoes e a tela de atualizacoes de manga que ja
+// existe e Calendario abre a tela de proximos lancamentos
+// que ja existe; nenhum chip morto.
+@Composable
+fun HistoricoEAtualizacoesMangas() {
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    if (!principal) {
+        HistoryTab()
+        return
+    }
+    val navigator = LocalNavigator.current
+    var aba by remember { mutableIntStateOf(0) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            ChipHistoricoAnime(
+                texto = stringResource(MR.strings.ink_historico),
+                icone = MaterialSymbols.Rounded.Schedule,
+                ativo = aba == 0,
+                onClick = { aba = 0 },
+            )
+            ChipHistoricoAnime(
+                texto = stringResource(MR.strings.ink_atualizacoes),
+                icone = MaterialSymbols.Rounded.Notifications,
+                ativo = aba == 1,
+                onClick = { aba = 1 },
+            )
+            ChipHistoricoAnime(
+                texto = stringResource(
+                    MR.strings.ink_calendario_de_lancamentos,
+                ),
+                icone = MaterialSymbols.Rounded.CalendarMonth,
+                ativo = false,
+                onClick = { navigator.push(UpcomingRoute) },
+            )
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            when (aba) {
+                0 -> HistoryTab()
+                else -> UpdatesTab()
             }
         }
     }
@@ -524,10 +581,10 @@ fun HistoricoAnimesContent() {
 }
 
 // INKVERSE pacote 183: agrupamento do historico por dia.
-private fun chaveDiaHistorico(millis: Long): String =
+internal fun chaveDiaHistorico(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
 
-private fun rotuloDiaHistorico(millis: Long): String {
+internal fun rotuloDiaHistorico(millis: Long): String {
     val data = Calendar.getInstance().apply {
         timeInMillis = millis
     }

@@ -545,7 +545,7 @@ fun HistoricoEAtualizacoesAnimes() {
 // INKVERSE pacote 183: chip do historico de animes no
 // layout principal, selecionado em gradiente roxo/ciano.
 @Composable
-private fun ChipHistoricoAnime(
+internal fun ChipHistoricoAnime(
     texto: String,
     icone: ImageVector,
     ativo: Boolean,

@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.CancellationException
@@ -59,6 +63,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
@@ -103,6 +108,7 @@ fun HistoricoUnificadoContent() {
     var recarregar by remember { mutableIntStateOf(0) }
     var retomandoChave by remember { mutableStateOf<String?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
 
     LaunchedEffect(recarregar) {
         itens = try {
@@ -152,16 +158,41 @@ fun HistoricoUnificadoContent() {
 
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(
+            if (principal) 10.dp else 8.dp,
+        ),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "titulo") {
-            Text(
-                text = stringResource(MR.strings.ink_historico),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
+            if (principal) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(MR.strings.ink_historico),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            } else {
+                Text(
+                    text = stringResource(MR.strings.ink_historico),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(
+                        horizontal = 4.dp,
+                        vertical = 4.dp,
+                    ),
+                )
+            }
         }
         erro?.let { mensagem ->
             item(key = "erro") {
@@ -173,97 +204,235 @@ fun HistoricoUnificadoContent() {
                 )
             }
         }
-        items(itens, key = { it.chave }) { entrada ->
-            when (entrada) {
-                is ItemHistoricoUnificado.Manga -> {
-                    val item = entrada.item
-                    LinhaHistoricoUnificado(
-                        selo = stringResource(MR.strings.ink_manga),
-                        titulo = item.title,
-                        detalhe = detalheManga(item),
-                        quando = entrada.quando,
-                        progresso = null,
-                        retomando = false,
-                        capa = {
-                            MangaCover.Book(
-                                data = item.coverData,
-                                modifier = Modifier.size(width = 48.dp, height = 68.dp),
-                                onClick = { navigator.push(MangaRoute(item.mangaId)) },
+        if (principal) {
+            // INKVERSE pacote 184: a aba Tudo mistura os dois
+            // na mesma linha do tempo por dia dos lados
+            // separados, igual ao print.
+            val grupos = itens.groupBy { entrada ->
+                if (entrada.quando > 0) {
+                    chaveDiaHistorico(entrada.quando)
+                } else {
+                    "sem-data"
+                }
+            }
+            grupos.forEach { (chave, itensDoDia) ->
+                item(key = "dia-" + chave) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 11.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme.primary,
+                                ),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = if (chave == "sem-data") {
+                                stringResource(
+                                    MR.strings.ink_sem_data_conhecida,
+                                )
+                            } else {
+                                rotuloDiaHistorico(
+                                    itensDoDia.first().quando,
+                                )
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+                items(itensDoDia, key = { it.chave }) { entrada ->
+                    Row {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 15.dp)
+                                .width(2.dp)
+                                .height(96.dp)
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .outlineVariant,
+                                ),
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            EntradaHistoricoUnificado(
+                                entrada = entrada,
+                                principal = true,
+                                retomandoChave = retomandoChave,
+                                onRetomandoChave = {
+                                    retomandoChave = it
+                                },
+                                onErro = { erro = it },
+                                onRecarregar = { recarregar++ },
                             )
-                        },
-                        onRetomar = {
-                            context.startActivity(
-                                ReaderActivity.newIntent(
-                                    context,
-                                    item.mangaId,
-                                    item.chapterId,
+                        }
+                    }
+                }
+            }
+        } else {
+            items(itens, key = { it.chave }) { entrada ->
+                EntradaHistoricoUnificado(
+                    entrada = entrada,
+                    principal = false,
+                    retomandoChave = retomandoChave,
+                    onRetomandoChave = { retomandoChave = it },
+                    onErro = { erro = it },
+                    onRecarregar = { recarregar++ },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntradaHistoricoUnificado(
+    entrada: ItemHistoricoUnificado,
+    principal: Boolean,
+    retomandoChave: String?,
+    onRetomandoChave: (String?) -> Unit,
+    onErro: (String?) -> Unit,
+    onRecarregar: () -> Unit,
+) {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val escopo = rememberCoroutineScope()
+    when (entrada) {
+        is ItemHistoricoUnificado.Manga -> {
+            val item = entrada.item
+            LinhaHistoricoUnificado(
+                selo = stringResource(MR.strings.ink_manga),
+                titulo = item.title,
+                detalhe = detalheManga(item),
+                quando = entrada.quando,
+                progresso = when {
+                    item.chapterRead -> 1f
+                    // Sem total de paginas salvo nao ha fracao
+                    // real: -1 vira gradiente suave na linha.
+                    principal && item.lastPageRead > 0 -> -1f
+                    else -> null
+                },
+                retomando = false,
+                principal = principal,
+                capa = {
+                    if (principal) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 96.dp, height = 64.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .surfaceVariant,
+                                )
+                                .clickable {
+                                    navigator.push(
+                                        MangaRoute(item.mangaId),
+                                    )
+                                },
+                        ) {
+                            AsyncImage(
+                                model = item.coverData,
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        MangaCover.Book(
+                            data = item.coverData,
+                            modifier = Modifier.size(
+                                width = 48.dp,
+                                height = 68.dp,
+                            ),
+                            onClick = {
+                                navigator.push(MangaRoute(item.mangaId))
+                            },
+                        )
+                    }
+                },
+                onRetomar = {
+                    context.startActivity(
+                        ReaderActivity.newIntent(
+                            context,
+                            item.mangaId,
+                            item.chapterId,
+                        ),
+                    )
+                },
+                onRemover = {
+                    escopo.launch {
+                        runCatching {
+                            context.applicationContext.appGraph
+                                .removeHistory.await(item)
+                        }
+                        onRecarregar()
+                    }
+                },
+            )
+        }
+        is ItemHistoricoUnificado.Anime -> {
+            val item = entrada.item
+            LinhaHistoricoUnificado(
+                selo = stringResource(MR.strings.ink_anime),
+                titulo = item.animeTitulo,
+                detalhe = detalheAnime(item),
+                quando = entrada.quando,
+                progresso = if (
+                    item.duracaoMs > 0 && item.posicaoMs > 0
+                ) {
+                    (item.posicaoMs.toFloat() / item.duracaoMs.toFloat())
+                        .coerceIn(0f, 1f)
+                } else {
+                    null
+                },
+                retomando = retomandoChave == entrada.chave,
+                principal = principal,
+                capa = {
+                    CapaAnimeHistorico(
+                        item = item,
+                        principal = principal,
+                        onClick = {
+                            AnimeFontes.lembrarAnime(
+                                item.fonteId,
+                                SAnime.create().apply {
+                                    url = item.animeUrl
+                                    title = item.animeTitulo
+                                    thumbnail_url = item.capa
+                                },
+                            )
+                            navigator.push(
+                                AnimeDetailsRoute(
+                                    item.fonteId,
+                                    item.animeUrl,
                                 ),
                             )
                         },
-                        onRemover = {
-                            escopo.launch {
-                                runCatching {
-                                    context.applicationContext.appGraph
-                                        .removeHistory.await(item)
-                                }
-                                recarregar++
-                            }
-                        },
                     )
-                }
-                is ItemHistoricoUnificado.Anime -> {
-                    val item = entrada.item
-                    LinhaHistoricoUnificado(
-                        selo = stringResource(MR.strings.ink_anime),
-                        titulo = item.animeTitulo,
-                        detalhe = detalheAnime(item),
-                        quando = entrada.quando,
-                        progresso = if (item.duracaoMs > 0 && item.posicaoMs > 0) {
-                            (item.posicaoMs.toFloat() / item.duracaoMs.toFloat())
-                                .coerceIn(0f, 1f)
-                        } else {
-                            null
-                        },
-                        retomando = retomandoChave == entrada.chave,
-                        capa = {
-                            CapaAnimeHistorico(
-                                item = item,
-                                onClick = {
-                                    AnimeFontes.lembrarAnime(
-                                        item.fonteId,
-                                        SAnime.create().apply {
-                                            url = item.animeUrl
-                                            title = item.animeTitulo
-                                            thumbnail_url = item.capa
-                                        },
-                                    )
-                                    navigator.push(
-                                        AnimeDetailsRoute(item.fonteId, item.animeUrl),
-                                    )
-                                },
+                },
+                onRetomar = {
+                    if (retomandoChave == null) {
+                        onRetomandoChave(entrada.chave)
+                        onErro(null)
+                        escopo.launch {
+                            onErro(retomarEpisodioSalvo(context, item))
+                            onRetomandoChave(null)
+                        }
+                    }
+                },
+                onRemover = {
+                    escopo.launch {
+                        runCatching {
+                            AnimeBanco.removerHistorico(
+                                context,
+                                item.animeId,
                             )
-                        },
-                        onRetomar = {
-                            if (retomandoChave == null) {
-                                retomandoChave = entrada.chave
-                                erro = null
-                                escopo.launch {
-                                    erro = retomarEpisodioSalvo(context, item)
-                                    retomandoChave = null
-                                }
-                            }
-                        },
-                        onRemover = {
-                            escopo.launch {
-                                runCatching {
-                                    AnimeBanco.removerHistorico(context, item.animeId)
-                                }
-                                recarregar++
-                            }
-                        },
-                    )
-                }
-            }
+                        }
+                        onRecarregar()
+                    }
+                },
+            )
         }
     }
 }
@@ -299,11 +468,18 @@ private fun detalheAnime(item: HistoricoAnimeSalvo): String {
 }
 
 @Composable
-private fun CapaAnimeHistorico(item: HistoricoAnimeSalvo, onClick: () -> Unit) {
+private fun CapaAnimeHistorico(
+    item: HistoricoAnimeSalvo,
+    principal: Boolean,
+    onClick: () -> Unit,
+) {
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 68.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .size(
+                width = if (principal) 96.dp else 48.dp,
+                height = if (principal) 64.dp else 68.dp,
+            )
+            .clip(RoundedCornerShape(if (principal) 10.dp else 8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -333,12 +509,13 @@ private fun LinhaHistoricoUnificado(
     quando: Long,
     progresso: Float?,
     retomando: Boolean,
+    principal: Boolean,
     capa: @Composable () -> Unit,
     onRetomar: () -> Unit,
     onRemover: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(if (principal) 16.dp else 14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = 1.dp,
@@ -350,7 +527,7 @@ private fun LinhaHistoricoUnificado(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(if (principal) 12.dp else 10.dp),
         ) {
             capa()
             Spacer(Modifier.width(10.dp))
@@ -371,7 +548,14 @@ private fun LinhaHistoricoUnificado(
                     }
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = formatarQuandoUnificado(quando),
+                        text = if (principal && quando > 0) {
+                            SimpleDateFormat(
+                                "HH:mm",
+                                Locale("pt", "BR"),
+                            ).format(Date(quando))
+                        } else {
+                            formatarQuandoUnificado(quando)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -394,11 +578,49 @@ private fun LinhaHistoricoUnificado(
                     )
                 }
                 if (progresso != null) {
-                    Spacer(Modifier.height(5.dp))
-                    LinearProgressIndicator(
-                        progress = { progresso },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Spacer(Modifier.height(if (principal) 6.dp else 5.dp))
+                    if (principal) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .surfaceVariant,
+                                ),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(
+                                        if (progresso < 0f) {
+                                            1f
+                                        } else {
+                                            progresso
+                                        },
+                                    )
+                                    .height(4.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFF7C3AED),
+                                                Color(0xFF06B6D4),
+                                            ),
+                                        ),
+                                        alpha = if (progresso < 0f) {
+                                            0.35f
+                                        } else {
+                                            1f
+                                        },
+                                    ),
+                            )
+                        }
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { progresso },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(6.dp))
@@ -407,15 +629,35 @@ private fun LinhaHistoricoUnificado(
             } else {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(if (principal) 40.dp else 36.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .then(
+                            if (principal) {
+                                Modifier.background(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                )
+                            } else {
+                                Modifier.background(
+                                    MaterialTheme.colorScheme
+                                        .primaryContainer,
+                                )
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
                         contentDescription = stringResource(MR.strings.ink_continuar),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = if (principal) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
                     )
                 }
             }
