@@ -707,11 +707,13 @@ WHERE a.favorite = 1 AND e.seen = 0;
 -- biblioteca inteira.
 getAnimeWidgetNext:
 SELECT
-    anime_id, title, thumbnail_url, episode_name,
-    episode_number, kind, at
+    anime_id, source_id, anime_url, title, thumbnail_url,
+    episode_name, episode_number, kind, at
 FROM (
     SELECT
         a.id AS anime_id,
+        a.source_id AS source_id,
+        a.url AS anime_url,
         a.title AS title,
         coalesce(a.custom_thumbnail_url, a.thumbnail_url)
             AS thumbnail_url,
@@ -731,6 +733,8 @@ FROM (
     UNION ALL
     SELECT
         a.id AS anime_id,
+        a.source_id AS source_id,
+        a.url AS anime_url,
         a.title AS title,
         coalesce(a.custom_thumbnail_url, a.thumbnail_url)
             AS thumbnail_url,

@@ -52,12 +52,25 @@ data class ConfigAtualizacaoAutomaticaAnimes(
     val somenteWifi: Boolean,
 )
 
+// INKVERSE pacote 205: obra com episodio novo pra
+// notificacao por obra, igual a do manga. Quem monta a
+// lista ja tirou categoria protegida; modo anonimo nem
+// chama o aviso.
+data class ObraNovaAnime(
+    val animeId: Long,
+    val fonteId: Long,
+    val animeUrl: String,
+    val titulo: String,
+    val episodioIds: List<Long>,
+)
+
 object AnimeAtualizacaoAutomatica {
 
     private const val PREFS = "inkverse_anime"
     private const val NOME_TRABALHO = "inkverse_anime_atualizacao_automatica"
     private const val CANAL_ID = "anime_atualizacoes_channel"
     private const val ID_NOTIFICACAO = -804
+    private const val GRUPO_NOTIFICACAO = "inkverse_anime_novos"
 
     private val INTERVALOS = setOf(6, 12, 24)
     private val LIMITES = setOf(50, 100, 200, 500)
@@ -186,9 +199,12 @@ object AnimeAtualizacaoAutomatica {
     internal fun avisarEpisodiosNovos(
         context: Context,
         novos: Int,
-        titulos: List<String>,
-        episodioIds: LongArray,
+        obras: List<ObraNovaAnime>,
     ) {
+        val titulos = obras.map { it.titulo }
+        val episodioIds = obras
+            .flatMap { it.episodioIds }
+            .toLongArray()
         if (novos <= 0) return
         try {
             NotificationManagerCompat.from(context)
@@ -239,6 +255,11 @@ object AnimeAtualizacaoAutomatica {
                     )
                 }
                 setAutoCancel(true)
+                setGroup(GRUPO_NOTIFICACAO)
+                setGroupSummary(true)
+                setGroupAlertBehavior(
+                    NotificationCompat.GROUP_ALERT_SUMMARY,
+                )
                 intencaoAbrirAtualizacoes(context)?.let {
                     setContentIntent(it)
                 }
@@ -277,10 +298,116 @@ object AnimeAtualizacaoAutomatica {
                 }
             }.build()
             context.notify(ID_NOTIFICACAO, notificacao)
+            // INKVERSE pacote 205: uma notificacao por
+            // obra, igual ao manga, abrindo o anime certo
+            // com as acoes dele. Com ocultar conteudo
+            // ligado, nenhuma por obra aparece (so o
+            // resumo sem titulo), igual ao manga. Teto de
+            // 25 por rodada pra rodada manual grande nao
+            // inundar a barra; o resumo conta o total.
+            if (!ocultar) {
+                obras.take(25).forEach { obra ->
+                    avisarObra(context, obra)
+                }
+            }
         } catch (e: Exception) {
             // Sem canal ou sem permissao, o aviso so nao
             // aparece; o episodio novo fica em Atualizacoes.
         }
+    }
+
+    private fun avisarObra(
+        context: Context,
+        obra: ObraNovaAnime,
+    ) {
+        val idObra = ("inkverse-anime-" + obra.animeId).hashCode()
+        val quantidade = obra.episodioIds.size
+        val texto = if (quantidade == 1) {
+            context.stringResource(
+                MR.strings.ink_notif_episodio_novo_um,
+            )
+        } else {
+            quantidade.toString() + " " + context.stringResource(
+                MR.strings.ink_notif_episodios_novos_varios,
+            )
+        }
+        val ids = obra.episodioIds.toLongArray()
+        val notificacao = context.notificationBuilder(CANAL_ID) {
+            setSmallIcon(android.R.drawable.stat_notify_sync)
+            setContentTitle(obra.titulo)
+            setContentText(texto)
+            setStyle(
+                NotificationCompat.BigTextStyle().bigText(texto),
+            )
+            setGroup(GRUPO_NOTIFICACAO)
+            setGroupAlertBehavior(
+                NotificationCompat.GROUP_ALERT_SUMMARY,
+            )
+            setAutoCancel(true)
+            setContentIntent(
+                intencaoAbrirAnime(context, obra, idObra),
+            )
+            addAction(
+                android.R.drawable.ic_menu_view,
+                context.stringResource(
+                    MR.strings.ink_ver_episodios,
+                ),
+                intencaoAbrirAnime(context, obra, idObra),
+            )
+            if (ids.isNotEmpty()) {
+                addAction(
+                    android.R.drawable.checkbox_on_background,
+                    context.stringResource(
+                        MR.strings.ink_marcar_assistidos,
+                    ),
+                    NotificationReceiver
+                        .marcarAtualizacoesAnimePendingBroadcast(
+                            context,
+                            ids,
+                            idObra,
+                            "anime-" + obra.animeId,
+                        ),
+                )
+                addAction(
+                    android.R.drawable.stat_sys_download_done,
+                    context.stringResource(
+                        MR.strings.ink_baixar_episodio,
+                    ),
+                    NotificationReceiver
+                        .baixarAtualizacoesAnimePendingBroadcast(
+                            context,
+                            ids,
+                            idObra,
+                            "anime-" + obra.animeId,
+                        ),
+                )
+            }
+        }.build()
+        context.notify(idObra, notificacao)
+    }
+
+    // Abre o anime certo da notificacao por obra.
+    private fun intencaoAbrirAnime(
+        context: Context,
+        obra: ObraNovaAnime,
+        idObra: Int,
+    ): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction(Constants.SHORTCUT_ANIME)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )
+            .putExtra(Constants.ANIME_SOURCE_EXTRA, obra.fonteId)
+            .putExtra(Constants.ANIME_URL_EXTRA, obra.animeUrl)
+            .putExtra("notificationId", idObra)
+        return PendingIntent.getActivity(
+            context,
+            idObra,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     // Abre direto nas Atualizacoes de anime (Historico,

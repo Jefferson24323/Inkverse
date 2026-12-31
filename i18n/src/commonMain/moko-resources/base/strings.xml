@@ -2197,4 +2197,9 @@
     <string name="ink_mover_pro_fim">Move to bottom</string>
     <string name="ink_mover_anime_pro_topo">Move anime to top</string>
     <string name="ink_mover_anime_pro_fim">Move anime to bottom</string>
+    <string name="ink_atalho_atualizacoes_anime_curto">Updates</string>
+    <string name="ink_atalho_atualizacoes_anime">Anime updates</string>
+    <string name="ink_atalho_historico_anime_curto">History</string>
+    <string name="ink_atalho_historico_anime">Anime history</string>
+    <string name="ink_ver_episodios">View episodes</string>
 </resources>

@@ -30,4 +30,13 @@ object Constants {
     // INKVERSE pacote 196: notificacao de episodios
     // novos abre direto nas Atualizacoes de anime.
     const val SHORTCUT_ANIME_UPDATES = "eu.kanade.tachiyomi.SHOW_ANIME_UPDATES"
+
+    // INKVERSE pacote 205: abrir o anime certo (widget,
+    // notificacao por obra), igual ao SHORTCUT_MANGA, e
+    // atalho de Historico de anime igual ao de manga.
+    const val SHORTCUT_ANIME = "eu.kanade.tachiyomi.SHOW_ANIME"
+    const val ANIME_SOURCE_EXTRA = "anime_source"
+    const val ANIME_URL_EXTRA = "anime_url"
+    const val SHORTCUT_ANIME_HISTORY =
+        "eu.kanade.tachiyomi.SHOW_ANIME_HISTORY"
 }

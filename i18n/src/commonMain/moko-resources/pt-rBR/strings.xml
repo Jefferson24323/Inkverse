@@ -2004,4 +2004,9 @@
     <string name="ink_mover_pro_fim">Mover pro fim</string>
     <string name="ink_mover_anime_pro_topo">Mover anime pro topo</string>
     <string name="ink_mover_anime_pro_fim">Mover anime pro fim</string>
+    <string name="ink_atalho_atualizacoes_anime_curto">Atualizações</string>
+    <string name="ink_atalho_atualizacoes_anime">Atualizações de anime</string>
+    <string name="ink_atalho_historico_anime_curto">Histórico</string>
+    <string name="ink_atalho_historico_anime">Histórico de anime</string>
+    <string name="ink_ver_episodios">Ver episódios</string>
 </resources>

@@ -50,6 +50,32 @@
             android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
             android:targetPackage="${applicationId}" />
     </shortcut>
+    <!-- INKVERSE pacote 205: atalhos de Atualizacoes e
+         Historico de anime, igual aos de manga. -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_new_releases_48dp"
+        android:shortcutDisabledMessage="@string/app_not_available"
+        android:shortcutId="ink_atualizacoes_anime"
+        android:shortcutLongLabel="@string/ink_atalho_atualizacoes_anime"
+        android:shortcutShortLabel="@string/ink_atalho_atualizacoes_anime_curto">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_ANIME_UPDATES"
+            android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_history_48dp"
+        android:shortcutDisabledMessage="@string/app_not_available"
+        android:shortcutId="ink_historico_anime"
+        android:shortcutLongLabel="@string/ink_atalho_historico_anime"
+        android:shortcutShortLabel="@string/ink_atalho_historico_anime_curto">
+        <intent
+            android:action="eu.kanade.tachiyomi.SHOW_ANIME_HISTORY"
+            android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
+            android:targetPackage="${applicationId}" />
+    </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@drawable/sc_collections_bookmark_48dp"

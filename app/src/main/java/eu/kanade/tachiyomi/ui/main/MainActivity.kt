@@ -86,6 +86,7 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeRepoDeepLinkEvent
 import eu.kanade.tachiyomi.ui.browse.anime.WidgetProximosEpisodios
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
@@ -110,6 +111,8 @@ import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
 import mihon.core.metro.metroGraph
 import mihon.core.migration.Migrator
+import mihon.core.navigation.AnimeDetailsRoute
+import mihon.core.navigation.AnimeExtensionStoresRoute
 import mihon.core.navigation.AssistContentManager
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.DeepLinkRoute
@@ -743,6 +746,36 @@ class MainActivity : BaseActivity() {
                 navigator.popToRoot()
                 TabEvent.History
             }
+            // INKVERSE pacote 205: toque no widget e na
+            // notificacao por obra abre o anime certo,
+            // igual ao SHORTCUT_MANGA abre o manga certo.
+            Constants.SHORTCUT_ANIME -> {
+                val fonteId = intent.getLongExtra(
+                    Constants.ANIME_SOURCE_EXTRA,
+                    -1L,
+                )
+                val animeUrl = intent.getStringExtra(
+                    Constants.ANIME_URL_EXTRA,
+                )
+                if (fonteId > -1L && !animeUrl.isNullOrBlank()) {
+                    navigator.replaceAll(
+                        AnimeDetailsRoute(fonteId, animeUrl),
+                    )
+                }
+                null
+            }
+            // INKVERSE pacote 205: atalho de Historico de
+            // anime, igual ao de manga, caindo no lado
+            // Animes do Historico.
+            Constants.SHORTCUT_ANIME_HISTORY -> {
+                getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("midia_divisao_historico", 1)
+                    .putInt("historico_aba_anime", 0)
+                    .apply()
+                navigator.popToRoot()
+                TabEvent.History
+            }
             Intent.ACTION_APPLICATION_PREFERENCES -> {
                 navigator.popToRoot()
                 navigator.openSettings(twoPane = resources.configuration.isTabletUi())
@@ -772,6 +805,18 @@ class MainActivity : BaseActivity() {
                 if (intent.data.toString().endsWith(".tachibk")) {
                     navigator.replaceAll(RestoreBackupRoute(intent.data.toString()))
                 }
+                // INKVERSE pacote 205: link de adicionar
+                // repositorio de anime cai nas lojas de
+                // anime, com o endereco ja preenchido pra
+                // confirmar, igual ao do manga.
+                else if (intent.isAddAnimeRepoIntent()) {
+                    intent.data?.getQueryParameter("url")?.let { repoUrl ->
+                        navigator.replaceAll(AnimeExtensionStoresRoute)
+                        resultEventBus.sendResult(
+                            AnimeRepoDeepLinkEvent(repoUrl),
+                        )
+                    }
+                }
                 // Deep link to add extension store
                 else if (intent.isAddExtensionStoreIntent()) {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->
@@ -795,6 +840,14 @@ class MainActivity : BaseActivity() {
     private fun Intent.isAddExtensionStoreIntent(): Boolean {
         return (scheme == "tachiyomi" && data?.host == "add-repo") ||
             (scheme == "mihon" && data?.host == "extension-store")
+    }
+
+    // INKVERSE pacote 205: formatos de link de loja de
+    // anime (o das lojas de anime e o proprio do app).
+    // Os formatos do manga continuam caindo no manga.
+    private fun Intent.isAddAnimeRepoIntent(): Boolean {
+        return (scheme == "aniyomi" && data?.host == "add-repo") ||
+            (scheme == "inkverse" && data?.host == "add-anime-repo")
     }
 
     companion object {

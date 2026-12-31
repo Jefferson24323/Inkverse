@@ -2135,3 +2135,35 @@ Same as v0.19.6
   pro lote inteiro. 11 textos novos nos três idiomas;
   NOVIDADES pt/en anotado. Sem migração, sem apagar
   dado, função, biblioteca, histórico ou progresso.
+
+## INKVERSE pacote 205 — paridade mangá x anime (leva 13)
+
+- Abrir o anime certo, igual ao mangá: URL compartilhada
+  ou de deeplink resolve na fonte de anime instalada que
+  sabe resolver o endereço (ResolvableAnimeSource) e abre
+  os detalhes do anime; URL com título junto também
+  resolve, e o que não resolve cai na busca global como
+  antes. Compartilhar anime agora manda o endereço da
+  página na fonte, igual ao mangá.
+- Toque na linha do widget de próximos episódios abre o
+  anime certo (fonte e endereço na consulta do widget,
+  pedido único por anime); tocar fora continua abrindo o
+  app. Categoria protegida e bloqueio do app continuam
+  fora do widget.
+- Notificação de episódios novos por obra, igual à do
+  mangá: resumo agrupado mais uma por anime (teto de 25
+  por rodada) abrindo o anime certo, com Ver episódios,
+  Marcar assistidos e Baixar só daquele anime. Com
+  ocultar conteúdo ligado só aparece o resumo sem
+  título; modo anônimo e categoria protegida continuam
+  fora do aviso.
+- Link de adicionar repositório de anime
+  (aniyomi://add-repo?url=... e
+  inkverse://add-anime-repo?url=...) cai nas lojas de
+  anime com o endereço preenchido pra confirmar, igual
+  ao do mangá; os formatos do mangá não mudaram.
+- Atalhos de Atualizações e Histórico de anime ao
+  segurar o ícone, igual aos de mangá. 5 textos novos
+  nos três idiomas; NOVIDADES pt/en anotado. Sem
+  migração, sem apagar dado, função, biblioteca,
+  histórico ou progresso.

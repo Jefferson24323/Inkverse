@@ -308,8 +308,11 @@ object AnimeAtualizador {
         // vai pra notificacao; categoria protegida nao
         // vaza titulo nem contagem.
         val novosVisiveis = AtomicInteger(0)
-        val titulosVisiveis =
-            Collections.synchronizedList(mutableListOf<String>())
+        // INKVERSE pacote 205: obras visiveis pra
+        // notificacao por obra, igual a do manga.
+        val obrasVisiveis = Collections.synchronizedList(
+            mutableListOf<ObraNovaAnime>(),
+        )
         val idsVisiveis =
             Collections.synchronizedList(mutableListOf<Long>())
         val bloqueadas = runCatching { categoriasBloqueadas(context) }
@@ -409,8 +412,14 @@ object AnimeAtualizador {
                                             novosVisiveis.addAndGet(
                                                 achados.size,
                                             )
-                                            titulosVisiveis.add(
-                                                anime.titulo,
+                                            obrasVisiveis.add(
+                                                ObraNovaAnime(
+                                                    animeId = anime.id,
+                                                    fonteId = anime.fonteId,
+                                                    animeUrl = anime.url,
+                                                    titulo = anime.titulo,
+                                                    episodioIds = achados,
+                                                ),
                                             )
                                             idsVisiveis.addAll(achados)
                                         }
@@ -503,11 +512,8 @@ object AnimeAtualizador {
                 AnimeAtualizacaoAutomatica.avisarEpisodiosNovos(
                     context,
                     novosVisiveis.get(),
-                    synchronized(titulosVisiveis) {
-                        titulosVisiveis.toList()
-                    },
-                    synchronized(idsVisiveis) {
-                        idsVisiveis.toLongArray()
+                    synchronized(obrasVisiveis) {
+                        obrasVisiveis.toList()
                     },
                 )
             }

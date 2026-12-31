@@ -296,9 +296,19 @@ class NotificationReceiver : BroadcastReceiver() {
             context: Context,
             episodioIds: LongArray,
             notificationId: Int,
+            chave: String? = null,
         ): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java)
                 .setAction(ACTION_MARK_ANIME_UPDATES_WATCHED)
+                // INKVERSE pacote 205: chave por obra na
+                // notificacao por anime, senao o Android
+                // reusaria a acao de outro anime.
+                .apply {
+                    if (chave != null) {
+                        data = "inkverse://anime-notif/$chave/marcar"
+                            .toUri()
+                    }
+                }
                 .putExtra(EXTRA_EPISODE_IDS, episodioIds)
                 .putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             return PendingIntent.getBroadcast(
@@ -314,9 +324,16 @@ class NotificationReceiver : BroadcastReceiver() {
             context: Context,
             episodioIds: LongArray,
             notificationId: Int,
+            chave: String? = null,
         ): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java)
                 .setAction(ACTION_DOWNLOAD_ANIME_UPDATES)
+                .apply {
+                    if (chave != null) {
+                        data = "inkverse://anime-notif/$chave/baixar"
+                            .toUri()
+                    }
+                }
                 .putExtra(EXTRA_EPISODE_IDS, episodioIds)
                 .putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             return PendingIntent.getBroadcast(

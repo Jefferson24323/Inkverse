@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import java.text.DateFormat
@@ -35,7 +36,8 @@ import java.util.Date
 // widget so mostra o aviso de bloqueado, igual ao
 // widget de atualizacoes de manga. Atualiza a cada
 // 30 minutos pelo sistema e ao abrir o app, sem
-// gastar bateria a toa. Tocar abre o app.
+// gastar bateria a toa. Pacote 205: tocar na linha
+// abre o anime certo; tocar fora abre o app.
 class WidgetProximosEpisodios : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -125,9 +127,31 @@ class WidgetProximosEpisodios : AppWidgetProvider() {
             if (capa != null) {
                 linha.setImageViewBitmap(R.id.widget_item_capa, capa)
             }
+            // INKVERSE pacote 205: tocar na linha abre o
+            // anime certo, nao so o app. Pedido unico por
+            // anime, senao um toque abriria o outro anime.
+            val abrirAnime = PendingIntent.getActivity(
+                context,
+                ("inkverse-widget-" + item.animeId).hashCode(),
+                Intent(context, MainActivity::class.java).apply {
+                    action = Constants.SHORTCUT_ANIME
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra(
+                        Constants.ANIME_SOURCE_EXTRA,
+                        item.fonteId,
+                    )
+                    putExtra(
+                        Constants.ANIME_URL_EXTRA,
+                        item.animeUrl,
+                    )
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE,
+            )
             linha.setOnClickPendingIntent(
                 R.id.widget_item_raiz,
-                abrirApp,
+                abrirAnime,
             )
             visao.addView(R.id.widget_lista, linha)
         }

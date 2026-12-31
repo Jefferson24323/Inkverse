@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.result.ResultEffect
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
@@ -60,12 +61,21 @@ internal fun RepositoriosAnimeContent(
     estado: AnimeCatalogoState,
     contentPadding: PaddingValues,
     aoVoltar: (() -> Unit)? = null,
+    // INKVERSE pacote 205: endereco vindo de link de
+    // adicionar repositorio, ja preenchido pra pessoa
+    // confirmar tocando em Adicionar, igual ao manga.
+    enderecoInicial: String? = null,
 ) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
-    var entrada by remember { mutableStateOf("") }
-    var mostrarFormulario by remember {
-        mutableStateOf(estado.repositorios.isEmpty())
+    var entrada by remember(enderecoInicial) {
+        mutableStateOf(enderecoInicial.orEmpty())
+    }
+    var mostrarFormulario by remember(enderecoInicial) {
+        mutableStateOf(
+            estado.repositorios.isEmpty() ||
+                !enderecoInicial.isNullOrBlank(),
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -369,6 +379,12 @@ fun AnimeLojasConfiguracoesScreen() {
     val navigator = LocalNavigator.current
     val escopo = rememberCoroutineScope()
     val estado = remember { AnimeCatalogoState() }
+    var enderecoDoLink by remember { mutableStateOf<String?>(null) }
+    // INKVERSE pacote 205: link de adicionar repositorio
+    // de anime, igual ao evento do manga.
+    ResultEffect<AnimeRepoDeepLinkEvent> {
+        enderecoDoLink = it.url
+    }
     LaunchedEffect(Unit) {
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
@@ -377,6 +393,12 @@ fun AnimeLojasConfiguracoesScreen() {
             estado = estado,
             contentPadding = contentPadding,
             aoVoltar = { navigator.pop() },
+            enderecoInicial = enderecoDoLink,
         )
     }
 }
+
+// INKVERSE pacote 205: evento do link de adicionar
+// repositorio de anime (MainActivity manda, lojas
+// recebem), igual ao ExtensionStoreDeepLinkEvent.
+data class AnimeRepoDeepLinkEvent(val url: String)

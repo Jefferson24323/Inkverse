@@ -1389,12 +1389,18 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             menuDetalhesAberto = false
                             val atual = anime
                             if (atual != null) {
+                                // INKVERSE pacote 205: compartilha
+                                // o endereco da pagina na fonte
+                                // (getAnimeUrl), igual ao manga;
+                                // antes URL relativa ia sem link
+                                // e quem recebia nao abria nada.
+                                val endereco = (
+                                    carregada?.fonte as? AnimeHttpSource
+                                    )?.let { fonteHttp ->
+                                    urlWebDoAnime(fonteHttp, atual)
+                                }
                                 val texto = atual.title +
-                                    (
-                                        atual.url.takeIf {
-                                            it.startsWith("http")
-                                        }?.let { "\n" + it } ?: ""
-                                        )
+                                    (endereco?.let { "\n" + it } ?: "")
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, texto)

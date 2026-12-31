@@ -141,6 +141,10 @@ data class LancamentoAnimeSalvo(
 // assistido de anime em andamento).
 data class ProximoEpisodioWidget(
     val animeId: Long,
+    // INKVERSE pacote 205: fonte e endereco pra o toque
+    // no widget abrir o anime certo.
+    val fonteId: Long,
+    val animeUrl: String,
     val titulo: String,
     val capa: String?,
     val episodioNome: String?,
@@ -997,6 +1001,8 @@ object AnimeBanco {
             limit = (limite * 3).toLong(),
         ) {
                 animeId,
+                fonteId,
+                animeUrl,
                 titulo,
                 capa,
                 episodioNome,
@@ -1006,6 +1012,8 @@ object AnimeBanco {
             ->
             ProximoEpisodioWidget(
                 animeId = animeId,
+                fonteId = fonteId,
+                animeUrl = animeUrl,
                 titulo = titulo,
                 capa = capa,
                 episodioNome = episodioNome,

@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -41,6 +42,12 @@ fun DeepLinkScreen(query: String) {
         when (val result = state) {
             is DeepLinkViewModel.State.Loading -> Unit
             is DeepLinkViewModel.State.NoResults -> navigator.replace(GlobalSearchRoute(query))
+            // INKVERSE pacote 205: abre o anime certo.
+            is DeepLinkViewModel.State.AnimeResult -> {
+                navigator.replace(
+                    AnimeDetailsRoute(result.fonteId, result.animeUrl),
+                )
+            }
             is DeepLinkViewModel.State.Result -> {
                 if (result.chapterId == null) {
                     navigator.replace(MangaRoute(result.manga.id, true))
