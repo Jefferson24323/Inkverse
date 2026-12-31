@@ -28,6 +28,7 @@ import eu.kanade.tachiyomi.ui.browse.BuscaUnificadaScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBuscaGlobalScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloadsScreen
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeExtensaoDetalhesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeLojasConfiguracoesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.DiagnosticoScreen
@@ -132,6 +133,19 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<ExtensionDetailsRoute> { route ->
         ExtensionDetailsScreen(route.pkgName)
+    }
+    // INKVERSE pacote 200: detalhes da extensao de anime.
+    entry<AnimeExtensionDetailsRoute> { route ->
+        AnimeExtensaoDetalhesScreen(
+            pacote = route.pacote,
+            nome = route.nome,
+            siteUrl = route.siteUrl,
+            repositorio = route.repositorio,
+            idioma = route.idioma,
+            versaoCatalogo = route.versaoCatalogo,
+            iconeUrl = route.iconeUrl,
+            adulta = route.adulta,
+        )
     }
     entry<ExtensionFilterRoute> {
         ExtensionFilterScreen()

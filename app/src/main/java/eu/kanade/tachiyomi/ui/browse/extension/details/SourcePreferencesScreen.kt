@@ -157,7 +157,22 @@ fun AnimeSourcePreferencesScreen(
         )
         return
     }
-    ExtensionPreferencesContent { savedDialogKey ->
+    ExtensionPreferencesContent(
+        // INKVERSE pacote 200: os itens do INKVERSE
+        // (qualidade desta fonte, site, cookies e
+        // desinstalar) aparecem tambem quando a fonte
+        // tem configuracoes proprias, embaixo delas.
+        itensExtras = {
+            AnimeItensInkverseFonte(
+                titulo = atual.nome,
+                pacote = atual.pacote,
+                sourceId = atual.id,
+                fonteHttp = atual.fonte as? AnimeHttpSource,
+                siteUrl = siteUrl,
+                mostrarIntro = false,
+            )
+        },
+    ) { savedDialogKey ->
         // Reading a value loads the file, which shouldn't happen on the main thread
         val sourcePreferences = withContext(Dispatchers.IO) {
             fonte.getSourcePreferences().apply { all }
@@ -179,6 +194,9 @@ fun AnimeSourcePreferencesScreen(
 // INKVERSE (auditoria 54): ajustes do app pra fonte que nao
 // oferece tela propria. So acao real: qualidade preferida
 // desta fonte, site da fonte, cookies dela e desinstalar.
+// Pacote 200: o conteudo virou composable proprio pra
+// aparecer tambem embaixo das configuracoes da fonte
+// configuravel, sem duplicar os itens.
 @Composable
 private fun AnimeSourcePreferencesInkverse(
     titulo: String,
@@ -186,6 +204,43 @@ private fun AnimeSourcePreferencesInkverse(
     sourceId: Long?,
     fonteHttp: AnimeHttpSource?,
     siteUrl: String?,
+) {
+    val navigator = LocalNavigator.current
+    Scaffold(
+        topBar = {
+            AppBar(
+                title = titulo,
+                navigateUp = navigator::pop,
+                scrollBehavior = it,
+            )
+        },
+    ) { contentPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            AnimeItensInkverseFonte(
+                titulo = titulo,
+                pacote = pacote,
+                sourceId = sourceId,
+                fonteHttp = fonteHttp,
+                siteUrl = siteUrl,
+                mostrarIntro = true,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AnimeItensInkverseFonte(
+    titulo: String,
+    pacote: String?,
+    sourceId: Long?,
+    fonteHttp: AnimeHttpSource?,
+    siteUrl: String?,
+    mostrarIntro: Boolean,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -204,21 +259,8 @@ private fun AnimeSourcePreferencesInkverse(
         AnimeFontes.erros.firstOrNull { it.pacote == pacoteFonte }?.motivo
     }
 
-    Scaffold(
-        topBar = {
-            AppBar(
-                title = titulo,
-                navigateUp = navigator::pop,
-                scrollBehavior = it,
-            )
-        },
-    ) { contentPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .verticalScroll(rememberScrollState()),
-        ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (mostrarIntro) {
             Text(
                 text = "Esta fonte não tem configurações próprias. " +
                     "Aqui ficam os ajustes do INKVERSE pra ela.",
@@ -226,110 +268,112 @@ private fun AnimeSourcePreferencesInkverse(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            if (motivoErro != null) {
-                Text(
-                    text = motivoErro,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                PreferenceGroupHeader(title = "Qualidade preferida desta fonte")
-            }
+        } else {
+            PreferenceGroupHeader(title = "INKVERSE")
+        }
+        if (motivoErro != null) {
             Text(
-                text = "Usada quando o app escolhe a qualidade sozinho " +
-                    "nesta fonte, como em baixar próximos e retomar " +
-                    "do histórico.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                text = motivoErro,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            val opcoes = listOf(
-                0 to "Automática",
-                480 to "480p",
-                720 to "720p",
-                1080 to "1080p",
-            )
-            for ((valor, rotulo) in opcoes) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            qualidade = valor
-                            prefs.edit().putInt(chaveQualidade, valor).apply()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    RadioButton(
-                        selected = qualidade == valor,
-                        onClick = {
-                            qualidade = valor
-                            prefs.edit().putInt(chaveQualidade, valor).apply()
-                        },
-                    )
-                    Text(
-                        text = rotulo,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-            }
-            // INKVERSE pacote 177: "Abrir site da fonte"
-            // abre a WebView de dentro do app, no dominio
-            // atual da fonte carregada, em vez do navegador
-            // de fora. Sem endereco conhecido, o toque
-            // avisa em portugues.
-            val enderecoAtual = runCatching {
-                fonteHttp?.getHomeUrl()
-            }.getOrNull()?.takeIf { it.isNotBlank() }
-                ?: siteUrl?.takeIf { it.isNotBlank() }
-            PreferenceGroupHeader(title = "Site da fonte")
-            TextPreferenceWidget(
-                title = stringResource(
-                    MR.strings.ink_abrir_site_da_fonte,
-                ),
-                subtitle = enderecoAtual
-                    ?: stringResource(
-                        MR.strings.ink_fonte_sem_endereco_webview,
-                    ),
-                onPreferenceClick = {
-                    abrirWebViewFonteAnime(
-                        context = context,
-                        navigator = navigator,
-                        nome = titulo,
-                        fonteHttp = fonteHttp,
-                        siteUrl = siteUrl,
-                        sourceId = sourceId,
-                        mensagemSemEndereco = mensagemSemEndereco,
-                    )
-                },
-            )
-            if (enderecoAtual != null) {
-                TextPreferenceWidget(
-                    title = "Limpar cookies desta fonte",
-                    subtitle = "Útil quando o site pede login ou " +
-                        "verificação de novo",
-                    onPreferenceClick = {
-                        limparCookiesFonte(enderecoAtual)
-                        Toast.makeText(
-                            context,
-                            "Cookies desta fonte limpos.",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+        }
+        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            PreferenceGroupHeader(title = "Qualidade preferida desta fonte")
+        }
+        Text(
+            text = "Usada quando o app escolhe a qualidade sozinho " +
+                "nesta fonte, como em baixar próximos e retomar " +
+                "do histórico.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        val opcoes = listOf(
+            0 to "Automática",
+            480 to "480p",
+            720 to "720p",
+            1080 to "1080p",
+        )
+        for ((valor, rotulo) in opcoes) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        qualidade = valor
+                        prefs.edit().putInt(chaveQualidade, valor).apply()
+                    }
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                RadioButton(
+                    selected = qualidade == valor,
+                    onClick = {
+                        qualidade = valor
+                        prefs.edit().putInt(chaveQualidade, valor).apply()
                     },
                 )
-            }
-            if (pacote != null) {
-                PreferenceGroupHeader(title = "Extensão")
-                TextPreferenceWidget(
-                    title = "Desinstalar extensão",
-                    subtitle = pacote,
-                    onPreferenceClick = { confirmarDesinstalar = true },
+                Text(
+                    text = rotulo,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 12.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
         }
+        // INKVERSE pacote 177: "Abrir site da fonte"
+        // abre a WebView de dentro do app, no dominio
+        // atual da fonte carregada, em vez do navegador
+        // de fora. Sem endereco conhecido, o toque
+        // avisa em portugues.
+        val enderecoAtual = runCatching {
+            fonteHttp?.getHomeUrl()
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: siteUrl?.takeIf { it.isNotBlank() }
+        PreferenceGroupHeader(title = "Site da fonte")
+        TextPreferenceWidget(
+            title = stringResource(
+                MR.strings.ink_abrir_site_da_fonte,
+            ),
+            subtitle = enderecoAtual
+                ?: stringResource(
+                    MR.strings.ink_fonte_sem_endereco_webview,
+                ),
+            onPreferenceClick = {
+                abrirWebViewFonteAnime(
+                    context = context,
+                    navigator = navigator,
+                    nome = titulo,
+                    fonteHttp = fonteHttp,
+                    siteUrl = siteUrl,
+                    sourceId = sourceId,
+                    mensagemSemEndereco = mensagemSemEndereco,
+                )
+            },
+        )
+        if (enderecoAtual != null) {
+            TextPreferenceWidget(
+                title = "Limpar cookies desta fonte",
+                subtitle = "Útil quando o site pede login ou " +
+                    "verificação de novo",
+                onPreferenceClick = {
+                    limparCookiesFonte(enderecoAtual)
+                    Toast.makeText(
+                        context,
+                        "Cookies desta fonte limpos.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+        }
+        if (pacote != null) {
+            PreferenceGroupHeader(title = "Extensão")
+            TextPreferenceWidget(
+                title = "Desinstalar extensão",
+                subtitle = pacote,
+                onPreferenceClick = { confirmarDesinstalar = true },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
     }
 
     if (confirmarDesinstalar && pacote != null) {
@@ -393,6 +437,7 @@ private fun limparCookiesFonte(siteUrl: String) {
  */
 @Composable
 private fun ExtensionPreferencesContent(
+    itensExtras: (@Composable () -> Unit)? = null,
     load: suspend (savedDialogKey: String?) -> ExtensionPreferenceScreen,
 ) {
     val navigator = LocalNavigator.current
@@ -456,6 +501,13 @@ private fun ExtensionPreferencesContent(
         val items = remember(preferenceScreen.version) { preferenceScreen.items() }
         ScrollbarLazyColumn(contentPadding = contentPadding) {
             items(items) { PreferenceRow(it) }
+            // INKVERSE pacote 200: itens do app embaixo das
+            // configuracoes da fonte configuravel.
+            if (itensExtras != null) {
+                item(key = "inkverse-itens-fonte") {
+                    itensExtras()
+                }
+            }
         }
     }
 

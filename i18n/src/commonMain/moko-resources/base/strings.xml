@@ -2160,4 +2160,10 @@
     <string name="ink_desinstalar_extensao_texto">Uninstall %1$s? Your library, history and downloads stay on the device.</string>
     <string name="ink_remover_loja_anime_confirmar">Remove the %1$s store? Installed extensions and your library stay on the device.</string>
     <string name="ink_loja_oculta_catalogo">hidden from the catalog</string>
+    <string name="ink_extensao_anime_anonimo_resumo">Pause watch history for this extension</string>
+    <string name="ink_extensao_anime_loja">Store</string>
+    <string name="ink_extensao_anime_versao_catalogo">Catalog version</string>
+    <string name="ink_extensao_anime_cookies_limpos">Cookies cleared.</string>
+    <string name="ink_extensao_anime_debug_copiado">Extension debug info copied.</string>
+    <string name="ink_extensao_anime_sem_fontes">No source from this extension loaded. It may have failed to load; check the extension and try again.</string>
 </resources>

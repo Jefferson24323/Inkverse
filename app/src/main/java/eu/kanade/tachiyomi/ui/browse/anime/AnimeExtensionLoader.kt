@@ -88,8 +88,15 @@ object AnimeFontes {
     // e entra no backup junto das fixadas.
     fun registrarUltimaFonte(context: Context, fonteId: Long) {
         // Pacote 35: em modo anonimo nao registra a ultima
-        // fonte utilizada, igual ao manga.
-        if (modoAnonimoAtivo(context)) return
+        // fonte utilizada, igual ao manga. Pacote 200: o
+        // anonimo por extensao tambem nao registra.
+        if (modoAnonimoExtensaoAtivo(
+                context,
+                fonte(fonteId)?.pacote,
+            )
+        ) {
+            return
+        }
         context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
             .edit()
             .putLong(CHAVE_ULTIMA_FONTE, fonteId)

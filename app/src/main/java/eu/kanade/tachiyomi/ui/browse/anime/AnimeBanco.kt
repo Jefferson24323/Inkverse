@@ -727,6 +727,20 @@ object AnimeBanco {
         val posicaoSalva = if (terminou) 0L else posicaoMs
         val agora = System.currentTimeMillis()
         val queries = banco(context).animeQueries
+        // INKVERSE pacote 200: anonimo por extensao nao
+        // grava historico, assistido nem posicao dos
+        // animes dessa extensao, igual ao manga.
+        val fonteId = runCatching {
+            queries.getAnimeById(animeId) { id, _ -> id }
+                .awaitAsOneOrNull()
+        }.getOrNull()
+        if (modoAnonimoExtensaoAtivo(
+                context,
+                fonteId?.let { AnimeFontes.fonte(it)?.pacote },
+            )
+        ) {
+            return
+        }
         queries.updateAnimeEpisodeProgress(
             positionMs = posicaoSalva,
             durationMs = duracaoMs,

@@ -11,8 +11,10 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.toShareIntent
@@ -29,6 +31,8 @@ import tachiyomi.domain.source.service.SourceManager
 @AssistedInject
 class WebViewViewModel(
     @Assisted val sourceId: Long?,
+    @Assisted val animeSourceId: Long?,
+    private val context: Context,
     private val sourceManager: SourceManager,
     private val network: NetworkHelper,
 ) : ViewModel() {
@@ -37,7 +41,10 @@ class WebViewViewModel(
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(sourceId: Long?): WebViewViewModel
+        fun create(
+            sourceId: Long?,
+            animeSourceId: Long?,
+        ): WebViewViewModel
     }
 
     /** Null until the source it belongs to has been resolved. */
@@ -46,9 +53,23 @@ class WebViewViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            val source = sourceId?.let { sourceManager.get(it) as? HttpSource }
             headers.value = try {
-                source?.headers?.toWebViewHeaders().orEmpty()
+                // INKVERSE pacote 200: fonte de anime manda
+                // os cabecalhos/UA dela, igual a de manga.
+                // A tela so envia pro host da pagina aberta,
+                // entao nao vaza pra outro site.
+                val animeHeaders = animeSourceId?.let { id ->
+                    if (AnimeFontes.fonte(id) == null) {
+                        AnimeFontes.carregar(context)
+                    }
+                    (AnimeFontes.fonte(id)?.fonte as? AnimeHttpSource)
+                        ?.headers
+                }
+                val source = sourceId?.let {
+                    sourceManager.get(it) as? HttpSource
+                }
+                (animeHeaders ?: source?.headers)
+                    ?.toWebViewHeaders().orEmpty()
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to build headers" }
                 emptyMap()

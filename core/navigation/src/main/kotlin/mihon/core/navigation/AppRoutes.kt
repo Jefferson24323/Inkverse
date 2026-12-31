@@ -14,6 +14,10 @@ data class WebViewRoute(
     val url: String,
     val initialTitle: String? = null,
     val sourceId: Long? = null,
+    // INKVERSE pacote 200: fonte de anime separada da de
+    // manga, pra WebView usar os cabecalhos/UA da fonte
+    // de anime sem confundir com id de manga igual.
+    val animeSourceId: Long? = null,
 ) : NavKey
 
 @Serializable
@@ -104,6 +108,22 @@ data class AnimeSourcePreferencesRoute(
 
 @Serializable
 data class ExtensionDetailsRoute(val pkgName: String) : NavKey
+
+// INKVERSE pacote 200: detalhes da extensao de anime,
+// igual aos detalhes da extensao de manga. Os dados do
+// catalogo acompanham pra tela funcionar mesmo quando a
+// extensao nao esta em nenhuma loja cadastrada.
+@Serializable
+data class AnimeExtensionDetailsRoute(
+    val pacote: String,
+    val nome: String? = null,
+    val siteUrl: String? = null,
+    val repositorio: String? = null,
+    val idioma: String? = null,
+    val versaoCatalogo: String? = null,
+    val iconeUrl: String? = null,
+    val adulta: Boolean = false,
+) : NavKey
 
 @Serializable
 data object ExtensionFilterRoute : NavKey

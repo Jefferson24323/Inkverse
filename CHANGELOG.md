@@ -2000,3 +2000,33 @@ Same as v0.19.6
   virou texto de idioma. Textos novos nos três
   idiomas. Sem migração, sem apagar dado, função,
   biblioteca, histórico ou progresso.
+
+## INKVERSE pacote 200 — paridade mangá x anime (leva 8)
+
+- Detalhes da extensão de anime igual aos do mangá:
+  tocar na extensão instalada abre a tela com ícone,
+  nome e pacote (tocar no cabeçalho copia o debug),
+  versão instalada e do catálogo, idioma, loja, selo
+  18+, fontes da extensão com ativar/desativar e
+  engrenagem pras configurações de cada uma, ativar e
+  desativar todas no menu, limpar cookies, abrir o
+  site na WebView interna, informações do app e
+  desinstalar com confirmação (biblioteca, histórico
+  e downloads ficam).
+- Anônimo por extensão de anime reusando a mesma
+  preferência do mangá (incognitoExtensions, chave =
+  pacote): ligado, assistir não grava histórico,
+  assistido nem posição dos animes dessa extensão e a
+  última fonte não é registrada.
+- Itens do INKVERSE (qualidade desta fonte, site,
+  cookies e desinstalar) também embaixo das
+  configurações próprias da fonte configurável, sem
+  duplicar os itens.
+- WebView da fonte de anime com os cabeçalhos e o
+  User-Agent dela, igual à de mangá: a rota ganhou
+  campo próprio pro id de anime, então não confunde
+  com mangá de mesmo id, e a tela continua só
+  enviando cabeçalho pro host da página aberta.
+  Textos novos nos três idiomas. Sem migração, sem
+  apagar dado, função, biblioteca, histórico ou
+  progresso.

@@ -1967,4 +1967,10 @@
     <string name="ink_desinstalar_extensao_texto">Desinstalar %1$s? Sua biblioteca, seu histórico e seus downloads continuam no aparelho.</string>
     <string name="ink_remover_loja_anime_confirmar">Remover a loja %1$s? As extensões instaladas e sua biblioteca continuam no aparelho.</string>
     <string name="ink_loja_oculta_catalogo">oculta do catálogo</string>
+    <string name="ink_extensao_anime_anonimo_resumo">Pausa o histórico de anime desta extensão</string>
+    <string name="ink_extensao_anime_loja">Loja</string>
+    <string name="ink_extensao_anime_versao_catalogo">Versão do catálogo</string>
+    <string name="ink_extensao_anime_cookies_limpos">Cookies limpos.</string>
+    <string name="ink_extensao_anime_debug_copiado">Informações de debug da extensão copiadas.</string>
+    <string name="ink_extensao_anime_sem_fontes">Nenhuma fonte desta extensão carregou. Ela pode ter dado erro ao carregar; confira a extensão e tente de novo.</string>
 </resources>

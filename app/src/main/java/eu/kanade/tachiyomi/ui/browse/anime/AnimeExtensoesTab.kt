@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
+import mihon.core.navigation.AnimeExtensionDetailsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -591,7 +592,27 @@ internal fun ItemExtensaoAnime(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = {},
+                onClick = {
+                    // INKVERSE pacote 200: tocar na extensao
+                    // instalada abre os detalhes dela, igual
+                    // ao manga (anonimo, fontes, cookies,
+                    // desinstalar e debug). Disponivel segue
+                    // no botao de baixar/segurar.
+                    if (versaoInstalada != null) {
+                        navigator.push(
+                            AnimeExtensionDetailsRoute(
+                                pacote = extensao.pacote,
+                                nome = extensao.nome,
+                                siteUrl = extensao.siteUrl,
+                                repositorio = extensao.repositorio,
+                                idioma = extensao.idioma,
+                                versaoCatalogo = extensao.versao,
+                                iconeUrl = extensao.iconeUrl,
+                                adulta = extensao.adulta,
+                            ),
+                        )
+                    }
+                },
                 onLongClick = {
                     // INKVERSE pacote 199: segurar igual
                     // ao manga - instalada desinstala

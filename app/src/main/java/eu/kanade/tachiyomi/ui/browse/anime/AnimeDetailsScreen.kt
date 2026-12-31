@@ -2068,7 +2068,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                                         url = urlWeb,
                                                         initialTitle =
                                                         atual.title,
-                                                        sourceId = fonteId,
+                                                        animeSourceId = fonteId,
                                                     ),
                                                 )
                                             }

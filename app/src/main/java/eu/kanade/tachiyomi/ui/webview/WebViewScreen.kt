@@ -33,7 +33,12 @@ fun WebViewScreen(
     }
 
     val viewModel =
-        assistedMetroViewModel<WebViewViewModel, WebViewViewModel.Factory> { create(sourceId = route.sourceId) }
+        assistedMetroViewModel<WebViewViewModel, WebViewViewModel.Factory> {
+            create(
+                sourceId = route.sourceId,
+                animeSourceId = route.animeSourceId,
+            )
+        }
 
     val headers by viewModel.headers.collectAsState()
     if (headers == null) {

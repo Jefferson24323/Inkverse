@@ -860,7 +860,11 @@ internal fun abrirWebViewFonteAnime(
         WebViewRoute(
             url = url,
             initialTitle = nome,
-            sourceId = sourceId,
+            // INKVERSE pacote 200: id de anime vai no campo
+            // proprio, pra WebView pegar os cabecalhos da
+            // fonte de anime (e nao de um manga com o
+            // mesmo id).
+            animeSourceId = sourceId,
         ),
     )
 }
