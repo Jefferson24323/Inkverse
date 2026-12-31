@@ -2523,3 +2523,21 @@ login, tabelas ou sincronizacao agora. Doc em
 `docs/architecture/APP-ADAPTERS-223.md`. Sem migracao,
 sem apagar dado, sem mudanca visivel pra quem instala
 (sem NOVIDADES).
+
+## INKVERSE pacote 224 — adaptadores em app (WATCH)
+
+Ultima secao dos adaptadores em `app` (fila do pacote
+215), sem mudar tela nem rota visivel e sem criar aba
+WATCH dedicada (inventario do pacote 214): destino
+WATCH resolve pela chave pras rotas atuais que ja
+hospedam o anime ("discover"/"library"/"history"/
+"updates", chave desconhecida devolve null) e a
+Biblioteca de Animes (`TabEvent.Library` com anime)
+passou a resolver pelo adaptador, com os mesmos
+efeitos de antes e testes. Com o 224 fecham as cinco
+secoes do adaptador. Conta/sincronizacao segue por
+ultimo, por decisao do Jefferson em 2026-12-31 — nada
+de login, tabelas ou sincronizacao agora. Doc em
+`docs/architecture/APP-ADAPTERS-224.md`. Sem migracao,
+sem apagar dado, sem mudanca visivel pra quem instala
+(sem NOVIDADES).

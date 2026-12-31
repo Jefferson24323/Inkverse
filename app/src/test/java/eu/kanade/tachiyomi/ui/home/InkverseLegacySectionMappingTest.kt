@@ -64,8 +64,18 @@ class InkverseLegacySectionMappingTest {
     }
 
     @Test
-    fun `sections not adapted yet resolve to null`() {
-        InkverseDestination(InkverseSection.WATCH, "catalogue")
+    fun `watch destinations resolve to anime host routes`() {
+        InkverseDestination(InkverseSection.WATCH, "discover")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Browse
+        InkverseDestination(InkverseSection.WATCH, "library")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Library
+        InkverseDestination(InkverseSection.WATCH, "history")
+            .toTopLevelRoute() shouldBe TopLevelRoute.History
+        InkverseDestination(InkverseSection.WATCH, "updates")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Updates
+        InkverseDestination(InkverseSection.WATCH, "details")
+            .toTopLevelRoute() shouldBe null
+        InkverseDestination(InkverseSection.WATCH, "unknown")
             .toTopLevelRoute() shouldBe null
     }
 }

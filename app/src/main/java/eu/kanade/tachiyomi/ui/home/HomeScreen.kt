@@ -323,10 +323,15 @@ fun HomeScreen() {
             is TabEvent.Library -> {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 if (it.anime) resultEventBus.sendResult(MostrarAnimesBibliotecaEvent)
-                // INKVERSE pacote 221: Biblioteca resolve pelo
-                // adaptador da secao READ, sem mudar a rota.
+                // INKVERSE pacotes 221/224: Biblioteca resolve
+                // pelo adaptador (READ, ou WATCH quando o pedido
+                // e a Biblioteca de Animes), sem mudar a rota.
                 InkverseDestination(
-                    section = InkverseSection.READ,
+                    section = if (it.anime) {
+                        InkverseSection.WATCH
+                    } else {
+                        InkverseSection.READ
+                    },
                     key = "library",
                 ).toTopLevelRoute() ?: TopLevelRoute.Library
             }
