@@ -2,12 +2,25 @@ package eu.kanade.presentation.more.settings.screen
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.HomeConfig
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
@@ -27,6 +40,9 @@ import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.AppLanguageRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -49,6 +65,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
             getLayoutGroup(uiPreferences = uiPreferences),
             getIconGroup(),
             getDisplayGroup(uiPreferences = uiPreferences),
+            getHomeGroup(uiPreferences = uiPreferences),
         )
     }
 
@@ -214,6 +231,195 @@ data object SettingsAppearanceScreen : SearchableSettings {
                 ),
             ),
         )
+    }
+
+    // INKVERSE pacote 232 (Etapa 7): Home configuravel.
+    @Composable
+    private fun getHomeGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val ordemSecoesSalva by uiPreferences
+            .homeSectionsOrder.collectAsState()
+        val ocultasSecoesSalva by uiPreferences
+            .homeSectionsHidden.collectAsState()
+        val ordemAtalhosSalva by uiPreferences
+            .homeShortcutsOrder.collectAsState()
+        val ocultosAtalhosSalva by uiPreferences
+            .homeShortcutsHidden.collectAsState()
+        val rotulosSecoes = mapOf(
+            "banner" to stringResource(
+                MR.strings.ink_home_secao_banner,
+            ),
+            "atalhos" to stringResource(
+                MR.strings.ink_home_secao_atalhos,
+            ),
+            "descoberta" to stringResource(
+                MR.strings.ink_home_secao_descoberta,
+            ),
+            "continuar" to stringResource(
+                MR.strings.ink_continuar,
+            ),
+            "temporada" to stringResource(
+                MR.strings.ink_temporada_titulo,
+            ),
+            "depois" to stringResource(
+                MR.strings.ink_home_secao_depois,
+            ),
+            "sortear" to stringResource(MR.strings.ink_sortear),
+            "novidades" to stringResource(MR.strings.ink_novidades),
+            "universo" to stringResource(MR.strings.ink_seu_universo),
+            "descubra" to stringResource(
+                MR.strings.ink_home_secao_descubra,
+            ),
+        )
+        val rotulosAtalhos = mapOf(
+            "mangas" to stringResource(MR.strings.ink_mangas),
+            "animes" to stringResource(MR.strings.ink_animes),
+            "favoritos" to stringResource(MR.strings.ink_favoritos),
+            "historico" to stringResource(MR.strings.ink_historico),
+            "calendario" to stringResource(
+                MR.strings.ink_calendario_de_lancamentos,
+            ),
+        )
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.ink_home_configuravel),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_home_configuravel,
+                    ),
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_home_configuravel_resumo,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        LinhasOrdemInicio(
+                            ordem = HomeConfig.ordem(
+                                ordemSecoesSalva,
+                                HomeConfig.secoesPadrao,
+                            ),
+                            ocultos = HomeConfig.ocultos(
+                                ocultasSecoesSalva,
+                                HomeConfig.secoesPadrao,
+                            ),
+                            rotulos = rotulosSecoes,
+                            onOrdem = {
+                                uiPreferences.homeSectionsOrder
+                                    .set(it.joinToString(","))
+                            },
+                            onOcultos = {
+                                uiPreferences.homeSectionsHidden
+                                    .set(it.joinToString(","))
+                            },
+                        )
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_home_secao_atalhos,
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                        LinhasOrdemInicio(
+                            ordem = HomeConfig.ordem(
+                                ordemAtalhosSalva,
+                                HomeConfig.atalhosPadrao,
+                            ),
+                            ocultos = HomeConfig.ocultos(
+                                ocultosAtalhosSalva,
+                                HomeConfig.atalhosPadrao,
+                            ),
+                            rotulos = rotulosAtalhos,
+                            onOrdem = {
+                                uiPreferences.homeShortcutsOrder
+                                    .set(it.joinToString(","))
+                            },
+                            onOcultos = {
+                                uiPreferences.homeShortcutsHidden
+                                    .set(it.joinToString(","))
+                            },
+                        )
+                        TextButton(
+                            onClick = {
+                                uiPreferences.homeSectionsOrder.set("")
+                                uiPreferences.homeSectionsHidden.set("")
+                                uiPreferences.homeShortcutsOrder.set("")
+                                uiPreferences.homeShortcutsHidden.set("")
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_home_restaurar_padrao,
+                                ),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+    }
+}
+
+@Composable
+private fun LinhasOrdemInicio(
+    ordem: List<String>,
+    ocultos: Set<String>,
+    rotulos: Map<String, String>,
+    onOrdem: (List<String>) -> Unit,
+    onOcultos: (Set<String>) -> Unit,
+) {
+    ordem.forEachIndexed { indice, chave ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = rotulos[chave] ?: chave,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = {
+                    onOrdem(HomeConfig.mover(ordem, chave, -1))
+                },
+                enabled = indice > 0,
+            ) {
+                Icon(
+                    imageVector =
+                    MaterialSymbols.Rounded.KeyboardArrowUp,
+                    contentDescription = stringResource(
+                        MR.strings.ink_home_subir,
+                    ),
+                )
+            }
+            IconButton(
+                onClick = {
+                    onOrdem(HomeConfig.mover(ordem, chave, 1))
+                },
+                enabled = indice < ordem.lastIndex,
+            ) {
+                Icon(
+                    imageVector =
+                    MaterialSymbols.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(
+                        MR.strings.ink_home_descer,
+                    ),
+                )
+            }
+            Switch(
+                checked = chave !in ocultos,
+                onCheckedChange = { mostrar ->
+                    onOcultos(
+                        if (mostrar) {
+                            ocultos - chave
+                        } else {
+                            ocultos + chave
+                        },
+                    )
+                },
+            )
+        }
     }
 }
 

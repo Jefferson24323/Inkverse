@@ -1777,6 +1777,16 @@
     <string name="ink_perfil_bio">Bio (optional)</string>
     <string name="ink_perfil_nome">Display name</string>
     <string name="ink_editar_perfil">Edit profile</string>
+    <string name="ink_home_descer">Move down</string>
+    <string name="ink_home_subir">Move up</string>
+    <string name="ink_home_restaurar_padrao">Restore default</string>
+    <string name="ink_home_secao_descubra">Discover even more</string>
+    <string name="ink_home_secao_depois">Watch later</string>
+    <string name="ink_home_secao_descoberta">Discover content</string>
+    <string name="ink_home_secao_atalhos">Shortcuts</string>
+    <string name="ink_home_secao_banner">Featured banner</string>
+    <string name="ink_home_configuravel_resumo">Show, hide and reorder home sections and shortcuts.</string>
+    <string name="ink_home_configuravel">Configurable home</string>
     <string name="ink_lista_assistido">Watched</string>
     <string name="ink_lista_abandonado">Dropped</string>
     <string name="ink_lista_concluido">Completed</string>

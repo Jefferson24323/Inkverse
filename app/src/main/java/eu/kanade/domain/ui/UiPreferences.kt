@@ -50,6 +50,17 @@ class UiPreferences(
     val reduceAnimations: Preference<Boolean> =
         preferenceStore.getBoolean("pref_reduce_animations", false)
 
+    // INKVERSE pacote 232 (Etapa 7): Home configuravel,
+    // ordem/ocultos vazios = padrao dos prints.
+    val homeSectionsOrder: Preference<String> =
+        preferenceStore.getString("pref_home_sections_order", "")
+    val homeSectionsHidden: Preference<String> =
+        preferenceStore.getString("pref_home_sections_hidden", "")
+    val homeShortcutsOrder: Preference<String> =
+        preferenceStore.getString("pref_home_shortcuts_order", "")
+    val homeShortcutsHidden: Preference<String> =
+        preferenceStore.getString("pref_home_shortcuts_hidden", "")
+
     val dateFormat: Preference<String> = preferenceStore.getString("app_date_format", "")
 
     val timeFormat: Preference<TimeFormat> = preferenceStore.getEnum("app_time_format", TimeFormat.FOLLOW_LANGUAGE)

@@ -63,6 +63,7 @@ import app.inkverse.feature.home.domain.HomeDashboardPolicy
 import app.inkverse.feature.home.domain.HomeDashboardSummary
 import app.inkverse.feature.home.domain.HomePresentationPolicy
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.ui.HomeConfig
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.history.HistoryUiModel
@@ -91,6 +92,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.flow.collectLatest
+import mihon.app.di.appGraph
 import mihon.core.designsystem.utils.LarguraConteudoTablet
 import mihon.core.designsystem.utils.isExpandedWidthWindow
 import mihon.core.navigation.BuscaUnificadaRoute
@@ -114,6 +116,7 @@ import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -515,159 +518,216 @@ fun InicioTab() {
                             filtroInicio in listOf(0, 3)
                         val mostrarNovidades = !principal ||
                             filtroInicio in listOf(0, 1, 2, 5)
-                        if (principal && filtroInicio == 0) {
-                            // INKVERSE pacote 185 (v53):
-                            // banner Em alta com o que ele
-                            // esta lendo de verdade (capa
-                            // real, carrossel pelos recentes)
-                            // e atalhos do conceito.
-                            BannerEmAltaInicio(
-                                recentes = recentes.orEmpty(),
-                                destaques = novidades,
-                                onContinuarLendo = { mangaId, chapterId ->
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(
-                                            context,
-                                            mangaId,
-                                            chapterId,
-                                        ),
-                                    )
-                                },
-                            )
-                            AtalhosInicio(
-                                onMangas = {
-                                    resultEventBus
-                                        .sendResult<TabEvent>(
-                                            TabEvent.Library(),
-                                        )
-                                },
-                                onAnimes = {
-                                    resultEventBus
-                                        .sendResult<TabEvent>(
-                                            TabEvent.Browse(),
-                                        )
-                                },
-                                onFavoritos = {
-                                    resultEventBus
-                                        .sendResult<TabEvent>(
-                                            TabEvent.Library(),
-                                        )
-                                },
-                                onHistorico = {
-                                    resultEventBus
-                                        .sendResult<TabEvent>(
-                                            TabEvent.History,
-                                        )
-                                },
-                                onCalendario = {
-                                    navigator.push(UpcomingRoute)
-                                },
-                            )
+                        // INKVERSE pacote 232 (Etapa 7):
+                        // Home configuravel no layout
+                        // principal; padrao = prints.
+                        val uiPrefsInicio = remember {
+                            context.appGraph.uiPreferences
                         }
-                        SecaoDescoberta(
-                            mostrarBusca = mostrarBusca,
-                            estiloPrincipal = principal,
-                            abaixoDoCampo = {
-                                if (principal) {
-                                    ChipsFiltroInicio(
-                                        selecionado = filtroInicio,
-                                        onSelecionar = {
-                                            filtroInicio = it
-                                        },
-                                    )
-                                }
-                            },
+                        val ordemSecoesSalva by uiPrefsInicio
+                            .homeSectionsOrder.collectAsState()
+                        val ocultasSecoesSalva by uiPrefsInicio
+                            .homeSectionsHidden.collectAsState()
+                        val ordemAtalhosSalva by uiPrefsInicio
+                            .homeShortcutsOrder.collectAsState()
+                        val ocultosAtalhosSalva by uiPrefsInicio
+                            .homeShortcutsHidden.collectAsState()
+                        val ordemSecoes = if (principal) {
+                            HomeConfig.ordem(
+                                ordemSecoesSalva,
+                                HomeConfig.secoesPadrao,
+                            )
+                        } else {
+                            HomeConfig.secoesPadrao
+                        }
+                        val ocultasSecoes = if (principal) {
+                            HomeConfig.ocultos(
+                                ocultasSecoesSalva,
+                                HomeConfig.secoesPadrao,
+                            )
+                        } else {
+                            emptySet()
+                        }
+                        val ordemAtalhos = HomeConfig.ordem(
+                            ordemAtalhosSalva,
+                            HomeConfig.atalhosPadrao,
                         )
-
-                        if (mostrarContinuar) {
-                            SecaoContinuarUnificado(
-                                filtroMidia = when {
-                                    !principal -> null
-                                    filtroInicio in listOf(1, 2) -> 0
-                                    filtroInicio == 3 -> 1
-                                    else -> null
-                                },
-                                onVerTudo = if (principal) {
-                                    {
-                                        resultEventBus
-                                            .sendResult<TabEvent>(
-                                                TabEvent.History,
+                        val ocultosAtalhos = HomeConfig.ocultos(
+                            ocultosAtalhosSalva,
+                            HomeConfig.atalhosPadrao,
+                        )
+                        ordemSecoes
+                            .filter { it !in ocultasSecoes }
+                            .forEach { secaoInicio ->
+                                when (secaoInicio) {
+                                    "banner" -> {
+                                        if (principal && filtroInicio == 0) {
+                                            BannerEmAltaInicio(
+                                                recentes = recentes.orEmpty(),
+                                                destaques = novidades,
+                                                onContinuarLendo = { mangaId, chapterId ->
+                                                    context.startActivity(
+                                                        ReaderActivity.newIntent(
+                                                            context,
+                                                            mangaId,
+                                                            chapterId,
+                                                        ),
+                                                    )
+                                                },
                                             )
+                                        }
                                     }
-                                } else {
-                                    null
-                                },
-                            )
-                        }
-
-                        if (mostrarTemporada) {
-                            SecaoAnimesTemporada(
-                                onBuscar = { titulo ->
-                                    navigator.push(
-                                        BuscaUnificadaRoute(titulo, 1),
-                                    )
-                                },
-                            )
-                        }
-
-                        if (mostrarDepois) {
-                            SecaoQueroAssistirDepois()
-                        }
-
-                        if (mostrarSortear) {
-                            SecaoSortearEpisodio()
-                        }
-
-                        if (recentes != null && recentes.isEmpty() &&
-                            novidades.isEmpty()
-                        ) {
-                            BlocoComecarAqui(
-                                onAbrirBiblioteca = {
-                                    resultEventBus.sendResult<TabEvent>(
-                                        TabEvent.Library(),
-                                    )
-                                },
-                            )
-                        }
-
-                        if (mostrarNovidades) {
-                            SecaoNovidadesInicio(
-                                novidades = novidades,
-                                layout = layout,
-                                recomendacoes =
-                                recomendacoesState.recomendacoes,
-                                generosTop =
-                                recomendacoesState.generosTop,
-                                excluirIds = leiturasRecentes
-                                    .map { it.mangaId }.toSet(),
-                                onVerTudo = {
-                                    resultEventBus
-                                        .sendResult<TabEvent>(
-                                            TabEvent.Updates,
+                                    "atalhos" -> {
+                                        if (principal && filtroInicio == 0) {
+                                            AtalhosInicio(
+                                                ordem = ordemAtalhos,
+                                                ocultos = ocultosAtalhos,
+                                                onMangas = {
+                                                    resultEventBus
+                                                        .sendResult<TabEvent>(
+                                                            TabEvent.Library(),
+                                                        )
+                                                },
+                                                onAnimes = {
+                                                    resultEventBus
+                                                        .sendResult<TabEvent>(
+                                                            TabEvent.Browse(),
+                                                        )
+                                                },
+                                                onFavoritos = {
+                                                    resultEventBus
+                                                        .sendResult<TabEvent>(
+                                                            TabEvent.Library(),
+                                                        )
+                                                },
+                                                onHistorico = {
+                                                    resultEventBus
+                                                        .sendResult<TabEvent>(
+                                                            TabEvent.History,
+                                                        )
+                                                },
+                                                onCalendario = {
+                                                    navigator.push(UpcomingRoute)
+                                                },
+                                            )
+                                        }
+                                    }
+                                    "descoberta" -> {
+                                        SecaoDescoberta(
+                                            mostrarBusca = mostrarBusca,
+                                            estiloPrincipal = principal,
+                                            abaixoDoCampo = {
+                                                if (principal) {
+                                                    ChipsFiltroInicio(
+                                                        selecionado = filtroInicio,
+                                                        onSelecionar = {
+                                                            filtroInicio = it
+                                                        },
+                                                    )
+                                                }
+                                            },
                                         )
-                                },
-                                onAbrirManga = { mangaId ->
-                                    navigator.push(
-                                        MangaRoute(mangaId),
-                                    )
-                                },
-                            )
-                        }
+                                    }
+                                    "continuar" -> {
+                                        if (mostrarContinuar) {
+                                            SecaoContinuarUnificado(
+                                                filtroMidia = when {
+                                                    !principal -> null
+                                                    filtroInicio in listOf(1, 2) -> 0
+                                                    filtroInicio == 3 -> 1
+                                                    else -> null
+                                                },
+                                                onVerTudo = if (principal) {
+                                                    {
+                                                        resultEventBus
+                                                            .sendResult<TabEvent>(
+                                                                TabEvent.History,
+                                                            )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                            )
+                                        }
+                                    }
+                                    "temporada" -> {
+                                        if (mostrarTemporada) {
+                                            SecaoAnimesTemporada(
+                                                onBuscar = { titulo ->
+                                                    navigator.push(
+                                                        BuscaUnificadaRoute(titulo, 1),
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                    "depois" -> {
+                                        if (mostrarDepois) {
+                                            SecaoQueroAssistirDepois()
+                                        }
+                                    }
+                                    "sortear" -> {
+                                        if (mostrarSortear) {
+                                            SecaoSortearEpisodio()
+                                        }
+                                    }
+                                    "novidades" -> {
+                                        if (recentes != null && recentes.isEmpty() &&
+                                            novidades.isEmpty()
+                                        ) {
+                                            BlocoComecarAqui(
+                                                onAbrirBiblioteca = {
+                                                    resultEventBus.sendResult<TabEvent>(
+                                                        TabEvent.Library(),
+                                                    )
+                                                },
+                                            )
+                                        }
 
-                        CartaoSeuUniversoInicio(
-                            dashboard = dashboard,
-                            layout = layout,
-                        )
-                        if (principal) {
-                            CartaoDescubraInicio(
-                                onExplorar = {
-                                    resultEventBus
-                                        .sendResult<TabEvent>(
-                                            TabEvent.Browse(),
+                                        if (mostrarNovidades) {
+                                            SecaoNovidadesInicio(
+                                                novidades = novidades,
+                                                layout = layout,
+                                                recomendacoes =
+                                                recomendacoesState.recomendacoes,
+                                                generosTop =
+                                                recomendacoesState.generosTop,
+                                                excluirIds = leiturasRecentes
+                                                    .map { it.mangaId }.toSet(),
+                                                onVerTudo = {
+                                                    resultEventBus
+                                                        .sendResult<TabEvent>(
+                                                            TabEvent.Updates,
+                                                        )
+                                                },
+                                                onAbrirManga = { mangaId ->
+                                                    navigator.push(
+                                                        MangaRoute(mangaId),
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                    "universo" -> {
+                                        CartaoSeuUniversoInicio(
+                                            dashboard = dashboard,
+                                            layout = layout,
                                         )
-                                },
-                            )
-                        }
+                                    }
+                                    "descubra" -> {
+                                        if (principal) {
+                                            CartaoDescubraInicio(
+                                                onExplorar = {
+                                                    resultEventBus
+                                                        .sendResult<TabEvent>(
+                                                            TabEvent.Browse(),
+                                                        )
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                     }
                 }
             }
@@ -1194,39 +1254,44 @@ private fun BannerEmAltaInicio(
 // todos abrindo telas que ja existem.
 @Composable
 private fun AtalhosInicio(
+    ordem: List<String>,
+    ocultos: Set<String>,
     onMangas: () -> Unit,
     onAnimes: () -> Unit,
     onFavoritos: () -> Unit,
     onHistorico: () -> Unit,
     onCalendario: () -> Unit,
 ) {
-    val atalhos = listOf(
-        Triple(
+    val atalhosPorChave = mapOf(
+        "mangas" to Triple(
             MaterialSymbols.Rounded.Book,
             stringResource(MR.strings.ink_mangas),
             onMangas,
         ),
-        Triple(
+        "animes" to Triple(
             MaterialSymbols.RoundedFilled.PlayArrow,
             stringResource(MR.strings.ink_animes),
             onAnimes,
         ),
-        Triple(
+        "favoritos" to Triple(
             MaterialSymbols.Rounded.Favorite,
             stringResource(MR.strings.ink_favoritos),
             onFavoritos,
         ),
-        Triple(
+        "historico" to Triple(
             MaterialSymbols.Rounded.Schedule,
             stringResource(MR.strings.ink_historico),
             onHistorico,
         ),
-        Triple(
+        "calendario" to Triple(
             MaterialSymbols.Rounded.CalendarMonth,
             stringResource(MR.strings.ink_calendario_de_lancamentos),
             onCalendario,
         ),
     )
+    val atalhos = ordem
+        .filter { it !in ocultos }
+        .mapNotNull { atalhosPorChave[it] }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         atalhos.forEach { (icone, rotulo, acao) ->
             Column(

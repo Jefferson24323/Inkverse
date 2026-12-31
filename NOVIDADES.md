@@ -8,9 +8,11 @@
 
 
 
-<!-- ate-pacote: 231 -->
+<!-- ate-pacote: 232 -->
 
 ## Português
+
+- O Inicio virou configuravel: em Configuracoes > Aparencia da pra mostrar, ocultar e reordenar as secoes e os atalhos, com restaurar padrao.
 
 - Seu perfil agora é editável: nome e biografia no Seu universo, guardados só neste aparelho.
 
@@ -29,6 +31,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- Home is now configurable: in Settings > Appearance you can show, hide and reorder sections and shortcuts, with restore default.
 
 - Your profile is now editable: name and bio in Your universe, kept only on this device.
 

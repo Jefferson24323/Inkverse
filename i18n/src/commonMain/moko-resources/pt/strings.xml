@@ -1501,6 +1501,16 @@
     <string name="ink_perfil_bio">Biografia (opcional)</string>
     <string name="ink_perfil_nome">Nome de exibição</string>
     <string name="ink_editar_perfil">Editar perfil</string>
+    <string name="ink_home_descer">Descer</string>
+    <string name="ink_home_subir">Subir</string>
+    <string name="ink_home_restaurar_padrao">Restaurar padrão</string>
+    <string name="ink_home_secao_descubra">Descubra ainda mais</string>
+    <string name="ink_home_secao_depois">Quero assistir depois</string>
+    <string name="ink_home_secao_descoberta">Descobrir conteúdo</string>
+    <string name="ink_home_secao_atalhos">Atalhos</string>
+    <string name="ink_home_secao_banner">Banner Em alta</string>
+    <string name="ink_home_configuravel_resumo">Mostrar, ocultar e reordenar seções e atalhos do Início.</string>
+    <string name="ink_home_configuravel">Início configurável</string>
     <string name="ink_lista_assistido">Assistido</string>
     <string name="ink_lista_abandonado">Abandonado</string>
     <string name="ink_lista_concluido">Concluído</string>

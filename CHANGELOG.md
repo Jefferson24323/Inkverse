@@ -2675,3 +2675,26 @@ configuravel, preferencias de conteudo,
 personalizacao visual fina e recomendacoes
 controladas. Sem migracao, sem apagar dado;
 NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 232 — Etapa 7 Home configuravel
+
+Segunda fatia da Etapa 7, na fila do pacote 231
+(documento em
+docs/architecture/INKVERSE-HOME-CONFIGURAVEL-232.md;
+a Etapa 6 foi dispensada pelo Jefferson em
+2026-12-31 e nao deve ser implementada). Inicio
+configuravel no layout principal: mostrar/ocultar e
+subir/descer secoes (banner, atalhos, Descobrir
+conteudo, Continuar, temporada, Quero assistir
+depois, Sortear, Novidades/Para voce, Seu universo
+e Descubra ainda mais) e atalhos (Mangas, Animes,
+Favoritos, Historico e Calendario) em Configuracoes
+> Aparencia, com Restaurar padrao. Padrao identico
+ao visual aprovado nos prints; chips de filtro
+continuam valendo; outros layouts e tablet seguem
+como estavam. Conta por ultimo (decisao dele de
+2026-12-31): ordem guardada so neste aparelho, sem
+sincronizacao simulada. Fila da etapa: preferencias
+de conteudo, personalizacao visual fina e
+recomendacoes controladas. Sem migracao, sem apagar
+dado; NOVIDADES anotado pt+en.
