@@ -2857,6 +2857,22 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 250
+
+Fonte escondida facil de descobrir e mostrar (pedido
+dele). Aviso discreto so quando algo esta escondido
+por escolha dele, com quantas, o motivo e botao
+Mostrar por motivo, mangas e animes iguais: loja
+oculta, filtro de idioma e 18+ nas extensoes de
+anime; fonte desativada nas fontes de anime (aviso
+que ja existia ganhou o Mostrar); filtro de idioma e
+aviso de conteudo nas extensoes de manga (dominio
+contando, escolha de conteudo ao vivo, aviso mesmo
+com a lista vazia); fonte desativada nas fontes de
+manga. Nada esconde por padrao e o botao antigo do
+pacote 176 nao volta. Textos novos nos tres idiomas.
+NOVIDADES anotado pt+en.
+
 ## INKVERSE pacote 249
 
 Selo "Sem repositorio" so quando a extensao instalada

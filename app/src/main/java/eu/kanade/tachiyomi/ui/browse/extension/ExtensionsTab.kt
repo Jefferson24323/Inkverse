@@ -98,6 +98,8 @@ fun extensionsTab(
                 onUninstallExtension = { extensionsViewModel.uninstallExtension(it) },
                 onUpdateExtension = extensionsViewModel::updateExtension,
                 onRefresh = extensionsViewModel::findAvailableExtensions,
+                onShowHiddenByLanguage = extensionsViewModel::showHiddenByLanguage,
+                onShowHiddenByContentWarning = extensionsViewModel::showHiddenByContentWarning,
             )
 
             privateExtensionToUninstall?.let { extension ->

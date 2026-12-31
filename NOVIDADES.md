@@ -13,6 +13,8 @@
 
 ## Português
 
+- Fonte escondida ficou fácil de achar: quando alguma extensão ou fonte está fora da lista por sua escolha (loja oculta, filtro de idioma, 18+ desligado ou fonte desativada), a tela avisa quantas são e o motivo, com botão Mostrar pra trazer de volta na hora. Vale pra mangás e animes.
+
 - Extensão de anime instalada não ganha mais o selo "Sem repositório" por engano: loja oculta continua valendo pras suas extensões instaladas, com atualização, e o selo só aparece quando a extensão não está em nenhuma loja cadastrada. Tocando nele, o app explica e leva pra tela de lojas.
 
 - O banner "Em alta" do Início agora gira sozinho entre as suas leituras recentes e troca de item arrastando pro lado. Com "Reduzir animações" ligado, ele só troca no arrastar.
@@ -32,6 +34,8 @@
 - O modo noturno com preto absoluto agora funciona de verdade em qualquer layout do app: com ele ligado, o fundo das telas fica preto puro, mantendo as cores de destaque e os cartões. Ligar e desligar muda na hora.
 
 ## English
+
+- Hidden sources are now easy to find: when an extension or source is out of the list by your choice (hidden store, language filter, 18+ turned off or a disabled source), the screen says how many and why, with a Show button to bring them back right away. Works for manga and anime.
 
 - An installed anime extension no longer gets the "No repository" badge by mistake: a hidden store still counts for your installed extensions, with updates, and the badge only shows when the extension is in no registered store. Tapping it explains and opens the stores screen.
 

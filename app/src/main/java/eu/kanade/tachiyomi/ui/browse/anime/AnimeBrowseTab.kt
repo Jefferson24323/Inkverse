@@ -74,6 +74,11 @@ class AnimeCatalogoState {
     // INKVERSE pacote 249: lojas que falharam ao ler
     // na ultima atualizacao do catalogo.
     var lojasComFalha by mutableStateOf(0)
+
+    // INKVERSE pacote 250: extensoes nao instaladas
+    // de loja oculta, fora da lista por escolha dele.
+    // A tela avisa quantas sao, com botao Mostrar.
+    var escondidasLojaOculta by mutableStateOf(0)
     var fixadas by mutableStateOf<Set<String>>(emptySet())
     var ultimaFonteId by mutableStateOf<Long?>(null)
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
@@ -290,6 +295,16 @@ class AnimeCatalogoState {
                 compareBy<ExtensaoAnime> { prioridadeIdioma(it.idioma) }
                     .thenBy { it.nome.lowercase() },
             )
+            // INKVERSE pacote 250: quantas extensoes de
+            // loja oculta ficaram fora da lista (as ja
+            // instaladas entraram acima, pacote 249).
+            escondidasLojaOculta = listaOcultas
+                .map { it.pacote }
+                .distinct()
+                .count {
+                    it !in instaladasLidas &&
+                        it !in pacotesVisiveis
+                }
             if (falhas.isNotEmpty()) {
                 erro = "Não consegui ler: " + falhas.joinToString("; ") +
                     ". Confira a internet e toque em Atualizar."
@@ -447,6 +462,18 @@ class AnimeCatalogoState {
             .edit()
             .putStringSet("fontes_desativadas", fontesDesativadas)
             .apply()
+    }
+
+    // INKVERSE pacote 250: botao Mostrar do aviso de
+    // loja oculta. Desoculta todas as lojas de uma
+    // vez e recarrega o catalogo na hora.
+    fun mostrarLojasOcultas(context: Context, escopo: CoroutineScope) {
+        ocultos = emptySet()
+        context.getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("repositorios_ocultos", ocultos)
+            .apply()
+        atualizar(context, escopo)
     }
 
     fun alternarOculto(context: Context, escopo: CoroutineScope, repositorio: RepositorioAnime) {

@@ -1279,6 +1279,11 @@
     <string name="ink_desligar_todos">Desligar todos</string>
     <string name="ink_extensoes_qtd">%1$s extensões</string>
     <string name="ink_sem_repositorio">Sem repositório</string>
+    <string name="ink_mostrar">Mostrar</string>
+    <string name="ink_escondidas_loja_oculta">%1$d extensão(ões) escondida(s) porque a loja dela está oculta.</string>
+    <string name="ink_escondidas_idioma">%1$d extensão(ões) escondida(s) pelo filtro de idioma.</string>
+    <string name="ink_escondidas_18">%1$d extensão(ões) 18+ escondida(s) pela sua configuração.</string>
+    <string name="ink_fontes_desativadas_escondidas">%1$d fonte(s) escondida(s) porque está(ão) desativada(s).</string>
     <string name="ink_sem_repositorio_texto">%1$s não está em nenhuma loja cadastrada, então não recebe atualização. Cadastre a loja dela em Lojas de extensões que ela volta a casar. Nada é apagado.</string>
     <string name="ink_fontes">Fontes</string>
     <string name="ink_forca_das_cores_do_video">Força das cores do vídeo: %s</string>

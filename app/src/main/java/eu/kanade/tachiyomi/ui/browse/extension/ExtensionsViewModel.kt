@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mihon.domain.extension.model.ContentWarning
 import tachiyomi.i18n.MR
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -75,8 +76,9 @@ class ExtensionsViewModel(
             .map { searchQueryPredicate(it ?: "") },
         currentDownloads,
         getExtensions.subscribe(),
-    ) { predicate, downloads, (_updates, _loaded, _available, _notLoaded) ->
-        buildMap {
+    ) { predicate, downloads, extensions ->
+        val (_updates, _loaded, _available, _notLoaded) = extensions
+        val grupos = buildMap {
             val updates = _updates.filter(predicate).map(extensionMapper(downloads))
             if (updates.isNotEmpty()) {
                 put(ExtensionUiModel.Header.Resource(MR.strings.ext_updates_pending), updates)
@@ -104,6 +106,11 @@ class ExtensionsViewModel(
                 putAll(languagesWithExtensions)
             }
         }
+        Triple(
+            grupos,
+            extensions.hiddenByLanguage to extensions.hiddenLanguages,
+            extensions.hiddenByContentWarning,
+        )
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
@@ -118,10 +125,13 @@ class ExtensionsViewModel(
         State(
             isLoading = items == null,
             isRefreshing = isRefreshing,
-            items = items.orEmpty(),
+            items = items?.first.orEmpty(),
             updates = updates,
             installer = installer,
             searchQuery = searchQuery,
+            hiddenByLanguage = items?.second?.first ?: 0,
+            hiddenLanguages = items?.second?.second.orEmpty(),
+            hiddenByContentWarning = items?.third ?: 0,
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
@@ -228,6 +238,23 @@ class ExtensionsViewModel(
         extensionManager.trust(extension)
     }
 
+    // INKVERSE pacote 250: botao Mostrar do aviso de
+    // extensao escondida pelo filtro de idioma.
+    fun showHiddenByLanguage() {
+        preferences.enabledLanguages.set(
+            preferences.enabledLanguages.get() +
+                state.value.hiddenLanguages,
+        )
+    }
+
+    // INKVERSE pacote 250: botao Mostrar do aviso de
+    // extensao escondida pelo aviso de conteudo 18+.
+    fun showHiddenByContentWarning() {
+        preferences.enabledContentWarnings.set(
+            ContentWarning.entries.toSet(),
+        )
+    }
+
     @Immutable
     data class State(
         val isLoading: Boolean = true,
@@ -236,6 +263,9 @@ class ExtensionsViewModel(
         val updates: Int = 0,
         val installer: BasePreferences.ExtensionInstaller? = null,
         val searchQuery: String? = null,
+        val hiddenByLanguage: Int = 0,
+        val hiddenLanguages: Set<String> = emptySet(),
+        val hiddenByContentWarning: Int = 0,
     ) {
         val isEmpty = items.isEmpty()
     }

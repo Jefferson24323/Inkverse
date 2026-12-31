@@ -67,10 +67,11 @@ fun SourcesScreen(
     onClickItem: (Source, Listing) -> Unit,
     onClickPin: (Source) -> Unit,
     onLongClickItem: (Source) -> Unit,
+    onShowDisabled: () -> Unit,
 ) {
     when {
         state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-        state.isEmpty -> EmptyScreen(
+        state.isEmpty && state.disabledCount == 0 -> EmptyScreen(
             stringRes = MR.strings.source_empty_screen,
             modifier = Modifier.padding(contentPadding),
         )
@@ -84,6 +85,36 @@ fun SourcesScreen(
                     Arrangement.Top
                 },
             ) {
+                // INKVERSE pacote 250: aviso discreto de
+                // fonte desativada, com Mostrar, igual
+                // ao lado anime.
+                if (state.disabledCount > 0) {
+                    item(key = "fontes-desativadas") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_fontes_desativadas_escondidas,
+                                    state.disabledCount,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onShowDisabled) {
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_mostrar,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
                 if (principal) {
                     // INKVERSE pacote 185 (v53): cartao
                     // Fontes Disponiveis com a contagem real

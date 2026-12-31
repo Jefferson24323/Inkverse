@@ -93,6 +93,8 @@ fun ExtensionScreen(
     onOpenExtension: (Extension.Loaded) -> Unit,
     onClickUpdateAll: () -> Unit,
     onRefresh: () -> Unit,
+    onShowHiddenByLanguage: () -> Unit,
+    onShowHiddenByContentWarning: () -> Unit,
 ) {
     val navigator = LocalNavigator.current
 
@@ -103,7 +105,9 @@ fun ExtensionScreen(
     ) {
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-            state.isEmpty -> {
+            state.isEmpty &&
+                state.hiddenByLanguage == 0 &&
+                state.hiddenByContentWarning == 0 -> {
                 val msg = if (!searchQuery.isNullOrEmpty()) {
                     MR.strings.no_results_found
                 } else {
@@ -134,6 +138,8 @@ fun ExtensionScreen(
                     onTrustExtension = onTrustExtension,
                     onOpenExtension = onOpenExtension,
                     onClickUpdateAll = onClickUpdateAll,
+                    onShowHiddenByLanguage = onShowHiddenByLanguage,
+                    onShowHiddenByContentWarning = onShowHiddenByContentWarning,
                 )
             }
         }
@@ -153,6 +159,8 @@ private fun ExtensionContent(
     onTrustExtension: (Extension.NotLoaded) -> Unit,
     onOpenExtension: (Extension.Loaded) -> Unit,
     onClickUpdateAll: () -> Unit,
+    onShowHiddenByLanguage: () -> Unit,
+    onShowHiddenByContentWarning: () -> Unit,
 ) {
     val context = LocalContext.current
     var notLoadedState by remember { mutableStateOf<Extension.NotLoaded?>(null) }
@@ -161,6 +169,32 @@ private fun ExtensionContent(
     FastScrollLazyColumn(
         contentPadding = contentPadding + topSmallPaddingValues,
     ) {
+        // INKVERSE pacote 250: aviso discreto do que
+        // esta escondido por escolha dele, com Mostrar
+        // pra cada motivo. Nada esconde por padrao.
+        if (state.hiddenByLanguage > 0) {
+            item(key = "escondidas-idioma") {
+                LinhaEscondida(
+                    texto = stringResource(
+                        MR.strings.ink_escondidas_idioma,
+                        state.hiddenByLanguage,
+                    ),
+                    onMostrar = onShowHiddenByLanguage,
+                )
+            }
+        }
+        if (state.hiddenByContentWarning > 0) {
+            item(key = "escondidas-18") {
+                LinhaEscondida(
+                    texto = stringResource(
+                        MR.strings.ink_escondidas_18,
+                        state.hiddenByContentWarning,
+                    ),
+                    onMostrar = onShowHiddenByContentWarning,
+                )
+            }
+        }
+
         if (!installGranted && state.installer?.requiresSystemPermission == true) {
             item(key = "extension-permissions-warning") {
                 WarningBanner(
@@ -283,6 +317,29 @@ private fun ExtensionContent(
                 },
                 onDismissRequest = dismiss,
             )
+        }
+    }
+}
+
+// INKVERSE pacote 250: linha discreta do aviso de
+// extensao escondida, com o botao Mostrar do motivo.
+@Composable
+private fun LinhaEscondida(
+    texto: String,
+    onMostrar: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onMostrar) {
+            Text(stringResource(MR.strings.ink_mostrar))
         }
     }
 }

@@ -50,6 +50,7 @@ fun sourcesTab(): TabContent {
                 },
                 onClickPin = viewModel::togglePin,
                 onLongClickItem = viewModel::showSourceDialog,
+                onShowDisabled = viewModel::showDisabledSources,
             )
 
             state.dialog?.let { dialog ->

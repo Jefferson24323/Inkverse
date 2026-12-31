@@ -11,6 +11,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.interactor.GetEnabledSources
 import eu.kanade.domain.source.interactor.ToggleSource
 import eu.kanade.domain.source.interactor.ToggleSourcePin
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.SourceUiModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -39,6 +40,7 @@ class SourcesViewModel(
     private val getEnabledSources: GetEnabledSources,
     private val toggleSource: ToggleSource,
     private val toggleSourcePin: ToggleSourcePin,
+    private val preferences: SourcePreferences,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Int.MAX_VALUE)
@@ -56,8 +58,14 @@ class SourcesViewModel(
     val state: StateFlow<State> = combine(
         enabledSources,
         dialog,
-    ) { items, dialog ->
-        State(dialog = dialog, isLoading = false, items = items)
+        preferences.disabledSources.changes(),
+    ) { items, dialog, disabledSources ->
+        State(
+            dialog = dialog,
+            isLoading = false,
+            items = items,
+            disabledCount = disabledSources.size,
+        )
     }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
@@ -101,6 +109,12 @@ class SourcesViewModel(
         toggleSourcePin.await(source)
     }
 
+    // INKVERSE pacote 250: botao Mostrar do aviso de
+    // fonte desativada, reativando todas na hora.
+    fun showDisabledSources() {
+        preferences.disabledSources.set(emptySet())
+    }
+
     fun showSourceDialog(source: Source) {
         dialog.update { Dialog(source) }
     }
@@ -120,6 +134,7 @@ class SourcesViewModel(
         val dialog: Dialog? = null,
         val isLoading: Boolean = true,
         val items: List<SourceUiModel> = listOf(),
+        val disabledCount: Int = 0,
     ) {
         val isEmpty = items.isEmpty()
     }

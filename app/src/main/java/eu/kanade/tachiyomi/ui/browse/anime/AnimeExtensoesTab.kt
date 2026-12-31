@@ -163,6 +163,29 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     }.groupBy { it.idioma }
         .entries
         .sortedBy { prioridadeIdioma(it.key) }
+    // INKVERSE pacote 250: quantas extensoes estao
+    // escondidas por escolha dele, por motivo. Nada
+    // esconde por padrao (pacote 176); o aviso so
+    // aparece quando ele mesmo escondeu algo.
+    val escondidasIdioma = estado.extensoes.count { extensao ->
+        extensao.pacote !in estado.instaladas &&
+            (estado.mostrarAdultas || !extensao.adulta) &&
+            extensao.idioma !in estado.idiomasAtivos &&
+            combinaBusca(extensao)
+    }
+    val escondidas18 = if (estado.mostrarAdultas) {
+        0
+    } else {
+        (estado.extensoes + instaladasForaDoCatalogo)
+            .count { extensao ->
+                extensao.adulta &&
+                    combinaBusca(extensao) &&
+                    (
+                        extensao.pacote in estado.instaladas ||
+                            extensao.idioma in estado.idiomasAtivos
+                        )
+            }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (estado.mostrarFiltroExtensoes) {
@@ -386,6 +409,68 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                         // Lista simples igual as extensoes de manga:
                         // cabecalho de secao e linhas planas, sem
                         // cartao agrupado em volta.
+                        // INKVERSE pacote 250: aviso discreto
+                        // do que esta escondido por escolha
+                        // dele, com Mostrar pra cada motivo.
+                        if (estado.escondidasLojaOculta > 0 ||
+                            escondidasIdioma > 0 ||
+                            escondidas18 > 0
+                        ) {
+                            item(key = "escondidas") {
+                                Column {
+                                    if (estado.escondidasLojaOculta > 0) {
+                                        LinhaEscondidaAnime(
+                                            texto = stringResource(
+                                                MR.strings
+                                                    .ink_escondidas_loja_oculta,
+                                                estado.escondidasLojaOculta,
+                                            ),
+                                            onMostrar = {
+                                                estado.mostrarLojasOcultas(
+                                                    context,
+                                                    escopo,
+                                                )
+                                            },
+                                        )
+                                    }
+                                    if (escondidasIdioma > 0) {
+                                        LinhaEscondidaAnime(
+                                            texto = stringResource(
+                                                MR.strings
+                                                    .ink_escondidas_idioma,
+                                                escondidasIdioma,
+                                            ),
+                                            onMostrar = {
+                                                estado.definirIdiomasAtivos(
+                                                    context,
+                                                    estado.idiomasAtivos +
+                                                        estado.extensoes
+                                                            .map { it.idioma }
+                                                            .toSet(),
+                                                )
+                                            },
+                                        )
+                                    }
+                                    if (escondidas18 > 0) {
+                                        LinhaEscondidaAnime(
+                                            texto = stringResource(
+                                                MR.strings
+                                                    .ink_escondidas_18,
+                                                escondidas18,
+                                            ),
+                                            onMostrar = {
+                                                estado.mostrarAdultas = true
+                                                BuscaAnimePreferencias
+                                                    .definirIncluirFontes18(
+                                                        context,
+                                                        true,
+                                                    )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (pendentesVisiveis.isNotEmpty()) {
                             item(key = "secao-pendentes") {
                                 Row(
@@ -480,6 +565,29 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                     }
                 }
             }
+        }
+    }
+}
+
+// INKVERSE pacote 250: linha discreta do aviso de
+// extensao escondida, com o botao Mostrar do motivo.
+@Composable
+internal fun LinhaEscondidaAnime(
+    texto: String,
+    onMostrar: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onMostrar) {
+            Text(stringResource(MR.strings.ink_mostrar))
         }
     }
 }

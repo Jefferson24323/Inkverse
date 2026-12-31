@@ -328,14 +328,37 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
             it.chaveFixada in estado.fontesDesativadas
         }
         if (ocultasPeloFiltro > 0) {
-            Text(
-                text = ocultasPeloFiltro.toString() +
-                    " fonte(s) oculta(s) pelo filtro de fontes. " +
-                    "Toque no funil aqui em cima para mostrar.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            // INKVERSE pacote 250: aviso com botao
+            // Mostrar, reativando as fontes desativadas
+            // na hora (o funil continua valendo).
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_fontes_desativadas_escondidas,
+                        ocultasPeloFiltro,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = {
+                        estado.definirGrupoFontes(
+                            context,
+                            fontes.filter {
+                                it.chaveFixada in
+                                    estado.fontesDesativadas
+                            }.map { it.chaveFixada },
+                            ativar = true,
+                        )
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_mostrar))
+                }
+            }
         }
         when {
             estado.carregando -> {

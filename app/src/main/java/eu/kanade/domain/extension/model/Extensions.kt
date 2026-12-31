@@ -7,4 +7,10 @@ data class Extensions(
     val loaded: List<Extension.Loaded>,
     val available: List<Extension.Available>,
     val notLoaded: List<Extension.NotLoaded>,
+    // INKVERSE pacote 250: quantas extensoes o filtro
+    // de idioma e o aviso de conteudo estao escondendo,
+    // pra tela avisar com botao Mostrar.
+    val hiddenByLanguage: Int = 0,
+    val hiddenLanguages: Set<String> = emptySet(),
+    val hiddenByContentWarning: Int = 0,
 )

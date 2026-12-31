@@ -15,14 +15,13 @@ class GetExtensionsByType(
 ) {
 
     fun subscribe(): Flow<Extensions> {
-        val enabledContentWarnings = preferences.enabledContentWarnings.get()
-
         return combine(
             preferences.enabledLanguages.changes(),
+            preferences.enabledContentWarnings.changes(),
             extensionManager.loadedExtensionsFlow,
             extensionManager.notLoadedExtensionsFlow,
             extensionManager.availableExtensionsFlow,
-        ) { enabledLanguages, _loaded, _notLoaded, _available ->
+        ) { enabledLanguages, enabledContentWarnings, _loaded, _notLoaded, _available ->
             val byName = compareBy<Extension, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
 
             val (loadedUpdates, loaded) = _loaded.partition { it.hasUpdate }
@@ -31,11 +30,26 @@ class GetExtensionsByType(
             val updates = (loadedUpdates + notLoadedUpdates).sortedWith(byName)
 
             val installedSignatures = (_loaded + _notLoaded).groupBy({ it.pkgName }, { it.signatures })
-            val available = _available
-                .filter { extension ->
-                    installedSignatures[extension.pkgName].orEmpty().none { extension.store.signingKey in it } &&
-                        extension.contentWarning in enabledContentWarnings
-                }
+            val notInstalled = _available.filter { extension ->
+                installedSignatures[extension.pkgName].orEmpty().none { extension.store.signingKey in it }
+            }
+            // INKVERSE pacote 250: contar o que esta
+            // escondido por escolha dele, por motivo.
+            val hiddenByContentWarning = notInstalled.count {
+                it.contentWarning !in enabledContentWarnings
+            }
+            val allowed = notInstalled.filter {
+                it.contentWarning in enabledContentWarnings
+            }
+            val hiddenLanguages = allowed
+                .flatMap { it.sources }
+                .map { it.lang }
+                .filter { it !in enabledLanguages }
+                .toSet()
+            val hiddenByLanguage = allowed.sumOf { ext ->
+                ext.sources.count { it.lang !in enabledLanguages }
+            }
+            val available = allowed
                 .flatMap { ext ->
                     ext.sources.filter { it.lang in enabledLanguages }
                         .map {
@@ -57,6 +71,9 @@ class GetExtensionsByType(
                 loaded = loaded.sortedWith(compareBy<Extension.Loaded> { !it.isObsolete }.then(byName)),
                 available = available,
                 notLoaded = notLoaded.sortedWith(byName),
+                hiddenByLanguage = hiddenByLanguage,
+                hiddenLanguages = hiddenLanguages,
+                hiddenByContentWarning = hiddenByContentWarning,
             )
         }
     }
