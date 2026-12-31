@@ -134,7 +134,12 @@ private enum class ListagemAnime { POPULARES, RECENTES, BUSCA }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
+fun AnimeSourceScreen(
+    fonteId: Long,
+    recentesInicial: Boolean = false,
+    buscaInicial: String? = null,
+    generoInicial: Boolean = false,
+) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val mensagemSemEndereco = stringResource(
@@ -145,13 +150,19 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
     var carregada by remember { mutableStateOf(AnimeFontes.fonte(fonteId)) }
     var listagem by remember {
         mutableStateOf(
-            if (recentesInicial) ListagemAnime.RECENTES else ListagemAnime.POPULARES,
+            when {
+                !buscaInicial.isNullOrBlank() -> ListagemAnime.BUSCA
+                recentesInicial -> ListagemAnime.RECENTES
+                else -> ListagemAnime.POPULARES
+            },
         )
     }
-    var mostrarBusca by remember { mutableStateOf(false) }
+    var mostrarBusca by remember {
+        mutableStateOf(!buscaInicial.isNullOrBlank())
+    }
     var modoLista by remember { mutableStateOf(false) }
     val focoBusca = remember { FocusRequester() }
-    var busca by remember { mutableStateOf("") }
+    var busca by remember { mutableStateOf(buscaInicial.orEmpty()) }
     var filtros by remember { mutableStateOf<AnimeFilterList?>(null) }
     var mostrarFiltros by remember { mutableStateOf(false) }
     // Estados dos filtros antes de abrir a folha: cancelar
@@ -517,7 +528,34 @@ fun AnimeSourceScreen(fonteId: Long, recentesInicial: Boolean = false) {
         ) {
             listagem = ListagemAnime.POPULARES
         }
-        if (carregada != null && animes.isEmpty()) carregarPagina(proxima = false)
+        if (carregada != null && animes.isEmpty()) {
+            // INKVERSE pacote 201: genero tocado nos
+            // detalhes busca na fonte igual ao manga:
+            // se a fonte tem filtro com esse genero,
+            // ele entra ligado e a busca vai sem texto;
+            // sem filtro, busca o nome do genero.
+            if (generoInicial && busca.isNotBlank()) {
+                val lista = try {
+                    chamarFonte {
+                        withContext(Dispatchers.IO) {
+                            carregada?.fonte?.getFilterList()
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                }
+                if (lista != null) {
+                    filtros = lista
+                    if (aplicarGeneroNosFiltrosAnime(lista, busca)) {
+                        busca = ""
+                        mostrarBusca = false
+                    }
+                }
+            }
+            carregarPagina(proxima = false)
+        }
     }
 
     // Paginação ao chegar perto do fim da grade.
@@ -1844,4 +1882,42 @@ private fun LinhaFiltro(
             )
         }
     }
+}
+
+// INKVERSE pacote 201: liga o filtro de genero da fonte
+// com o nome tocado nos detalhes, igual ao searchGenre do
+// manga (grupo com TriState/CheckBox do genero, ou Select
+// com o genero entre os valores). Devolve se achou.
+private fun aplicarGeneroNosFiltrosAnime(
+    filtros: AnimeFilterList,
+    genero: String,
+): Boolean {
+    for (filtro in filtros) {
+        when (filtro) {
+            is AnimeFilter.Group<*> -> {
+                val filhos = filtro.state.filterIsInstance<AnimeFilter<*>>()
+                for (filho in filhos) {
+                    if (filho.name.equals(genero, ignoreCase = true)) {
+                        when (filho) {
+                            is AnimeFilter.TriState ->
+                                filho.state = AnimeFilter.TriState.STATE_INCLUDE
+                            is AnimeFilter.CheckBox -> filho.state = true
+                            else -> {}
+                        }
+                        return true
+                    }
+                }
+            }
+            is AnimeFilter.Select<*> -> {
+                val indice = filtro.values.filterIsInstance<String>()
+                    .indexOfFirst { it.equals(genero, ignoreCase = true) }
+                if (indice != -1) {
+                    filtro.state = indice
+                    return true
+                }
+            }
+            else -> {}
+        }
+    }
+    return false
 }

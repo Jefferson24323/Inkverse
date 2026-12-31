@@ -60,10 +60,17 @@ data class DiscoveryMangaDetailsRoute(
 ) : NavKey
 
 // INKVERSE fase 2b: fonte de anime aberta e detalhes do anime.
+// Pacote 201: buscaInicial abre a fonte ja buscando o termo
+// (Abrir fonte da busca global/unificada, igual ao
+// listingQuery do manga); generoInicial marca que o termo
+// e um genero tocado nos detalhes, pra fonte aplicar o
+// filtro de genero dela quando tiver um, igual ao manga.
 @Serializable
 data class AnimeSourceRoute(
     val sourceId: Long,
     val recentes: Boolean = false,
+    val buscaInicial: String? = null,
+    val generoInicial: Boolean = false,
 ) : NavKey
 
 // INKVERSE pacote 163: busca global de anime em tela propria,

@@ -2030,3 +2030,28 @@ Same as v0.19.6
   Textos novos nos três idiomas. Sem migração, sem
   apagar dado, função, biblioteca, histórico ou
   progresso.
+
+## INKVERSE pacote 201 — paridade mangá x anime (leva 9)
+
+- Busca global de anime e busca única com os controles
+  da busca global de mangá: Fixadas/Todas (escolha
+  guardada, nasce em Todas, fixadas primeiro no
+  resultado) e Com resultado escondendo grupo pronto
+  sem item, na mesma preferência do mangá
+  (globalSearchFilterState), sem interruptor duplicado.
+  Na busca única, Fixadas vale pros dois lados.
+- Abrir fonte da busca global e da busca única leva o
+  termo buscado: a rota da fonte de anime ganhou
+  buscaInicial, igual ao listingQuery do mangá, e a
+  fonte abre já buscando.
+- Gênero tocado nos detalhes do anime busca na fonte,
+  igual ao mangá: se a fonte tem filtro com esse
+  gênero (grupo TriState/CheckBox ou Select), ele
+  entra ligado e a busca vai sem texto; sem filtro,
+  busca o nome do gênero. Antes o toque só copiava.
+- Ocultar na biblioteca (192), incluir fontes 18+ e
+  filtro dublado/legendado continuam valendo nas duas
+  buscas. Textos reusados dos recursos de idioma do
+  mangá (Fixadas/Todas/Com resultado). Sem migração,
+  sem apagar dado, função, biblioteca, histórico ou
+  progresso.

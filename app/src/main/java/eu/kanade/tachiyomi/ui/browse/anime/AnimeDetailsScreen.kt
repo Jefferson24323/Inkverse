@@ -114,6 +114,7 @@ import mihon.core.designsystem.utils.isExpandedWidthWindow
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeDownloadsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
+import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.WebViewRoute
 import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
@@ -2165,7 +2166,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                         )
                                 },
                             )
-                            anime?.let { DescricaoAnime(it) }
+                            anime?.let { DescricaoAnime(it, fonteId) }
                             // INKVERSE pacote 94: anotacao
                             // livre do anime, editavel e
                             // apagavel, guardada no banco.
@@ -3412,11 +3413,13 @@ private fun iconeStatusAnime(
 // INKVERSE (auditoria 55): sinopse expansivel e generos
 // igual ao manga (ExpandableMangaDescription): 3 linhas
 // recolhida com setinha sobre degrade, generos em pilulas
-// rolaveis recolhida e quebrando linha expandida. Tocar
-// num genero copia o genero, igual ao menu do manga.
+// rolaveis recolhida e quebrando linha expandida.
+// Pacote 201: tocar num genero busca o genero na fonte,
+// igual ao manga (antes so copiava o genero).
 @Composable
-private fun DescricaoAnime(anime: SAnime) {
+private fun DescricaoAnime(anime: SAnime, fonteId: Long) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     var expandida by remember(anime.url) { mutableStateOf(false) }
     var mostrarOriginal by remember(anime.url) { mutableStateOf(false) }
     val original = anime.description?.takeIf { it.isNotBlank() }
@@ -3506,7 +3509,13 @@ private fun DescricaoAnime(anime: SAnime) {
                     ) {
                         generos.forEach { genero ->
                             PilulaGeneroAnime(genero) {
-                                context.copyToClipboard(genero, genero)
+                                navigator.push(
+                                    AnimeSourceRoute(
+                                        fonteId,
+                                        buscaInicial = genero,
+                                        generoInicial = true,
+                                    ),
+                                )
                             }
                         }
                     }
@@ -3518,7 +3527,13 @@ private fun DescricaoAnime(anime: SAnime) {
                     ) {
                         items(items = generos) { genero ->
                             PilulaGeneroAnime(genero) {
-                                context.copyToClipboard(genero, genero)
+                                navigator.push(
+                                    AnimeSourceRoute(
+                                        fonteId,
+                                        buscaInicial = genero,
+                                        generoInicial = true,
+                                    ),
+                                )
                             }
                         }
                     }

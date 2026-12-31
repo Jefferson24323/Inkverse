@@ -18,6 +18,7 @@ object BuscaAnimePreferencias {
 
     private const val PREFS = "inkverse_busca_anime"
     private const val CHAVE_INCLUIR_18 = "incluir_fontes_18"
+    private const val CHAVE_SOMENTE_FIXADAS = "somente_fixadas"
 
     fun incluirFontes18(context: Context): Boolean {
         return prefs(context).getBoolean(CHAVE_INCLUIR_18, true)
@@ -27,6 +28,19 @@ object BuscaAnimePreferencias {
     // le e grava a mesma escolha das configuracoes.
     fun definirIncluirFontes18(context: Context, incluir: Boolean) {
         prefs(context).edit().putBoolean(CHAVE_INCLUIR_18, incluir).apply()
+    }
+
+    // INKVERSE pacote 201: "Fixadas" da busca global de
+    // anime e da busca unica, igual ao filtro de fontes
+    // fixadas da busca global de manga. A escolha fica
+    // guardada; nasce em Todas pra nao esconder fonte de
+    // quem nunca fixou nenhuma.
+    fun somenteFixadas(context: Context): Boolean {
+        return prefs(context).getBoolean(CHAVE_SOMENTE_FIXADAS, false)
+    }
+
+    fun definirSomenteFixadas(context: Context, somente: Boolean) {
+        prefs(context).edit().putBoolean(CHAVE_SOMENTE_FIXADAS, somente).apply()
     }
 
     fun preferenciaIncluirFontes18(context: Context): Preference<Boolean> {

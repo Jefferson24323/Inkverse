@@ -67,6 +67,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.FiltroAudioAnime
 import eu.kanade.tachiyomi.ui.browse.anime.FonteAnimeCarregada
 import eu.kanade.tachiyomi.ui.browse.anime.SeloNaBibliotecaAnime
+import eu.kanade.tachiyomi.ui.browse.anime.carregarFixadas
 import eu.kanade.tachiyomi.ui.browse.anime.chamarFonte
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
@@ -169,6 +170,19 @@ fun BuscaUnificadaScreen(
     var filtroAudio by remember {
         mutableIntStateOf(FiltroAudioAnime.ler(context))
     }
+    // INKVERSE pacote 201: controles da busca global de
+    // manga tambem na busca unica: Fixadas/Todas valendo
+    // pros dois lados (escolha guardada) e Com resultado
+    // na mesma preferencia do manga.
+    var somenteFixadas by remember {
+        mutableStateOf(BuscaAnimePreferencias.somenteFixadas(context))
+    }
+    var somenteComResultado by remember {
+        mutableStateOf(
+            context.appGraph.sourcePreferences
+                .globalSearchFilterState.get(),
+        )
+    }
     var resultados by remember {
         mutableStateOf<List<ResultadoBuscaUnificada>>(emptyList())
     }
@@ -186,7 +200,8 @@ fun BuscaUnificadaScreen(
         return context.appGraph.sourceManager.getAll()
             .filter { fonte ->
                 (fonte.legacyLang in idiomas || fonte.isLocal()) &&
-                    "${fonte.id}" !in desativadas
+                    "${fonte.id}" !in desativadas &&
+                    (!somenteFixadas || "${fonte.id}" in fixadas)
             }
             .sortedWith(
                 compareBy(
@@ -201,11 +216,25 @@ fun BuscaUnificadaScreen(
             .getSharedPreferences(AnimeFontes.PREFS_ANIME, Context.MODE_PRIVATE)
             .getStringSet("fontes_desativadas", emptySet())
             .orEmpty()
+        val fixadas = carregarFixadas(context)
         return AnimeFontes.fontes.filter { carregada ->
             "fonte:" + carregada.id !in desativadas &&
                 carregada.pacote !in desativadas &&
-                (incluirAdultas || !carregada.adulta)
-        }
+                (incluirAdultas || !carregada.adulta) &&
+                (
+                    !somenteFixadas ||
+                        "fonte:" + carregada.id in fixadas ||
+                        carregada.pacote in fixadas
+                    )
+        }.sortedWith(
+            compareBy(
+                {
+                    "fonte:" + it.id !in fixadas &&
+                        it.pacote !in fixadas
+                },
+                { it.nome.lowercase() },
+            ),
+        )
     }
 
     fun executarBusca(textoAlvo: String) {
@@ -326,6 +355,14 @@ fun BuscaUnificadaScreen(
     }
     val prontas = resultados.count { !it.carregando }
     val comResultado = resultadosFiltrados.count { it.itens.isNotEmpty() }
+    // INKVERSE pacote 201: Com resultado esconde grupo
+    // pronto sem item visivel, igual ao manga; grupo
+    // ainda buscando continua aparecendo.
+    val resultadosVisiveis = if (somenteComResultado) {
+        resultadosFiltrados.filter { it.carregando || it.itens.isNotEmpty() }
+    } else {
+        resultadosFiltrados
+    }
 
     Scaffold { contentPadding ->
         Column(
@@ -440,6 +477,48 @@ fun BuscaUnificadaScreen(
                         label = { Text(stringResource(rotulo)) },
                     )
                 }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = somenteFixadas,
+                    onClick = {
+                        somenteFixadas = true
+                        BuscaAnimePreferencias
+                            .definirSomenteFixadas(context, true)
+                        if (termoBuscado.isNotBlank()) {
+                            executarBusca(termoBuscado)
+                        }
+                    },
+                    label = {
+                        Text(stringResource(MR.strings.pinned_sources))
+                    },
+                )
+                FilterChip(
+                    selected = !somenteFixadas,
+                    onClick = {
+                        somenteFixadas = false
+                        BuscaAnimePreferencias
+                            .definirSomenteFixadas(context, false)
+                        if (termoBuscado.isNotBlank()) {
+                            executarBusca(termoBuscado)
+                        }
+                    },
+                    label = { Text(stringResource(MR.strings.all)) },
+                )
+                FilterChip(
+                    selected = somenteComResultado,
+                    onClick = {
+                        somenteComResultado = !somenteComResultado
+                        context.appGraph.sourcePreferences
+                            .globalSearchFilterState
+                            .set(somenteComResultado)
+                    },
+                    label = {
+                        Text(stringResource(MR.strings.has_results))
+                    },
+                )
             }
             if (midia != MIDIA_MANGA) {
                 Row(
@@ -569,7 +648,7 @@ fun BuscaUnificadaScreen(
                         ),
                     ) {
                         items(
-                            resultadosFiltrados,
+                            resultadosVisiveis,
                             key = { it.midia.toString() + ":" + it.fonteId },
                         ) { resultado ->
                             GrupoBuscaUnificada(
@@ -590,7 +669,10 @@ fun BuscaUnificadaScreen(
                                             )
                                         }
                                         navigator.push(
-                                            AnimeSourceRoute(resultado.fonteId),
+                                            AnimeSourceRoute(
+                                                resultado.fonteId,
+                                                buscaInicial = termoBuscado,
+                                            ),
                                         )
                                     }
                                 },

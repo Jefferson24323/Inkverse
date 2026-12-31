@@ -71,6 +71,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
@@ -165,6 +166,19 @@ fun AnimeBuscaGlobalContent(
     var filtroAudio by remember {
         mutableStateOf(FiltroAudioAnime.ler(context))
     }
+    // INKVERSE pacote 201: controles da busca global de
+    // manga tambem aqui: Fixadas/Todas (escolha guardada)
+    // e Com resultado (a mesma preferencia do manga,
+    // globalSearchFilterState, sem interruptor duplicado).
+    var somenteFixadas by remember {
+        mutableStateOf(BuscaAnimePreferencias.somenteFixadas(context))
+    }
+    var somenteComResultado by remember {
+        mutableStateOf(
+            context.appGraph.sourcePreferences
+                .globalSearchFilterState.get(),
+        )
+    }
     var resultados by remember {
         mutableStateOf<List<ResultadoBuscaGlobal>>(emptyList())
     }
@@ -191,12 +205,25 @@ fun AnimeBuscaGlobalContent(
         val minhaGeracao = geracao
         tarefa?.cancel()
         termoBuscado = texto
+        val fixadas = carregarFixadas(context)
         val fontes = estado.fontesCarregadas.filter { carregada ->
             val chave = "fonte:" + carregada.id
             chave !in estado.fontesDesativadas &&
                 carregada.pacote !in estado.fontesDesativadas &&
-                (incluirAdultasAlvo || !carregada.adulta)
-        }
+                (incluirAdultasAlvo || !carregada.adulta) &&
+                (
+                    !somenteFixadas || chave in fixadas ||
+                        carregada.pacote in fixadas
+                    )
+        }.sortedWith(
+            compareBy(
+                {
+                    "fonte:" + it.id !in fixadas &&
+                        it.pacote !in fixadas
+                },
+                { it.nome.lowercase() },
+            ),
+        )
         resultados = fontes.map { ResultadoBuscaGlobal(fonte = it) }
         buscando = fontes.isNotEmpty()
         if (fontes.isEmpty()) return
@@ -324,6 +351,14 @@ fun AnimeBuscaGlobalContent(
         }
     }
     val comResultado = resultadosFiltrados.count { it.animes.isNotEmpty() }
+    // INKVERSE pacote 201: Com resultado esconde grupo
+    // pronto sem anime visivel (erro e vazio), igual ao
+    // manga; grupo ainda buscando continua aparecendo.
+    val resultadosVisiveis = if (somenteComResultado) {
+        resultadosFiltrados.filter { it.carregando || it.animes.isNotEmpty() }
+    } else {
+        resultadosFiltrados
+    }
 
     Column(
         modifier = Modifier
@@ -427,6 +462,44 @@ fun AnimeBuscaGlobalContent(
                 )
             }
         }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = somenteFixadas,
+                onClick = {
+                    somenteFixadas = true
+                    BuscaAnimePreferencias
+                        .definirSomenteFixadas(context, true)
+                    if (termoBuscado.isNotBlank()) {
+                        executarBusca(termoBuscado, incluirAdultas)
+                    }
+                },
+                label = { Text(stringResource(MR.strings.pinned_sources)) },
+            )
+            FilterChip(
+                selected = !somenteFixadas,
+                onClick = {
+                    somenteFixadas = false
+                    BuscaAnimePreferencias
+                        .definirSomenteFixadas(context, false)
+                    if (termoBuscado.isNotBlank()) {
+                        executarBusca(termoBuscado, incluirAdultas)
+                    }
+                },
+                label = { Text(stringResource(MR.strings.all)) },
+            )
+            FilterChip(
+                selected = somenteComResultado,
+                onClick = {
+                    somenteComResultado = !somenteComResultado
+                    context.appGraph.sourcePreferences
+                        .globalSearchFilterState
+                        .set(somenteComResultado)
+                },
+                label = { Text(stringResource(MR.strings.has_results)) },
+            )
+        }
         Text(
             text = stringResource(
                 MR.strings.ink_filtro_audio_explicacao,
@@ -528,7 +601,7 @@ fun AnimeBuscaGlobalContent(
                     ),
                 ) {
                     items(
-                        resultadosFiltrados,
+                        resultadosVisiveis,
                         key = { it.fonte.id },
                     ) { resultado ->
                         GrupoBuscaGlobal(
@@ -543,7 +616,10 @@ fun AnimeBuscaGlobalContent(
                                     resultado.fonte.id,
                                 )
                                 navigator.push(
-                                    AnimeSourceRoute(resultado.fonte.id),
+                                    AnimeSourceRoute(
+                                        resultado.fonte.id,
+                                        buscaInicial = termoBuscado,
+                                    ),
                                 )
                             },
                             onAbrirAnime = { anime ->
