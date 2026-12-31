@@ -93,11 +93,17 @@ class RecomendacoesInicioViewModel(
     ) {
         val chave = candidatosIds.joinToString(",") + "|" +
             recentes.joinToString(",") { it.mangaId.toString() } +
-            "|" + anonimo + "|" + preferenciasConteudo()
+            "|" + anonimo + "|" + preferenciasConteudo() +
+            "|" + controleRecomendacoes()
         if (chave == ultimaChave) return
         ultimaChave = chave
         job?.cancel()
-        if (anonimo || candidatosIds.isEmpty()) {
+        // INKVERSE pacote 235 (Etapa 7): personalizacao
+        // desligada nao coleta nem ranqueia, igual ao
+        // modo anonimo; a secao volta a ordem normal.
+        if (anonimo || candidatosIds.isEmpty() ||
+            !personalizacaoAtiva()
+        ) {
             _state.update { RecomendacoesInicioUiState() }
             return
         }
@@ -184,7 +190,16 @@ class RecomendacoesInicioViewModel(
                 occurredAtEpochMs = linha.vistoEm.coerceAtLeast(0L),
             )
         }
-        interacoes.forEach(interactionStore::append)
+        // INKVERSE pacote 235 (Etapa 7): depois de
+        // limpar os dados, o historico antigo nao e
+        // recoletado; so interacao nova entra.
+        val limpoEm = preferenceStore.getLong(
+            "pref_recommendations_cleared_at",
+            0L,
+        ).get()
+        interacoes
+            .filter { it.occurredAtEpochMs > limpoEm }
+            .forEach(interactionStore::append)
 
         val perfil = profileProvider.getProfile(
             nowEpochMs = System.currentTimeMillis(),
@@ -284,6 +299,21 @@ class RecomendacoesInicioViewModel(
             generosTop = generosTop,
         )
     }
+
+    // INKVERSE pacote 235 (Etapa 7): controle da
+    // personalizacao guardado so neste aparelho.
+    private fun personalizacaoAtiva(): Boolean =
+        preferenceStore.getBoolean(
+            "pref_recommendations_personalization",
+            true,
+        ).get()
+
+    private fun controleRecomendacoes(): String =
+        personalizacaoAtiva().toString() + "|" +
+            preferenceStore.getLong(
+                "pref_recommendations_cleared_at",
+                0L,
+            ).get()
 
     // INKVERSE pacote 233 (Etapa 7): preferencias de
     // conteudo guardadas so neste aparelho.

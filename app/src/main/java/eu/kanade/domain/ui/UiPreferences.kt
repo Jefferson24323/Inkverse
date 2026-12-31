@@ -1,6 +1,7 @@
 package eu.kanade.domain.ui
 
 import android.text.format.DateFormat
+import app.inkverse.feature.home.discovery.PersistentHomePreferenceInteractionStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -23,7 +24,7 @@ import java.util.Locale
 @Inject
 @SingleIn(AppScope::class)
 class UiPreferences(
-    preferenceStore: PreferenceStore,
+    private val preferenceStore: PreferenceStore,
 ) {
 
     val themeMode: Preference<ThemeMode> = preferenceStore.getEnum("pref_theme_mode_key", ThemeMode.SYSTEM)
@@ -69,6 +70,41 @@ class UiPreferences(
         preferenceStore.getString("pref_content_categories", "")
     val contentTypes: Preference<String> =
         preferenceStore.getString("pref_content_types", "")
+
+    // INKVERSE pacote 234 (Etapa 7): personalizacao
+    // visual fina. 100 = visual aprovado nos prints.
+    val visualDensityPercent: Preference<Int> =
+        preferenceStore.getInt("pref_visual_density_percent", 100)
+    val textSizePercent: Preference<Int> =
+        preferenceStore.getInt("pref_text_size_percent", 100)
+
+    // INKVERSE pacote 235 (Etapa 7): recomendacoes
+    // controladas. Personalizacao ligada por padrao
+    // como ja era; desligada, nada e coletado e o
+    // Para voce volta a ordem normal.
+    val recommendationsPersonalization: Preference<Boolean> =
+        preferenceStore.getBoolean(
+            "pref_recommendations_personalization",
+            true,
+        )
+    val recommendationsClearedAt: Preference<Long> =
+        preferenceStore.getLong(
+            "pref_recommendations_cleared_at",
+            0L,
+        )
+
+    // Apaga so as interacoes locais aprendidas e marca
+    // o instante: historico antigo nao recoletado, so
+    // leitura/episodio novo alimenta o perfil de novo.
+    // Biblioteca, historico e progresso nao sao tocados.
+    fun clearRecommendationData() {
+        PersistentHomePreferenceInteractionStore(
+            preferenceStore,
+        ).clear()
+        recommendationsClearedAt.set(
+            System.currentTimeMillis(),
+        )
+    }
 
     val dateFormat: Preference<String> = preferenceStore.getString("app_date_format", "")
 

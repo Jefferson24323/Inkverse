@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +71,11 @@ data object SettingsAppearanceScreen : SearchableSettings {
             getIconGroup(),
             getDisplayGroup(uiPreferences = uiPreferences),
             getHomeGroup(uiPreferences = uiPreferences),
+            getVisualGroup(uiPreferences = uiPreferences),
             getContentGroup(uiPreferences = uiPreferences),
+            getRecommendationsGroup(
+                uiPreferences = uiPreferences,
+            ),
         )
     }
 
@@ -365,6 +371,120 @@ data object SettingsAppearanceScreen : SearchableSettings {
         )
     }
 
+    // INKVERSE pacote 234 (Etapa 7): densidade e
+    // tamanho de texto com previa ao vivo. O tema
+    // global aplica na hora, inclusive nesta tela.
+    @Composable
+    private fun getVisualGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val densidade by uiPreferences.visualDensityPercent
+            .collectAsState()
+        val texto by uiPreferences.textSizePercent
+            .collectAsState()
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.ink_visual_titulo),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SliderPreference(
+                    preference = uiPreferences.visualDensityPercent,
+                    title = stringResource(
+                        MR.strings.ink_visual_densidade,
+                    ),
+                    subtitle = stringResource(
+                        MR.strings.ink_visual_densidade_resumo,
+                    ),
+                    valueText = { "$it%" },
+                    valueRange = 85..115 step 5,
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    preference = uiPreferences.textSizePercent,
+                    title = stringResource(
+                        MR.strings.ink_visual_texto,
+                    ),
+                    subtitle = stringResource(
+                        MR.strings.ink_visual_texto_resumo,
+                    ),
+                    valueText = { "$it%" },
+                    valueRange = 85..130 step 5,
+                ),
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_visual_previa,
+                    ),
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_visual_resumo,
+                            ),
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                        )
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_visual_previa_titulo,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.titleMedium,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_visual_previa_texto,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.bodyMedium,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    verticalAlignment =
+                                    Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "$densidade% · $texto%",
+                                        style = MaterialTheme
+                                            .typography.bodySmall,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            uiPreferences
+                                                .visualDensityPercent
+                                                .set(100)
+                                            uiPreferences
+                                                .textSizePercent
+                                                .set(100)
+                                        },
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_home_restaurar_padrao,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+            ),
+        )
+    }
+
     // INKVERSE pacote 233 (Etapa 7): preferencias de
     // conteudo que influenciam o Para voce local.
     @Composable
@@ -517,6 +637,122 @@ data object SettingsAppearanceScreen : SearchableSettings {
                             Text(
                                 stringResource(
                                     MR.strings.ink_conteudo_limpar,
+                                ),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+    }
+
+    // INKVERSE pacote 235 (Etapa 7): recomendacoes
+    // controladas, ultima fatia da etapa.
+    @Composable
+    private fun getRecommendationsGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        var confirmarLimpar by remember {
+            mutableStateOf(false)
+        }
+        if (confirmarLimpar) {
+            AlertDialog(
+                onDismissRequest = {
+                    confirmarLimpar = false
+                },
+                title = {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_recomendacoes_limpar_titulo,
+                        ),
+                    )
+                },
+                text = {
+                    Text(
+                        stringResource(
+                            MR.strings
+                                .ink_recomendacoes_limpar_texto,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmarLimpar = false
+                            uiPreferences
+                                .clearRecommendationData()
+                            context.toast(
+                                MR.strings
+                                    .ink_recomendacoes_limpo,
+                            )
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings
+                                    .ink_recomendacoes_limpar,
+                            ),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            confirmarLimpar = false
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings
+                                    .ink_recomendacoes_cancelar,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+        return Preference.PreferenceGroup(
+            title = stringResource(
+                MR.strings.ink_recomendacoes_titulo,
+            ),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences
+                        .recommendationsPersonalization,
+                    title = stringResource(
+                        MR.strings
+                            .ink_recomendacoes_personalizacao,
+                    ),
+                    subtitle = stringResource(
+                        MR.strings
+                            .ink_recomendacoes_personalizacao_resumo,
+                    ),
+                ),
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_recomendacoes_limpar,
+                    ),
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_recomendacoes_limpar_resumo,
+                            ),
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                        )
+                        TextButton(
+                            onClick = {
+                                confirmarLimpar = true
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings
+                                        .ink_recomendacoes_limpar,
                                 ),
                             )
                         }

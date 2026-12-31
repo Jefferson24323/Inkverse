@@ -2720,3 +2720,49 @@ neste aparelho, sem sincronizacao simulada. Fila
 da etapa: personalizacao visual fina e
 recomendacoes controladas. Sem migracao, sem
 apagar dado; NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 234 — Etapa 7 personalizacao visual fina
+
+Quarta fatia da Etapa 7, na fila do pacote 233
+(documento em
+docs/architecture/INKVERSE-VISUAL-FINO-234.md;
+a Etapa 6 foi dispensada pelo Jefferson em
+2026-12-31 e nao deve ser implementada).
+Configuracoes > Aparencia > Personalizacao
+visual: densidade da interface de 85% a 115% e
+tamanho do texto de 85% a 130%, em passos de 5%,
+com previa ao vivo e restaurar padrao. O padrao
+dos dois e 100%, entao quem nao mexer ve
+exatamente o visual aprovado nos prints; a
+densidade multiplica a densidade da tela e o
+texto multiplica a escala de fonte do sistema,
+valendo nas telas do app pelo tema global (o
+player mantem o controle proprio de tamanho).
+Conta por ultimo (decisao dele de 2026-12-31):
+guardado so neste aparelho, sem sincronizacao
+simulada. Fila da etapa: recomendacoes
+controladas. Sem migracao, sem apagar dado;
+NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 235 — Etapa 7 recomendacoes controladas
+
+Ultima fatia da Etapa 7, na fila do pacote 234
+(documento em
+docs/architecture/INKVERSE-RECOMENDACOES-CONTROLADAS-235.md;
+a Etapa 6 foi dispensada pelo Jefferson em
+2026-12-31 e nao deve ser implementada).
+Configuracoes > Aparencia > Recomendacoes:
+interruptor de personalizacao do Para voce,
+ligado por padrao como ja era; desligado, nada e
+coletado e a secao volta a ordem normal, igual ao
+modo anonimo. Limpar dados de recomendacao, com
+confirmacao, apaga so as interacoes locais
+aprendidas e marca o instante da limpeza, entao o
+historico antigo nao e recoletado sozinho; so
+leitura e episodio novos alimentam o perfil de
+novo. Biblioteca, historico, progresso e
+preferencias de conteudo nao sao tocados. Conta
+por ultimo (decisao dele de 2026-12-31): guardado
+so neste aparelho, sem sincronizacao simulada.
+Com este pacote a Etapa 7 fecha. Sem migracao;
+NOVIDADES anotado pt+en.

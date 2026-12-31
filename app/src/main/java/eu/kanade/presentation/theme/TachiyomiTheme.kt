@@ -10,6 +10,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CatppuccinColorScheme
@@ -45,6 +47,10 @@ fun TachiyomiTheme(
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
     val appLayout by uiPreferences.appLayout.collectAsState()
+    val densidadePercentual by uiPreferences
+        .visualDensityPercent.collectAsState()
+    val textoPercentual by uiPreferences
+        .textSizePercent.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme.get(),
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get(),
@@ -60,12 +66,32 @@ fun TachiyomiTheme(
                 val tipografia = remember(appLayout, tipografiaBase) {
                     appLayout.tipografia(tipografiaBase)
                 }
-                MaterialTheme(
-                    colorScheme = esquema,
-                    typography = tipografia,
-                    shapes = appLayout.formas(),
-                    content = content,
-                )
+                // INKVERSE pacote 234 (Etapa 7): densidade
+                // e texto finos; 100% mantem o visual dos
+                // prints e a escala de fonte do sistema.
+                val densidadeBase = LocalDensity.current
+                val densidade = remember(
+                    densidadeBase,
+                    densidadePercentual,
+                    textoPercentual,
+                ) {
+                    Density(
+                        density = densidadeBase.density *
+                            densidadePercentual / 100f,
+                        fontScale = densidadeBase.fontScale *
+                            textoPercentual / 100f,
+                    )
+                }
+                CompositionLocalProvider(
+                    LocalDensity provides densidade,
+                ) {
+                    MaterialTheme(
+                        colorScheme = esquema,
+                        typography = tipografia,
+                        shapes = appLayout.formas(),
+                        content = content,
+                    )
+                }
             }
         },
     )

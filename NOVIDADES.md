@@ -8,9 +8,13 @@
 
 
 
-<!-- ate-pacote: 233 -->
+<!-- ate-pacote: 235 -->
 
 ## Português
+
+- Recomendações controladas em Configurações → Aparência: desligue a personalização do Para você e limpe os dados locais aprendidos, sem tocar na biblioteca, no histórico nem no progresso.
+
+- Personalização visual fina chegou em Configurações → Aparência: densidade da interface e tamanho do texto com prévia ao vivo, guardados só neste aparelho.
 
 - Preferências de conteúdo chegaram em Configurações → Aparência: gêneros, categorias e tipos preferidos sobem no Para você, guardados só neste aparelho.
 
@@ -33,6 +37,10 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- Controlled recommendations in Settings → Appearance: turn off For you personalization and clear the learned local data, without touching your library, history or progress.
+
+- Fine visual personalization arrived in Settings → Appearance: interface density and text size with a live preview, stored only on this device.
 
 - Content preferences arrived in Settings → Appearance: preferred genres, categories and types move up in For you, stored only on this device.
 
