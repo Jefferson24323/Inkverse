@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.home
 
+import app.inkverse.feature.home.navigation.InkverseDestination
 import app.inkverse.feature.home.navigation.InkverseSection
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -26,5 +27,23 @@ class InkverseLegacySectionMappingTest {
     @Test
     fun `more maps to profile`() {
         TopLevelRoute.More.toInkverseSection() shouldBe InkverseSection.PROFILE
+    }
+
+    @Test
+    fun `home destination resolves to inicio route`() {
+        InkverseDestination(InkverseSection.HOME, "home")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Inicio
+    }
+
+    @Test
+    fun `sections not adapted yet resolve to null`() {
+        InkverseDestination(InkverseSection.READ, "library")
+            .toTopLevelRoute() shouldBe null
+        InkverseDestination(InkverseSection.WATCH, "catalogue")
+            .toTopLevelRoute() shouldBe null
+        InkverseDestination(InkverseSection.DISCOVER, "browse")
+            .toTopLevelRoute() shouldBe null
+        InkverseDestination(InkverseSection.PROFILE, "more")
+            .toTopLevelRoute() shouldBe null
     }
 }

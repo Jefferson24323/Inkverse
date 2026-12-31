@@ -62,6 +62,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
+import app.inkverse.feature.home.navigation.InkverseDestination
+import app.inkverse.feature.home.navigation.InkverseSection
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.barraFlutuante
@@ -312,7 +314,12 @@ fun HomeScreen() {
 
     ResultEffect<TabEvent> {
         val route = when (it) {
-            TabEvent.Inicio -> TopLevelRoute.Inicio
+            // INKVERSE pacote 215: Inicio resolve pelo
+            // adaptador da secao HOME, sem mudar a rota.
+            TabEvent.Inicio -> InkverseDestination(
+                section = InkverseSection.HOME,
+                key = "home",
+            ).toTopLevelRoute() ?: TopLevelRoute.Inicio
             is TabEvent.Library -> {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 if (it.anime) resultEventBus.sendResult(MostrarAnimesBibliotecaEvent)

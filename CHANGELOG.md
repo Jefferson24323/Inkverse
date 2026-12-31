@@ -2344,3 +2344,25 @@ registrada e nao criar aba WATCH dedicada agora, pra
 nao duplicar a divisao Mangas | Animes. Somente
 documentacao: sem migracao, sem apagar dado, nenhuma
 tela ou rota mudou. NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 215 — adaptadores em app (HOME) + auditoria Etapa 0
+
+Fatia da arquitetura: adaptadores em `app` traduzindo
+destinos do contrato de navegacao pras rotas atuais,
+uma secao de cada vez, comecando pela HOME. O
+mapeamento rota->secao ja existia sem uso na UI; o 215
+pos o caminho inverso (`InkverseDestination.
+toTopLevelRoute()`, HOME -> Inicio, secao nao adaptada
+devolve null) e ligou o `TabEvent.Inicio` nele, sem
+mudar tela nem rota visivel, com testes. Tambem
+registra a auditoria da Etapa 0 recebida em zip em
+`docs/architecture/ETAPA-0-AUDITORIA.md`, conferida
+contra o main e o plano do pacote 214: documento novo,
+nenhum codigo do zip subiu; build nao validado no
+ambiente da auditoria (validacao e Montar + aparelho),
+regressao manual e revisao de servicos externos
+(incluindo `google-services.json` do projeto
+`mihonapp`) seguem pendentes de validacao/decisao do
+proprietario, sem trocar credencial. Doc em
+`docs/architecture/APP-ADAPTERS-215.md`. Sem migracao,
+sem apagar dado. NOVIDADES pt/en anotado.

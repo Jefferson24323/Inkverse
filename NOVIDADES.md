@@ -12,6 +12,7 @@
 ## Português
 
 ### O que melhorou
+- Organizacao por dentro: o Inicio agora resolve pelo adaptador novo da secao HOME, primeiro passo pra ligar o contrato de navegacao as telas atuais uma secao de cada vez, sem mudar nenhuma tela nem rota. E a auditoria da Etapa 0 ficou registrada por dentro, conferida contra o plano: o que ja existe nao vai ser refeito, e a revisao dos servicos externos continua esperando sua decisao, sem trocar nada sozinho.
 - O plano completo do SuperApp ficou registrado por dentro, com cada etapa conferida contra o que o app ja tem: o que ja existe nao vai ser refeito, e conta, IA, comunidade e filmes/series so comecam quando voce decidir. E o mapa de onde o anime entra hoje ficou pronto: ele ja esta em todas as telas principais, entao nao vai ganhar aba separada duplicando a divisao Mangas | Animes.
 - O player ficou organizado por dentro: a posição, o assistido e o histórico de anime agora gravam por um caminho só, o mesmo pro episódio no aparelho e transmitindo pra TV, sem mudar nada do que você vê — modo anônimo continua sem gravar, o ponto de marcar como visto continua o que você escolheu e terminar o episódio continua avançando e limpando o download como antes.
 - As recomendações do Início ficaram com o motor organizado por dentro: o perfil do que você lê e assiste e o ranking das novidades agora passam por um caminho só, sem mudar o que aparece na seção Para você.
@@ -47,6 +48,7 @@
 ## English
 
 ### What improved
+- Internal organization: Home now resolves through the new HOME section adapter, the first step in wiring the navigation contract to the current screens one section at a time, without changing any screen or route. The Stage 0 audit is also recorded inside, checked against the plan: what already exists will not be redone, and the external services review still awaits your decision, with nothing changed on its own.
 - The full SuperApp plan is now recorded inside, with each stage checked against what the app already has: what exists will not be redone, and account, AI, community and movies/series only start when you decide. The map of where anime enters today is also done: it is already on every main screen, so it will not get a separate tab duplicating the Manga | Anime split.
 - The player got organized inside: anime position, watched state and history now save through a single path, the same for episodes on the phone and cast to the TV, without changing anything you see — incognito still saves nothing, your chosen mark-as-watched point still applies, and finishing an episode still advances and cleans up downloads as before.
 - Home recommendations got their engine organized inside: your reading and watching profile and the new-releases ranking now go through a single path, without changing what shows in the For you section.
