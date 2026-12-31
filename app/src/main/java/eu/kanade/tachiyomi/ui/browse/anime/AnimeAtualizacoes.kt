@@ -335,36 +335,30 @@ object AnimeAtualizador {
 
         try {
             AnimeFontes.carregar(context)
-            var biblioteca = AnimeBanco.biblioteca(context)
-            biblioteca = if (somenteAssistindo) {
-                biblioteca
-                    .filter { it.assistidos > 0 || it.emProgresso }
-                    .sortedByDescending { it.vistoPorUltimo }
-            } else {
-                biblioteca.sortedByDescending { it.ultimoEpisodioEm }
-            }
-            // INKVERSE pacote 203: intervalo por obra
-            // so pula na rodada automatica; a manual
-            // verifica tudo, sem limite.
-            val devidos = if (automatica) {
-                biblioteca.filter {
-                    intervaloAnimeVencido(
-                        context,
-                        it.fonteId,
-                        it.url,
-                    )
+            // INKVERSE pacote 207 (paridade, leva 15):
+            // atualizador paginado. Antes a biblioteca
+            // inteira (~94 mil animes, com contagens)
+            // era carregada e ordenada na memoria so pra
+            // escolher quem verificar; agora o banco
+            // entrega paginas leves ja na ordem certa e
+            // cada pagina e verificada antes da proxima.
+            // Manual continua sem limite (pacote 191);
+            // o limite so existe onde ja existia (rodada
+            // automatica) e o intervalo por obra (203)
+            // continua valendo so nela.
+            val limiteEfetivo = limite?.coerceIn(1, 5000)
+            total = AnimeBanco.bibliotecaAtualizacaoTotal(
+                context,
+                somenteAssistindo,
+            ).let { totalBanco ->
+                if (limiteEfetivo == null) {
+                    totalBanco
+                } else {
+                    minOf(totalBanco, limiteEfetivo.toLong())
                 }
-            } else {
-                biblioteca
-            }
-            val selecionados = if (limite == null) {
-                devidos
-            } else {
-                devidos.take(limite.coerceIn(1, 5000))
-            }
-            total = selecionados.size
+            }.toInt()
             publicar()
-            if (selecionados.isEmpty()) {
+            if (total == 0) {
                 publicar(
                     mensagemFinal = "Nenhum anime pra verificar com " +
                         "essa escolha.",
@@ -375,82 +369,125 @@ object AnimeAtualizador {
             // No maximo 3 fontes ao mesmo tempo e um anime por vez
             // dentro da mesma fonte, pra não martelar o site dela.
             val permissoes = Semaphore(3)
-            coroutineScope {
-                selecionados.groupBy { it.fonteId }.entries.map { entrada ->
-                    async {
-                        permissoes.withPermit {
-                            val carregada = AnimeFontes.fonte(entrada.key)
-                            if (carregada == null) {
-                                pulados.addAndGet(entrada.value.size)
-                                feitos.addAndGet(entrada.value.size)
-                                publicar()
-                                return@withPermit
-                            }
-                            var falhas = 0
-                            var primeiroErro: String? = null
-                            for (anime in entrada.value) {
-                                ensureActive()
-                                try {
-                                    val achados = atualizarUm(
-                                        context,
-                                        carregada,
-                                        anime,
-                                    )
-                                    novos.addAndGet(achados.size)
-                                    if (achados.isNotEmpty()) {
-                                        val protegida =
-                                            bloqueadas.isNotEmpty() &&
-                                                runCatching {
-                                                    AnimeBanco
-                                                        .categoriasDoAnime(
-                                                            context,
-                                                            anime.id,
-                                                        )
-                                                }.getOrDefault(emptySet())
-                                                    .any { it in bloqueadas }
-                                        if (!protegida) {
-                                            novosVisiveis.addAndGet(
-                                                achados.size,
-                                            )
-                                            obrasVisiveis.add(
-                                                ObraNovaAnime(
-                                                    animeId = anime.id,
-                                                    fonteId = anime.fonteId,
-                                                    animeUrl = anime.url,
-                                                    titulo = anime.titulo,
-                                                    episodioIds = achados,
-                                                ),
-                                            )
-                                            idsVisiveis.addAll(achados)
+            var deslocamento = 0L
+            var selecionadosTotal = 0
+            while (
+                limiteEfetivo == null ||
+                selecionadosTotal < limiteEfetivo
+            ) {
+                ensureActive()
+                val pagina = AnimeBanco
+                    .bibliotecaAtualizacaoPagina(
+                        context = context,
+                        somenteAssistindo = somenteAssistindo,
+                        tamanhoPagina = 500L,
+                        deslocamento = deslocamento,
+                    )
+                if (pagina.isEmpty()) break
+                deslocamento += pagina.size
+                var devidos = if (automatica) {
+                    pagina.filter {
+                        intervaloAnimeVencido(
+                            context,
+                            it.fonteId,
+                            it.url,
+                        )
+                    }
+                } else {
+                    pagina
+                }
+                if (limiteEfetivo != null) {
+                    devidos = devidos.take(
+                        limiteEfetivo - selecionadosTotal,
+                    )
+                }
+                selecionadosTotal += devidos.size
+                if (devidos.isEmpty()) continue
+                coroutineScope {
+                    devidos.groupBy { it.fonteId }.entries.map { entrada ->
+                        async {
+                            permissoes.withPermit {
+                                val carregada = AnimeFontes.fonte(entrada.key)
+                                if (carregada == null) {
+                                    pulados.addAndGet(entrada.value.size)
+                                    feitos.addAndGet(entrada.value.size)
+                                    publicar()
+                                    return@withPermit
+                                }
+                                var falhas = 0
+                                var primeiroErro: String? = null
+                                for (anime in entrada.value) {
+                                    ensureActive()
+                                    try {
+                                        val achados = atualizarUm(
+                                            context,
+                                            carregada,
+                                            anime,
+                                        )
+                                        novos.addAndGet(achados.size)
+                                        if (achados.isNotEmpty()) {
+                                            val protegida =
+                                                bloqueadas.isNotEmpty() &&
+                                                    runCatching {
+                                                        AnimeBanco
+                                                            .categoriasDoAnime(
+                                                                context,
+                                                                anime.id,
+                                                            )
+                                                    }.getOrDefault(emptySet())
+                                                        .any { it in bloqueadas }
+                                            if (!protegida) {
+                                                novosVisiveis.addAndGet(
+                                                    achados.size,
+                                                )
+                                                obrasVisiveis.add(
+                                                    ObraNovaAnime(
+                                                        animeId = anime.id,
+                                                        fonteId = anime.fonteId,
+                                                        animeUrl = anime.url,
+                                                        titulo = anime.titulo,
+                                                        episodioIds = achados,
+                                                    ),
+                                                )
+                                                idsVisiveis.addAll(achados)
+                                            }
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        falhas++
+                                        if (primeiroErro == null) {
+                                            primeiroErro = mensagemErroFonte(e)
                                         }
                                     }
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Throwable) {
-                                    falhas++
-                                    if (primeiroErro == null) {
-                                        primeiroErro = mensagemErroFonte(e)
-                                    }
+                                    registrarVerificacaoAnime(
+                                        context,
+                                        anime.fonteId,
+                                        anime.url,
+                                    )
+                                    feitos.incrementAndGet()
+                                    publicar()
                                 }
-                                registrarVerificacaoAnime(
-                                    context,
-                                    anime.fonteId,
-                                    anime.url,
-                                )
-                                feitos.incrementAndGet()
-                                publicar()
-                            }
-                            if (falhas > 0) {
-                                erros.add(
-                                    carregada.nome + ": " + falhas +
-                                        " anime(s) não atualizaram. " +
-                                        (primeiroErro ?: ""),
-                                )
-                                publicar()
+                                if (falhas > 0) {
+                                    erros.add(
+                                        carregada.nome + ": " + falhas +
+                                            " anime(s) não atualizaram. " +
+                                            (primeiroErro ?: ""),
+                                    )
+                                    publicar()
+                                }
                             }
                         }
-                    }
-                }.awaitAll()
+                    }.awaitAll()
+                }
+            }
+            if (selecionadosTotal == 0) {
+                publicar(
+                    mensagemFinal = "Nenhum anime pra verificar com " +
+                        "essa escolha.",
+                    rodando = false,
+                )
+                return
             }
             // INKVERSE pacote 198: baixar episodio novo
             // automaticamente (nasce desligado), igual ao
@@ -538,7 +575,12 @@ object AnimeAtualizador {
         carregada: FonteAnimeCarregada,
         anime: AnimeSalvo,
     ): List<Long> {
-        val existentes = AnimeBanco.episodiosSalvos(context, anime.id)
+        // INKVERSE pacote 207: so as urls salvas, sem
+        // carregar os episodios inteiros.
+        val existentes = AnimeBanco.urlsEpisodiosSalvos(
+            context,
+            anime.id,
+        )
         val base = SAnime.create().apply {
             url = anime.url
             title = anime.titulo
@@ -563,8 +605,13 @@ object AnimeAtualizador {
         if (existentes.isEmpty()) return emptyList()
         val novosEpisodios = episódios.filter { it.url !in existentes }
         if (novosEpisodios.isEmpty()) return emptyList()
-        val salvos = AnimeBanco.episodiosSalvos(context, anime.id)
-        val ids = novosEpisodios.mapNotNull { salvos[it.url]?.id }
+        // INKVERSE pacote 207: ids so dos episodios
+        // novos, sem reler todos os salvos do anime.
+        val ids = AnimeBanco.idsEpisodiosPorUrl(
+            context,
+            anime.id,
+            novosEpisodios.map { it.url },
+        )
         AnimeBanco.registrarAtualizacoes(
             context,
             ids,
@@ -1060,13 +1107,22 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
             IconButton(
                 onClick = {
                     escopo.launch {
-                        val biblioteca = runCatching {
-                            AnimeBanco.biblioteca(context)
-                        }.getOrDefault(emptyList())
-                        totalBiblioteca = biblioteca.size
-                        totalAssistindo = biblioteca.count {
-                            it.assistidos > 0 || it.emProgresso
-                        }
+                        // INKVERSE pacote 207: contagem
+                        // direto no banco, sem carregar os
+                        // ~94 mil animes so pra abrir o
+                        // dialogo de atualizar.
+                        totalBiblioteca = runCatching {
+                            AnimeBanco.bibliotecaAtualizacaoTotal(
+                                context,
+                                somenteAssistindo = false,
+                            )
+                        }.getOrDefault(0L).toInt()
+                        totalAssistindo = runCatching {
+                            AnimeBanco.bibliotecaAtualizacaoTotal(
+                                context,
+                                somenteAssistindo = true,
+                            )
+                        }.getOrDefault(0L).toInt()
                         mostrarDialogo = true
                     }
                 },

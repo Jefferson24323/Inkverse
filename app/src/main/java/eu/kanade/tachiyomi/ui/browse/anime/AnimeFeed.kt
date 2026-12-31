@@ -817,6 +817,12 @@ private fun GrupoFeed(
     // INKVERSE pacote 192: ocultar o que ja esta na
     // biblioteca tambem no Feed, igual ao manga.
     val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
+    // INKVERSE pacote 207: capas personalizadas do
+    // grupo numa consulta so, nao uma por capa.
+    val capasPersonalizadas = capasPersonalizadasAnime(
+        fonteId = salva.fonteId,
+        animes = resultado?.animes ?: emptyList(),
+    )
     val animesVisiveis = if (ocultarNaBiblioteca) {
         (resultado?.animes ?: emptyList())
             .filter { it.url !in urlsBiblioteca }
@@ -971,7 +977,8 @@ private fun GrupoFeed(
                 ) {
                     items(animesVisiveis, key = { it.url }) { anime ->
                         CapaFeed(
-                            fonteId = salva.fonteId,
+                            capaPersonalizada =
+                            capasPersonalizadas[anime.url],
                             anime = anime,
                             naBiblioteca = anime.url in urlsBiblioteca,
                             onClick = { onAbrirAnime(anime) },
@@ -985,7 +992,7 @@ private fun GrupoFeed(
 
 @Composable
 private fun CapaFeed(
-    fonteId: Long,
+    capaPersonalizada: String?,
     anime: SAnime,
     naBiblioteca: Boolean,
     onClick: () -> Unit,
@@ -1005,7 +1012,7 @@ private fun CapaFeed(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val capa = capaPersonalizadaAnime(fonteId, anime.url)
+        val capa = capaPersonalizada
             ?: runCatching { anime.thumbnail_url }.getOrNull()
         if (!capa.isNullOrBlank()) {
             AsyncImage(

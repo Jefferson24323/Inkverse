@@ -24,6 +24,12 @@ CREATE TABLE anime(
 
 CREATE INDEX anime_favorite_index ON anime(favorite);
 
+-- INKVERSE pacote 207 (paridade, leva 15): indices pra
+-- biblioteca de ~94 mil animes nao varrer tabela a cada
+-- leitura (migracao 30.sqm; so indice, nenhum dado muda).
+CREATE INDEX anime_favorite_title_index
+ON anime(favorite, title COLLATE NOCASE);
+
 CREATE TABLE anime_episode(
     id INTEGER NOT NULL PRIMARY KEY,
     anime_id INTEGER NOT NULL,
@@ -44,6 +50,9 @@ CREATE TABLE anime_episode(
 );
 
 CREATE INDEX anime_episode_anime_id_index ON anime_episode(anime_id);
+
+CREATE INDEX anime_episode_anime_seen_index
+ON anime_episode(anime_id, seen);
 
 CREATE TABLE anime_history(
     anime_id INTEGER NOT NULL PRIMARY KEY,
@@ -189,28 +198,32 @@ UPDATE anime
 SET favorite = :favorite, favorite_at = :favoriteAt
 WHERE id = :id;
 
+-- INKVERSE pacote 207 (paridade, leva 15): mesma
+-- biblioteca, mas agregada numa passada so (LEFT JOIN +
+-- GROUP BY) em vez de 6 subconsultas por linha; com
+-- ~94 mil animes isso era a leitura mais pesada do app.
+-- Mesmas colunas e ordem; em_progresso vira 0/1.
 getAnimeLibrary:
 SELECT
     a.id, a.source_id, a.url, a.title,
     coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url,
     a.status,
     a.favorite_at, a.last_update,
-    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id) AS total_episodes,
-    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 0)
-        AS unseen_episodes,
-    (SELECT count(*) FROM anime_episode e WHERE e.anime_id = a.id AND e.seen = 1)
-        AS seen_episodes,
-    EXISTS (
-        SELECT 1 FROM anime_episode e
-        WHERE e.anime_id = a.id AND e.last_position_ms > 0
-    ) AS in_progress,
-    (SELECT max(e.last_seen_at) FROM anime_episode e WHERE e.anime_id = a.id)
-        AS last_seen_at,
-    (SELECT max(e.date_upload) FROM anime_episode e WHERE e.anime_id = a.id)
-        AS latest_episode_at,
+    count(e.id) AS total_episodes,
+    CAST(coalesce(sum(CASE WHEN e.seen = 0 THEN 1 ELSE 0 END), 0)
+        AS INTEGER) AS unseen_episodes,
+    CAST(coalesce(sum(CASE WHEN e.seen = 1 THEN 1 ELSE 0 END), 0)
+        AS INTEGER) AS seen_episodes,
+    CAST(coalesce(max(
+        CASE WHEN e.last_position_ms > 0 THEN 1 ELSE 0 END
+    ), 0) AS INTEGER) AS in_progress,
+    max(e.last_seen_at) AS last_seen_at,
+    max(e.date_upload) AS latest_episode_at,
     a.author, a.artist, a.genre
 FROM anime a
+LEFT JOIN anime_episode e ON e.anime_id = a.id
 WHERE a.favorite = 1
+GROUP BY a.id
 ORDER BY a.title COLLATE NOCASE;
 
 -- INKVERSE (auditoria 53): leitura simples dos favoritos,
@@ -249,6 +262,63 @@ FROM anime
 WHERE favorite = 1 AND source_id = :sourceId
 ORDER BY title COLLATE NOCASE
 LIMIT 2000;
+
+-- INKVERSE pacote 207 (paridade, leva 15): atualizador
+-- paginado. So id/fonte/url/titulo/capa da pagina, na
+-- mesma ordem de antes (assistindo: visto por ultimo;
+-- biblioteca toda: episodio mais novo), sem carregar
+-- os ~94 mil animes com contagens so pra verificar.
+-- somenteAssistindo 1 = ja assistiu ou parou no meio.
+getAnimeLibraryUpdatePage:
+SELECT
+    a.id, a.source_id, a.url, a.title,
+    coalesce(a.custom_thumbnail_url, a.thumbnail_url) AS thumbnail_url
+FROM anime a
+LEFT JOIN anime_episode e ON e.anime_id = a.id
+WHERE a.favorite = 1
+GROUP BY a.id
+HAVING :somenteAssistindo = 0
+    OR coalesce(sum(
+        CASE
+            WHEN e.seen = 1 OR e.last_position_ms > 0 THEN 1
+            ELSE 0
+        END
+    ), 0) > 0
+ORDER BY
+    CASE
+        WHEN :somenteAssistindo = 1
+            THEN coalesce(max(e.last_seen_at), 0)
+        ELSE coalesce(max(e.date_upload), 0)
+    END DESC,
+    a.title COLLATE NOCASE
+LIMIT :limit OFFSET :offset;
+
+getAnimeLibraryUpdateCount:
+SELECT count(*)
+FROM anime a
+WHERE a.favorite = 1
+    AND (
+        :somenteAssistindo = 0
+        OR EXISTS (
+            SELECT 1 FROM anime_episode e
+            WHERE e.anime_id = a.id
+                AND (e.seen = 1 OR e.last_position_ms > 0)
+        )
+    );
+
+-- INKVERSE pacote 207: o atualizador so precisa das
+-- urls ja salvas pra saber o que e novo, e dos ids dos
+-- episodios novos depois de sincronizar; nao reler os
+-- episodios inteiros duas vezes por anime.
+getAnimeEpisodeUrls:
+SELECT url
+FROM anime_episode
+WHERE anime_id = :animeId;
+
+getAnimeEpisodeIdsByUrls:
+SELECT id, url
+FROM anime_episode
+WHERE anime_id = :animeId AND url IN :urls;
 
 -- Sincroniza o episodio vindo da fonte preservando assistido,
 -- posicao salva e duracao ja gravados.
@@ -647,6 +717,17 @@ getAnimeCustomCover:
 SELECT custom_thumbnail_url
 FROM anime
 WHERE source_id = :sourceId AND url = :url;
+
+-- INKVERSE pacote 207 (paridade, leva 15): capas
+-- personalizadas da tela inteira numa consulta so (so
+-- as urls pedidas, pelo indice unico fonte+url), em
+-- vez de uma consulta por capa na fonte/busca/Feed.
+getAnimeCustomCovers:
+SELECT url, custom_thumbnail_url
+FROM anime
+WHERE source_id = :sourceId
+    AND custom_thumbnail_url IS NOT NULL
+    AND url IN :urls;
 
 -- INKVERSE auditoria 26: episódios novos encontrados ao
 -- atualizar a biblioteca de animes.

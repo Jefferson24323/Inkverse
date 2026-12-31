@@ -2196,3 +2196,24 @@ Same as v0.19.6
   nos três idiomas; NOVIDADES pt/en anotado. Sem
   migração, sem apagar dado, função, biblioteca,
   histórico ou progresso.
+
+## INKVERSE pacote 207 — paridade mangá x anime (leva 15)
+
+Desempenho com ~94 mil animes, sem mudar comportamento:
+consulta da Biblioteca de Animes agregada numa passada
+só (LEFT JOIN + GROUP BY) em vez de 6 subconsultas por
+linha, com índices novos (migração 30.sqm, só índice,
+nenhum dado muda); resumo, agrupamento e lista de
+fontes calculando fora da thread da tela (filtro,
+busca e ordenação já estavam fora desde o 202);
+atribuições de categorias/pastas só lidas quando há
+categoria/pasta; capas personalizadas da fonte, busca
+global e Feed em lote numa consulta só em vez de uma
+por capa; atualizador paginado (páginas leves já na
+ordem certa, sem carregar a biblioteca inteira com
+contagens), sem reler os episódios salvos duas vezes
+por anime e contagem do diálogo de atualizar direto
+no banco. Manual continua sem limite (191), limite só
+onde já existia, nada automático nasce ligado.
+NOVIDADES pt/en anotado. Sem apagar dado, função,
+biblioteca, histórico ou progresso.

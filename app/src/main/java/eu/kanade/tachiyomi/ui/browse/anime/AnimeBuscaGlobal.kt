@@ -673,6 +673,12 @@ private fun GrupoBuscaGlobal(
     // INKVERSE pacote 192: ocultar o que ja esta na
     // biblioteca tambem na busca global, igual ao manga.
     val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
+    // INKVERSE pacote 207: capas personalizadas do
+    // grupo numa consulta so, nao uma por capa.
+    val capasPersonalizadas = capasPersonalizadasAnime(
+        fonteId = fonte.id,
+        animes = resultado.animes,
+    )
     val animesVisiveis = if (ocultarNaBiblioteca) {
         resultado.animes.filter { it.url !in urlsBiblioteca }
     } else {
@@ -751,7 +757,8 @@ private fun GrupoBuscaGlobal(
                         key = { it.url },
                     ) { anime ->
                         CapaBuscaGlobal(
-                            fonteId = fonte.id,
+                            capaPersonalizada =
+                            capasPersonalizadas[anime.url],
                             anime = anime,
                             naBiblioteca = anime.url in urlsBiblioteca,
                             onClick = { onAbrirAnime(anime) },
@@ -765,7 +772,7 @@ private fun GrupoBuscaGlobal(
 
 @Composable
 private fun CapaBuscaGlobal(
-    fonteId: Long,
+    capaPersonalizada: String?,
     anime: SAnime,
     naBiblioteca: Boolean,
     onClick: () -> Unit,
@@ -785,8 +792,7 @@ private fun CapaBuscaGlobal(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val capa = capaPersonalizadaAnime(fonteId, anime.url)
-            ?: anime.thumbnail_url
+        val capa = capaPersonalizada ?: anime.thumbnail_url
         if (!capa.isNullOrBlank()) {
             AsyncImage(
                 model = capa,

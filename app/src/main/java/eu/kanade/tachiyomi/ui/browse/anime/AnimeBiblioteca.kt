@@ -644,7 +644,14 @@ private fun BibliotecaAnimesContent() {
         }
         try {
             categorias = AnimeBanco.categorias(context)
-            atribuicoes = AnimeBanco.atribuicoesBiblioteca(context)
+            // INKVERSE pacote 207: atribuicoes so quando
+            // ha categoria; sem nenhuma, nao ler as
+            // ligacoes da biblioteca inteira a toa.
+            atribuicoes = if (categorias.isEmpty()) {
+                emptyMap()
+            } else {
+                AnimeBanco.atribuicoesBiblioteca(context)
+            }
             atribuicoesCarregadas = true
             // Categoria excluida nao deixa a aba presa numa
             // que sumiu.
@@ -663,7 +670,12 @@ private fun BibliotecaAnimesContent() {
         }
         try {
             pastas = AnimeBanco.pastas(context)
-            atribuicoesPastas = AnimeBanco.atribuicoesPastas(context)
+            // INKVERSE pacote 207: idem pras pastas.
+            atribuicoesPastas = if (pastas.isEmpty()) {
+                emptyMap()
+            } else {
+                AnimeBanco.atribuicoesPastas(context)
+            }
             // Pasta excluida nao deixa a aba presa numa
             // que sumiu.
             val selecionada = pastaSelecionada
@@ -882,62 +894,80 @@ private fun BibliotecaAnimesContent() {
     // memorizado; anime de categoria protegida fechada
     // nao entra na contagem, pra nao vazar nem o numero.
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
-    val resumoAnimes = remember(
+    // INKVERSE pacote 207: resumo contado fora da
+    // thread da tela (94 mil animes); o anterior fica
+    // na tela enquanto o novo calcula.
+    var resumoAnimes by remember {
+        mutableStateOf(
+            ResumoBibliotecaAnimes(0, 0, 0, 0, 0, 0L, 0L),
+        )
+    }
+    LaunchedEffect(
         animes,
         atribuicoes,
         categoriasBloqueadas,
         categoriasDesbloqueadas,
         atribuicoesCarregadas,
     ) {
-        val fechadas = categoriasBloqueadas -
-            categoriasDesbloqueadas
-        var total = 0
-        var continuar = 0
-        var andamento = 0
-        var concluidos = 0
-        var naoVistos = 0
-        var episodios = 0L
-        var assistidos = 0L
-        if (fechadas.isEmpty() || atribuicoesCarregadas) {
-            animes.forEach { anime ->
-                val protegido = fechadas.isNotEmpty() &&
-                    atribuicoes[anime.id].orEmpty()
-                        .any { it in fechadas }
-                if (!protegido) {
-                    total++
-                    if (anime.emProgresso) continuar++
-                    if (anime.status == 1L) andamento++
-                    if (anime.status == 2L ||
-                        anime.status == 4L
-                    ) {
-                        concluidos++
+        resumoAnimes = withContext(Dispatchers.Default) {
+            val fechadas = categoriasBloqueadas -
+                categoriasDesbloqueadas
+            var total = 0
+            var continuar = 0
+            var andamento = 0
+            var concluidos = 0
+            var naoVistos = 0
+            var episodios = 0L
+            var assistidos = 0L
+            if (fechadas.isEmpty() || atribuicoesCarregadas) {
+                animes.forEach { anime ->
+                    val protegido = fechadas.isNotEmpty() &&
+                        atribuicoes[anime.id].orEmpty()
+                            .any { it in fechadas }
+                    if (!protegido) {
+                        total++
+                        if (anime.emProgresso) continuar++
+                        if (anime.status == 1L) andamento++
+                        if (anime.status == 2L ||
+                            anime.status == 4L
+                        ) {
+                            concluidos++
+                        }
+                        if (anime.totalEpisodios > 0 &&
+                            anime.naoAssistidos > 0
+                        ) {
+                            naoVistos++
+                        }
+                        episodios +=
+                            anime.totalEpisodios.coerceAtLeast(0L)
+                        assistidos +=
+                            anime.assistidos.coerceAtLeast(0L)
                     }
-                    if (anime.totalEpisodios > 0 &&
-                        anime.naoAssistidos > 0
-                    ) {
-                        naoVistos++
-                    }
-                    episodios +=
-                        anime.totalEpisodios.coerceAtLeast(0L)
-                    assistidos +=
-                        anime.assistidos.coerceAtLeast(0L)
                 }
             }
+            ResumoBibliotecaAnimes(
+                total = total,
+                continuar = continuar,
+                andamento = andamento,
+                concluidos = concluidos,
+                naoVistos = naoVistos,
+                episodiosAssistidos = assistidos,
+                episodiosTotal = episodios,
+            )
         }
-        ResumoBibliotecaAnimes(
-            total = total,
-            continuar = continuar,
-            andamento = andamento,
-            concluidos = concluidos,
-            naoVistos = naoVistos,
-            episodiosAssistidos = assistidos,
-            episodiosTotal = episodios,
-        )
     }
     // INKVERSE pacote 188 (v55): agrupamento e lista de
     // fontes da folha memorizados; antes a biblioteca
     // inteira era reagrupada a cada recomposicao.
-    val gruposBiblioteca = remember(
+    // INKVERSE pacote 207: agrupamento e lista de
+    // fontes fora da thread da tela; o anterior fica
+    // na tela enquanto o novo calcula.
+    var gruposBiblioteca by remember {
+        mutableStateOf<List<Pair<String?, List<AnimeSalvo>>>>(
+            emptyList(),
+        )
+    }
+    LaunchedEffect(
         filtrados,
         config.grupo,
         nomesFontes,
@@ -946,21 +976,28 @@ private fun BibliotecaAnimesContent() {
         categoriasDesbloqueadas,
         atribuicoes,
     ) {
-        agrupar(
-            filtrados,
-            config.grupo,
-            nomesFontes,
-            categorias.filter {
-                it.id !in categoriasBloqueadas ||
-                    it.id in categoriasDesbloqueadas
-            },
-            atribuicoes,
-        )
+        gruposBiblioteca = withContext(Dispatchers.Default) {
+            agrupar(
+                filtrados,
+                config.grupo,
+                nomesFontes,
+                categorias.filter {
+                    it.id !in categoriasBloqueadas ||
+                        it.id in categoriasDesbloqueadas
+                },
+                atribuicoes,
+            )
+        }
     }
-    val fontesFolha = remember(animes, nomesFontes) {
-        animes.map { it.fonteId }.distinct()
-            .map { id -> id to (nomesFontes[id] ?: "Fonte $id") }
-            .sortedBy { it.second.lowercase() }
+    var fontesFolha by remember {
+        mutableStateOf<List<Pair<Long, String>>>(emptyList())
+    }
+    LaunchedEffect(animes, nomesFontes) {
+        fontesFolha = withContext(Dispatchers.Default) {
+            animes.map { it.fonteId }.distinct()
+                .map { id -> id to (nomesFontes[id] ?: "Fonte $id") }
+                .sortedBy { it.second.lowercase() }
+        }
     }
 
     // INKVERSE pacote 194: selecao em lote. Intervalo
@@ -1037,8 +1074,13 @@ private fun BibliotecaAnimesContent() {
     if (mostrarDialogoAtualizar) {
         DialogoAtualizarBibliotecaAnimes(
             totalBiblioteca = animes.size,
-            totalAssistindo = animes.count {
-                it.assistidos > 0 || it.emProgresso
+            // INKVERSE pacote 207: contagem memorizada,
+            // sem varrer os ~94 mil a cada recomposicao
+            // do dialogo.
+            totalAssistindo = remember(animes) {
+                animes.count {
+                    it.assistidos > 0 || it.emProgresso
+                }
             },
             onFechar = { mostrarDialogoAtualizar = false },
             onConfirmar = { somenteAssistindo ->

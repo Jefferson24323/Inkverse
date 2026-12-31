@@ -543,7 +543,7 @@ object AnimeBanco {
                 status = status,
                 incluidoEm = incluidoEm ?: atualizadoEm,
                 assistidos = assistidos,
-                emProgresso = emProgresso,
+                emProgresso = emProgresso == 1L,
                 vistoPorUltimo = vistoPorUltimo ?: 0L,
                 ultimoEpisodioEm = ultimoEpisodioEm ?: 0L,
                 autor = autor,
@@ -1690,6 +1690,104 @@ object AnimeBanco {
                 ?.custom_thumbnail_url
                 ?.takeIf { it.isNotBlank() }
         }
+    }
+
+    // INKVERSE pacote 207 (paridade, leva 15): capas
+    // personalizadas da tela em lote (fonte, busca
+    // global e Feed), em pedacos pra nao estourar o
+    // limite de variaveis do SQLite; so volta quem tem
+    // capa trocada.
+    suspend fun capasPersonalizadas(
+        context: Context,
+        fonteId: Long,
+        urls: List<String>,
+    ): Map<String, String> {
+        val pedidas = urls.distinct()
+        if (pedidas.isEmpty()) return emptyMap()
+        return withContext(Dispatchers.IO) {
+            val resultado = mutableMapOf<String, String>()
+            pedidas.chunked(400).forEach { lote ->
+                banco(context).animeQueries
+                    .getAnimeCustomCovers(fonteId, lote)
+                    .awaitAsList()
+                    .forEach { linha ->
+                        val capa = linha.custom_thumbnail_url
+                        if (!capa.isNullOrBlank()) {
+                            resultado[linha.url] = capa
+                        }
+                    }
+            }
+            resultado
+        }
+    }
+
+    // INKVERSE pacote 207: pagina leve do atualizador
+    // (sem contagens de episodios) e total direto no
+    // banco, pra rodada nao carregar a biblioteca
+    // inteira de ~94 mil animes na memoria.
+    suspend fun bibliotecaAtualizacaoPagina(
+        context: Context,
+        somenteAssistindo: Boolean,
+        tamanhoPagina: Long,
+        deslocamento: Long,
+    ): List<AnimeSalvo> {
+        return banco(context).animeQueries
+            .getAnimeLibraryUpdatePage(
+                somenteAssistindo = if (somenteAssistindo) 1L else 0L,
+                limit = tamanhoPagina,
+                offset = deslocamento,
+            ) { id, fonteId, url, titulo, capa ->
+                AnimeSalvo(
+                    id = id,
+                    fonteId = fonteId,
+                    url = url,
+                    titulo = titulo,
+                    capa = capa,
+                    totalEpisodios = 0,
+                    naoAssistidos = 0,
+                )
+            }
+            .awaitAsList()
+    }
+
+    suspend fun bibliotecaAtualizacaoTotal(
+        context: Context,
+        somenteAssistindo: Boolean,
+    ): Long {
+        return banco(context).animeQueries
+            .getAnimeLibraryUpdateCount(
+                somenteAssistindo = if (somenteAssistindo) 1L else 0L,
+            )
+            .awaitAsOne()
+    }
+
+    // INKVERSE pacote 207: urls ja salvas e ids por url,
+    // pro atualizador nao reler os episodios inteiros.
+    suspend fun urlsEpisodiosSalvos(
+        context: Context,
+        animeId: Long,
+    ): Set<String> {
+        if (animeId < 0) return emptySet()
+        return banco(context).animeQueries
+            .getAnimeEpisodeUrls(animeId)
+            .awaitAsList()
+            .toSet()
+    }
+
+    suspend fun idsEpisodiosPorUrl(
+        context: Context,
+        animeId: Long,
+        urls: List<String>,
+    ): List<Long> {
+        if (animeId < 0 || urls.isEmpty()) return emptyList()
+        val porUrl = mutableMapOf<String, Long>()
+        urls.distinct().chunked(400).forEach { lote ->
+            banco(context).animeQueries
+                .getAnimeEpisodeIdsByUrls(animeId, lote)
+                .awaitAsList()
+                .forEach { linha -> porUrl[linha.url] = linha.id }
+        }
+        return urls.mapNotNull { porUrl[it] }
     }
 
     /** Grava a capa personalizada; null volta a original. */

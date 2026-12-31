@@ -96,6 +96,37 @@ fun capaPersonalizadaAnime(fonteId: Long, url: String): String? {
     return resultado
 }
 
+// INKVERSE pacote 207 (paridade, leva 15): capas
+// personalizadas da lista inteira numa consulta so,
+// igual ao selo acima; antes era uma consulta por
+// capa. Voltar dos detalhes recarrega, pra capa
+// trocada la aparecer aqui sem reiniciar o app.
+@Composable
+fun capasPersonalizadasAnime(
+    fonteId: Long,
+    animes: List<SAnime>,
+): Map<String, String> {
+    val context = LocalContext.current
+    var resultado by remember(fonteId) {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+    var retomada by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        retomada++
+    }
+    val urls = remember(animes) { animes.map { it.url } }
+    LaunchedEffect(fonteId, urls, retomada) {
+        resultado = try {
+            AnimeBanco.capasPersonalizadas(context, fonteId, urls)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+    return resultado
+}
+
 // INKVERSE pacote 192: a opcao "Ocultar titulos que ja
 // estao na biblioteca" (Configuracoes -> Navegar, a mesma
 // do manga, browse_hide_in_library_items) valendo tambem

@@ -1,0 +1,10 @@
+-- INKVERSE pacote 207 (paridade manga x anime,
+-- leva 15): indices de desempenho pra biblioteca
+-- de ~94 mil animes. So indice: nenhum dado,
+-- tabela, historico ou progresso muda.
+
+CREATE INDEX anime_favorite_title_index
+ON anime(favorite, title COLLATE NOCASE);
+
+CREATE INDEX anime_episode_anime_seen_index
+ON anime_episode(anime_id, seen);
