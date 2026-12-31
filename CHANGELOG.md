@@ -2857,6 +2857,20 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 249
+
+Selo "Sem repositorio" so quando a extensao instalada
+nao esta em nenhuma loja mesmo (prints dele: AniBunker,
+Anikyuu e Rede Canais, que existem no catalogo do
+Project Nox). Loja oculta volta a valer pras ja
+instaladas dela (selo fora, atualizacao de volta) sem
+mostrar o resto do catalogo; com loja falhando ao ler,
+o selo nao aparece; deduplicacao por nome e idioma
+nunca descarta instalada. Selo que sobra e tocavel,
+explicando e levando pra tela de lojas. Texto novo
+ink_sem_repositorio_texto nos tres idiomas. NOVIDADES
+anotado pt+en.
+
 ## INKVERSE pacote 247
 
 Etapa 11, ultima fatia de codigo: procedimento de

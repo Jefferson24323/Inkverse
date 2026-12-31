@@ -70,6 +70,10 @@ class AnimeCatalogoState {
     var metas by mutableStateOf<Map<String, MetaRepositorio>>(emptyMap())
     var contagens by mutableStateOf<Map<String, Int>>(emptyMap())
     var ocultos by mutableStateOf<Set<String>>(emptySet())
+
+    // INKVERSE pacote 249: lojas que falharam ao ler
+    // na ultima atualizacao do catalogo.
+    var lojasComFalha by mutableStateOf(0)
     var fixadas by mutableStateOf<Set<String>>(emptySet())
     var ultimaFonteId by mutableStateOf<Long?>(null)
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
@@ -146,31 +150,44 @@ class AnimeCatalogoState {
             val falhas = mutableListOf<String>()
             val contagem = mutableMapOf<String, Int>()
             val metasLidas = mutableMapOf<String, MetaRepositorio>()
-            val todas = withContext(Dispatchers.IO) {
+            var falhasOcultas = 0
+            val (todas, listaOcultas) = withContext(Dispatchers.IO) {
                 val lista = mutableListOf<ExtensaoAnime>()
+                val listaOcultas = mutableListOf<ExtensaoAnime>()
                 for (repositorio in cadastrados) {
-                    if (repositorio.indiceUrl in escondidos) {
-                        metasLidas[repositorio.indiceUrl] =
-                            lerMetaRepositorio(repositorio)
-                        continue
-                    }
+                    // INKVERSE pacote 249: loja oculta tambem
+                    // e lida, numa lista separada. Ela nao
+                    // mostra o catalogo na lista, mas volta
+                    // a valer pras extensoes ja instaladas
+                    // dela, que antes ganhavam o selo "Sem
+                    // repositorio" e ficavam sem atualizacao.
+                    val oculta = repositorio.indiceUrl in escondidos
                     try {
                         val resultado = lerIndiceRepositorio(repositorio)
                         val meta = resultado.meta
                             ?: lerMetaRepositorio(repositorio)
                         metasLidas[repositorio.indiceUrl] = meta
                         contagem[repositorio.indiceUrl] = resultado.extensoes.size
-                        lista += resultado.extensoes
+                        if (oculta) {
+                            listaOcultas += resultado.extensoes
+                        } else {
+                            lista += resultado.extensoes
+                        }
                     } catch (e: Exception) {
                         val meta = lerMetaRepositorio(repositorio)
                         metasLidas[repositorio.indiceUrl] = meta
-                        falhas += meta.nome + " (" + motivoErroLeitura(e) + ")"
+                        if (oculta) {
+                            falhasOcultas++
+                        } else {
+                            falhas += meta.nome + " (" + motivoErroLeitura(e) + ")"
+                        }
                     }
                 }
-                lista
+                lista to listaOcultas
             }
             metas = metasLidas
             contagens = contagem
+            lojasComFalha = falhas.size + falhasOcultas
             val instaladasLidas = withContext(Dispatchers.IO) {
                 extensoesInstaladas(context)
             }
@@ -191,7 +208,7 @@ class AnimeCatalogoState {
                     if (porVersao != 0) porVersao else x.codigo.compareTo(y.codigo)
                 } ?: versoes.first()
             }
-            extensoes = todas
+            val catalogoVisivel = todas
                 .groupBy { it.pacote }
                 .values
                 .map { versoes ->
@@ -219,20 +236,60 @@ class AnimeCatalogoState {
                 // pacote e nao instalar outra copia do lado.
                 .groupBy { it.nome.trim().lowercase() + "|" + it.idioma }
                 .values
-                .map { iguais ->
+                .flatMap { iguais ->
+                    // INKVERSE pacote 249: instalada nunca
+                    // e descartada aqui. Duas instaladas
+                    // com mesmo nome e idioma, de pacotes
+                    // diferentes, ficam as duas; descartar
+                    // uma fazia ela ganhar o selo "Sem
+                    // repositorio" estando na loja.
                     val instaladasDoGrupo = iguais.filter {
                         it.pacote in instaladasLidas
                     }
-                    if (instaladasDoGrupo.isNotEmpty()) {
-                        maiorVersao(instaladasDoGrupo)
-                    } else {
-                        maiorVersao(iguais)
+                    instaladasDoGrupo.ifEmpty {
+                        listOf(maiorVersao(iguais))
                     }
                 }
                 .sortedWith(
                     compareBy<ExtensaoAnime> { prioridadeIdioma(it.idioma) }
                         .thenBy { it.nome.lowercase() },
                 )
+            // INKVERSE pacote 249: instalada de loja
+            // oculta entra no catalogo (selo fora e
+            // atualizacao de volta); o resto do catalogo
+            // da loja oculta segue fora da lista.
+            val pacotesVisiveis = catalogoVisivel
+                .map { it.pacote }
+                .toSet()
+            val deLojaOculta = listaOcultas
+                .filter {
+                    it.pacote in instaladasLidas &&
+                        it.pacote !in pacotesVisiveis
+                }
+                .groupBy { it.pacote }
+                .values
+                .map { versoes ->
+                    val assinaturas = assinaturasLidas[
+                        versoes.first().pacote,
+                    ].orEmpty()
+                    val mesmaAssinatura = versoes.filter {
+                        it.assinaturaRepositorio != null &&
+                            it.assinaturaRepositorio in assinaturas
+                    }
+                    val escolhida = if (mesmaAssinatura.isNotEmpty()) {
+                        maiorVersao(mesmaAssinatura)
+                    } else {
+                        maiorVersao(versoes)
+                    }
+                    val conflito =
+                        escolhida.assinaturaRepositorio != null &&
+                            escolhida.assinaturaRepositorio !in assinaturas
+                    escolhida.copy(conflitoAssinatura = conflito)
+                }
+            extensoes = (catalogoVisivel + deLojaOculta).sortedWith(
+                compareBy<ExtensaoAnime> { prioridadeIdioma(it.idioma) }
+                    .thenBy { it.nome.lowercase() },
+            )
             if (falhas.isNotEmpty()) {
                 erro = "Não consegui ler: " + falhas.joinToString("; ") +
                     ". Confira a internet e toque em Atualizar."

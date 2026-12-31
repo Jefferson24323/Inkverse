@@ -1279,6 +1279,7 @@
     <string name="ink_desligar_todos">Desligar todos</string>
     <string name="ink_extensoes_qtd">%1$s extensões</string>
     <string name="ink_sem_repositorio">Sem repositório</string>
+    <string name="ink_sem_repositorio_texto">%1$s não está em nenhuma loja cadastrada, então não recebe atualização. Cadastre a loja dela em Lojas de extensões que ela volta a casar. Nada é apagado.</string>
     <string name="ink_fontes">Fontes</string>
     <string name="ink_forca_das_cores_do_video">Força das cores do vídeo: %s</string>
     <string name="ink_forca_o_formato_de_cor_yuv420p_ajuda">Força o formato de cor YUV420P (ajuda em alguns aparelhos)</string>

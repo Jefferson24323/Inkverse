@@ -13,6 +13,8 @@
 
 ## Português
 
+- Extensão de anime instalada não ganha mais o selo "Sem repositório" por engano: loja oculta continua valendo pras suas extensões instaladas, com atualização, e o selo só aparece quando a extensão não está em nenhuma loja cadastrada. Tocando nele, o app explica e leva pra tela de lojas.
+
 - O banner "Em alta" do Início agora gira sozinho entre as suas leituras recentes e troca de item arrastando pro lado. Com "Reduzir animações" ligado, ele só troca no arrastar.
 
 - Segurança: o site da fonte aberto dentro do app não alcança arquivos do aparelho nem outros aplicativos, e os registros internos não guardam mais o endereço completo das páginas visitadas. Login nas fontes continua igual.
@@ -30,6 +32,8 @@
 - O modo noturno com preto absoluto agora funciona de verdade em qualquer layout do app: com ele ligado, o fundo das telas fica preto puro, mantendo as cores de destaque e os cartões. Ligar e desligar muda na hora.
 
 ## English
+
+- An installed anime extension no longer gets the "No repository" badge by mistake: a hidden store still counts for your installed extensions, with updates, and the badge only shows when the extension is in no registered store. Tapping it explains and opens the stores screen.
 
 - The "Trending" banner on Home now rotates on its own through your recent reads and switches items when you swipe sideways. With "Reduce animations" on, it only switches when you swipe.
 

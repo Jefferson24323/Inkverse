@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -499,7 +500,47 @@ internal fun ItemExtensaoAnime(
     val temAtualizacao = versaoInstalada != null &&
         compararVersoes(extensao.versao, versaoInstalada) > 0
     var mostrarConflito by remember { mutableStateOf(false) }
+    var mostrarSemRepositorio by remember { mutableStateOf(false) }
     var mostrarDesinstalar by remember { mutableStateOf(false) }
+    if (mostrarSemRepositorio) {
+        // INKVERSE pacote 249: selo com caminho pra
+        // resolver, em vez de so marcar a extensao.
+        AlertDialog(
+            onDismissRequest = { mostrarSemRepositorio = false },
+            title = {
+                Text(stringResource(MR.strings.ink_sem_repositorio))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_sem_repositorio_texto,
+                        extensao.nome,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarSemRepositorio = false
+                        estado.mostrarRepositorios = true
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            MR.strings.ink_lojas_de_extensoes,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { mostrarSemRepositorio = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
     if (mostrarConflito) {
         AlertDialog(
             onDismissRequest = { mostrarConflito = false },
@@ -685,10 +726,17 @@ internal fun ItemExtensaoAnime(
                 )
                 if (secaoInstalada &&
                     versaoInstalada != null &&
-                    extensao.apkUrl.isBlank()
+                    extensao.apkUrl.isBlank() &&
+                    estado.lojasComFalha == 0
                 ) {
                     Spacer(Modifier.width(6.dp))
-                    SeloSemRepositorioAnime()
+                    Box(
+                        modifier = Modifier.clickable {
+                            mostrarSemRepositorio = true
+                        },
+                    ) {
+                        SeloSemRepositorioAnime()
+                    }
                 }
                 if (extensao.adulta) {
                     Spacer(Modifier.width(6.dp))
