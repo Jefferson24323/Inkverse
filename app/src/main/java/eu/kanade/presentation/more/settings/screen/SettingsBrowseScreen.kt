@@ -8,11 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.ui.browse.anime.carregarRepositorios
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.core.navigation.AnimeExtensionStoresRoute
 import mihon.core.navigation.ExtensionStoresRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.domain.extension.model.ContentWarning
@@ -38,6 +40,9 @@ data object SettingsBrowseScreen : SearchableSettings {
         val getExtensionStoreCountAsFlow = remember { context.appGraph.getExtensionStoreCountAsFlow }
 
         val reposCount by getExtensionStoreCountAsFlow().collectAsState(0)
+        // INKVERSE pacote 199: lojas de anime com a
+        // mesma contagem das lojas de manga.
+        val reposAnimeCount = carregarRepositorios(context).size
 
         return listOf(
             Preference.PreferenceGroup(
@@ -52,6 +57,19 @@ data object SettingsBrowseScreen : SearchableSettings {
                         subtitle = pluralStringResource(MR.plurals.num_repos, reposCount.toInt(), reposCount),
                         onClick = {
                             navigator.push(ExtensionStoresRoute)
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(
+                            MR.strings.ink_lojas_extensoes_anime,
+                        ),
+                        subtitle = pluralStringResource(
+                            MR.plurals.num_repos,
+                            reposAnimeCount,
+                            reposAnimeCount,
+                        ),
+                        onClick = {
+                            navigator.push(AnimeExtensionStoresRoute)
                         },
                     ),
                 ),

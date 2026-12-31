@@ -1976,3 +1976,27 @@ Same as v0.19.6
   ids. Textos novos nos três idiomas. Sem migração,
   sem apagar dado, função, biblioteca, histórico ou
   progresso.
+
+## INKVERSE pacote 199 — paridade mangá x anime (leva 7)
+
+- Extensões de anime igual às do mangá: seção
+  Atualizações pendentes no topo com botão Atualizar
+  tudo (uma por vez pelo instalador do Android, só
+  mesma assinatura; versão maior só em outra loja
+  continua na Instalada com o aviso de conflito),
+  selo com a contagem de pendentes na aba Extensões
+  guardado no aparelho, puxar pra baixo atualiza o
+  catálogo sem apagar a lista e busca rica (nome,
+  pacote, loja, idioma, fonte, site e id, várias
+  consultas separadas por vírgula).
+- Segurar uma extensão igual ao mangá: instalada
+  desinstala com confirmação (biblioteca, histórico
+  e downloads ficam), disponível instala e conflito
+  de assinatura avisa.
+- Lojas de anime nas Configurações -> Navegar, com
+  contagem igual à das lojas de mangá, reusando a
+  lista da aba Extensões; excluir loja agora pede
+  confirmação e a contagem de extensões da loja
+  virou texto de idioma. Textos novos nos três
+  idiomas. Sem migração, sem apagar dado, função,
+  biblioteca, histórico ou progresso.

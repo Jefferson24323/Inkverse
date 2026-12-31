@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.content.Context
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -88,6 +89,17 @@ class AnimeCatalogoState {
     var errosFontes by mutableStateOf<List<ErroExtensaoAnime>>(emptyList())
     var carregandoFontes by mutableStateOf(false)
     var mostrarRepositorios by mutableStateOf(false)
+
+    // INKVERSE pacote 199: atualizando sem apagar a
+    // lista (pull-to-refresh igual ao manga),
+    // contagem de atualizacoes pendentes pro selo da
+    // aba e fila do Atualizar tudo (uma por vez,
+    // porque cada atualizacao abre o instalador do
+    // Android e a pessoa confirma nele).
+    var atualizandoCatalogo by mutableStateOf(false)
+    var contagemAtualizacoesExtensoes by mutableStateOf(0)
+    var filaAtualizacaoExtensoes by
+        mutableStateOf<List<ExtensaoAnime>>(emptyList())
     var adicionandoRepositorio by mutableStateOf(false)
     var mensagemRepositorio by mutableStateOf<String?>(null)
     var iniciou = false
@@ -99,7 +111,8 @@ class AnimeCatalogoState {
 
     fun atualizar(context: Context, escopo: CoroutineScope) {
         iniciou = true
-        carregando = true
+        atualizandoCatalogo = true
+        carregando = extensoes.isEmpty()
         erro = null
         repositorios = carregarRepositorios(context)
         fixadas = carregarFixadas(context)
@@ -224,7 +237,19 @@ class AnimeCatalogoState {
                 erro = "Não consegui ler: " + falhas.joinToString("; ") +
                     ". Confira a internet e toque em Atualizar."
             }
+            contagemAtualizacoesExtensoes =
+                extensoesComAtualizacao().size
+            context.getSharedPreferences(
+                PREFS_ANIME,
+                Context.MODE_PRIVATE,
+            ).edit()
+                .putInt(
+                    "extensoes_anime_atualizacoes_pendentes",
+                    contagemAtualizacoesExtensoes,
+                )
+                .apply()
             carregando = false
+            atualizandoCatalogo = false
         }
     }
 
@@ -258,6 +283,53 @@ class AnimeCatalogoState {
                 recarregandoInstaladas = false
             }
         }
+    }
+
+    // INKVERSE pacote 199: atualizacao pendente de
+    // verdade e a da mesma assinatura (a escolhida
+    // no catalogo ja e essa); versao maior so em
+    // outra loja e conflito e fica fora da fila,
+    // igual ao manga so oferecer o que atualiza.
+    fun extensoesComAtualizacao(): List<ExtensaoAnime> {
+        return extensoes.filter { extensao ->
+            val instalada = instaladas[extensao.pacote]
+            instalada != null &&
+                !extensao.conflitoAssinatura &&
+                compararVersoes(extensao.versao, instalada) > 0
+        }
+    }
+
+    // Selo da aba antes do catalogo ler: vale a
+    // contagem guardada da ultima leitura, igual ao
+    // extensionUpdatesCount do manga.
+    fun carregarContagemAtualizacoes(context: Context) {
+        if (extensoes.isNotEmpty()) return
+        contagemAtualizacoesExtensoes = context
+            .getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .getInt("extensoes_anime_atualizacoes_pendentes", 0)
+    }
+
+    fun atualizarTodasExtensoes(
+        context: Context,
+        escopo: CoroutineScope,
+    ) {
+        filaAtualizacaoExtensoes = extensoesComAtualizacao()
+        processarProximaAtualizacao(context, escopo)
+    }
+
+    // Uma por vez: abre o instalador da proxima quando
+    // a pessoa volta pra tela (ON_RESUME). Cancelar
+    // no instalador so pula pra seguinte da fila.
+    fun processarProximaAtualizacao(
+        context: Context,
+        escopo: CoroutineScope,
+    ) {
+        if (baixando.isNotEmpty()) return
+        val proxima = filaAtualizacaoExtensoes.firstOrNull()
+            ?: return
+        filaAtualizacaoExtensoes =
+            filaAtualizacaoExtensoes.drop(1)
+        instalar(context, escopo, proxima)
     }
 
     fun instalar(context: Context, escopo: CoroutineScope, extensao: ExtensaoAnime) {
@@ -468,8 +540,13 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
 fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        estado.carregarContagemAtualizacoes(context)
+    }
     return TabContent(
         titleRes = MR.strings.label_extensions,
+        badgeNumber = estado.contagemAtualizacoesExtensoes
+            .takeIf { it > 0 },
         searchEnabled = true,
         actions = listOf(
             AppBar.OverflowAction(

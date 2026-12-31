@@ -189,6 +189,11 @@ data object DiagnosticoRoute : NavKey
 @Serializable
 data object ExtensionStoresRoute : NavKey
 
+// INKVERSE pacote 199: lojas de extensoes de anime
+// nas Configuracoes, igual as do manga.
+@Serializable
+data object AnimeExtensionStoresRoute : NavKey
+
 @Serializable
 data object OpenSourceLicensesRoute : NavKey
 

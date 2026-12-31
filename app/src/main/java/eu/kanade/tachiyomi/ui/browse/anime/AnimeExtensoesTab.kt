@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -72,9 +75,42 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     }
 
     fun combinaBusca(extensao: ExtensaoAnime): Boolean {
-        return estado.busca.isNullOrBlank() ||
-            extensao.nome.contains(estado.busca.orEmpty(), ignoreCase = true) ||
-            extensao.pacote.contains(estado.busca.orEmpty(), ignoreCase = true)
+        val consultas = estado.busca.orEmpty()
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        if (consultas.isEmpty()) return true
+        val carregadas = estado.fontesCarregadas.filter {
+            it.pacote == extensao.pacote
+        }
+        return consultas.any { consulta ->
+            extensao.nome.contains(consulta, ignoreCase = true) ||
+                extensao.pacote.contains(consulta, ignoreCase = true) ||
+                extensao.repositorio.contains(
+                    consulta,
+                    ignoreCase = true,
+                ) ||
+                extensao.seloRepositorio.contains(
+                    consulta,
+                    ignoreCase = true,
+                ) ||
+                rotuloIdioma(extensao.idioma).contains(
+                    consulta,
+                    ignoreCase = true,
+                ) ||
+                extensao.siteUrl?.contains(
+                    consulta,
+                    ignoreCase = true,
+                ) == true ||
+                extensao.fontesDoCatalogo.any { fonte ->
+                    fonte.nome.contains(consulta, ignoreCase = true) ||
+                        fonte.id == consulta.toLongOrNull()
+                } ||
+                carregadas.any { fonte ->
+                    fonte.nome.contains(consulta, ignoreCase = true) ||
+                        fonte.id == consulta.toLongOrNull()
+                }
+        }
     }
     // Instalada cuja loja nao leu (ou que saiu do catalogo) nao
     // some da secao Instalada: entra com nome, idioma e versao do
@@ -105,6 +141,18 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
         (estado.mostrarAdultas || !extensao.adulta) &&
             combinaBusca(extensao)
     }.sortedBy { it.nome.lowercase() }
+    // INKVERSE pacote 199: atualizacoes pendentes em
+    // secao propria no topo, igual ao manga; conflito
+    // de assinatura fica na Instalada com o aviso.
+    val pendentesVisiveis = instaladasVisiveis.filter { extensao ->
+        val instalada = estado.instaladas[extensao.pacote]
+        instalada != null &&
+            !extensao.conflitoAssinatura &&
+            compararVersoes(extensao.versao, instalada) > 0
+    }
+    val instaladasSemPendentes = instaladasVisiveis.filter {
+        it !in pendentesVisiveis
+    }
     val demais = estado.extensoes.filter { extensao ->
         extensao.pacote !in estado.instaladas &&
             (estado.mostrarAdultas || !extensao.adulta) &&
@@ -320,55 +368,112 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                 )
             }
             else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = 8.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                    ),
+                PullRefresh(
+                    refreshing = estado.atualizandoCatalogo &&
+                        estado.extensoes.isNotEmpty(),
+                    enabled = !estado.atualizandoCatalogo,
+                    onRefresh = { estado.atualizar(context, escopo) },
                 ) {
-                    // Lista simples igual as extensoes de manga:
-                    // cabecalho de secao e linhas planas, sem
-                    // cartao agrupado em volta.
-                    if (instaladasVisiveis.isNotEmpty()) {
-                        item(key = "secao-instalada") { TituloSecao("Instalada") }
-                        items(
-                            instaladasVisiveis,
-                            key = { extensao -> extensao.pacote },
-                        ) { extensao ->
-                            ItemExtensaoAnime(
-                                estado = estado,
-                                extensao = extensao,
-                                secaoInstalada = true,
-                            )
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = 8.dp,
+                            bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                        ),
+                    ) {
+                        // Lista simples igual as extensoes de manga:
+                        // cabecalho de secao e linhas planas, sem
+                        // cartao agrupado em volta.
+                        if (pendentesVisiveis.isNotEmpty()) {
+                            item(key = "secao-pendentes") {
+                                Row(
+                                    verticalAlignment =
+                                    Alignment.CenterVertically,
+                                    modifier = Modifier.padding(end = 16.dp),
+                                ) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        TituloSecao(
+                                            stringResource(
+                                                MR.strings.ext_updates_pending,
+                                            ),
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            estado.atualizarTodasExtensoes(
+                                                context,
+                                                escopo,
+                                            )
+                                        },
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings.ext_update_all,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                            items(
+                                pendentesVisiveis,
+                                key = { extensao ->
+                                    "pendente-" + extensao.pacote
+                                },
+                            ) { extensao ->
+                                ItemExtensaoAnime(
+                                    estado = estado,
+                                    extensao = extensao,
+                                    secaoInstalada = true,
+                                )
+                            }
                         }
-                    }
-                    for ((idioma, doIdioma) in demais) {
-                        item(key = "secao-" + idioma) {
-                            TituloSecao(rotuloIdioma(idioma))
+                        if (instaladasSemPendentes.isNotEmpty()) {
+                            item(key = "secao-instalada") {
+                                TituloSecao(
+                                    stringResource(MR.strings.ext_installed),
+                                )
+                            }
+                            items(
+                                instaladasSemPendentes,
+                                key = { extensao -> extensao.pacote },
+                            ) { extensao ->
+                                ItemExtensaoAnime(
+                                    estado = estado,
+                                    extensao = extensao,
+                                    secaoInstalada = true,
+                                )
+                            }
                         }
-                        items(
-                            doIdioma,
-                            key = { extensao -> extensao.pacote },
-                        ) { extensao ->
-                            ItemExtensaoAnime(
-                                estado = estado,
-                                extensao = extensao,
-                                secaoInstalada = false,
-                            )
+                        for ((idioma, doIdioma) in demais) {
+                            item(key = "secao-" + idioma) {
+                                TituloSecao(rotuloIdioma(idioma))
+                            }
+                            items(
+                                doIdioma,
+                                key = { extensao -> extensao.pacote },
+                            ) { extensao ->
+                                ItemExtensaoAnime(
+                                    estado = estado,
+                                    extensao = extensao,
+                                    secaoInstalada = false,
+                                )
+                            }
                         }
-                    }
-                    if (instaladasVisiveis.isEmpty() && demais.isEmpty()) {
-                        item(key = "vazio") {
-                            Text(
-                                text = stringResource(MR.strings.ink_nenhuma_extensao_encontrada_filtro),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(
-                                    horizontal = 16.dp,
-                                    vertical = 8.dp,
-                                ),
-                            )
+                        if (pendentesVisiveis.isEmpty() &&
+                            instaladasSemPendentes.isEmpty() &&
+                            demais.isEmpty()
+                        ) {
+                            item(key = "vazio") {
+                                Text(
+                                    text = stringResource(MR.strings.ink_nenhuma_extensao_encontrada_filtro),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(
+                                        horizontal = 16.dp,
+                                        vertical = 8.dp,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
@@ -393,6 +498,7 @@ internal fun ItemExtensaoAnime(
     val temAtualizacao = versaoInstalada != null &&
         compararVersoes(extensao.versao, versaoInstalada) > 0
     var mostrarConflito by remember { mutableStateOf(false) }
+    var mostrarDesinstalar by remember { mutableStateOf(false) }
     if (mostrarConflito) {
         AlertDialog(
             onDismissRequest = { mostrarConflito = false },
@@ -437,12 +543,73 @@ internal fun ItemExtensaoAnime(
             },
         )
     }
+    if (mostrarDesinstalar) {
+        AlertDialog(
+            onDismissRequest = { mostrarDesinstalar = false },
+            title = {
+                Text(stringResource(MR.strings.ext_confirm_uninstall))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_desinstalar_extensao_texto,
+                        extensao.nome,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarDesinstalar = false
+                        try {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_DELETE,
+                                    Uri.parse("package:" + extensao.pacote),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } catch (e: Exception) {
+                            // Sem tela de desinstalar: a pessoa
+                            // faz pelas configuracoes do Android.
+                        }
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ext_uninstall))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarDesinstalar = false }) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
     // Linha plana igual as extensoes de manga: sem cartao em
     // volta, icone quadrado arredondado, nome, loja e
     // idioma/versao nas mesmas proporcoes.
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = {
+                    // INKVERSE pacote 199: segurar igual
+                    // ao manga - instalada desinstala
+                    // (com confirmacao), disponivel
+                    // instala, conflito avisa.
+                    when {
+                        versaoInstalada != null ->
+                            mostrarDesinstalar = true
+                        extensao.conflitoAssinatura ->
+                            mostrarConflito = true
+                        else -> estado.instalar(
+                            context,
+                            escopo,
+                            extensao,
+                        )
+                    }
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

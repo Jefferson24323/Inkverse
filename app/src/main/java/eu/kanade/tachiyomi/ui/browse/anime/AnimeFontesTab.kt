@@ -80,6 +80,9 @@ internal fun ObservarInstalacoesAnime(estado: AnimeCatalogoState) {
     val escopo = rememberCoroutineScope()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         estado.recarregarInstaladas(context, escopo)
+        // INKVERSE pacote 199: voltar do instalador
+        // abre a proxima da fila do Atualizar tudo.
+        estado.processarProximaAtualizacao(context, escopo)
     }
     DisposableEffect(context, estado) {
         val receptor = object : BroadcastReceiver() {

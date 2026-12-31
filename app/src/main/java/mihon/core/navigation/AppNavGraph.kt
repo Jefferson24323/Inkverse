@@ -28,6 +28,7 @@ import eu.kanade.tachiyomi.ui.browse.BuscaUnificadaScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBuscaGlobalScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloadsScreen
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeLojasConfiguracoesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.DiagnosticoScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
@@ -207,6 +208,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<ExtensionStoresRoute> {
         ExtensionStoresScreen()
+    }
+    entry<AnimeExtensionStoresRoute> {
+        AnimeLojasConfiguracoesScreen()
     }
     entry<OpenSourceLicensesRoute> {
         OpenSourceLicensesScreen()

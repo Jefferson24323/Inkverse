@@ -16,14 +16,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Add
@@ -51,7 +56,11 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
-internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
+internal fun RepositoriosAnimeContent(
+    estado: AnimeCatalogoState,
+    contentPadding: PaddingValues,
+    aoVoltar: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     var entrada by remember { mutableStateOf("") }
@@ -69,7 +78,15 @@ internal fun RepositoriosAnimeContent(estado: AnimeCatalogoState, contentPadding
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { estado.mostrarRepositorios = false }) {
+                IconButton(
+                    onClick = {
+                        if (aoVoltar != null) {
+                            aoVoltar()
+                        } else {
+                            estado.mostrarRepositorios = false
+                        }
+                    },
+                ) {
                     Icon(
                         imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
                         contentDescription = stringResource(MR.strings.ink_voltar),
@@ -194,6 +211,42 @@ internal fun CartaoRepositorioAnime(
     val nome = meta?.nome ?: repositorio.nome
     val selo = meta?.selo ?: seloDoRepositorio(nome, null)
     val oculto = repositorio.indiceUrl in estado.ocultos
+    var confirmarRemocao by remember { mutableStateOf(false) }
+    if (confirmarRemocao) {
+        AlertDialog(
+            onDismissRequest = { confirmarRemocao = false },
+            title = {
+                Text(stringResource(MR.strings.ink_remover_repositorio))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_remover_loja_anime_confirmar,
+                        nome,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarRemocao = false
+                        estado.removerRepositorio(
+                            context,
+                            escopo,
+                            repositorio,
+                        )
+                    },
+                ) {
+                    Text(stringResource(MR.strings.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarRemocao = false }) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -245,8 +298,16 @@ internal fun CartaoRepositorioAnime(
         )
         estado.contagens[repositorio.indiceUrl]?.let { quantidade ->
             Text(
-                text = quantidade.toString() + " extensões" +
-                    if (oculto) " • oculto do catálogo" else "",
+                text = stringResource(
+                    MR.strings.ink_extensoes_qtd,
+                    quantidade.toString(),
+                ) + if (oculto) {
+                    " \u2022 " + stringResource(
+                        MR.strings.ink_loja_oculta_catalogo,
+                    )
+                } else {
+                    ""
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -286,7 +347,7 @@ internal fun CartaoRepositorioAnime(
                 )
             }
             IconButton(
-                onClick = { estado.removerRepositorio(context, escopo, repositorio) },
+                onClick = { confirmarRemocao = true },
             ) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Delete,
@@ -294,5 +355,28 @@ internal fun CartaoRepositorioAnime(
                 )
             }
         }
+    }
+}
+
+// INKVERSE pacote 199: lojas de anime nas
+// Configuracoes -> Navegar, igual as do manga,
+// reusando a lista da aba Extensoes (adicionar,
+// ocultar, copiar, contagem e excluir com
+// confirmacao).
+@Composable
+fun AnimeLojasConfiguracoesScreen() {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val escopo = rememberCoroutineScope()
+    val estado = remember { AnimeCatalogoState() }
+    LaunchedEffect(Unit) {
+        if (!estado.iniciou) estado.atualizar(context, escopo)
+    }
+    Scaffold { contentPadding ->
+        RepositoriosAnimeContent(
+            estado = estado,
+            contentPadding = contentPadding,
+            aoVoltar = { navigator.pop() },
+        )
     }
 }

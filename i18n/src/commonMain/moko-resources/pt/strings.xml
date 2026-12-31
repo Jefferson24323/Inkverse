@@ -1880,4 +1880,8 @@
     <string name="ink_acessado_agora">Acessado agora</string>
     <string name="ink_baseado_no_que_voce_le">Baseado no que você lê e assiste:</string>
     <string name="ink_nao_iniciadas">Não iniciadas</string>
+    <string name="ink_lojas_extensoes_anime">Lojas de extensões de anime</string>
+    <string name="ink_desinstalar_extensao_texto">Desinstalar %1$s? Sua biblioteca, seu histórico e seus downloads continuam no aparelho.</string>
+    <string name="ink_remover_loja_anime_confirmar">Remover a loja %1$s? As extensões instaladas e sua biblioteca continuam no aparelho.</string>
+    <string name="ink_loja_oculta_catalogo">oculta do catálogo</string>
 </resources>

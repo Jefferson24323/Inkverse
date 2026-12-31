@@ -2156,4 +2156,8 @@
     <string name="ink_acessado_agora">Accessed now</string>
     <string name="ink_baseado_no_que_voce_le">Based on what you read and watch:</string>
     <string name="ink_nao_iniciadas">Not started</string>
+    <string name="ink_lojas_extensoes_anime">Anime extension stores</string>
+    <string name="ink_desinstalar_extensao_texto">Uninstall %1$s? Your library, history and downloads stay on the device.</string>
+    <string name="ink_remover_loja_anime_confirmar">Remove the %1$s store? Installed extensions and your library stay on the device.</string>
+    <string name="ink_loja_oculta_catalogo">hidden from the catalog</string>
 </resources>
