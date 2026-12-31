@@ -1617,3 +1617,23 @@ Same as v0.19.6
 - Strings dos três lemas removidas dos recursos de
   idioma (inglês, português e pt-BR), sem referência
   quebrada. Sem migração.
+
+## INKVERSE pacote 187 — v54 recomendações inteligentes
+
+- "Para você" do Início ranqueado de verdade no layout
+  principal, usando o motor de recomendações que já
+  existia no código (v47-v52): perfil aprendido dos
+  gêneros do histórico real de leitura e de anime
+  assistido, com peso por gênero, decaimento de 30 dias
+  e formato preferido. Coleta automática ligada: cada
+  leitura/assistido recente vira interação persistida
+  limitada (500), sem duplicar a mesma leitura.
+- Novidades ranqueadas primeiro, com os gêneros que
+  combinaram no cartão e o subtítulo com os gêneros do
+  perfil; o que já está no Continuar não repete. Sem
+  perfil (primeiro uso) ou em modo anônimo, nada é
+  coletado e a seção volta à ordem normal.
+- Consulta nova limitada no anime.sq (200 históricos
+  recentes), sem migração e sem varrer a biblioteca
+  inteira; cálculo fora da thread da tela. Texto novo
+  como recurso de idioma nos três idiomas.

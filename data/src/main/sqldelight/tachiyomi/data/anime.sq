@@ -962,3 +962,15 @@ FROM anime_episode e
 JOIN anime a ON a.id = e.anime_id
 WHERE e.seen = 1
 GROUP BY a.id;
+
+-- INKVERSE pacote 187 (v54): generos do historico de
+-- anime recente pra alimentar o perfil de recomendacoes
+-- da Home. Consulta limitada aos 200 mais recentes: nao
+-- varre a biblioteca de animes inteira. Sem migracao.
+getAnimeGenerosRecomendacao:
+SELECT a.id, a.source_id, a.genre, h.watched_at
+FROM anime_history h
+JOIN anime a ON a.id = h.anime_id
+WHERE a.genre IS NOT NULL AND a.genre != ''
+ORDER BY h.watched_at DESC
+LIMIT 200;

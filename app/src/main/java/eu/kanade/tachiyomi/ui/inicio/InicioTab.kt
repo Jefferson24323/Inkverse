@@ -74,9 +74,13 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoAnimesTemporada
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoSortearEpisodio
+import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.inicio.continuefeed.SecaoContinuarUnificado
+import eu.kanade.tachiyomi.ui.inicio.discovery.LeituraRecenteInicio
+import eu.kanade.tachiyomi.ui.inicio.discovery.RecomendacaoInicio
+import eu.kanade.tachiyomi.ui.inicio.discovery.RecomendacoesInicioViewModel
 import eu.kanade.tachiyomi.ui.inicio.discovery.SecaoDescoberta
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -145,6 +149,31 @@ fun InicioTab() {
             recentWorkIds = recentes.orEmpty().map { it.mangaId },
             newChapterIds = capitulosNovos.map { it.update.chapterId },
         )
+    }
+
+    // INKVERSE pacote 187 (v54): recomendacoes inteligentes
+    // no layout principal. O perfil vem do historico real
+    // dele (leitura e anime assistido) e ranqueia as
+    // novidades da secao Para voce, sem repetir o Continuar.
+    val recomendacoesViewModel =
+        metroViewModel<RecomendacoesInicioViewModel>()
+    val recomendacoesState by recomendacoesViewModel.state
+        .collectAsStateWithLifecycle()
+    val idsNovidades = novidades.map { it.mangaId }
+    val leiturasRecentes = recentes.orEmpty().map { item ->
+        LeituraRecenteInicio(
+            mangaId = item.mangaId,
+            lidoEmMs = item.readAt?.toEpochMilliseconds() ?: 0L,
+        )
+    }
+    LaunchedEffect(idsNovidades, leiturasRecentes, layout) {
+        if (layout == AppLayout.INKVERSE) {
+            recomendacoesViewModel.atualizar(
+                candidatosIds = idsNovidades,
+                recentes = leiturasRecentes,
+                anonimo = modoAnonimoAtivo(context),
+            )
+        }
     }
 
     Scaffold(
@@ -439,6 +468,12 @@ fun InicioTab() {
                                 SecaoNovidadesInicio(
                                     novidades = novidades,
                                     layout = layout,
+                                    recomendacoes =
+                                    recomendacoesState.recomendacoes,
+                                    generosTop =
+                                    recomendacoesState.generosTop,
+                                    excluirIds = leiturasRecentes
+                                        .map { it.mangaId }.toSet(),
                                     onVerTudo = {
                                         resultEventBus.sendResult<TabEvent>(
                                             TabEvent.Updates,
@@ -594,6 +629,12 @@ fun InicioTab() {
                             SecaoNovidadesInicio(
                                 novidades = novidades,
                                 layout = layout,
+                                recomendacoes =
+                                recomendacoesState.recomendacoes,
+                                generosTop =
+                                recomendacoesState.generosTop,
+                                excluirIds = leiturasRecentes
+                                    .map { it.mangaId }.toSet(),
                                 onVerTudo = {
                                     resultEventBus
                                         .sendResult<TabEvent>(
@@ -680,7 +721,29 @@ private fun SecaoNovidadesInicio(
     layout: AppLayout,
     onVerTudo: () -> Unit,
     onAbrirManga: (Long) -> Unit,
+    recomendacoes: List<RecomendacaoInicio> = emptyList(),
+    generosTop: List<String> = emptyList(),
+    excluirIds: Set<Long> = emptySet(),
 ) {
+    // INKVERSE pacote 187 (v54): no layout principal, a
+    // secao Para voce mostra primeiro as novidades
+    // ranqueadas pelo perfil de generos dele e depois o
+    // resto, sem repetir o que ja esta no Continuar. Sem
+    // perfil (primeiro uso ou modo anonimo), ordem normal.
+    val principal = layout == AppLayout.INKVERSE
+    val generosPorManga = recomendacoes.associate {
+        it.mangaId to it.generosCombinados
+    }
+    val exibidas = if (principal && recomendacoes.isNotEmpty()) {
+        val porId = novidades.associateBy { it.mangaId }
+        val ranqueadas = recomendacoes.mapNotNull { porId[it.mangaId] }
+        val resto = novidades.filter {
+            it.mangaId !in generosPorManga && it.mangaId !in excluirIds
+        }
+        (ranqueadas + resto).ifEmpty { novidades }
+    } else {
+        novidades
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(
             layout.espacamentoSecoes,
@@ -717,7 +780,16 @@ private fun SecaoNovidadesInicio(
                 }
             }
         }
-        if (novidades.isEmpty()) {
+        if (principal && generosTop.isNotEmpty()) {
+            Text(
+                text = stringResource(
+                    MR.strings.ink_baseado_no_que_voce_le,
+                ) + " " + generosTop.joinToString(", "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (exibidas.isEmpty()) {
             Text(
                 text = stringResource(
                     MR.strings.ink_nenhum_capitulo_novo_por_aqui,
@@ -731,7 +803,7 @@ private fun SecaoNovidadesInicio(
                     layout.espacamentoGrade,
                 ),
             ) {
-                items(novidades, key = { it.mangaId }) { item ->
+                items(exibidas, key = { it.mangaId }) { item ->
                     Column(
                         modifier = Modifier.width(
                             layout.larguraCapaFileira,
@@ -776,7 +848,10 @@ private fun SecaoNovidadesInicio(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = item.chapterName,
+                            text = generosPorManga[item.mangaId]
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.joinToString(" \u00b7 ")
+                                ?: item.chapterName,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
