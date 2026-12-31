@@ -2655,3 +2655,23 @@ extensao existente substituida, nenhuma fonte
 embutida, nenhum scraping, nenhuma tela falsa,
 nenhum dado tocado. Sem migracao; NOVIDADES anotado
 pt+en. Com o 230 fecha a Etapa 5.
+
+## INKVERSE pacote 231 — Etapa 7 perfil local editavel
+
+Primeira fatia da Etapa 7 (documento registrado em
+docs/implementation/ETAPA-7-PERFIL-PERSONALIZACAO.md;
+a Etapa 6 foi dispensada pelo Jefferson em
+2026-12-31 e nao deve ser implementada). Perfil do
+Seu universo editavel no aparelho: nome de exibicao
+e biografia opcional com previa, salvar e cancelar,
+reusando o nome local ja guardado pela saudacao e o
+avatar com foto existentes. Conta por ultimo
+(decisao dele de 2026-12-31): nada de login, e-mail
+exposto ou sincronizacao simulada; Etapas 3/4 seguem
+bloqueadas atras da conta e nenhuma IA e fingida.
+Temas, 6 layouts, atalhos e reduzir animacoes ja
+existiam e nao foram refeitos. Fila da etapa: Home
+configuravel, preferencias de conteudo,
+personalizacao visual fina e recomendacoes
+controladas. Sem migracao, sem apagar dado;
+NOVIDADES anotado pt+en.

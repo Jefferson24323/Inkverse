@@ -1497,6 +1497,10 @@
     <string name="ink_play_sem_fonte_categoria">Nenhuma fonte habilitada suporta esta categoria ainda. As extensões de anime instaladas só declaram Anime; filmes, séries e doramas aparecem quando uma fonte declarar.</string>
     <string name="ink_listas_vazia">Nada nas suas listas ainda. Defina um status no monitoramento da ficha ou marque quero assistir depois.</string>
     <string name="ink_listas_local">Listas locais, neste aparelho</string>
+    <string name="ink_perfil_local">Guardado só neste aparelho. Sem conta nem sincronização.</string>
+    <string name="ink_perfil_bio">Biografia (opcional)</string>
+    <string name="ink_perfil_nome">Nome de exibição</string>
+    <string name="ink_editar_perfil">Editar perfil</string>
     <string name="ink_lista_assistido">Assistido</string>
     <string name="ink_lista_abandonado">Abandonado</string>
     <string name="ink_lista_concluido">Concluído</string>

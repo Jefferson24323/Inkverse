@@ -35,12 +35,15 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -763,10 +766,20 @@ private fun LazyItemScope.PerfilInkverseSection(
     val sequenciaAtual = sequenciasInkverse(diasAtivos).first
     val conquistas = conquistasInkverse(state)
     val context = LocalContext.current
-    val nomeLeitor = context
-        .getSharedPreferences("inkverse", 0)
-        .getString("nome", null)
-        ?.ifEmpty { null } ?: "Leitor"
+    // INKVERSE pacote 231 (Etapa 7): perfil local
+    // editavel (nome e biografia) guardado so neste
+    // aparelho, sem conta nem sincronizacao simulada.
+    val prefsPerfil = context.getSharedPreferences(
+        "inkverse",
+        0,
+    )
+    var nomeLeitor by remember {
+        mutableStateOf(prefsPerfil.getString("nome", "") ?: "")
+    }
+    var biografia by remember {
+        mutableStateOf(prefsPerfil.getString("bio", "") ?: "")
+    }
+    var editandoPerfil by remember { mutableStateOf(false) }
 
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -819,10 +832,134 @@ private fun LazyItemScope.PerfilInkverseSection(
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(
-                    text = nomeLeitor,
+                    text = nomeLeitor.ifBlank { "Leitor" },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
+                if (biografia.isNotBlank()) {
+                    Text(
+                        text = biografia,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_editar_perfil,
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable { editandoPerfil = true }
+                        .padding(top = 4.dp),
+                )
+                if (editandoPerfil) {
+                    var nomeEditado by remember {
+                        mutableStateOf(nomeLeitor)
+                    }
+                    var bioEditada by remember {
+                        mutableStateOf(biografia)
+                    }
+                    AlertDialog(
+                        onDismissRequest = {
+                            editandoPerfil = false
+                        },
+                        title = {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_editar_perfil,
+                                ),
+                            )
+                        },
+                        text = {
+                            Column {
+                                OutlinedTextField(
+                                    value = nomeEditado,
+                                    onValueChange = {
+                                        nomeEditado = it.take(40)
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_perfil_nome,
+                                            ),
+                                        )
+                                    },
+                                    singleLine = true,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(
+                                    value = bioEditada,
+                                    onValueChange = {
+                                        bioEditada = it.take(160)
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_perfil_bio,
+                                            ),
+                                        )
+                                    },
+                                    minLines = 2,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_perfil_local,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.bodySmall,
+                                    color = MaterialTheme
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    nomeLeitor =
+                                        nomeEditado.trim()
+                                    biografia = bioEditada.trim()
+                                    prefsPerfil.edit()
+                                        .putString(
+                                            "nome",
+                                            nomeLeitor,
+                                        )
+                                        .putString(
+                                            "bio",
+                                            biografia,
+                                        )
+                                        .apply()
+                                    editandoPerfil = false
+                                },
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings.action_save,
+                                    ),
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    editandoPerfil = false
+                                },
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings.action_cancel,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
                 Text(
                     text = "Nível $nivel · $tituloNivel",
                     style = MaterialTheme.typography.bodyMedium,

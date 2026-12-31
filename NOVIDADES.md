@@ -8,9 +8,11 @@
 
 
 
-<!-- ate-pacote: 230 -->
+<!-- ate-pacote: 231 -->
 
 ## Português
+
+- Seu perfil agora é editável: nome e biografia no Seu universo, guardados só neste aparelho.
 
 - Minhas listas chegou no Mais: quero assistir, assistindo, pausado, concluído e abandonado, agrupados por tipo e guardados no aparelho.
 
@@ -27,6 +29,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- Your profile is now editable: name and bio in Your universe, kept only on this device.
 
 - My lists arrived in More: want to watch, watching, paused, completed and dropped, grouped by type and kept on this device.
 
