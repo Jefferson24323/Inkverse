@@ -8,6 +8,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
@@ -15,6 +16,7 @@ import tachiyomi.data.subscribeToList
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.LatestReadChapter
 import tachiyomi.domain.history.repository.HistoryRepository
 
 @Inject
@@ -46,6 +48,32 @@ class HistoryRepositoryImpl(
         return database.historyQueries
             .getHistoryByMangaId(mangaId, HistoryMapper::mapHistory)
             .awaitAsList()
+    }
+
+    override fun getLatestReadChapterPerLibraryManga(): Flow<Map<Long, LatestReadChapter>> {
+        return database.historyQueries
+            .getLatestReadChapterPerLibraryManga {
+                    mangaId,
+                    chapterId,
+                    chapterName,
+                    chapterNumber,
+                    lastPageRead,
+                    read,
+                    readAt,
+                ->
+                LatestReadChapter(
+                    mangaId = mangaId,
+                    chapterId = chapterId,
+                    chapterName = chapterName,
+                    chapterNumber = chapterNumber,
+                    lastPageRead = lastPageRead,
+                    read = read,
+                    // A consulta so traz read_at preenchido.
+                    readAt = checkNotNull(readAt),
+                )
+            }
+            .subscribeToList()
+            .map { list -> list.associateBy { it.mangaId } }
     }
 
     override suspend fun getHistoryByMangaIds(mangaIds: List<Long>): Map<Long, List<History>> {

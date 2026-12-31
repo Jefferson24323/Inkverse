@@ -26,6 +26,27 @@ FROM history
 WHERE manga_id IN :mangaIds
 ORDER BY manga_id, id;
 
+-- INKVERSE pacote 211: ultimo capitulo lido de cada obra
+-- da biblioteca numa consulta so (maior read_at real do
+-- historico, desempate pelo registro mais novo). Sem
+-- read_at nao entra: nada de data inventada.
+getLatestReadChapterPerLibraryManga:
+SELECT h.manga_id, h.chapter_id, c.remote_name, c.remote_number,
+    c.user_last_page_read, c.user_read, h.read_at
+FROM history h
+JOIN chapter c ON c.id = h.chapter_id
+JOIN manga m ON m.id = h.manga_id
+WHERE m.user_favorite_at IS NOT NULL
+AND h.read_at IS NOT NULL
+AND h.id = (
+    SELECT h2.id
+    FROM history h2
+    WHERE h2.manga_id = h.manga_id
+    AND h2.read_at IS NOT NULL
+    ORDER BY h2.read_at DESC, h2.id DESC
+    LIMIT 1
+);
+
 resetHistoryById:
 UPDATE history
 SET read_at = NULL

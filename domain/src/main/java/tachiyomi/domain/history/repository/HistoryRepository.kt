@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.LatestReadChapter
 
 interface HistoryRepository {
 
@@ -14,6 +15,10 @@ interface HistoryRepository {
     suspend fun getTotalReadDuration(): Long
 
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
+
+    // INKVERSE pacote 211: ultimo capitulo lido por obra da
+    // biblioteca, com o read_at real, numa consulta agregada.
+    fun getLatestReadChapterPerLibraryManga(): Flow<Map<Long, LatestReadChapter>>
 
     suspend fun getHistoryByMangaIds(mangaIds: List<Long>): Map<Long, List<History>>
 

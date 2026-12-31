@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.inkverse.feature.home.discovery.HomeCatalogFormat
 import app.inkverse.feature.home.discovery.HomeCatalogItem
+import app.inkverse.feature.home.discovery.HomePersonalizedRecommendationEngine
 import app.inkverse.feature.home.discovery.HomePreferenceInteraction
 import app.inkverse.feature.home.discovery.HomePreferenceInteractionType
-import app.inkverse.feature.home.discovery.HomeRecommendationPolicy
 import app.inkverse.feature.home.discovery.HomeRecommendationProfileProvider
 import app.inkverse.feature.home.discovery.PersistentHomePreferenceInteractionStore
 import app.inkverse.feature.read.ReadContentType
@@ -75,6 +75,12 @@ class RecomendacoesInicioViewModel(
         PersistentHomePreferenceInteractionStore(preferenceStore)
     private val profileProvider =
         HomeRecommendationProfileProvider(interactionStore)
+
+    // INKVERSE pacote 212 (arquitetura v53): entrada unica
+    // do fluxo perfil aprendido -> ranking, sem duplicar a
+    // composicao que o pacote 187 fazia na mao.
+    private val recommendationEngine =
+        HomePersonalizedRecommendationEngine(profileProvider)
     private val _state = MutableStateFlow(RecomendacoesInicioUiState())
     val state: StateFlow<RecomendacoesInicioUiState> = _state.asStateFlow()
     private var job: Job? = null
@@ -196,9 +202,10 @@ class RecomendacoesInicioViewModel(
                 genreIds = generosDe(manga).toSet(),
             )
         }
-        val ranqueadas = HomeRecommendationPolicy.rank(
+        val ranqueadas = recommendationEngine.recommend(
             catalogue = catalogo,
-            profile = perfil,
+            nowEpochMs = System.currentTimeMillis(),
+            excludedItemIds = idsContinuar,
             limit = MAX_CANDIDATOS,
         )
         val generosTop = perfil.genreWeights.entries

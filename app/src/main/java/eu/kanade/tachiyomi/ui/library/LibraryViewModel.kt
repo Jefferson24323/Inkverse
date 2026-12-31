@@ -62,6 +62,7 @@ import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.model.LibrarySort
@@ -101,6 +102,7 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
+    private val historyRepository: HistoryRepository,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -422,7 +424,10 @@ class LibraryViewModel(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
-        ) { libraryManga, preferences, _ ->
+            // INKVERSE pacote 211: ultimo capitulo por obra
+            // numa consulta agregada so, sem varrer capitulos.
+            historyRepository.getLatestReadChapterPerLibraryManga(),
+        ) { libraryManga, preferences, _, ultimosCapitulos ->
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
                 .associateWith { sourceManager.getOrStub(it) }
@@ -459,9 +464,13 @@ class LibraryViewModel(
                             ""
                         },
                     ),
+                    ultimoCapitulo = ultimosCapitulos[manga.id],
                 )
             }
         }
+            // INKVERSE pacote 211: montar os itens (11 mil
+            // obras) fora da thread da tela.
+            .flowOn(Dispatchers.Default)
     }
 
     /**
@@ -497,17 +506,22 @@ class LibraryViewModel(
      * by the existing ReaderActivity. If there is no partial chapter, retain the legacy
      * next-unread behavior.
      *
-     * The current Chapter model has no per-chapter last-opened timestamp. Therefore sourceOrder
-     * is used only to choose deterministically among multiple partially read chapters; this
-     * cannot guarantee which one was opened most recently.
+     * INKVERSE pacote 211: among partial chapters, the one with the latest real history
+     * timestamp (read_at) wins; chapters without history fall back to sourceOrder. No
+     * timestamp is invented.
      */
     suspend fun getContinueReadingChapter(manga: Manga): Chapter? {
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
+        val readAtByChapter = historyRepository.getHistoryByMangaId(manga.id)
+            .associate { it.chapterId to (it.readAt?.toEpochMilliseconds() ?: Long.MIN_VALUE) }
         return withContext(Dispatchers.Default) {
             chapters
                 .asSequence()
                 .filter { !it.read && it.lastPageRead > 0 }
-                .maxByOrNull { it.sourceOrder }
+                .maxWithOrNull(
+                    compareBy<Chapter> { readAtByChapter[it.id] ?: Long.MIN_VALUE }
+                        .thenBy { it.sourceOrder },
+                )
                 ?: chapters.getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager)
         }
     }

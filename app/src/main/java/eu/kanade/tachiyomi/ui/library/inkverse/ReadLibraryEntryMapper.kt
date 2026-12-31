@@ -4,15 +4,17 @@ import app.inkverse.feature.read.ReadContentType
 import app.inkverse.feature.read.domain.ReadContentClassifier
 import app.inkverse.feature.read.domain.ReadContentTypeOverride
 import app.inkverse.feature.read.domain.ReadLibraryEntry
+import tachiyomi.domain.history.model.LatestReadChapter
 import tachiyomi.domain.library.model.LibraryManga
 
 /**
  * Adapts the existing Mihon library aggregate to the INKVERSE read-library domain.
- * Page/chapter resume identifiers are intentionally left empty: LibraryManga does not
- * contain that information and it must come from the reader-history repository.
+ * INKVERSE pacote 211: resume identifiers come from the aggregated latest-read
+ * chapter query (real history timestamp), never invented.
  */
 fun LibraryManga.toInkverseReadLibraryEntry(
     manualContentType: ReadContentType? = null,
+    ultimoCapitulo: LatestReadChapter? = null,
 ): ReadLibraryEntry = ReadLibraryEntry(
     contentId = id.coerceAtLeast(0L),
     title = manga.title.ifBlank { "Sem título" },
@@ -24,7 +26,10 @@ fun LibraryManga.toInkverseReadLibraryEntry(
     totalChapters = totalChapters.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
     readChapters = readCount.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
     unreadChapters = unreadCount.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-    lastReadAtMillis = lastRead?.toEpochMilliseconds(),
-    lastChapterId = null,
-    lastPageNumber = 0,
+    lastReadAtMillis = ultimoCapitulo?.readAt?.toEpochMilliseconds()
+        ?: lastRead?.toEpochMilliseconds(),
+    lastChapterId = ultimoCapitulo?.chapterId,
+    // lastPageRead e indice base 0; exibir soma 1. Sem
+    // historico fica 0 (sem pagina salva).
+    lastPageNumber = ultimoCapitulo?.let { it.lastPageRead.coerceAtLeast(0) + 1 } ?: 0,
 )

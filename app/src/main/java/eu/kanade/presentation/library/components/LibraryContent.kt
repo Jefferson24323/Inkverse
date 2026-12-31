@@ -185,7 +185,9 @@ fun LibraryContent(
             // getItemsForCategory devolve lista nova a cada chamada; chavear pelo
             // conteudo evita remapear a biblioteca inteira a cada recomposicao.
             val entries = remember(currentCategoryItems.size, currentCategoryItems.hashCode()) {
-                currentCategoryItems.map { it.libraryManga.toInkverseReadLibraryEntry() }
+                currentCategoryItems.map {
+                    it.libraryManga.toInkverseReadLibraryEntry(ultimoCapitulo = it.ultimoCapitulo)
+                }
             }
             // Resumo reutiliza os entries ja memorizados acima; textos fixos
             // em portugues por enquanto (limite do pacote 75).
@@ -542,7 +544,7 @@ fun LibraryContent(
                         val tipo = selectedReadSection.contentType
                         items.filter { item ->
                             val entry = item.libraryManga
-                                .toInkverseReadLibraryEntry()
+                                .toInkverseReadLibraryEntry(ultimoCapitulo = item.ultimoCapitulo)
                             (
                                 tipo == null ||
                                     entry.contentType == tipo

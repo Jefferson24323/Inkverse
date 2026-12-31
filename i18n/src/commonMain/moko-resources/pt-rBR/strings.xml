@@ -2023,4 +2023,7 @@
     <string name="ink_ver_episodios">Ver episódios</string>
     <string name="ink_limpar_banco_anime_texto">Remover %1$d entradas de anime do banco de dados?</string>
     <string name="ink_limpar_banco_anime_preserva">Só saem animes fora da biblioteca, sem histórico, progresso, downloads, categorias ou anotações. Sua biblioteca, seu histórico e seu progresso ficam intactos.</string>
+    <string name="ink_ultimo_capitulo">Último: %1$s</string>
+    <string name="ink_ultimo_capitulo_numero">Cap. %1$s</string>
+    <string name="ink_ultimo_capitulo_pagina">pág. %1$d</string>
 </resources>

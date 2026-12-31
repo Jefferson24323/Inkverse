@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,13 +42,16 @@ import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import eu.kanade.tachiyomi.util.lang.toTimestampString
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import tachiyomi.domain.history.model.LatestReadChapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
+import java.time.format.DateTimeFormatter
 import tachiyomi.domain.manga.model.MangaCover as MangaCoverModel
 
 object CommonMangaItemDefaults {
@@ -201,6 +205,9 @@ fun MangaComfortableGridItem(
     // INKVERSE pacote 185 (v53): generos reais da obra
     // sob o titulo no layout principal.
     generos: List<String>? = null,
+    // INKVERSE pacote 211: ultimo capitulo lido com
+    // pagina e horario real, sem percentual inventado.
+    ultimoCapitulo: LatestReadChapter? = null,
 ) {
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
     GridItemSelectable(
@@ -289,6 +296,12 @@ fun MangaComfortableGridItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            if (ultimoCapitulo != null) {
+                UltimoCapituloTexto(
+                    ultimo = ultimoCapitulo,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -414,6 +427,7 @@ fun MangaListItem(
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
     readingProgress: Float? = null,
+    ultimoCapitulo: LatestReadChapter? = null,
 ) {
     Row(
         modifier = Modifier
@@ -439,10 +453,13 @@ fun MangaListItem(
         ) {
             Text(
                 text = TraducaoAutomatica.textoTraduzido(title),
-                maxLines = 2,
+                maxLines = if (ultimoCapitulo != null) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (ultimoCapitulo != null) {
+                UltimoCapituloTexto(ultimo = ultimoCapitulo)
+            }
             if (readingProgress != null) {
                 InkverseReadingProgress(progress = readingProgress)
             }
@@ -457,6 +474,38 @@ fun MangaListItem(
             )
         }
     }
+}
+
+// INKVERSE pacote 211: "Ultimo: Cap. 12 - pag. 5 -
+// 31/12 07:40" com nome/numero, pagina salva e horario
+// reais do historico. Capitulo concluido nao mostra
+// pagina; sem numero usa o nome do capitulo.
+@Composable
+private fun UltimoCapituloTexto(
+    ultimo: LatestReadChapter,
+    modifier: Modifier = Modifier,
+) {
+    val formatter = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm") }
+    val capitulo = ultimo.chapterNumber?.takeIf { it.isNotBlank() }
+        ?.let { stringResource(MR.strings.ink_ultimo_capitulo_numero, it) }
+        ?: ultimo.chapterName
+    val pagina = if (!ultimo.read && ultimo.lastPageRead > 0) {
+        " \u2022 " + stringResource(
+            MR.strings.ink_ultimo_capitulo_pagina,
+            ultimo.lastPageRead + 1,
+        )
+    } else {
+        ""
+    }
+    Text(
+        text = stringResource(MR.strings.ink_ultimo_capitulo, capitulo) +
+            pagina + " \u2022 " + ultimo.readAt.toTimestampString(formatter),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 @Composable

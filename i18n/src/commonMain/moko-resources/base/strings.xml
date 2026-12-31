@@ -2216,4 +2216,7 @@
     <string name="ink_ver_episodios">View episodes</string>
     <string name="ink_limpar_banco_anime_texto">Remove %1$d anime entries from the database?</string>
     <string name="ink_limpar_banco_anime_preserva">Only anime outside your library with no history, progress, downloads, categories or notes are removed. Your library, history and progress stay untouched.</string>
+    <string name="ink_ultimo_capitulo">Last read: %1$s</string>
+    <string name="ink_ultimo_capitulo_numero">Chapter %1$s</string>
+    <string name="ink_ultimo_capitulo_pagina">page %1$d</string>
 </resources>

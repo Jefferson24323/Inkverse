@@ -69,6 +69,7 @@ internal fun LibraryList(
                         (libraryItem.libraryManga.readCount.toFloat() / total.toFloat())
                             .coerceIn(0f, 1f)
                     },
+                ultimoCapitulo = libraryItem.ultimoCapitulo,
                 onClickContinueReading = if (onClickContinueReading != null && libraryItem.unreadCount > 0) {
                     { onClickContinueReading(libraryItem.libraryManga) }
                 } else {

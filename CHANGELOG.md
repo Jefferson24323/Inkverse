@@ -2275,3 +2275,32 @@ sem apagar dado, biblioteca, histórico ou progresso.
 Doc em `docs/architecture/CONTENT-TYPE-MARKER-210.md`,
 com a fila das fatias restantes da arquitetura.
 NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 211 — último capítulo e retomada com horário real
+
+Consulta agregada do último capítulo lido por obra da
+biblioteca (`getLatestReadChapterPerLibraryManga`, maior
+`read_at` real do histórico, sem data inventada e sem
+migração), biblioteca mostrando "Último: Cap. N • pág. P •
+dd/MM HH:mm" na lista e na grade confortável, Continuar
+lendo escolhendo o capítulo parcial pelo horário real da
+última leitura (sem histórico, ordem da fonte como antes) e
+mapper da biblioteca de leitura com capítulo/página/horário
+reais. Itens da biblioteca montados fora da thread da tela.
+Doc em `docs/architecture/LAST-CHAPTER-211.md`, com a fila
+das fatias restantes. NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 212 — motor de recomendações personalizadas (arquitetura v53)
+
+Zip `INKVERSE-arquitetura-v53` diferenciado da v52: só o
+`HomePersonalizedRecommendationEngine` novo, o teste dele e
+o doc da etapa 53 (o resto do zip é snapshot antigo e não
+subiu). O engine compõe o perfil aprendido das interações
+persistidas com o ranking existente, preservando IDs
+qualificados por fonte, exclusões e limite, sem inventar
+catálogo. O `RecomendacoesInicioViewModel` (pacote 187)
+passou a usar o engine como entrada única, sem mudar o que
+a seção Para você mostra. Teste adaptado de `kotlin.test`
+pra JUnit Jupiter. Sem migração, sem apagar dado. Doc em
+`docs/architecture/HOME-PERSONALIZED-RECOMMENDATIONS-STEP-53.md`.
+NOVIDADES pt/en anotado.
