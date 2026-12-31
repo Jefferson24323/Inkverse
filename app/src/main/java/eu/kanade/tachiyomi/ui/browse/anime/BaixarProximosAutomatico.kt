@@ -4,9 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 
 // INKVERSE pacote 157 (item 36 do PDF de sugestoes):
-// baixar automaticamente os proximos 3 episodios.
+// baixar automaticamente os proximos episodios.
 // Nasce desligado nas opcoes de Downloads de anime;
-// ligado, ao abrir um episodio no player os 3 seguintes
+// ligado, ao abrir um episodio no player os seguintes
 // entram na fila que ja existe, resolvendo servidor e
 // qualidade do mesmo jeito da troca de episodio. Quem
 // ja esta baixado, na fila, pausado ou com erro nao
@@ -28,7 +28,11 @@ suspend fun baixarProximosTresAutomatico(
     qualidadePreferida: Int?,
 ): Int {
     val app = context.applicationContext
-    if (!AnimeDownloads.baixarProximos3Automatico(app)) return 0
+    // INKVERSE pacote 204: baixar adiantado com numero a
+    // escolha, igual ao manga (0 desliga; quem tinha os
+    // proximos 3 ligados continua com 3).
+    val quantidade = AnimeDownloads.baixarAdiantadoQuantidade(app)
+    if (quantidade <= 0) return 0
     if (!AnimeDownloads.podeBaixarAutomaticoAgora(app)) return 0
     if (fonteId < 0 || animeUrl.isBlank()) return 0
     val ordenados = episodios.sortedWith(
@@ -39,7 +43,7 @@ suspend fun baixarProximosTresAutomatico(
         it.id == episodioAtualId
     }
     if (indiceAtual < 0) return 0
-    val proximos = ordenados.drop(indiceAtual + 1).take(3)
+    val proximos = ordenados.drop(indiceAtual + 1).take(quantidade)
     var entraram = 0
     for (episodio in proximos) {
         try {

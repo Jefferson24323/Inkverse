@@ -2110,3 +2110,28 @@ Same as v0.19.6
   global com ícone (Fixado/Todas/Há resultados).
   Arquivo novo AnimeDetalhesFinos.kt; 7 textos novos
   nos três idiomas; NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 204 — paridade mangá x anime (leva 12)
+
+- Fila de downloads de anime fina, igual à do mangá:
+  reordenar e priorizar pelo menu da linha (mover o
+  episódio ou todos os do anime pro topo ou pro fim,
+  ordem salva na fila em ordemFila; fila antiga lê a
+  ordem como a data de criação), downloads simultâneos
+  como opção (1 a 4, nasce em 1; limite de velocidade
+  dividido entre quem está baixando) e baixar adiantado
+  com número à escolha (0, 1, 2, 3, 5 ou 10; quem tinha
+  os próximos 3 ligados continua com 3, nada nasce
+  ligado).
+- Notificação da fila com ações, igual à do mangá:
+  Pausar todos na de progresso e notificação de
+  pausado com Retomar todos e Cancelar todos. Título
+  do anime só aparece com o ocultar conteúdo das
+  notificações desligado, fora do modo anônimo e com o
+  anime fora de categoria protegida; sem a conferência
+  de protegidos pronta e com categoria bloqueada, o
+  título fica oculto. Wi-Fi, madrugada, limite de
+  espaço, só carregando e anônimo continuam valendo
+  pro lote inteiro. 11 textos novos nos três idiomas;
+  NOVIDADES pt/en anotado. Sem migração, sem apagar
+  dado, função, biblioteca, histórico ou progresso.

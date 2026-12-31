@@ -1993,4 +1993,15 @@
     <string name="ink_extensao_anime_cookies_limpos">Cookies limpos.</string>
     <string name="ink_extensao_anime_debug_copiado">Informações de debug da extensão copiadas.</string>
     <string name="ink_extensao_anime_sem_fontes">Nenhuma fonte desta extensão carregou. Ela pode ter dado erro ao carregar; confira a extensão e tente de novo.</string>
+    <string name="ink_downloads_simultaneos">Downloads simultâneos</string>
+    <string name="ink_um_episodio_por_vez_toque">Um episódio por vez. Toque pra mudar</string>
+    <string name="ink_episodios_ao_mesmo_tempo_toque">episódios ao mesmo tempo. Toque pra mudar</string>
+    <string name="ink_baixar_adiantado">Baixar adiantado ao assistir</string>
+    <string name="ink_baixar_adiantado_desligado">Desligado. Toque pra escolher quantos próximos episódios</string>
+    <string name="ink_baixar_adiantado_ligado">Os próximos episódios entram na fila:</string>
+    <string name="ink_reordenar_fila">Reordenar fila</string>
+    <string name="ink_mover_pro_topo">Mover pro topo</string>
+    <string name="ink_mover_pro_fim">Mover pro fim</string>
+    <string name="ink_mover_anime_pro_topo">Mover anime pro topo</string>
+    <string name="ink_mover_anime_pro_fim">Mover anime pro fim</string>
 </resources>

@@ -22,6 +22,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.util.system.buildNotificationChannel
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -29,6 +30,9 @@ import eu.kanade.tachiyomi.util.system.notify
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -44,6 +48,8 @@ import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -113,6 +119,12 @@ data class DownloadAnimeItem(
     val arquivo: String?,
     val legendas: List<Pair<String, String>>,
     val criadoEm: Long,
+
+    // INKVERSE pacote 204 (paridade manga x anime): lugar
+    // na fila, separado da data de criacao, pra reordenar
+    // e priorizar (mover pro topo/fim) igual a fila do
+    // manga. Fila antiga sem o campo le como criadoEm.
+    val ordemFila: Long = criadoEm,
 )
 
 // INKVERSE pacote 79 (item 34 do PDF de sugestoes): espaco
@@ -166,6 +178,7 @@ object AnimeDownloads {
     internal const val ID_NOTIFICACAO_PROGRESSO = -801
     private const val ID_NOTIFICACAO_CONCLUIDO = -802
     private const val ID_NOTIFICACAO_ERRO = -803
+    private const val ID_NOTIFICACAO_PAUSADO = -804
 
     private val HEADERS_IGNORADOS = setOf(
         "range",
@@ -185,11 +198,19 @@ object AnimeDownloads {
     @Volatile
     private var workerAtivo = false
 
-    @Volatile
-    private var idBaixando: String? = null
+    // INKVERSE pacote 204: com simultaneos maior que 1,
+    // mais de um episodio baixa ao mesmo tempo; quem esta
+    // baixando e a chamada de rede de cada um ficam por
+    // id, pra pausar/cancelar um sem derrubar os outros.
+    private val idsBaixando = mutableSetOf<String>()
+    private val chamadasAtuais = mutableMapOf<String, Call>()
 
+    // INKVERSE pacote 204: animes de categoria protegida
+    // que estao na fila, pra notificacao nao vazar o
+    // titulo. null = ainda nao conferido; com categoria
+    // bloqueada e sem conferir, o titulo fica oculto.
     @Volatile
-    private var chamadaAtual: Call? = null
+    private var protegidosNaFila: Set<Long>? = null
 
     @Volatile
     private var clienteDownload: OkHttpClient? = null
@@ -375,6 +396,11 @@ object AnimeDownloads {
                     arquivo = null,
                     legendas = emptyList(),
                     criadoEm = System.currentTimeMillis(),
+                    ordemFila = (
+                        registros.maxOfOrNull {
+                            it.item.ordemFila
+                        } ?: 0L
+                        ) + 1L,
                 )
                 registros = registros + RegistroDownload(
                     item,
@@ -420,7 +446,7 @@ object AnimeDownloads {
                 else -> return
             }
         }
-        if (idBaixando == id) chamadaAtual?.cancel()
+        cancelarChamada(id)
     }
 
     fun retomar(context: Context, id: String) {
@@ -454,12 +480,20 @@ object AnimeDownloads {
         val ids = synchronized(trava) {
             registros.map { it.item.id }
         }
+        val tinhaPendente = synchronized(trava) {
+            registros.any { pendente(it.item) }
+        }
         ids.forEach { pausar(app, it) }
+        // INKVERSE pacote 204: igual ao manga, pausar a
+        // fila mostra a notificacao de pausado com
+        // Retomar todos e Cancelar todos.
+        if (tinhaPendente) avisarPausado(app)
     }
 
     fun retomarTodos(context: Context) {
         val app = context.applicationContext
         inicializar(app)
+        app.cancelNotification(ID_NOTIFICACAO_PAUSADO)
         val ids = synchronized(trava) {
             registros.map { it.item.id }
         }
@@ -469,6 +503,7 @@ object AnimeDownloads {
     fun cancelarTodos(context: Context) {
         val app = context.applicationContext
         inicializar(app)
+        app.cancelNotification(ID_NOTIFICACAO_PAUSADO)
         val ids = synchronized(trava) {
             registros
                 .filter {
@@ -477,6 +512,134 @@ object AnimeDownloads {
                 .map { it.item.id }
         }
         ids.forEach { cancelar(app, it) }
+    }
+
+    // INKVERSE pacote 204 (paridade manga x anime):
+    // reordenar a fila igual ao manga - mover o episodio
+    // (ou todos os do anime) pro topo ou pro fim. Quem
+    // esta baixando ou ja baixou nao se move; a ordem
+    // nova fica salva na fila e vale na proxima escolha
+    // do worker, sem interromper quem esta baixando.
+    fun moverNaFila(context: Context, id: String, paraTopo: Boolean) {
+        val app = context.applicationContext
+        inicializar(app)
+        synchronized(trava) {
+            val alvo = registros.firstOrNull { it.item.id == id }
+                ?: return
+            if (!movivel(alvo.item)) return
+            val ordens = registros
+                .filter { movivel(it.item) }
+                .map { it.item.ordemFila }
+            val novaOrdem = if (paraTopo) {
+                (ordens.minOrNull() ?: 0L) - 1L
+            } else {
+                (ordens.maxOrNull() ?: 0L) + 1L
+            }
+            atualizarLocked(app, id, salvar = true) {
+                it.copy(ordemFila = novaOrdem)
+            }
+        }
+    }
+
+    fun moverAnimeNaFila(
+        context: Context,
+        id: String,
+        paraTopo: Boolean,
+    ) {
+        val app = context.applicationContext
+        inicializar(app)
+        synchronized(trava) {
+            val alvo = registros.firstOrNull { it.item.id == id }
+                ?: return
+            val doAnime = registros
+                .filter {
+                    movivel(it.item) &&
+                        it.item.fonteId == alvo.item.fonteId &&
+                        it.item.animeUrl == alvo.item.animeUrl
+                }
+                .sortedBy { it.item.ordemFila }
+            if (doAnime.isEmpty()) return
+            val outros = registros
+                .filter {
+                    movivel(it.item) &&
+                        it !in doAnime
+                }
+                .map { it.item.ordemFila }
+            val base = if (paraTopo) {
+                (outros.minOrNull() ?: 0L) - doAnime.size
+            } else {
+                (outros.maxOrNull() ?: 0L) + 1L
+            }
+            val novasOrdens = doAnime.mapIndexed { indice, registro ->
+                registro.item.id to base + indice
+            }.toMap()
+            registros = registros.map { registro ->
+                val novaOrdem = novasOrdens[registro.item.id]
+                if (novaOrdem == null) {
+                    registro
+                } else {
+                    registro.copy(
+                        item = registro.item.copy(
+                            ordemFila = novaOrdem,
+                        ),
+                    )
+                }
+            }
+            publicarLocked()
+            salvarLocked(app)
+        }
+    }
+
+    private fun movivel(item: DownloadAnimeItem): Boolean {
+        return item.estado != EstadoDownloadAnime.BAIXANDO &&
+            item.estado != EstadoDownloadAnime.CONCLUIDO
+    }
+
+    // INKVERSE pacote 204: quantos episodios baixam ao
+    // mesmo tempo, como opcao igual ao manga. Nasce em 1
+    // (um por vez, como sempre foi); ele escolhe ate 4.
+    // Vale na proxima rodada da fila, sem interromper
+    // quem ja esta baixando.
+    fun simultaneos(context: Context): Int {
+        return prefs(context)
+            .getInt("downloads_simultaneos", 1)
+            .coerceIn(1, 4)
+    }
+
+    fun definirSimultaneos(context: Context, valor: Int) {
+        val app = context.applicationContext
+        inicializar(app)
+        prefs(app).edit()
+            .putInt("downloads_simultaneos", valor.coerceIn(1, 4))
+            .apply()
+        agendar(app)
+    }
+
+    // INKVERSE pacote 204: baixar adiantado com numero a
+    // escolha, igual ao manga (0, 1, 2, 3, 5 ou 10
+    // episodios seguintes ao assistir). Quem ja tinha o
+    // interruptor dos proximos 3 ligado continua com 3;
+    // desligado continua 0. Nada nasce ligado.
+    fun baixarAdiantadoQuantidade(context: Context): Int {
+        val preferencias = prefs(context)
+        if (!preferencias.contains("baixar_adiantado_quantidade")) {
+            return if (baixarProximos3Automatico(context)) 3 else 0
+        }
+        return preferencias
+            .getInt("baixar_adiantado_quantidade", 0)
+            .coerceIn(0, 10)
+    }
+
+    fun definirBaixarAdiantadoQuantidade(
+        context: Context,
+        valor: Int,
+    ) {
+        prefs(context).edit()
+            .putInt(
+                "baixar_adiantado_quantidade",
+                valor.coerceIn(0, 10),
+            )
+            .apply()
     }
 
     // Remove da fila e apaga parcial/arquivo. Se é o que está
@@ -547,7 +710,7 @@ object AnimeDownloads {
                         EstadoDownloadAnime.AGUARDANDO_WIFI
                     valor && semWifi &&
                         item.estado == EstadoDownloadAnime.BAIXANDO -> {
-                        interromperAtual = item.id == idBaixando
+                        interromperAtual = true
                         EstadoDownloadAnime.AGUARDANDO_WIFI
                     }
                     !valor &&
@@ -564,7 +727,7 @@ object AnimeDownloads {
             publicarLocked()
             salvarLocked(app)
         }
-        if (interromperAtual) chamadaAtual?.cancel()
+        if (interromperAtual) cancelarTodasChamadas()
         agendar(app)
     }
 
@@ -883,7 +1046,7 @@ object AnimeDownloads {
                         EstadoDownloadAnime.AGUARDANDO_HORARIO
                     !dentro &&
                         item.estado == EstadoDownloadAnime.BAIXANDO -> {
-                        interromperAtual = item.id == idBaixando
+                        interromperAtual = true
                         EstadoDownloadAnime.AGUARDANDO_HORARIO
                     }
                     dentro &&
@@ -901,7 +1064,7 @@ object AnimeDownloads {
             publicarLocked()
             salvarLocked(app)
         }
-        if (interromperAtual) chamadaAtual?.cancel()
+        if (interromperAtual) cancelarTodasChamadas()
         agendar(app)
     }
 
@@ -970,7 +1133,7 @@ object AnimeDownloads {
                     atingido &&
                         item.estado ==
                         EstadoDownloadAnime.BAIXANDO -> {
-                        interromperAtual = item.id == idBaixando
+                        interromperAtual = true
                         EstadoDownloadAnime.AGUARDANDO_ESPACO
                     }
                     !atingido &&
@@ -990,7 +1153,7 @@ object AnimeDownloads {
             publicarLocked()
             salvarLocked(app)
         }
-        if (interromperAtual) chamadaAtual?.cancel()
+        if (interromperAtual) cancelarTodasChamadas()
         agendar(app)
     }
 
@@ -1066,7 +1229,7 @@ object AnimeDownloads {
                     aguardar &&
                         item.estado ==
                         EstadoDownloadAnime.BAIXANDO -> {
-                        interromperAtual = item.id == idBaixando
+                        interromperAtual = true
                         EstadoDownloadAnime.AGUARDANDO_CARREGADOR
                     }
                     !aguardar &&
@@ -1086,7 +1249,7 @@ object AnimeDownloads {
             publicarLocked()
             salvarLocked(app)
         }
-        if (interromperAtual) chamadaAtual?.cancel()
+        if (interromperAtual) cancelarTodasChamadas()
         agendar(app)
     }
 
@@ -1252,24 +1415,114 @@ object AnimeDownloads {
     internal fun notificacaoProgresso(context: Context): Notification {
         val app = context.applicationContext
         criarCanal(app)
-        val atual = synchronized(trava) {
-            registros.firstOrNull { it.item.id == idBaixando }?.item
-                ?: registros.firstOrNull {
+        val baixando = synchronized(trava) {
+            registros
+                .filter {
                     it.item.estado == EstadoDownloadAnime.BAIXANDO
-                }?.item
+                }
+                .sortedBy { it.item.ordemFila }
+                .map { it.item }
         }
+        val atual = baixando.firstOrNull()
+        // INKVERSE pacote 204: com ocultar conteudo das
+        // notificacoes ligado, no modo anonimo ou com
+        // anime de categoria protegida baixando, nenhum
+        // titulo aparece, igual ao manga.
+        val ocultar = atual == null || ocultarTitulo(app, atual)
         return app.notificationBuilder(CANAL_ID) {
             setSmallIcon(android.R.drawable.stat_sys_download)
-            setContentTitle(atual?.animeTitulo ?: "Downloads de anime")
+            setContentTitle(
+                if (ocultar) {
+                    "Downloads de anime"
+                } else {
+                    atual?.animeTitulo ?: "Downloads de anime"
+                },
+            )
             setContentText(
-                atual?.let { textoProgresso(it) } ?: "Preparando download...",
+                when {
+                    atual == null -> "Preparando download..."
+                    ocultar && baixando.size > 1 ->
+                        baixando.size.toString() +
+                            " episódios baixando"
+                    ocultar -> "Baixando episódio..."
+                    baixando.size > 1 ->
+                        textoProgresso(atual) + " • +" +
+                            (baixando.size - 1).toString() +
+                            " baixando junto"
+                    else -> textoProgresso(atual)
+                },
             )
             val progresso = atual?.progresso ?: 0f
             setProgress(100, (progresso * 100).toInt(), progresso <= 0f)
             setOngoing(true)
             setOnlyAlertOnce(true)
             intencaoAbrirApp(app)?.let { setContentIntent(it) }
+            // INKVERSE pacote 204: acao de pausar na
+            // notificacao de progresso, igual ao manga.
+            addAction(
+                android.R.drawable.ic_media_pause,
+                app.stringResource(MR.strings.ink_pausar_todos),
+                NotificationReceiver
+                    .pausarDownloadsAnimePendingBroadcast(app),
+            )
         }.build()
+    }
+
+    // INKVERSE pacote 204: o titulo so aparece na
+    // notificacao se o ocultar conteudo do manga estiver
+    // desligado, fora do modo anonimo e com o anime fora
+    // de categoria protegida. Sem a conferencia de
+    // protegidos pronta e com categoria bloqueada, o
+    // titulo fica oculto por seguranca.
+    private fun ocultarTitulo(
+        context: Context,
+        item: DownloadAnimeItem,
+    ): Boolean {
+        if (modoAnonimoAtivo(context)) return true
+        val ocultar = runCatching {
+            context.appGraph.securityPreferences
+                .hideNotificationContent.get()
+        }.getOrDefault(false)
+        if (ocultar) return true
+        if (categoriasBloqueadas(context).isEmpty()) return false
+        val protegidos = protegidosNaFila ?: return true
+        return item.animeId in protegidos
+    }
+
+    // Confere quais animes da fila sao de categoria
+    // protegida, fora da thread da tela, pra notificacao
+    // nao vazar titulo. Chamado no comeco da rodada.
+    private suspend fun atualizarProtegidosNaFila(context: Context) {
+        val bloqueadas = categoriasBloqueadas(context)
+        if (bloqueadas.isEmpty()) {
+            protegidosNaFila = emptySet()
+            return
+        }
+        val animeIds = synchronized(trava) {
+            registros.map { it.item.animeId }.distinct()
+        }
+        val protegidos = mutableSetOf<Long>()
+        for (animeId in animeIds) {
+            val categorias = runCatching {
+                AnimeBanco.categoriasDoAnime(context, animeId)
+            }.getOrDefault(emptySet())
+            if (categorias.any { it in bloqueadas }) {
+                protegidos += animeId
+            }
+        }
+        protegidosNaFila = protegidos
+    }
+
+    private fun cancelarChamada(id: String) {
+        val chamada = synchronized(trava) { chamadasAtuais[id] }
+        chamada?.cancel()
+    }
+
+    private fun cancelarTodasChamadas() {
+        val chamadas = synchronized(trava) {
+            chamadasAtuais.values.toList()
+        }
+        chamadas.forEach { it.cancel() }
     }
 
     // Processa a fila um por vez até acabar ou aguardar Wi-Fi.
@@ -1280,13 +1533,26 @@ object AnimeDownloads {
         try {
             withContext(Dispatchers.IO) {
                 limparOrfaos(app)
+                atualizarProtegidosNaFila(app)
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val proximo = synchronized(trava) {
+                    // INKVERSE pacote 204: a fila anda na
+                    // ordem escolhida (ordemFila) e baixa
+                    // ate o numero de simultaneos de uma
+                    // vez. As travas abaixo (janela, Wi-Fi,
+                    // espaco e carregador) valem pro lote
+                    // inteiro, igual valiam pra um so.
+                    val lote = synchronized(trava) {
                         registros
                             .filter { pendente(it.item) }
-                            .minByOrNull { it.item.criadoEm }
-                    } ?: break
+                            .sortedWith(
+                                compareBy<RegistroDownload> {
+                                    it.item.ordemFila
+                                }.thenBy { it.item.criadoEm },
+                            )
+                            .take(simultaneos(app))
+                    }
+                    if (lote.isEmpty()) break
                     if (!dentroDaJanela(app)) {
                         synchronized(trava) {
                             registros = registros.map { registro ->
@@ -1360,13 +1626,19 @@ object AnimeDownloads {
                         }
                         break
                     }
-                    baixarUm(app, proximo)
+                    coroutineScope {
+                        lote.map { registro ->
+                            async { baixarUm(app, registro) }
+                        }.awaitAll()
+                    }
                 }
             }
         } finally {
             workerAtivo = false
-            idBaixando = null
-            chamadaAtual = null
+            synchronized(trava) {
+                idsBaixando.clear()
+                chamadasAtuais.clear()
+            }
             val restantes = synchronized(trava) {
                 registros.filter { pendente(it.item) }
             }
@@ -1390,7 +1662,7 @@ object AnimeDownloads {
 
     private suspend fun baixarUm(context: Context, registro: RegistroDownload) {
         val id = registro.item.id
-        idBaixando = id
+        synchronized(trava) { idsBaixando += id }
         synchronized(trava) {
             atualizarLocked(context, id, salvar = true) {
                 it.copy(estado = EstadoDownloadAnime.BAIXANDO, erro = null)
@@ -1462,8 +1734,10 @@ object AnimeDownloads {
                 avisarErro(context, registro.item, mensagem)
             }
         } finally {
-            if (idBaixando == id) idBaixando = null
-            chamadaAtual = null
+            synchronized(trava) {
+                idsBaixando -= id
+                chamadasAtuais -= id
+            }
             val foiCancelado = synchronized(trava) { cancelados.remove(id) }
             if (foiCancelado) {
                 pastaItem(context, id).deleteRecursively()
@@ -1490,7 +1764,7 @@ object AnimeDownloads {
             if (inicio > 0) "bytes=$inicio-" else null,
         )
         var reiniciar = false
-        val resultado = executar(context, requisicao) { resposta ->
+        val resultado = executar(context, id, requisicao) { resposta ->
             when {
                 resposta.code == 416 && inicio > 0 -> {
                     // Parcial já tem tudo: promove pra arquivo final.
@@ -1930,7 +2204,7 @@ object AnimeDownloads {
     ) {
         val parcial = File(destino.parentFile, destino.name + ".part")
         val requisicao = montarRequisicao(url, registro.headers, faixa)
-        executar(context, requisicao) { resposta ->
+        executar(context, registro.item.id, requisicao) { resposta ->
             if (!resposta.isSuccessful) {
                 throw ErroDownloadException(mensagemHttp(resposta.code))
             }
@@ -1953,8 +2227,12 @@ object AnimeDownloads {
                         recebidos += lidos
                         // INKVERSE (auditoria 50): limite de
                         // velocidade, se ele configurou.
+                        // INKVERSE pacote 204: com simultaneos,
+                        // o limite e dividido entre quem esta
+                        // baixando, pra soma nao passar dele.
                         val limiteKbps =
-                            limiteVelocidadeKbps(context)
+                            limiteVelocidadeKbps(context) /
+                                simultaneos(context)
                         if (limiteKbps > 0) {
                             delay(
                                 (
@@ -1986,7 +2264,7 @@ object AnimeDownloads {
         url: String,
     ): String {
         val requisicao = montarRequisicao(url, registro.headers, null)
-        return executar(context, requisicao) { resposta ->
+        return executar(context, registro.item.id, requisicao) { resposta ->
             if (!resposta.isSuccessful) {
                 throw ErroDownloadException(mensagemHttp(resposta.code))
             }
@@ -2073,15 +2351,20 @@ object AnimeDownloads {
 
     private suspend fun <T> executar(
         context: Context,
+        id: String,
         requisicao: Request,
         bloco: suspend (Response) -> T,
     ): T {
         val chamada = cliente(context).newCall(requisicao)
-        chamadaAtual = chamada
+        synchronized(trava) { chamadasAtuais[id] = chamada }
         try {
             return chamada.execute().use { resposta -> bloco(resposta) }
         } finally {
-            if (chamadaAtual === chamada) chamadaAtual = null
+            synchronized(trava) {
+                if (chamadasAtuais[id] === chamada) {
+                    chamadasAtuais -= id
+                }
+            }
         }
     }
 
@@ -2220,14 +2503,53 @@ object AnimeDownloads {
 
     private fun avisarConcluido(context: Context, item: DownloadAnimeItem) {
         criarCanal(context)
+        // INKVERSE pacote 204: ocultar conteudo, anonimo
+        // e categoria protegida escondem o titulo aqui
+        // tambem, igual ao manga.
+        val ocultar = ocultarTitulo(context, item)
         val notificacao = context.notificationBuilder(CANAL_ID) {
             setSmallIcon(android.R.drawable.stat_sys_download_done)
             setContentTitle("Download concluído")
-            setContentText("${item.animeTitulo} - ${item.episodioNome}")
+            setContentText(
+                if (ocultar) {
+                    "Episódio baixado"
+                } else {
+                    "${item.animeTitulo} - ${item.episodioNome}"
+                },
+            )
             setAutoCancel(true)
             intencaoAbrirApp(context)?.let { setContentIntent(it) }
         }.build()
         context.notify(ID_NOTIFICACAO_CONCLUIDO, notificacao)
+    }
+
+    // INKVERSE pacote 204: notificacao de fila pausada
+    // com Retomar todos e Cancelar todos, igual ao
+    // manga. Sem titulo de anime, entao nada vaza.
+    private fun avisarPausado(context: Context) {
+        criarCanal(context)
+        val notificacao = context.notificationBuilder(CANAL_ID) {
+            setSmallIcon(android.R.drawable.ic_media_pause)
+            setContentTitle(
+                context.stringResource(MR.strings.chapter_paused),
+            )
+            setContentText("Downloads de anime pausados")
+            setOnlyAlertOnce(true)
+            intencaoAbrirApp(context)?.let { setContentIntent(it) }
+            addAction(
+                android.R.drawable.ic_media_play,
+                context.stringResource(MR.strings.ink_retomar_todos),
+                NotificationReceiver
+                    .retomarDownloadsAnimePendingBroadcast(context),
+            )
+            addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                context.stringResource(MR.strings.ink_cancelar_todos),
+                NotificationReceiver
+                    .cancelarDownloadsAnimePendingBroadcast(context),
+            )
+        }.build()
+        context.notify(ID_NOTIFICACAO_PAUSADO, notificacao)
     }
 
     private fun avisarErro(
@@ -2236,13 +2558,18 @@ object AnimeDownloads {
         mensagem: String,
     ) {
         criarCanal(context)
+        val ocultar = ocultarTitulo(context, item)
+        val texto = if (ocultar) {
+            mensagem
+        } else {
+            "${item.animeTitulo}: $mensagem"
+        }
         val notificacao = context.notificationBuilder(CANAL_ID) {
             setSmallIcon(android.R.drawable.stat_sys_warning)
             setContentTitle("Erro no download de anime")
-            setContentText("${item.animeTitulo}: $mensagem")
+            setContentText(texto)
             setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText("${item.animeTitulo}: $mensagem"),
+                NotificationCompat.BigTextStyle().bigText(texto),
             )
             setAutoCancel(true)
             intencaoAbrirApp(context)?.let { setContentIntent(it) }
@@ -2339,9 +2666,10 @@ object AnimeDownloads {
             publicarLocked()
             salvarLocked(app)
         }
-        if (idBaixando == id) {
+        val estaBaixando = synchronized(trava) { id in idsBaixando }
+        if (estaBaixando) {
             synchronized(trava) { cancelados += id }
-            chamadaAtual?.cancel()
+            cancelarChamada(id)
         } else {
             val pasta = pastaItem(app, id)
             Thread {
@@ -2355,7 +2683,10 @@ object AnimeDownloads {
         val temPendente = synchronized(trava) {
             registros.any { pendente(it.item) }
         }
-        if (!temPendente && idBaixando == null) {
+        val algumBaixando = synchronized(trava) {
+            idsBaixando.isNotEmpty()
+        }
+        if (!temPendente && !algumBaixando) {
             app.cancelNotification(ID_NOTIFICACAO_PROGRESSO)
         }
     }
@@ -2637,6 +2968,7 @@ object AnimeDownloads {
         objeto.put("erro", item.erro ?: JSONObject.NULL)
         objeto.put("arquivo", item.arquivo ?: JSONObject.NULL)
         objeto.put("criadoEm", item.criadoEm)
+        objeto.put("ordemFila", item.ordemFila)
         objeto.put("videoUrl", registro.videoUrl)
         objeto.put("mimeType", registro.mimeType ?: JSONObject.NULL)
         val headers = JSONObject()
@@ -2701,6 +3033,11 @@ object AnimeDownloads {
             arquivo = objeto.textoOuNulo("arquivo"),
             legendas = lerPares(objeto.optJSONArray("legendas")),
             criadoEm = objeto.optLong("criadoEm"),
+            ordemFila = if (objeto.has("ordemFila")) {
+                objeto.optLong("ordemFila")
+            } else {
+                objeto.optLong("criadoEm")
+            },
         )
         val headersObjeto = objeto.optJSONObject("headers")
         val headers = mutableMapOf<String, String>()

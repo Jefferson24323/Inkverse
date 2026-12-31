@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,6 +68,7 @@ import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
+import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.roundedfilled.Pause
@@ -89,7 +92,10 @@ fun AnimeDownloadsScreen() {
     val itens by AnimeDownloads.itens.collectAsState()
     var somenteWifi by remember { mutableStateOf(false) }
     var apagarDepoisAssistir by remember { mutableStateOf(false) }
-    var baixarProximos3 by remember { mutableStateOf(false) }
+    // INKVERSE pacote 204: baixar adiantado com numero
+    // a escolha e downloads simultaneos, igual ao manga.
+    var baixarAdiantado by remember { mutableIntStateOf(0) }
+    var simultaneos by remember { mutableIntStateOf(1) }
     // INKVERSE pacote 198: baixar novos automatico e
     // apagar mantendo os ultimos N.
     var baixarNovos by remember { mutableStateOf(false) }
@@ -174,9 +180,12 @@ fun AnimeDownloadsScreen() {
         apagarDepoisAssistir = runCatching {
             AnimeDownloads.apagarDepoisAssistir(context)
         }.getOrDefault(false)
-        baixarProximos3 = runCatching {
-            AnimeDownloads.baixarProximos3Automatico(context)
-        }.getOrDefault(false)
+        baixarAdiantado = runCatching {
+            AnimeDownloads.baixarAdiantadoQuantidade(context)
+        }.getOrDefault(0)
+        simultaneos = runCatching {
+            AnimeDownloads.simultaneos(context)
+        }.getOrDefault(1)
         baixarNovos = runCatching {
             AnimeDownloads.baixarNovosAutomatico(context)
         }.getOrDefault(false)
@@ -946,6 +955,53 @@ fun AnimeDownloadsScreen() {
                     AnimeDownloads.definirSomenteWifi(context, valor)
                 },
             )
+            // INKVERSE pacote 204: quantos episodios baixam
+            // ao mesmo tempo, como opcao igual ao manga.
+            // Nasce em 1; toque avanca ate 4 e volta.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val opcoes = listOf(1, 2, 3, 4)
+                        val proximo = opcoes[
+                            (opcoes.indexOf(simultaneos) + 1) %
+                                opcoes.size,
+                        ]
+                        simultaneos = proximo
+                        AnimeDownloads.definirSimultaneos(
+                            context,
+                            proximo,
+                        )
+                    }
+                    .padding(vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_downloads_simultaneos,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (simultaneos == 1) {
+                            stringResource(
+                                MR.strings
+                                    .ink_um_episodio_por_vez_toque,
+                            )
+                        } else {
+                            simultaneos.toString() + " " +
+                                stringResource(
+                                    MR.strings
+                                        .ink_episodios_ao_mesmo_tempo_toque,
+                                )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -1068,23 +1124,53 @@ fun AnimeDownloadsScreen() {
                     }
                 }
             }
-            LinhaOpcaoDownload(
-                titulo = stringResource(
-                    MR.strings.ink_baixar_proximos_3_automatico,
-                ),
-                subtitulo = stringResource(
-                    MR.strings.ink_ao_assistir_um_episodio_os_3,
-                ),
-                marcado = baixarProximos3,
-                onMudar = { valor ->
-                    baixarProximos3 = valor
-                    AnimeDownloads
-                        .definirBaixarProximos3Automatico(
-                            context,
-                            valor,
-                        )
-                },
-            )
+            // INKVERSE pacote 204: baixar adiantado com
+            // numero a escolha, igual ao manga. Toque
+            // avanca 0, 1, 2, 3, 5, 10 e volta; 0 desliga.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val opcoes = listOf(0, 1, 2, 3, 5, 10)
+                        val proximo = opcoes[
+                            (opcoes.indexOf(baixarAdiantado) + 1) %
+                                opcoes.size,
+                        ]
+                        baixarAdiantado = proximo
+                        AnimeDownloads
+                            .definirBaixarAdiantadoQuantidade(
+                                context,
+                                proximo,
+                            )
+                    }
+                    .padding(vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_baixar_adiantado,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (baixarAdiantado == 0) {
+                            stringResource(
+                                MR.strings
+                                    .ink_baixar_adiantado_desligado,
+                            )
+                        } else {
+                            stringResource(
+                                MR.strings
+                                    .ink_baixar_adiantado_ligado,
+                            ) + " " + baixarAdiantado.toString()
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+            }
             // INKVERSE pacote 198: baixar episodio novo
             // automaticamente, igual ao manga. Nasce
             // desligado; categorias incluir/excluir, so
@@ -1600,6 +1686,34 @@ fun AnimeDownloadsScreen() {
                             onAssistir = { assistir(item) },
                             onExportar = { exportar(item) },
                             onApagar = { paraApagar = item },
+                            onMoverTopo = {
+                                AnimeDownloads.moverNaFila(
+                                    context,
+                                    item.id,
+                                    paraTopo = true,
+                                )
+                            },
+                            onMoverFim = {
+                                AnimeDownloads.moverNaFila(
+                                    context,
+                                    item.id,
+                                    paraTopo = false,
+                                )
+                            },
+                            onMoverAnimeTopo = {
+                                AnimeDownloads.moverAnimeNaFila(
+                                    context,
+                                    item.id,
+                                    paraTopo = true,
+                                )
+                            },
+                            onMoverAnimeFim = {
+                                AnimeDownloads.moverAnimeNaFila(
+                                    context,
+                                    item.id,
+                                    paraTopo = false,
+                                )
+                            },
                         )
                     }
                 }
@@ -1795,7 +1909,17 @@ private fun LinhaDownloadAnime(
     onAssistir: () -> Unit,
     onExportar: () -> Unit,
     onApagar: () -> Unit,
+    onMoverTopo: () -> Unit,
+    onMoverFim: () -> Unit,
+    onMoverAnimeTopo: () -> Unit,
+    onMoverAnimeFim: () -> Unit,
 ) {
+    // INKVERSE pacote 204: menu de reordenar a fila,
+    // igual ao manga. Quem esta baixando ou ja baixou
+    // nao se move.
+    var menuAberto by remember { mutableStateOf(false) }
+    val movivel = item.estado != EstadoDownloadAnime.BAIXANDO &&
+        item.estado != EstadoDownloadAnime.CONCLUIDO
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1944,6 +2068,85 @@ private fun LinhaDownloadAnime(
                         }
                     }
                 }
+                if (movivel) {
+                    Box {
+                        IconButton(
+                            onClick = { menuAberto = true },
+                        ) {
+                            Icon(
+                                MaterialSymbols.Rounded.MoreVert,
+                                contentDescription = stringResource(
+                                    MR.strings.ink_reordenar_fila,
+                                ),
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuAberto,
+                            onDismissRequest = {
+                                menuAberto = false
+                            },
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            MR.strings
+                                                .ink_mover_pro_topo,
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    menuAberto = false
+                                    onMoverTopo()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            MR.strings
+                                                .ink_mover_pro_fim,
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    menuAberto = false
+                                    onMoverFim()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            MR.strings
+                                                .ink_mover_anime_pro_topo,
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    menuAberto = false
+                                    onMoverAnimeTopo()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            MR.strings
+                                                .ink_mover_anime_pro_fim,
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    menuAberto = false
+                                    onMoverAnimeFim()
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
         if (item.estado == EstadoDownloadAnime.CONCLUIDO) {
@@ -2027,7 +2230,12 @@ private fun agruparDownloads(
             val ordenados = if (estado == EstadoDownloadAnime.CONCLUIDO) {
                 doGrupo.sortedByDescending { it.criadoEm }
             } else {
-                doGrupo.sortedBy { it.criadoEm }
+                // INKVERSE pacote 204: a tela mostra a
+                // ordem da fila que ele escolheu.
+                doGrupo.sortedWith(
+                    compareBy<DownloadAnimeItem> { it.ordemFila }
+                        .thenBy { it.criadoEm },
+                )
             }
             titulo to ordenados
         }

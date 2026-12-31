@@ -10,6 +10,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
 import eu.kanade.tachiyomi.ui.browse.anime.baixarAtualizacoesAnime
 import eu.kanade.tachiyomi.ui.browse.anime.marcarAtualizacoesAnimeAssistidas
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -111,6 +112,15 @@ class NotificationReceiver : BroadcastReceiver() {
                     }
                 }
             }
+            // INKVERSE pacote 204: acoes da notificacao da
+            // fila de downloads de anime, igual as do manga
+            // (pausar, retomar e cancelar todos).
+            ACTION_PAUSE_ANIME_DOWNLOADS ->
+                AnimeDownloads.pausarTodos(context)
+            ACTION_RESUME_ANIME_DOWNLOADS ->
+                AnimeDownloads.retomarTodos(context)
+            ACTION_CLEAR_ANIME_DOWNLOADS ->
+                AnimeDownloads.cancelarTodos(context)
             // Mark updated manga chapters as read
             ACTION_MARK_AS_READ -> {
                 val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
@@ -255,6 +265,12 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val ACTION_MARK_AS_READ = "$ID.$NAME.MARK_AS_READ"
         private const val ACTION_MARK_ANIME_UPDATES_WATCHED =
             "$ID.$NAME.MARK_ANIME_UPDATES_WATCHED"
+        private const val ACTION_PAUSE_ANIME_DOWNLOADS =
+            "$ID.$NAME.ACTION_PAUSE_ANIME_DOWNLOADS"
+        private const val ACTION_RESUME_ANIME_DOWNLOADS =
+            "$ID.$NAME.ACTION_RESUME_ANIME_DOWNLOADS"
+        private const val ACTION_CLEAR_ANIME_DOWNLOADS =
+            "$ID.$NAME.ACTION_CLEAR_ANIME_DOWNLOADS"
         private const val ACTION_DOWNLOAD_ANIME_UPDATES =
             "$ID.$NAME.DOWNLOAD_ANIME_UPDATES"
         private const val ACTION_DOWNLOAD_CHAPTER = "$ID.$NAME.ACTION_DOWNLOAD_CHAPTER"
@@ -306,6 +322,49 @@ class NotificationReceiver : BroadcastReceiver() {
             return PendingIntent.getBroadcast(
                 context,
                 notificationId + 2,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        // INKVERSE pacote 204: acoes da fila de anime.
+        internal fun pausarDownloadsAnimePendingBroadcast(
+            context: Context,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java)
+                .setAction(ACTION_PAUSE_ANIME_DOWNLOADS)
+            return PendingIntent.getBroadcast(
+                context,
+                -811,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        internal fun retomarDownloadsAnimePendingBroadcast(
+            context: Context,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java)
+                .setAction(ACTION_RESUME_ANIME_DOWNLOADS)
+            return PendingIntent.getBroadcast(
+                context,
+                -812,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        internal fun cancelarDownloadsAnimePendingBroadcast(
+            context: Context,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java)
+                .setAction(ACTION_CLEAR_ANIME_DOWNLOADS)
+            return PendingIntent.getBroadcast(
+                context,
+                -813,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     PendingIntent.FLAG_IMMUTABLE,

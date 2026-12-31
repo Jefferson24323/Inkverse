@@ -2186,4 +2186,15 @@
     <string name="ink_extensao_anime_cookies_limpos">Cookies cleared.</string>
     <string name="ink_extensao_anime_debug_copiado">Extension debug info copied.</string>
     <string name="ink_extensao_anime_sem_fontes">No source from this extension loaded. It may have failed to load; check the extension and try again.</string>
+    <string name="ink_downloads_simultaneos">Simultaneous downloads</string>
+    <string name="ink_um_episodio_por_vez_toque">One episode at a time. Tap to change</string>
+    <string name="ink_episodios_ao_mesmo_tempo_toque">episodes at the same time. Tap to change</string>
+    <string name="ink_baixar_adiantado">Download ahead while watching</string>
+    <string name="ink_baixar_adiantado_desligado">Off. Tap to choose how many next episodes</string>
+    <string name="ink_baixar_adiantado_ligado">Next episodes go into the queue:</string>
+    <string name="ink_reordenar_fila">Reorder queue</string>
+    <string name="ink_mover_pro_topo">Move to top</string>
+    <string name="ink_mover_pro_fim">Move to bottom</string>
+    <string name="ink_mover_anime_pro_topo">Move anime to top</string>
+    <string name="ink_mover_anime_pro_fim">Move anime to bottom</string>
 </resources>
