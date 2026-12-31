@@ -5,6 +5,7 @@ public enum class WatchContentType {
     ANIME,
     MOVIE,
     SERIES,
+    DRAMA,
 }
 
 /** Feature-level navigation requests. Playback implementation remains encapsulated. */

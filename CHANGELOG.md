@@ -2565,3 +2565,23 @@ Jefferson em 2026-12-31. Sem migracao, sem apagar
 dado, sem mudanca visivel pra quem instala (sem
 NOVIDADES; a lista acumulada segue pra proxima
 release).
+
+## INKVERSE pacote 226 — Etapa 5 Play + Extensions (compatibilidade)
+
+Primeira fatia da Etapa 5 revisada, na ordem do
+documento (auditar, compatibilidade primeiro):
+`WatchContentType` ganhou DRAMA, completando filmes,
+series, animes e doramas sem mudar os tipos atuais, e
+`:feature:watch` ganhou contratos por capacidade
+(`PlayCapability`, `PlaySourceCapabilities`) — a fonte
+declara tipos/capacidades e quem chama valida antes;
+extensao de anime atual vale como `LEGACY_ANIME`, sem
+presumir filme/serie/dorama. Auditoria registrada no
+documento da etapa e em
+`docs/architecture/INKVERSE-PLAY-EXTENSIONS-226.md`.
+Nenhuma extensao existente substituida, nenhuma fonte
+embutida, nenhuma tela falsa, nenhum dado tocado.
+Conta/sincronizacao segue por ultimo (decisao do
+Jefferson em 2026-12-31), entao listas do Play seguem
+locais e sync nao e simulado. Sem migracao, sem
+mudanca visivel pra quem instala (sem NOVIDADES).
