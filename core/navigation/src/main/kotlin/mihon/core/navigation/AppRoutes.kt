@@ -200,6 +200,11 @@ data object SupportUsRoute : NavKey
 @Serializable
 data object AboutRoute : NavKey
 
+// INKVERSE pacote 242 (Etapa 10): historico de versoes
+// dentro do app, com notas, sem sair pro navegador.
+@Serializable
+data object HistoricoVersoesRoute : NavKey
+
 @Serializable
 data object AppLanguageRoute : NavKey
 

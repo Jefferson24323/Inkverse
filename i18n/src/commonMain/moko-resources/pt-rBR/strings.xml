@@ -2110,5 +2110,10 @@
     <string name="ink_atualizacao_tamanho">Tamanho do download: %1$s MB</string>
     <string name="ink_atualizacao_sha256">SHA-256 conferido antes de instalar: %1$s…</string>
     <string name="ink_historico_versoes">Histórico de versões</string>
-    <string name="ink_historico_versoes_sub">Todas as versões do INKVERSE no GitHub</string>
+    <string name="ink_historico_versoes_sub">Versões e notas dentro do app</string>
+    <string name="ink_historico_erro">Não foi possível carregar o histórico. Confira a conexão.</string>
+    <string name="ink_historico_vazio">Nenhuma versão publicada ainda.</string>
+    <string name="ink_historico_instalada">Instalada</string>
+    <string name="ink_historico_publicada_como">Publicada como %1$s</string>
+    <string name="ink_historico_beta">Canal beta</string>
 </resources>

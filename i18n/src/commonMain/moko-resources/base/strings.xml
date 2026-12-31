@@ -2303,5 +2303,10 @@
     <string name="ink_atualizacao_tamanho">Download size: %1$s MB</string>
     <string name="ink_atualizacao_sha256">SHA-256 verified before installing: %1$s…</string>
     <string name="ink_historico_versoes">Version history</string>
-    <string name="ink_historico_versoes_sub">All INKVERSE releases on GitHub</string>
+    <string name="ink_historico_versoes_sub">Versions and release notes inside the app</string>
+    <string name="ink_historico_erro">Could not load the version history. Check your connection.</string>
+    <string name="ink_historico_vazio">No versions published yet.</string>
+    <string name="ink_historico_instalada">Installed</string>
+    <string name="ink_historico_publicada_como">Published as %1$s</string>
+    <string name="ink_historico_beta">Beta channel</string>
 </resources>

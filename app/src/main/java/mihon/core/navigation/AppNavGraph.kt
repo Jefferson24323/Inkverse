@@ -16,6 +16,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
+import eu.kanade.presentation.more.settings.screen.about.HistoricoVersoesScreen
 import eu.kanade.presentation.more.settings.screen.about.OpenSourceLicensesScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
@@ -215,6 +216,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
 
     entry<AboutRoute> {
         AboutScreen()
+    }
+    entry<HistoricoVersoesRoute> {
+        HistoricoVersoesScreen()
     }
     entry<AppLanguageRoute> {
         AppLanguageScreen()

@@ -37,6 +37,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.core.navigation.HistoricoVersoesRoute
 import mihon.core.navigation.LocalBackButtonVisibility
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.NewUpdateRoute
@@ -145,7 +146,7 @@ fun AboutScreen() {
                 item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.whats_new),
-                        onPreferenceClick = { uriHandler.openUri(RELEASE_URL) },
+                        onPreferenceClick = { navigator.push(HistoricoVersoesRoute) },
                     )
                 }
             }
@@ -154,11 +155,7 @@ fun AboutScreen() {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.ink_historico_versoes),
                     subtitle = stringResource(MR.strings.ink_historico_versoes_sub),
-                    onPreferenceClick = {
-                        uriHandler.openUri(
-                            "https://github.com/Jefferson24323/Inkverse/releases",
-                        )
-                    },
+                    onPreferenceClick = { navigator.push(HistoricoVersoesRoute) },
                 )
             }
 

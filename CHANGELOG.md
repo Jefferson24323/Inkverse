@@ -2857,6 +2857,16 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 242
+
+Etapa 10, segunda fatia: historico de versoes dentro do app.
+Sobre -> Historico de versoes (e "O que ha de novo") abre tela
+propria com a lista das releases publicas do GitHub, notas em
+markdown expansivel, data, canal beta, numeracao antiga mapeada
+pra sequencia 0.6.x (6.1.4 aparece v0.6.4) e selo na versao
+instalada, sem sair pro navegador. Somente leitura da API
+publica, sem token/chave no app. Fila no documento da etapa.
+
 ## INKVERSE pacote 241
 
 Etapa 10, primeira fatia: atualizacoes proprias via GitHub
