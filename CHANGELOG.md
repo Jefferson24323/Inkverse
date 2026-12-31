@@ -2426,3 +2426,24 @@ com a conferencia — a pre-condicao do documento (Etapa
 decisao de backend e do Jefferson, entao nenhum
 backend, login ou sincronizacao entrou. Sem migracao,
 sem apagar dado. NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 219 — Etapa 3 registrada, bloqueio informado
+
+O zip da Etapa 3 (Inkverse AI) foi diferenciado do
+snapshot da Etapa 2: unico conteudo novo sao o
+documento de orientacoes, o prompt e o indice de
+etapas; nenhum codigo do zip subiu. A pre-condicao
+do documento nao esta cumprida: a Etapa 2 (conta e
+sincronizacao) nao esta concluida e nao ha
+backend/gateway aprovado, entao, como o documento
+manda, nenhuma chamada real de IA, tela, SDK,
+provedor ou chave entrou. O documento ficou
+registrado em
+`docs/implementation/ETAPA-3-ORIENTACOES-PARA-IMPLEMENTACAO.md`
+com a conferencia e o bloqueio, junto da auditoria
+e dos tres documentos exigidos:
+`docs/architecture/INKVERSE-AI-ARCHITECTURE.md`,
+`docs/architecture/INKVERSE-AI-PRIVACY-COSTS.md` e
+`docs/architecture/INKVERSE-AI-THREAT-MODEL.md`.
+Sem codigo de producao, sem migracao, sem apagar
+dado e sem mudanca visivel para quem instala.
