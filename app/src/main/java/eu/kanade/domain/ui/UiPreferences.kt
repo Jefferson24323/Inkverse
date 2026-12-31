@@ -61,6 +61,15 @@ class UiPreferences(
     val homeShortcutsHidden: Preference<String> =
         preferenceStore.getString("pref_home_shortcuts_hidden", "")
 
+    // INKVERSE pacote 233 (Etapa 7): preferencias de
+    // conteudo, vazias = sem preferencia declarada.
+    val contentGenres: Preference<String> =
+        preferenceStore.getString("pref_content_genres", "")
+    val contentCategories: Preference<String> =
+        preferenceStore.getString("pref_content_categories", "")
+    val contentTypes: Preference<String> =
+        preferenceStore.getString("pref_content_types", "")
+
     val dateFormat: Preference<String> = preferenceStore.getString("app_date_format", "")
 
     val timeFormat: Preference<TimeFormat> = preferenceStore.getEnum("app_time_format", TimeFormat.FOLLOW_LANGUAGE)

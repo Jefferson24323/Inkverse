@@ -1511,6 +1511,14 @@
     <string name="ink_home_secao_banner">Banner Em alta</string>
     <string name="ink_home_configuravel_resumo">Mostrar, ocultar e reordenar seções e atalhos do Início.</string>
     <string name="ink_home_configuravel">Início configurável</string>
+    <string name="ink_conteudo_limpar">Limpar preferências</string>
+    <string name="ink_conteudo_tipos">Tipos preferidos</string>
+    <string name="ink_conteudo_categorias_dica">Nomes das categorias da biblioteca</string>
+    <string name="ink_conteudo_categorias">Categorias preferidas</string>
+    <string name="ink_conteudo_generos_dica">Ação, Romance, Fantasia</string>
+    <string name="ink_conteudo_generos">Gêneros preferidos</string>
+    <string name="ink_conteudo_resumo">Gêneros, categorias e tipos preferidos sobem no Para você. Guardado só neste aparelho.</string>
+    <string name="ink_conteudo_preferencias">Preferências de conteúdo</string>
     <string name="ink_lista_assistido">Assistido</string>
     <string name="ink_lista_abandonado">Abandonado</string>
     <string name="ink_lista_concluido">Concluído</string>

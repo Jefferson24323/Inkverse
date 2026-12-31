@@ -1787,6 +1787,14 @@
     <string name="ink_home_secao_banner">Featured banner</string>
     <string name="ink_home_configuravel_resumo">Show, hide and reorder home sections and shortcuts.</string>
     <string name="ink_home_configuravel">Configurable home</string>
+    <string name="ink_conteudo_limpar">Clear preferences</string>
+    <string name="ink_conteudo_tipos">Preferred types</string>
+    <string name="ink_conteudo_categorias_dica">Library category names</string>
+    <string name="ink_conteudo_categorias">Preferred categories</string>
+    <string name="ink_conteudo_generos_dica">Action, Romance, Fantasy</string>
+    <string name="ink_conteudo_generos">Preferred genres</string>
+    <string name="ink_conteudo_resumo">Preferred genres, categories and types move up in For you. Stored only on this device.</string>
+    <string name="ink_conteudo_preferencias">Content preferences</string>
     <string name="ink_lista_assistido">Watched</string>
     <string name="ink_lista_abandonado">Dropped</string>
     <string name="ink_lista_concluido">Completed</string>

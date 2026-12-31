@@ -2698,3 +2698,25 @@ sincronizacao simulada. Fila da etapa: preferencias
 de conteudo, personalizacao visual fina e
 recomendacoes controladas. Sem migracao, sem apagar
 dado; NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 233 — Etapa 7 preferencias de conteudo
+
+Terceira fatia da Etapa 7, na fila do pacote 232
+(documento em
+docs/architecture/INKVERSE-CONTEUDO-PREFERENCIAS-233.md;
+a Etapa 6 foi dispensada pelo Jefferson em
+2026-12-31 e nao deve ser implementada).
+Configuracoes > Aparencia > Preferencias de
+conteudo: generos e categorias preferidos
+(separados por virgula) e tipos preferidos
+(manga, manhwa, manhua, HQ e anime), com Limpar
+preferencias. A secao Para voce do Inicio sobe
+candidato com genero, categoria da biblioteca ou
+tipo preferido, sem esconder o resto; preferencia
+declarada ranqueia mesmo sem perfil aprendido, e
+sem preferencia a ordem e a de antes. Conta por
+ultimo (decisao dele de 2026-12-31): guardado so
+neste aparelho, sem sincronizacao simulada. Fila
+da etapa: personalizacao visual fina e
+recomendacoes controladas. Sem migracao, sem
+apagar dado; NOVIDADES anotado pt+en.

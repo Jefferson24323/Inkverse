@@ -8,9 +8,11 @@
 
 
 
-<!-- ate-pacote: 232 -->
+<!-- ate-pacote: 233 -->
 
 ## Português
+
+- Preferências de conteúdo chegaram em Configurações → Aparência: gêneros, categorias e tipos preferidos sobem no Para você, guardados só neste aparelho.
 
 - O Inicio virou configuravel: em Configuracoes > Aparencia da pra mostrar, ocultar e reordenar as secoes e os atalhos, com restaurar padrao.
 
@@ -31,6 +33,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- Content preferences arrived in Settings → Appearance: preferred genres, categories and types move up in For you, stored only on this device.
 
 - Home is now configurable: in Settings > Appearance you can show, hide and reorder sections and shortcuts, with restore default.
 

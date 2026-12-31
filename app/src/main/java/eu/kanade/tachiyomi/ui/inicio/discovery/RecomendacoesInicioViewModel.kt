@@ -68,7 +68,7 @@ data class RecomendacoesInicioUiState(
 class RecomendacoesInicioViewModel(
     private val mangaRepository: MangaRepository,
     private val database: Database,
-    preferenceStore: PreferenceStore,
+    private val preferenceStore: PreferenceStore,
 ) : ViewModel() {
 
     private val interactionStore =
@@ -93,7 +93,7 @@ class RecomendacoesInicioViewModel(
     ) {
         val chave = candidatosIds.joinToString(",") + "|" +
             recentes.joinToString(",") { it.mangaId.toString() } +
-            "|" + anonimo
+            "|" + anonimo + "|" + preferenciasConteudo()
         if (chave == ultimaChave) return
         ultimaChave = chave
         job?.cancel()
@@ -190,7 +190,11 @@ class RecomendacoesInicioViewModel(
             nowEpochMs = System.currentTimeMillis(),
             excludedItemIds = idsContinuar,
         )
-        if (perfil.genreWeights.isEmpty()) {
+        // INKVERSE pacote 233 (Etapa 7): preferencia
+        // declarada ranqueia mesmo sem perfil aprendido.
+        if (perfil.genreWeights.isEmpty() &&
+            preferenciasConteudo().isBlank()
+        ) {
             return RecomendacoesInicioUiState()
         }
 
@@ -208,26 +212,96 @@ class RecomendacoesInicioViewModel(
             excludedItemIds = idsContinuar,
             limit = MAX_CANDIDATOS,
         )
+        // INKVERSE pacote 233 (Etapa 7): generos,
+        // categorias e tipos preferidos sobem na ordem
+        // do Para voce, sem esconder o resto.
+        val prefGeneros = conjuntoPreferencia(
+            "pref_content_genres",
+        )
+        val prefCategorias = conjuntoPreferencia(
+            "pref_content_categories",
+        )
+        val prefTipos = conjuntoPreferencia(
+            "pref_content_types",
+        )
+        val categoriasPorManga = if (prefCategorias.isEmpty()) {
+            emptyMap()
+        } else {
+            database.categoryQueries
+                .getCategoriesByMangaIds(candidatos.map { it.id })
+                .awaitAsList { mangaId, _, nome, _, _ ->
+                    mangaId to nome
+                }
+                .groupBy({ it.first }, { it.second })
+        }
+        val candidatosPorId = candidatos.associateBy { it.id }
+        val ranqueadasOrdenadas = ranqueadas
+            .sortedByDescending { recomendacao ->
+                val mangaId = recomendacao.item.id
+                    .substringAfterLast(':')
+                    .toLongOrNull()
+                val manga = mangaId?.let { candidatosPorId[it] }
+                if (manga == null) {
+                    0
+                } else {
+                    val generosManga = generosDe(manga)
+                        .map { it.lowercase(Locale.ROOT) }
+                        .toSet()
+                    val categoriasManga = categoriasPorManga
+                        .getOrDefault(manga.id, emptyList())
+                        .map { it.lowercase(Locale.ROOT) }
+                        .toSet()
+                    generosManga.intersect(prefGeneros).size * 3 +
+                        categoriasManga
+                            .intersect(prefCategorias).size * 2 +
+                        if (formatoDe(manga).name
+                                .lowercase(Locale.ROOT) in prefTipos
+                        ) {
+                            2
+                        } else {
+                            0
+                        }
+                }
+            }
         val generosTop = perfil.genreWeights.entries
             .sortedByDescending { it.value }
             .take(3)
             .map { generosOriginais[it.key] ?: it.key }
         return RecomendacoesInicioUiState(
-            recomendacoes = ranqueadas.mapNotNull { recomendacao ->
-                val mangaId = recomendacao.item.id
-                    .substringAfterLast(':')
-                    .toLongOrNull()
-                    ?: return@mapNotNull null
-                RecomendacaoInicio(
-                    mangaId = mangaId,
-                    generosCombinados = recomendacao.matchedGenres
-                        .map { generosOriginais[it] ?: it }
-                        .sorted(),
-                )
-            },
+            recomendacoes = ranqueadasOrdenadas
+                .mapNotNull { recomendacao ->
+                    val mangaId = recomendacao.item.id
+                        .substringAfterLast(':')
+                        .toLongOrNull()
+                        ?: return@mapNotNull null
+                    RecomendacaoInicio(
+                        mangaId = mangaId,
+                        generosCombinados = recomendacao.matchedGenres
+                            .map { generosOriginais[it] ?: it }
+                            .sorted(),
+                    )
+                },
             generosTop = generosTop,
         )
     }
+
+    // INKVERSE pacote 233 (Etapa 7): preferencias de
+    // conteudo guardadas so neste aparelho.
+    private fun preferenciasConteudo(): String =
+        listOf(
+            "pref_content_genres",
+            "pref_content_categories",
+            "pref_content_types",
+        ).joinToString("|") { chave ->
+            preferenceStore.getString(chave, "").get()
+        }
+
+    private fun conjuntoPreferencia(chave: String): Set<String> =
+        preferenceStore.getString(chave, "").get()
+            .split(',')
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .toSet()
 
     private fun generosDe(manga: Manga): List<String> =
         manga.genre.orEmpty()

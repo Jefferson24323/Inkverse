@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +69,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
             getIconGroup(),
             getDisplayGroup(uiPreferences = uiPreferences),
             getHomeGroup(uiPreferences = uiPreferences),
+            getContentGroup(uiPreferences = uiPreferences),
         )
     }
 
@@ -352,6 +356,167 @@ data object SettingsAppearanceScreen : SearchableSettings {
                             Text(
                                 stringResource(
                                     MR.strings.ink_home_restaurar_padrao,
+                                ),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+    }
+
+    // INKVERSE pacote 233 (Etapa 7): preferencias de
+    // conteudo que influenciam o Para voce local.
+    @Composable
+    private fun getContentGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        var generos by remember {
+            mutableStateOf(uiPreferences.contentGenres.get())
+        }
+        var categorias by remember {
+            mutableStateOf(uiPreferences.contentCategories.get())
+        }
+        val tiposSalvos by uiPreferences.contentTypes
+            .collectAsState()
+        val tipos = tiposSalvos.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val rotulosTipos = listOf(
+            "manga" to stringResource(MR.strings.ink_mangas),
+            "manhwa" to stringResource(
+                MR.strings.ink_retro_formato_manhwa,
+            ),
+            "manhua" to stringResource(
+                MR.strings.ink_retro_formato_manhua,
+            ),
+            "comic" to stringResource(
+                MR.strings.ink_retro_formato_hq,
+            ),
+            "anime" to stringResource(MR.strings.ink_animes),
+        )
+        return Preference.PreferenceGroup(
+            title = stringResource(
+                MR.strings.ink_conteudo_preferencias,
+            ),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_conteudo_preferencias,
+                    ),
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_conteudo_resumo,
+                            ),
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                        )
+                        OutlinedTextField(
+                            value = generos,
+                            onValueChange = {
+                                generos = it
+                                uiPreferences.contentGenres.set(it)
+                            },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_conteudo_generos,
+                                    ),
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_conteudo_generos_dica,
+                                    ),
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        )
+                        OutlinedTextField(
+                            value = categorias,
+                            onValueChange = {
+                                categorias = it
+                                uiPreferences.contentCategories
+                                    .set(it)
+                            },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_conteudo_categorias,
+                                    ),
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_conteudo_categorias_dica,
+                                    ),
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        )
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_conteudo_tipos,
+                            ),
+                            style = MaterialTheme
+                                .typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                        rotulosTipos.forEach { (chave, rotulo) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = rotulo,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Switch(
+                                    checked = chave in tipos,
+                                    onCheckedChange = { ligado ->
+                                        val novos = if (ligado) {
+                                            tipos + chave
+                                        } else {
+                                            tipos - chave
+                                        }
+                                        uiPreferences.contentTypes
+                                            .set(
+                                                novos
+                                                    .joinToString(","),
+                                            )
+                                    },
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                generos = ""
+                                categorias = ""
+                                uiPreferences.contentGenres.set("")
+                                uiPreferences.contentCategories
+                                    .set("")
+                                uiPreferences.contentTypes.set("")
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_conteudo_limpar,
                                 ),
                             )
                         }
