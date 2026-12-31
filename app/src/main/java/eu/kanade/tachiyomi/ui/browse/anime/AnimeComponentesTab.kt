@@ -309,6 +309,26 @@ internal fun SelosCapacidadesPlay(
     }
 }
 
+// INKVERSE pacote 229 (Etapa 5): selo do tipo do
+// conteudo no catalogo e na ficha do Play. O tipo vem
+// do contrato declarado pela fonte (pacote 226); a
+// extensao de anime atual declara LEGACY_ANIME, entao
+// o selo diz Anime, sem presumir filme, serie ou
+// dorama. Fonte com mais de um tipo nao ganha selo
+// unico: quem chama mostra os tipos declarados.
+@Composable
+internal fun SeloTipoPlay(
+    capacidades: PlaySourceCapabilities =
+        PlaySourceCapabilities.LEGACY_ANIME,
+    modifier: Modifier = Modifier,
+) {
+    val tipo = capacidades.contentTypes.singleOrNull()
+        ?: return
+    Box(modifier = modifier) {
+        SeloPlay(rotuloTipoPlay(tipo))
+    }
+}
+
 /**
  * Ícone da extensão: o do app instalado quando existe, senão o
  * ícone do repositório (icon/<pacote>.png) via Coil, senão a inicial.

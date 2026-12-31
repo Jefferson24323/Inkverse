@@ -3801,6 +3801,12 @@ private fun CabecalhoAnime(
                         )
                     }
                 }
+                // INKVERSE pacote 229 (Etapa 5): a ficha
+                // mostra o tipo do Play declarado pela
+                // fonte; biblioteca, historico, downloads
+                // e player sao os do anime, reusados.
+                Spacer(Modifier.height(4.dp))
+                SeloTipoPlay()
             }
         }
     }

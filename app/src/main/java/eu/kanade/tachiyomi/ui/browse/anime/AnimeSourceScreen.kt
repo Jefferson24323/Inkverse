@@ -1437,6 +1437,16 @@ private fun ItemAnimeGrade(
                 modifier = Modifier.align(Alignment.TopStart),
             )
         }
+        // INKVERSE pacote 229 (Etapa 5): tipo do Play
+        // no cartao do catalogo; some na selecao, onde
+        // o canto e do marcador de selecionado.
+        if (!selecionado) {
+            SeloTipoPlay(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp),
+            )
+        }
         if (selecionado) {
             Icon(
                 imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
@@ -1513,14 +1523,18 @@ private fun ItemAnimeLista(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = TraducaoAutomatica.textoTraduzido(anime.title),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = TraducaoAutomatica
+                        .textoTraduzido(anime.title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                SeloTipoPlay()
+            }
             if (selecionado) {
                 Spacer(Modifier.width(8.dp))
                 Icon(

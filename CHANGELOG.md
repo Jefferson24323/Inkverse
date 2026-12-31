@@ -2618,3 +2618,19 @@ embutida, nenhum scraping, nenhum dado tocado.
 Conta/sincronização segue por último (decisão do
 Jefferson em 2026-12-31). Sem migração; texto novo nos
 três idiomas e NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 229 — Etapa 5 catálogo/detalhes Play por tipo
+
+Quarta fatia da Etapa 5 (fila do pacote 228): o
+catálogo da fonte e a ficha do conteúdo mostram o
+tipo do Play pelo contrato declarado pela fonte
+(pacote 226), reusando os selos do pacote 227.
+Biblioteca, histórico, downloads e player são os do
+anime, reusados sem duplicar. A extensão de anime
+atual declara `LEGACY_ANIME`, então o selo diz Anime,
+sem presumir filme, série ou dorama. Nenhuma extensão
+existente substituída, nenhuma fonte embutida, nenhum
+scraping, nenhuma tela falsa, nenhum dado tocado.
+Conta/sincronização segue por último (decisão do
+Jefferson em 2026-12-31). Sem migração; NOVIDADES
+anotado pt+en.

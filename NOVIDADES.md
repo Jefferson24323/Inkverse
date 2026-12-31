@@ -8,9 +8,11 @@
 
 
 
-<!-- ate-pacote: 228 -->
+<!-- ate-pacote: 229 -->
 
 ## Português
+
+- O catálogo e a ficha do conteúdo agora mostram o tipo do Play (filme, série, anime ou dorama) declarado pela fonte.
 
 - A busca global ganhou chips de categoria do Play
   (Todos, Filme, Série, Anime e Dorama): a pesquisa
@@ -23,6 +25,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- The catalog and the title page now show the Play type (movie, series, anime or drama) declared by the source.
 
 - Global search gained Play category chips (All,
   Movie, Series, Anime and Drama): search only uses
