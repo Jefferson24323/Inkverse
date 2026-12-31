@@ -2857,6 +2857,20 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 243
+
+Etapa 11, primeira fatia: seguranca avancada. Modelo de
+ameacas e inventario documentados a partir do codigo real
+(dados locais, segredos so no aparelho, extensoes, deep
+links, FileProvider, cleartext das fontes, atualizacao pelo
+GitHub), com riscos classificados e fila da etapa. Correcao:
+loja de extensoes de manga so por https, igual ao lado anime
+ja fazia - indice http pode ser trocado no caminho junto da
+chave de assinatura confiada; salto pro indice novo e lista
+de extensoes separada tambem exigem https. Loja ja salva nao
+e apagada. Sem chave/token no app, conta por ultimo, Etapa 6
+dispensada. NOVIDADES anotado pt+en.
+
 ## INKVERSE pacote 242
 
 Etapa 10, segunda fatia: historico de versoes dentro do app.

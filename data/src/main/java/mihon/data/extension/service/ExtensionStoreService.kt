@@ -60,6 +60,13 @@ class ExtensionStoreService(
                 }
 
                 if (networkStore is NetworkLegacyExtensionRepo && networkStore.indexV2 != null) {
+                    // INKVERSE pacote 243 (Etapa 11): o salto
+                    // pro indice novo tambem precisa ser https.
+                    if (!networkStore.indexV2.startsWith("https://", ignoreCase = true)) {
+                        throw IllegalArgumentException(
+                            "Extension store index without https refused for security",
+                        )
+                    }
                     return fetchStore(networkStore.indexV2)
                 }
 
@@ -79,6 +86,12 @@ class ExtensionStoreService(
     suspend fun getExtensions(store: ExtensionStore): Result<List<Extension.Available>> = withContext(Dispatchers.IO) {
         try {
             val extensions = if (store.extensionListUrl != null) {
+                // INKVERSE pacote 243 (Etapa 11): lista de
+                // extensoes so por https; lista http pode ser
+                // trocada no caminho apontando APK de outro.
+                require(store.extensionListUrl!!.startsWith("https://", ignoreCase = true)) {
+                    "Extension list without https refused for security"
+                }
                 val response = network.client.newCall(GET(store.extensionListUrl!!)).awaitSuccess()
                 response.body.source().decompressIfGzipped().use { source ->
                     when (source.peek().readByte()) {
