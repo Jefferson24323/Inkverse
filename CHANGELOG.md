@@ -1943,3 +1943,36 @@ Same as v0.19.6
   sem apagar dado, função, biblioteca, histórico ou
   progresso; restaurar não regride assistido/posição
   (pacote 193 mantido).
+
+## INKVERSE pacote 198 — paridade mangá x anime (leva 6)
+
+- Baixar episódio novo automaticamente, igual ao
+  downloadNewChapters do mangá: opção em Mais ->
+  Downloads de anime, nasce desligada; categorias
+  incluir/excluir (excluída manda, sem incluir vale
+  todas, sem categoria é a Padrão 0), só não
+  assistidos (ligado por padrão, pelo episódio e pelo
+  número já assistido) e teto por rodada
+  (5/10/20/50, padrão 10). Gancho no fim da rodada do
+  AnimeAtualizador (manual e agendada), só episódios
+  visíveis da rodada: categoria protegida não entra
+  na fila e modo anônimo não baixa sozinho. Respeita
+  Wi-Fi, madrugada (podeBaixarAutomaticoAgora agora
+  confere a janela), limite de espaço e só
+  carregando; quem já está baixado/na fila/pausado/
+  com erro não duplica nem reativa. Arquivo novo
+  BaixarNovosAutomaticoAnime.kt; preferências no
+  inkverse_anime_downloads (backup do 197).
+- Apagar depois de assistir mantendo os últimos N,
+  igual ao removeAfterReadSlots do mangá: a opção que
+  já existia ganha manter 0/1/2/3/5 (padrão 0, como
+  antes) e proteger categorias/pastas. Só apaga com
+  a opção ligada, fora do anônimo, episódio anterior
+  não assistido nunca é apagado e anime protegido
+  nunca é apagado sozinho. Player grava o progresso
+  e depois chama apagarDepoisAssistirMantendo.
+- Correção: atualizarUm do pacote 196 devolvia
+  ids.size onde o retorno é List<Long>; agora devolve
+  ids. Textos novos nos três idiomas. Sem migração,
+  sem apagar dado, função, biblioteca, histórico ou
+  progresso.

@@ -417,6 +417,26 @@ object AnimeAtualizador {
                     }
                 }.awaitAll()
             }
+            // INKVERSE pacote 198: baixar episodio novo
+            // automaticamente (nasce desligado), igual ao
+            // manga. So os visiveis entram: categoria
+            // protegida nao vaza pra fila de downloads, e
+            // no modo anonimo nada baixa sozinho.
+            val baixadosAuto = if (
+                novosVisiveis.get() > 0 &&
+                !modoAnonimoAtivo(context)
+            ) {
+                runCatching {
+                    baixarEpisodiosNovosAutomatico(
+                        context,
+                        synchronized(idsVisiveis) {
+                            idsVisiveis.toList()
+                        },
+                    )
+                }.getOrDefault(0)
+            } else {
+                0
+            }
             val resumo = buildString {
                 append("Atualização terminada: ")
                 append(feitos.get())
@@ -429,6 +449,14 @@ object AnimeAtualizador {
                     append(
                         " pulado(s) porque a fonte não está " +
                             "instalada/carregada.",
+                    )
+                }
+                if (baixadosAuto > 0) {
+                    append(" ")
+                    append(baixadosAuto)
+                    append(
+                        " episódio(s) novo(s) entraram na " +
+                            "fila de downloads automaticamente.",
                     )
                 }
                 if (novos.get() > 0) {
@@ -510,7 +538,7 @@ object AnimeAtualizador {
             ids,
             System.currentTimeMillis(),
         )
-        return ids.size
+        return ids
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -89,6 +90,36 @@ fun AnimeDownloadsScreen() {
     var somenteWifi by remember { mutableStateOf(false) }
     var apagarDepoisAssistir by remember { mutableStateOf(false) }
     var baixarProximos3 by remember { mutableStateOf(false) }
+    // INKVERSE pacote 198: baixar novos automatico e
+    // apagar mantendo os ultimos N.
+    var baixarNovos by remember { mutableStateOf(false) }
+    var baixarNovosSoNaoAssistidos by remember {
+        mutableStateOf(true)
+    }
+    var baixarNovosTeto by remember { mutableIntStateOf(10) }
+    var manterUltimos by remember { mutableIntStateOf(0) }
+    var categoriasAnime by remember {
+        mutableStateOf<List<CategoriaAnime>>(emptyList())
+    }
+    var pastasAnime by remember {
+        mutableStateOf<List<PastaAnime>>(emptyList())
+    }
+    var incluirCategorias by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var excluirCategorias by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var categoriasProtegidas by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var pastasProtegidas by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    var dialogoCategoriasNovos by remember {
+        mutableStateOf(false)
+    }
+    var dialogoProtegidas by remember { mutableStateOf(false) }
     var agendarMadrugada by remember { mutableStateOf(false) }
     var janelaInicio by remember { mutableIntStateOf(2) }
     var janelaFim by remember { mutableIntStateOf(7) }
@@ -146,6 +177,38 @@ fun AnimeDownloadsScreen() {
         baixarProximos3 = runCatching {
             AnimeDownloads.baixarProximos3Automatico(context)
         }.getOrDefault(false)
+        baixarNovos = runCatching {
+            AnimeDownloads.baixarNovosAutomatico(context)
+        }.getOrDefault(false)
+        baixarNovosSoNaoAssistidos = runCatching {
+            AnimeDownloads.baixarNovosSoNaoAssistidos(context)
+        }.getOrDefault(true)
+        baixarNovosTeto = runCatching {
+            AnimeDownloads.baixarNovosTeto(context)
+        }.getOrDefault(10)
+        manterUltimos = runCatching {
+            AnimeDownloads.manterUltimosAssistidos(context)
+        }.getOrDefault(0)
+        incluirCategorias = runCatching {
+            AnimeDownloads.baixarNovosCategoriasIncluir(context)
+        }.getOrDefault(emptySet())
+        excluirCategorias = runCatching {
+            AnimeDownloads.baixarNovosCategoriasExcluir(context)
+        }.getOrDefault(emptySet())
+        categoriasProtegidas = runCatching {
+            AnimeDownloads.apagarCategoriasProtegidas(context)
+        }.getOrDefault(emptySet())
+        pastasProtegidas = runCatching {
+            AnimeDownloads.apagarPastasProtegidas(context)
+        }.getOrDefault(emptySet())
+        categoriasAnime = withContext(Dispatchers.IO) {
+            runCatching { AnimeBanco.categorias(context) }
+                .getOrDefault(emptyList())
+        }
+        pastasAnime = withContext(Dispatchers.IO) {
+            runCatching { AnimeBanco.pastas(context) }
+                .getOrDefault(emptyList())
+        }
         agendarMadrugada = runCatching {
             AnimeDownloads.agendarMadrugada(context)
         }.getOrDefault(false)
@@ -591,6 +654,195 @@ fun AnimeDownloadsScreen() {
         )
     }
 
+    // INKVERSE pacote 198: categorias do baixar novos
+    // (toque alterna incluir/excluir/todas, igual ao
+    // dialogo de tres estados do manga) e categorias/
+    // pastas protegidas do apagar depois de assistir.
+    if (dialogoCategoriasNovos) {
+        val todas = listOf(0L to stringResource(MR.strings.ink_padrao)) +
+            categoriasAnime.map { it.id to it.nome }
+        AlertDialog(
+            onDismissRequest = { dialogoCategoriasNovos = false },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_categorias_baixar_novos,
+                    ),
+                )
+            },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                ) {
+                    items(todas, key = { it.first }) { (id, nome) ->
+                        val estado = when {
+                            id in incluirCategorias ->
+                                stringResource(
+                                    MR.strings.ink_incluir_categoria,
+                                )
+                            id in excluirCategorias ->
+                                stringResource(
+                                    MR.strings.ink_excluir_categoria_download,
+                                )
+                            else -> stringResource(
+                                MR.strings.ink_todas_categorias,
+                            )
+                        }
+                        Row(
+                            verticalAlignment =
+                            Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    when {
+                                        id in incluirCategorias -> {
+                                            incluirCategorias =
+                                                incluirCategorias - id
+                                            excluirCategorias =
+                                                excluirCategorias + id
+                                        }
+                                        id in excluirCategorias -> {
+                                            excluirCategorias =
+                                                excluirCategorias - id
+                                        }
+                                        else -> {
+                                            incluirCategorias =
+                                                incluirCategorias + id
+                                        }
+                                    }
+                                    AnimeDownloads
+                                        .definirBaixarNovosCategoriasIncluir(
+                                            context,
+                                            incluirCategorias,
+                                        )
+                                    AnimeDownloads
+                                        .definirBaixarNovosCategoriasExcluir(
+                                            context,
+                                            excluirCategorias,
+                                        )
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = nome,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography
+                                    .bodyLarge,
+                            )
+                            Text(
+                                text = estado,
+                                style = MaterialTheme.typography
+                                    .bodyMedium,
+                                color = MaterialTheme.colorScheme
+                                    .primary,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { dialogoCategoriasNovos = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_entendi))
+                }
+            },
+        )
+    }
+    if (dialogoProtegidas) {
+        val nomePadrao = stringResource(MR.strings.ink_padrao)
+        AlertDialog(
+            onDismissRequest = { dialogoProtegidas = false },
+            title = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_proteger_categorias_pastas,
+                    ),
+                )
+            },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                ) {
+                    item {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_categorias,
+                            ),
+                            style = MaterialTheme.typography
+                                .titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    items(
+                        listOf(0L to nomePadrao) +
+                            categoriasAnime.map {
+                                it.id to it.nome
+                            },
+                        key = { "c" + it.first },
+                    ) { (id, nome) ->
+                        LinhaOpcaoDownload(
+                            titulo = nome,
+                            subtitulo = "",
+                            marcado = id in categoriasProtegidas,
+                            onMudar = { valor ->
+                                categoriasProtegidas = if (valor) {
+                                    categoriasProtegidas + id
+                                } else {
+                                    categoriasProtegidas - id
+                                }
+                                AnimeDownloads
+                                    .definirApagarCategoriasProtegidas(
+                                        context,
+                                        categoriasProtegidas,
+                                    )
+                            },
+                        )
+                    }
+                    item {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_pastas,
+                            ),
+                            style = MaterialTheme.typography
+                                .titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    items(
+                        pastasAnime,
+                        key = { "p" + it.id },
+                    ) { pasta ->
+                        LinhaOpcaoDownload(
+                            titulo = pasta.nome,
+                            subtitulo = "",
+                            marcado = pasta.id in pastasProtegidas,
+                            onMudar = { valor ->
+                                pastasProtegidas = if (valor) {
+                                    pastasProtegidas + pasta.id
+                                } else {
+                                    pastasProtegidas - pasta.id
+                                }
+                                AnimeDownloads
+                                    .definirApagarPastasProtegidas(
+                                        context,
+                                        pastasProtegidas,
+                                    )
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { dialogoProtegidas = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_entendi))
+                }
+            },
+        )
+    }
+
     aviso?.let { texto ->
         AlertDialog(
             onDismissRequest = { aviso = null },
@@ -742,6 +994,80 @@ fun AnimeDownloadsScreen() {
                     )
                 },
             )
+            if (apagarDepoisAssistir) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val opcoes = listOf(0, 1, 2, 3, 5)
+                            val proximo = opcoes[
+                                (opcoes.indexOf(manterUltimos) + 1) %
+                                    opcoes.size,
+                            ]
+                            manterUltimos = proximo
+                            AnimeDownloads
+                                .definirManterUltimosAssistidos(
+                                    context,
+                                    proximo,
+                                )
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_manter_ultimos_assistidos,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = if (manterUltimos == 0) {
+                                stringResource(
+                                    MR.strings
+                                        .ink_manter_nenhum_toque,
+                                )
+                            } else {
+                                manterUltimos.toString() + " " +
+                                    stringResource(
+                                        MR.strings
+                                            .ink_ultimos_ficam_toque,
+                                    )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { dialogoProtegidas = true }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_proteger_categorias_pastas,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_proteger_categorias_pastas_sub,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             LinhaOpcaoDownload(
                 titulo = stringResource(
                     MR.strings.ink_baixar_proximos_3_automatico,
@@ -759,6 +1085,114 @@ fun AnimeDownloadsScreen() {
                         )
                 },
             )
+            // INKVERSE pacote 198: baixar episodio novo
+            // automaticamente, igual ao manga. Nasce
+            // desligado; categorias incluir/excluir, so
+            // nao assistidos e teto por rodada.
+            LinhaOpcaoDownload(
+                titulo = stringResource(
+                    MR.strings.ink_baixar_novos_automatico,
+                ),
+                subtitulo = stringResource(
+                    MR.strings.ink_baixar_novos_automatico_sub,
+                ),
+                marcado = baixarNovos,
+                onMudar = { valor ->
+                    baixarNovos = valor
+                    AnimeDownloads.definirBaixarNovosAutomatico(
+                        context,
+                        valor,
+                    )
+                },
+            )
+            if (baixarNovos) {
+                LinhaOpcaoDownload(
+                    titulo = stringResource(
+                        MR.strings
+                            .ink_baixar_novos_so_nao_assistidos,
+                    ),
+                    subtitulo = stringResource(
+                        MR.strings
+                            .ink_baixar_novos_so_nao_assistidos_sub,
+                    ),
+                    marcado = baixarNovosSoNaoAssistidos,
+                    onMudar = { valor ->
+                        baixarNovosSoNaoAssistidos = valor
+                        AnimeDownloads
+                            .definirBaixarNovosSoNaoAssistidos(
+                                context,
+                                valor,
+                            )
+                    },
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val opcoes = listOf(5, 10, 20, 50)
+                            val proximo = opcoes[
+                                (
+                                    opcoes.indexOf(baixarNovosTeto) +
+                                        1
+                                    ) % opcoes.size,
+                            ]
+                            baixarNovosTeto = proximo
+                            AnimeDownloads.definirBaixarNovosTeto(
+                                context,
+                                proximo,
+                            )
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_baixar_novos_teto,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = baixarNovosTeto.toString() +
+                                " " + stringResource(
+                                    MR.strings
+                                        .ink_por_rodada_toque,
+                                ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            dialogoCategoriasNovos = true
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_categorias_baixar_novos,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_categorias_baixar_novos_sub,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             LinhaOpcaoDownload(
                 titulo = stringResource(
                     MR.strings.ink_agendar_downloads_madrugada,

@@ -589,6 +589,165 @@ object AnimeDownloads {
         prefs(context).edit().putBoolean("apagar_depois_assistir", valor).apply()
     }
 
+    // INKVERSE pacote 198 (paridade manga x anime):
+    // baixar episodio novo automaticamente, igual ao
+    // "baixar capitulos novos" do manga. Nasce
+    // DESLIGADO (biblioteca gigante); categorias
+    // incluir/excluir e teto por rodada guardados aqui,
+    // no mesmo arquivo de preferencias dos downloads
+    // (vai no backup do pacote 197).
+    fun baixarNovosAutomatico(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("baixar_novos_automatico", false)
+    }
+
+    fun definirBaixarNovosAutomatico(
+        context: Context,
+        valor: Boolean,
+    ) {
+        prefs(context).edit()
+            .putBoolean("baixar_novos_automatico", valor)
+            .apply()
+    }
+
+    fun baixarNovosSoNaoAssistidos(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("baixar_novos_so_nao_assistidos", true)
+    }
+
+    fun definirBaixarNovosSoNaoAssistidos(
+        context: Context,
+        valor: Boolean,
+    ) {
+        prefs(context).edit()
+            .putBoolean("baixar_novos_so_nao_assistidos", valor)
+            .apply()
+    }
+
+    fun baixarNovosTeto(context: Context): Int {
+        return prefs(context).getInt("baixar_novos_teto", 10)
+            .takeIf { it in setOf(5, 10, 20, 50) } ?: 10
+    }
+
+    fun definirBaixarNovosTeto(context: Context, valor: Int) {
+        prefs(context).edit()
+            .putInt("baixar_novos_teto", valor)
+            .apply()
+    }
+
+    private fun conjuntoLongs(
+        context: Context,
+        chave: String,
+    ): Set<Long> {
+        return prefs(context).getStringSet(chave, emptySet())
+            .orEmpty()
+            .mapNotNull { it.toLongOrNull() }
+            .toSet()
+    }
+
+    private fun definirConjuntoLongs(
+        context: Context,
+        chave: String,
+        valor: Set<Long>,
+    ) {
+        prefs(context).edit()
+            .putStringSet(chave, valor.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    fun baixarNovosCategoriasIncluir(
+        context: Context,
+    ): Set<Long> {
+        return conjuntoLongs(
+            context,
+            "baixar_novos_categorias_incluir",
+        )
+    }
+
+    fun definirBaixarNovosCategoriasIncluir(
+        context: Context,
+        valor: Set<Long>,
+    ) {
+        definirConjuntoLongs(
+            context,
+            "baixar_novos_categorias_incluir",
+            valor,
+        )
+    }
+
+    fun baixarNovosCategoriasExcluir(
+        context: Context,
+    ): Set<Long> {
+        return conjuntoLongs(
+            context,
+            "baixar_novos_categorias_excluir",
+        )
+    }
+
+    fun definirBaixarNovosCategoriasExcluir(
+        context: Context,
+        valor: Set<Long>,
+    ) {
+        definirConjuntoLongs(
+            context,
+            "baixar_novos_categorias_excluir",
+            valor,
+        )
+    }
+
+    // INKVERSE pacote 198: quantos dos ultimos
+    // assistidos ficam no aparelho ao apagar depois de
+    // assistir (0 = apaga o que acabou, como antes).
+    fun manterUltimosAssistidos(context: Context): Int {
+        return prefs(context)
+            .getInt("manter_ultimos_assistidos", 0)
+            .takeIf { it in setOf(0, 1, 2, 3, 5) } ?: 0
+    }
+
+    fun definirManterUltimosAssistidos(
+        context: Context,
+        valor: Int,
+    ) {
+        prefs(context).edit()
+            .putInt("manter_ultimos_assistidos", valor)
+            .apply()
+    }
+
+    fun apagarCategoriasProtegidas(
+        context: Context,
+    ): Set<Long> {
+        return conjuntoLongs(
+            context,
+            "apagar_categorias_protegidas",
+        )
+    }
+
+    fun definirApagarCategoriasProtegidas(
+        context: Context,
+        valor: Set<Long>,
+    ) {
+        definirConjuntoLongs(
+            context,
+            "apagar_categorias_protegidas",
+            valor,
+        )
+    }
+
+    fun apagarPastasProtegidas(context: Context): Set<Long> {
+        return conjuntoLongs(context, "apagar_pastas_protegidas")
+    }
+
+    fun definirApagarPastasProtegidas(
+        context: Context,
+        valor: Set<Long>,
+    ) {
+        definirConjuntoLongs(
+            context,
+            "apagar_pastas_protegidas",
+            valor,
+        )
+    }
+
     // INKVERSE pacote 157 (item 36 do PDF): baixar
     // automaticamente os proximos 3 episodios ao assistir.
     // Nasce desligado; quem liga e ele, nas opcoes de
@@ -619,10 +778,14 @@ object AnimeDownloads {
         // carregando" ligado e fora do carregador, o
         // automatico tambem nao resolve servidor nem
         // enfileira.
-        return (
-            !somenteWifi(context) ||
-                emWifiOuCabo(context)
-            ) &&
+        // INKVERSE pacote 198: fora da janela da
+        // madrugada o automatico tambem nao resolve
+        // servidor nem enfileira.
+        return dentroDaJanela(context) &&
+            (
+                !somenteWifi(context) ||
+                    emWifiOuCabo(context)
+                ) &&
             !limiteEspacoAtingido(context) &&
             (
                 !baixarSoCarregando(context) ||
@@ -940,6 +1103,23 @@ object AnimeDownloads {
             }.map { it.item.id }
         }
         ids.forEach { apagar(app, it) }
+    }
+
+    // INKVERSE pacote 198: download concluido de um
+    // episodio, pro apagar mantendo os ultimos N.
+    fun downloadConcluidoPorEpisodio(
+        context: Context,
+        episodioId: Long,
+    ): DownloadAnimeItem? {
+        val app = context.applicationContext
+        if (episodioId <= 0) return null
+        inicializar(app)
+        return synchronized(trava) {
+            registros.firstOrNull {
+                it.item.episodioId == episodioId &&
+                    it.item.estado == EstadoDownloadAnime.CONCLUIDO
+            }?.item
+        }
     }
 
     fun espacoLivreBytes(context: Context): Long {

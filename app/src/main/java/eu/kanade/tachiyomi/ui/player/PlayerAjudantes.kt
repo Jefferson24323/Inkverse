@@ -13,7 +13,7 @@ import android.provider.OpenableColumns
 import androidx.compose.foundation.layout.size
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
-import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
+import eu.kanade.tachiyomi.ui.browse.anime.apagarDepoisAssistirMantendo
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.Utils
@@ -486,22 +486,30 @@ internal fun salvarPosicaoValores(
     context.getSharedPreferences("inkverse_videos", 0).edit()
         .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
         .apply()
-    if (terminou && episodioId >= 0) {
-        runCatching {
-            AnimeDownloads.apagarSeAssistido(context, episodioId)
-        }
-    }
-    if (animeId >= 0 && episodioId >= 0) {
+    if (episodioId >= 0) {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
-            runCatching {
-                AnimeBanco.salvarProgresso(
-                    context = appContext,
-                    animeId = animeId,
-                    episodioId = episodioId,
-                    posicaoMs = posicaoMs,
-                    duracaoMs = duracaoMs,
-                )
+            if (animeId >= 0) {
+                runCatching {
+                    AnimeBanco.salvarProgresso(
+                        context = appContext,
+                        animeId = animeId,
+                        episodioId = episodioId,
+                        posicaoMs = posicaoMs,
+                        duracaoMs = duracaoMs,
+                    )
+                }
+            }
+            // INKVERSE pacote 198: apagar depois de
+            // assistir mantendo os ultimos N, depois de
+            // gravar o progresso.
+            if (terminou) {
+                runCatching {
+                    apagarDepoisAssistirMantendo(
+                        appContext,
+                        episodioId,
+                    )
+                }
             }
         }
     }
@@ -535,24 +543,30 @@ internal fun salvarPosicao(
     context.getSharedPreferences("inkverse_videos", 0).edit()
         .putLong("ms:$uri", if (terminou) 0L else posicaoMs)
         .apply()
-    // Terminou de assistir: o motor apaga o download se a
-    // preferencia de apagar depois de assistir estiver ligada.
-    if (terminou && episodioId >= 0) {
-        runCatching {
-            AnimeDownloads.apagarSeAssistido(context, episodioId)
-        }
-    }
-    if (animeId >= 0 && episodioId >= 0) {
+    if (episodioId >= 0) {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
-            runCatching {
-                AnimeBanco.salvarProgresso(
-                    context = appContext,
-                    animeId = animeId,
-                    episodioId = episodioId,
-                    posicaoMs = posicaoMs,
-                    duracaoMs = duracaoMs,
-                )
+            if (animeId >= 0) {
+                runCatching {
+                    AnimeBanco.salvarProgresso(
+                        context = appContext,
+                        animeId = animeId,
+                        episodioId = episodioId,
+                        posicaoMs = posicaoMs,
+                        duracaoMs = duracaoMs,
+                    )
+                }
+            }
+            // INKVERSE pacote 198: terminou de assistir,
+            // apaga o download mantendo os ultimos N se
+            // a opcao estiver ligada por ele.
+            if (terminou) {
+                runCatching {
+                    apagarDepoisAssistirMantendo(
+                        appContext,
+                        episodioId,
+                    )
+                }
             }
         }
     }
