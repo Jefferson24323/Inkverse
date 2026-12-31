@@ -2856,3 +2856,24 @@ sistema e nos layouts de streaming (escuros mesmo com
 tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
+
+## INKVERSE pacote 240
+
+Etapa 8, primeira fatia: auditoria objetiva das etapas
+anteriores e checklist QA/release, a partir dos
+documentos enviados pelo Jefferson em 2026-12-31 (o zip
+so traz especificacao e prompt). Classificacao sem
+presumir: Etapa 1 implementada com aparelho pendente;
+Etapa 2 so fundacao, conta por ultimo por decisao dele;
+Etapas 3 e 4 bloqueadas atras da conta; Etapa 5 Play e
+Etapa 7 personalizacao implementadas com compilacao e
+aparelho pendentes; Etapa 6 dispensada e nao
+implementada. Bloqueios registrados: Gradle nao baixa
+no ambiente de trabalho, validacao real e Aplicar
+pacote verde + Montar + aparelho; revisao do
+google-services do projeto mihonapp e politica de
+privacidade propria pendentes de decisao dele. Fila da
+Etapa 8 registrada no documento de auditoria. Sem
+funcionalidade nova, sem publicar nada, sem mexer em
+assinatura, banco, IDs ou navegacao. Sem NOVIDADES:
+nada muda pra quem instala.
