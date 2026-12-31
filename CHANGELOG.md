@@ -2238,3 +2238,21 @@ aparelho; preferência sensível de fonte só com
 Backup antigo restaura como antes. Com o 208 fecha a
 auditoria de paridade mangá × anime (193 a 208).
 NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 209 — descoberta: sincronizar capítulos e abrir direto
+
+Fecha o limite da etapa 39: **Abrir** num capítulo da
+descoberta agora sincroniza os capítulos com a fonte
+pelo `UpdateMangaFromRemote` (que usa o
+`SyncChaptersWithSource`, preservando lido, progresso
+e histórico) quando o capítulo ainda não existe no
+banco, acha o capítulo local pelo endereço igual ao
+deeplink e abre aquele capítulo direto no leitor,
+igual ao fluxo normal. Capítulo já sincronizado abre
+sem buscar de novo; falha mostra o motivo e não abre
+obra errada. Botão principal segue abrindo a ficha
+padrão. Sem migração, sem apagar dado, biblioteca,
+histórico ou progresso. Doc em
+`docs/architecture/DISCOVERY-CHAPTER-SYNC-209.md`,
+com a fila das fatias restantes da arquitetura.
+NOVIDADES pt/en anotado.

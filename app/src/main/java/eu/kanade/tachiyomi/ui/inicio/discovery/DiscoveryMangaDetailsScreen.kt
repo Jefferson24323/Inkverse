@@ -28,6 +28,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,6 +49,7 @@ private data class DiscoveryMangaDetailsState(
     val saving: Boolean = false,
     val saved: Boolean = false,
     val localMangaId: Long? = null,
+    val openingChapterUrl: String? = null,
 )
 
 // Textos fixos em português (limite do pacote 75: extração pra
@@ -96,6 +98,83 @@ fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String)
                                 ?: "Não foi possível preparar a leitura.",
                         )
                     }
+                }
+            }
+        }
+    }
+
+    // INKVERSE pacote 209: Abrir no capitulo sincroniza
+    // os capitulos da descoberta e abre aquele capitulo
+    // direto no leitor, igual ao fluxo normal (mesmo
+    // caminho do deeplink): persiste a obra marcando o
+    // favorito, se o capitulo ainda nao existe no banco
+    // sincroniza com a fonte pelo UpdateMangaFromRemote
+    // (que usa o SyncChaptersWithSource, preservando
+    // lido/progresso/historico), acha o capitulo local
+    // pelo endereco e abre o ReaderActivity. Capitulo
+    // ja sincronizado abre sem buscar de novo. Falha
+    // mostra o motivo e nao abre obra errada.
+    val openChapter: (SChapter) -> Unit = { chapter ->
+        val loadedManga = state.manga
+        if (loadedManga != null && !state.saving) {
+            state = state.copy(
+                saving = true,
+                openingChapterUrl = chapter.url,
+                error = null,
+            )
+            scope.launch {
+                try {
+                    val ids = withContext(Dispatchers.IO) {
+                        val persisted = context.appGraph.networkToLocalManga(
+                            loadedManga.toDomainManga(sourceId),
+                        )
+                        if (!persisted.favorite) {
+                            context.appGraph.updateManga
+                                .awaitUpdateFavorite(persisted.id, true)
+                        }
+                        var localChapter = context.appGraph
+                            .getChapterByUrlAndMangaId
+                            .await(chapter.url, persisted.id)
+                        if (localChapter == null) {
+                            context.appGraph.updateMangaFromRemote(
+                                persisted,
+                                updateDetails = true,
+                                updateChapters = true,
+                                manualFetch = true,
+                            ).getOrElse { throw it }
+                            localChapter = context.appGraph
+                                .getChapterByUrlAndMangaId
+                                .await(chapter.url, persisted.id)
+                        }
+                        val chapterId = localChapter?.id
+                            ?: error(
+                                "Este capítulo não foi encontrado " +
+                                    "na fonte. Tente de novo.",
+                            )
+                        persisted.id to chapterId
+                    }
+                    state = state.copy(
+                        saving = false,
+                        saved = true,
+                        localMangaId = ids.first,
+                        openingChapterUrl = null,
+                    )
+                    context.startActivity(
+                        ReaderActivity.newIntent(
+                            context,
+                            ids.first,
+                            ids.second,
+                        ),
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    state = state.copy(
+                        saving = false,
+                        openingChapterUrl = null,
+                        error = error.message
+                            ?: "Não foi possível abrir o capítulo.",
+                    )
                 }
             }
         }
@@ -218,8 +297,17 @@ fun DiscoveryMangaDetailsScreen(sourceId: Long, mangaUrl: String, title: String)
                             )
                         }
                     }
-                    Button(enabled = !state.saving, onClick = saveAndOpenManga) {
-                        Text("Abrir")
+                    Button(
+                        enabled = !state.saving,
+                        onClick = { openChapter(chapter) },
+                    ) {
+                        Text(
+                            if (state.openingChapterUrl == chapter.url) {
+                                "Abrindo..."
+                            } else {
+                                "Abrir"
+                            },
+                        )
                     }
                 }
             }

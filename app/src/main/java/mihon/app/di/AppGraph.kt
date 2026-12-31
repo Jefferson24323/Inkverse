@@ -44,11 +44,13 @@ import mihon.core.metro.IsDebugBuild
 import mihon.data.cache.ChapterCache
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
+import mihon.domain.source.interactor.UpdateMangaFromRemote
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.data.Database
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
+import tachiyomi.domain.chapter.interactor.GetChapterByUrlAndMangaId
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.RemoveHistory
@@ -127,6 +129,12 @@ interface AppGraph : ViewModelGraph {
     val getFavorites: GetFavorites
     val networkToLocalManga: NetworkToLocalManga
     val updateManga: UpdateManga
+
+    // INKVERSE pacote 209: descoberta sincroniza os
+    // capitulos e abre o capitulo direto no leitor,
+    // pelo mesmo caminho do deeplink.
+    val updateMangaFromRemote: UpdateMangaFromRemote
+    val getChapterByUrlAndMangaId: GetChapterByUrlAndMangaId
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags
