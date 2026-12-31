@@ -2793,3 +2793,19 @@ entraram: nao ha conjunto alternativo consistente
 no app. Conta por ultimo: guardado so neste
 aparelho, sem sincronizacao simulada. Sem
 migracao; NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 237
+
+Correcao da compilacao do Montar de 2026-12-31
+(versao automatica 6.1.5): os 19 erros de
+:app:compileReleaseKotlin eram todos do mesmo trecho
+do pacote 233 em RecomendacoesInicioViewModel.kt. O
+mapper da consulta getCategoriesByMangaIds estava
+passado ao awaitAsList(), que nao aceita argumento; no
+SQLDelight o mapper vai na chamada da consulta, como
+ja faz a consulta de generos de anime no mesmo arquivo.
+A correcao move o mapper pra consulta e tipa o mapa
+de categorias explicitamente. Varredura nos pacotes
+226-236: so o 233 tinha awaitAsList com mapper, nenhum
+outro caso. Conta por ultimo; sem migracao, sem apagar
+dado e sem mudanca visivel pra quem instala.

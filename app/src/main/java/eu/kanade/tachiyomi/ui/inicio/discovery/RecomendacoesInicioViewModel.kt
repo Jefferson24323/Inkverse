@@ -239,16 +239,22 @@ class RecomendacoesInicioViewModel(
         val prefTipos = conjuntoPreferencia(
             "pref_content_types",
         )
-        val categoriasPorManga = if (prefCategorias.isEmpty()) {
-            emptyMap()
-        } else {
-            database.categoryQueries
-                .getCategoriesByMangaIds(candidatos.map { it.id })
-                .awaitAsList { mangaId, _, nome, _, _ ->
-                    mangaId to nome
-                }
-                .groupBy({ it.first }, { it.second })
-        }
+        // INKVERSE pacote 237: o mapper vai na
+        // consulta, nao no awaitAsList (correcao
+        // da compilacao do Montar, pacote 233).
+        val categoriasPorManga: Map<Long, List<String>> =
+            if (prefCategorias.isEmpty()) {
+                emptyMap()
+            } else {
+                database.categoryQueries
+                    .getCategoriesByMangaIds(
+                        candidatos.map { it.id },
+                    ) { mangaId, _, nome, _, _ ->
+                        mangaId to nome
+                    }
+                    .awaitAsList()
+                    .groupBy({ it.first }, { it.second })
+            }
         val candidatosPorId = candidatos.associateBy { it.id }
         val ranqueadasOrdenadas = ranqueadas
             .sortedByDescending { recomendacao ->
