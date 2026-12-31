@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.HomeConfig
+import eu.kanade.domain.ui.MenuConfig
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
@@ -76,6 +77,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
             getRecommendationsGroup(
                 uiPreferences = uiPreferences,
             ),
+            getMenuGroup(uiPreferences = uiPreferences),
         )
     }
 
@@ -760,6 +762,249 @@ data object SettingsAppearanceScreen : SearchableSettings {
                 },
             ),
         )
+    }
+
+    // INKVERSE pacote 236 (Etapa 7, documento do
+    // menu): personalizar o menu inferior com
+    // previa, salvar, cancelar e restaurar padrao.
+    // Nada muda na barra ate salvar.
+    @Composable
+    private fun getMenuGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val ordemSalva by uiPreferences.bottomMenuOrder
+            .collectAsState()
+        val ocultosSalvos by uiPreferences
+            .bottomMenuHidden.collectAsState()
+        var ordem by remember(ordemSalva) {
+            mutableStateOf(MenuConfig.ordem(ordemSalva))
+        }
+        var ocultos by remember(ocultosSalvos) {
+            mutableStateOf(
+                MenuConfig.ocultos(ocultosSalvos),
+            )
+        }
+        val rotulos = mapOf(
+            "inicio" to stringResource(
+                MR.strings.ink_inicio,
+            ),
+            "biblioteca" to stringResource(
+                MR.strings.label_library,
+            ),
+            "historico" to stringResource(
+                MR.strings.ink_historico,
+            ),
+            "navegar" to stringResource(MR.strings.browse),
+            "atualizacoes" to stringResource(
+                MR.strings.label_recent_updates,
+            ),
+            "mais" to stringResource(MR.strings.label_more),
+        )
+        val visiveis = ordem.filter { it !in ocultos }
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.ink_menu_titulo),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_menu_titulo,
+                    ),
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_menu_resumo,
+                            ),
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                        )
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_menu_previa,
+                            ),
+                            style = MaterialTheme
+                                .typography.titleSmall,
+                            modifier = Modifier
+                                .padding(top = 12.dp),
+                        )
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                            ) {
+                                visiveis.forEach { chave ->
+                                    Text(
+                                        text = rotulos[chave]
+                                            ?: chave,
+                                        style = MaterialTheme
+                                            .typography
+                                            .labelSmall,
+                                        modifier = Modifier
+                                            .weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                        LinhasMenuInferior(
+                            ordem = ordem,
+                            ocultos = ocultos,
+                            rotulos = rotulos,
+                            onOrdem = { ordem = it },
+                            onOcultos = { ocultos = it },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    uiPreferences
+                                        .bottomMenuOrder.set(
+                                            ordem.joinToString(
+                                                ",",
+                                            ),
+                                        )
+                                    uiPreferences
+                                        .bottomMenuHidden.set(
+                                            ocultos
+                                                .joinToString(
+                                                    ",",
+                                                ),
+                                        )
+                                    context.toast(
+                                        MR.strings
+                                            .ink_menu_salvo,
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_menu_salvar,
+                                    ),
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    ordem = MenuConfig
+                                        .ordem(ordemSalva)
+                                    ocultos = MenuConfig
+                                        .ocultos(
+                                            ocultosSalvos,
+                                        )
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_menu_cancelar,
+                                    ),
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    ordem = MenuConfig
+                                        .destinosPadrao
+                                    ocultos = MenuConfig
+                                        .ocultosPadrao
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_home_restaurar_padrao,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                },
+            ),
+        )
+    }
+}
+
+@Composable
+private fun LinhasMenuInferior(
+    ordem: List<String>,
+    ocultos: Set<String>,
+    rotulos: Map<String, String>,
+    onOrdem: (List<String>) -> Unit,
+    onOcultos: (Set<String>) -> Unit,
+) {
+    val visiveis = ordem.count { it !in ocultos }
+    ordem.forEachIndexed { indice, chave ->
+        val essencial = chave in MenuConfig.essenciais
+        val mostrando = chave !in ocultos
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = rotulos[chave] ?: chave)
+                if (essencial) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_menu_essencial,
+                        ),
+                        style = MaterialTheme
+                            .typography.bodySmall,
+                    )
+                }
+            }
+            IconButton(
+                onClick = {
+                    onOrdem(HomeConfig.mover(ordem, chave, -1))
+                },
+                enabled = indice > 0,
+            ) {
+                Icon(
+                    imageVector =
+                    MaterialSymbols.Rounded.KeyboardArrowUp,
+                    contentDescription = stringResource(
+                        MR.strings.ink_home_subir,
+                    ),
+                )
+            }
+            IconButton(
+                onClick = {
+                    onOrdem(HomeConfig.mover(ordem, chave, 1))
+                },
+                enabled = indice < ordem.lastIndex,
+            ) {
+                Icon(
+                    imageVector =
+                    MaterialSymbols.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(
+                        MR.strings.ink_home_descer,
+                    ),
+                )
+            }
+            Switch(
+                checked = mostrando,
+                onCheckedChange = { mostrar ->
+                    onOcultos(
+                        if (mostrar) {
+                            ocultos - chave
+                        } else {
+                            ocultos + chave
+                        },
+                    )
+                },
+                enabled = !essencial && if (mostrando) {
+                    visiveis > MenuConfig.MINIMO_VISIVEL
+                } else {
+                    visiveis < MenuConfig.MAXIMO_VISIVEL
+                },
+            )
+        }
     }
 }
 

@@ -2766,3 +2766,30 @@ por ultimo (decisao dele de 2026-12-31): guardado
 so neste aparelho, sem sincronizacao simulada.
 Com este pacote a Etapa 7 fecha. Sem migracao;
 NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 236 — Etapa 7 personalizar menu inferior
+
+Material novo do Jefferson em 2026-12-31
+(INKVERSE-Etapa7-Personalizacao-Menu), diferenciado
+do zip anterior da Etapa 7: o requisito novo e o
+item 4, personalizar o menu inferior (documento em
+docs/architecture/INKVERSE-MENU-INFERIOR-236.md; a
+Etapa 6 foi dispensada por ele e nao deve ser
+implementada). Configuracoes > Aparencia >
+Personalizar menu inferior: destinos reais (Inicio,
+Biblioteca, Historico, Navegar, Atualizacoes e
+Mais), mostrar/ocultar e reordenar com
+subir/descer, pre-visualizacao da barra e botoes
+Salvar, Cancelar e Restaurar padrao; nada muda na
+barra ate salvar. Essenciais travados (Inicio,
+Biblioteca e Mais), minimo de 3 e maximo de 5
+itens visiveis, limite do componente atual. Padrao
+identico aos prints; destino oculto continua
+acessivel pelo Inicio e pelas notificacoes, sem
+mudar rota, deep link nem back stack. Vale no
+layout principal; os outros layouts mantem a
+estrutura do pacote 175. Icones alternativos nao
+entraram: nao ha conjunto alternativo consistente
+no app. Conta por ultimo: guardado so neste
+aparelho, sem sincronizacao simulada. Sem
+migracao; NOVIDADES anotado pt+en.

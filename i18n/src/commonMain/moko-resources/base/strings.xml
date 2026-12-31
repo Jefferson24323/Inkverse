@@ -1813,6 +1813,13 @@
     <string name="ink_recomendacoes_personalizacao_resumo">Uses genres from what you read and watch, only on this device. Off, nothing is collected and the section keeps its normal order.</string>
     <string name="ink_recomendacoes_personalizacao">Personalize For you</string>
     <string name="ink_recomendacoes_titulo">Recommendations</string>
+    <string name="ink_menu_salvo">Bottom menu saved</string>
+    <string name="ink_menu_essencial">Essential, always visible</string>
+    <string name="ink_menu_cancelar">Cancel</string>
+    <string name="ink_menu_salvar">Save</string>
+    <string name="ink_menu_previa">Preview</string>
+    <string name="ink_menu_resumo">Show, hide and reorder the bottom bar items. Essential items always stay. Nothing changes until you save.</string>
+    <string name="ink_menu_titulo">Customize bottom menu</string>
     <string name="ink_lista_assistido">Watched</string>
     <string name="ink_lista_abandonado">Dropped</string>
     <string name="ink_lista_concluido">Completed</string>

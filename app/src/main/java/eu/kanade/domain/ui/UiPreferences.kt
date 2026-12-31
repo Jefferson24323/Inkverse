@@ -93,6 +93,20 @@ class UiPreferences(
             0L,
         )
 
+    // INKVERSE pacote 236 (Etapa 7, documento do
+    // menu): menu inferior personalizavel, ordem e
+    // ocultos vazios = padrao dos prints.
+    val bottomMenuOrder: Preference<String> =
+        preferenceStore.getString(
+            "pref_bottom_menu_order",
+            "",
+        )
+    val bottomMenuHidden: Preference<String> =
+        preferenceStore.getString(
+            "pref_bottom_menu_hidden",
+            "",
+        )
+
     // Apaga so as interacoes locais aprendidas e marca
     // o instante: historico antigo nao recoletado, so
     // leitura/episodio novo alimenta o perfil de novo.

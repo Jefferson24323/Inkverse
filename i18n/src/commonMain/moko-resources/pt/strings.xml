@@ -1537,6 +1537,13 @@
     <string name="ink_recomendacoes_personalizacao_resumo">Usa os gêneros do que você lê e assiste, só neste aparelho. Desligado, nada é coletado e a seção fica na ordem normal.</string>
     <string name="ink_recomendacoes_personalizacao">Personalizar o Para você</string>
     <string name="ink_recomendacoes_titulo">Recomendações</string>
+    <string name="ink_menu_salvo">Menu inferior salvo</string>
+    <string name="ink_menu_essencial">Essencial, sempre visível</string>
+    <string name="ink_menu_cancelar">Cancelar</string>
+    <string name="ink_menu_salvar">Salvar</string>
+    <string name="ink_menu_previa">Pré-visualização</string>
+    <string name="ink_menu_resumo">Mostre, oculte e reordene os itens da barra de baixo. Os essenciais ficam sempre. Nada muda até salvar.</string>
+    <string name="ink_menu_titulo">Personalizar menu inferior</string>
     <string name="ink_lista_assistido">Assistido</string>
     <string name="ink_lista_abandonado">Abandonado</string>
     <string name="ink_lista_concluido">Concluído</string>

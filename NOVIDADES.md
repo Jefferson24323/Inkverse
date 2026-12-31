@@ -8,9 +8,11 @@
 
 
 
-<!-- ate-pacote: 235 -->
+<!-- ate-pacote: 236 -->
 
 ## Português
+
+- Menu inferior personalizável em Configurações → Aparência: mostre, oculte e reordene os itens da barra de baixo com pré-visualização, sem perder os essenciais.
 
 - Recomendações controladas em Configurações → Aparência: desligue a personalização do Para você e limpe os dados locais aprendidos, sem tocar na biblioteca, no histórico nem no progresso.
 
@@ -37,6 +39,8 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- Customizable bottom menu in Settings → Appearance: show, hide and reorder the bottom bar items with a preview, keeping the essentials.
 
 - Controlled recommendations in Settings → Appearance: turn off For you personalization and clear the learned local data, without touching your library, history or progress.
 

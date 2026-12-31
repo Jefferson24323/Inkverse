@@ -64,6 +64,7 @@ import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import app.inkverse.feature.home.navigation.InkverseDestination
 import app.inkverse.feature.home.navigation.InkverseSection
+import eu.kanade.domain.ui.MenuConfig
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.barraFlutuante
@@ -107,6 +108,7 @@ import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 
 @Serializable
 sealed interface TopLevelRoute : NavKey {
@@ -205,6 +207,23 @@ fun HomeScreen() {
     }
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
 
+    // INKVERSE pacote 236 (Etapa 7, documento do
+    // menu): menu inferior personalizavel no layout
+    // principal; vazio = padrao dos prints.
+    val context = LocalContext.current
+    val uiPreferences = remember {
+        context.appGraph.uiPreferences
+    }
+    val menuOrdemSalva by uiPreferences.bottomMenuOrder
+        .collectAsState()
+    val menuOcultosSalvos by uiPreferences
+        .bottomMenuHidden.collectAsState()
+    val abas = abasDoLayout(
+        layout,
+        menuOrdemSalva,
+        menuOcultosSalvos,
+    )
+
     var barraFlutuanteVisivel by remember { mutableStateOf(true) }
     LaunchedEffect(navigationSuiteState, tabletUi) {
         if (tabletUi) navigationSuiteState.show()
@@ -230,7 +249,7 @@ fun HomeScreen() {
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
-            abasDoLayout(layout).fastForEach {
+            abas.fastForEach {
                 NavigationSuiteItem(it, tabNavigator, navigationSuiteType)
             }
         },
@@ -291,7 +310,10 @@ fun HomeScreen() {
                     enter = slideInVertically { it } + fadeIn(),
                     exit = slideOutVertically { it } + fadeOut(),
                 ) {
-                    BarraFlutuanteInkverse(tabNavigator = tabNavigator)
+                    BarraFlutuanteInkverse(
+                        tabNavigator = tabNavigator,
+                        abas = abas,
+                    )
                 }
                 if (layout == AppLayout.KOTOTORO &&
                     barraFlutuanteVisivel
@@ -530,9 +552,38 @@ private val TABS: List<TopLevelRoute> = listOf(
 // acessivel pelo Inicio (historico e Mais no Kototoro
 // pelo acesso rapido, historico nos streamings pelo
 // continuar). INKVERSE fica como sempre foi.
-private fun abasDoLayout(layout: AppLayout): List<TopLevelRoute> =
+// INKVERSE pacote 236 (Etapa 7, documento do
+// menu): no layout principal a barra segue a
+// personalizacao salva (essenciais travados,
+// maximo de 5); os outros layouts mantem a
+// estrutura propria do pacote 175.
+private fun destinoMenu(chave: String): TopLevelRoute =
+    when (chave) {
+        "biblioteca" -> TopLevelRoute.Library
+        "historico" -> TopLevelRoute.History
+        "navegar" -> TopLevelRoute.Browse
+        "atualizacoes" -> TopLevelRoute.Updates
+        "mais" -> TopLevelRoute.More
+        else -> TopLevelRoute.Inicio
+    }
+
+private fun abasDoLayout(
+    layout: AppLayout,
+    menuOrdemSalva: String = "",
+    menuOcultosSalvos: String = "",
+): List<TopLevelRoute> =
     when (layout) {
-        AppLayout.INKVERSE -> TABS
+        AppLayout.INKVERSE -> if (
+            menuOrdemSalva.isBlank() &&
+            menuOcultosSalvos.isBlank()
+        ) {
+            TABS
+        } else {
+            MenuConfig.visiveis(
+                menuOrdemSalva,
+                menuOcultosSalvos,
+            ).map { destinoMenu(it) }
+        }
         AppLayout.CRUNCHYROLL -> listOf(
             TopLevelRoute.Inicio,
             TopLevelRoute.Library,
@@ -621,6 +672,7 @@ private fun vetorAba(
 @Composable
 private fun BarraFlutuanteInkverse(
     tabNavigator: Navigator,
+    abas: List<TopLevelRoute>,
     modifier: Modifier = Modifier,
 ) {
     val resultEventBus = LocalResultEventBus.current
@@ -680,7 +732,7 @@ private fun BarraFlutuanteInkverse(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            abasDoLayout(layout).fastForEach { tab ->
+            abas.fastForEach { tab ->
                 val selected = tabNavigator.current == tab
                 val options = tab.options(selected)
                 val badge = tabBadge(tab)
