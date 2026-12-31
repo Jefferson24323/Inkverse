@@ -36,9 +36,17 @@ class InkverseLegacySectionMappingTest {
     }
 
     @Test
-    fun `sections not adapted yet resolve to null`() {
+    fun `read destinations resolve by key`() {
         InkverseDestination(InkverseSection.READ, "library")
+            .toTopLevelRoute() shouldBe TopLevelRoute.Library
+        InkverseDestination(InkverseSection.READ, "history")
+            .toTopLevelRoute() shouldBe TopLevelRoute.History
+        InkverseDestination(InkverseSection.READ, "unknown")
             .toTopLevelRoute() shouldBe null
+    }
+
+    @Test
+    fun `sections not adapted yet resolve to null`() {
         InkverseDestination(InkverseSection.WATCH, "catalogue")
             .toTopLevelRoute() shouldBe null
         InkverseDestination(InkverseSection.DISCOVER, "browse")

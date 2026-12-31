@@ -323,10 +323,20 @@ fun HomeScreen() {
             is TabEvent.Library -> {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 if (it.anime) resultEventBus.sendResult(MostrarAnimesBibliotecaEvent)
-                TopLevelRoute.Library
+                // INKVERSE pacote 221: Biblioteca resolve pelo
+                // adaptador da secao READ, sem mudar a rota.
+                InkverseDestination(
+                    section = InkverseSection.READ,
+                    key = "library",
+                ).toTopLevelRoute() ?: TopLevelRoute.Library
             }
             TabEvent.Updates -> TopLevelRoute.Updates
-            TabEvent.History -> TopLevelRoute.History
+            // INKVERSE pacote 221: Historico resolve pelo
+            // adaptador da secao READ, sem mudar a rota.
+            TabEvent.History -> InkverseDestination(
+                section = InkverseSection.READ,
+                key = "history",
+            ).toTopLevelRoute() ?: TopLevelRoute.History
             is TabEvent.Browse -> {
                 if (it.toExtensions) resultEventBus.sendResult(BrowseShowExtensionsEvent)
                 TopLevelRoute.Browse

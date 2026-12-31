@@ -2471,3 +2471,20 @@ Decisao registrada tambem nos documentos das Etapas 2
 e 3. Local-first: sem conta o app funciona inteiro;
 nenhum SDK, login, sincronizacao, migracao ou segredo
 entrou.
+
+## INKVERSE pacote 221 — adaptadores em app (READ)
+
+Segunda secao dos adaptadores em `app` (fila do pacote
+215), sem mudar tela nem rota visivel: destino READ
+resolve pela chave ("library" pra Biblioteca, "history"
+pro Historico, chave desconhecida devolve null) e
+`TabEvent.Library`/`TabEvent.History` passaram a
+resolver pelo adaptador, com os mesmos efeitos de
+antes e testes. Decisao do Jefferson em 2026-12-31
+registrada: "deixa a conta por ultimo" — conta/
+sincronizacao (Etapa 2, Supabase) fica por ultimo, sem
+login, tabelas ou sincronizacao agora e sem cobrar a
+criacao do projeto; a Etapa 3 segue bloqueada atras
+dela. Doc em `docs/architecture/APP-ADAPTERS-221.md`.
+Sem migracao, sem apagar dado, sem mudanca visivel
+pra quem instala (sem NOVIDADES).
