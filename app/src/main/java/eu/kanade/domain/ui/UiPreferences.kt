@@ -45,6 +45,11 @@ class UiPreferences(
 
     val relativeTime: Preference<Boolean> = preferenceStore.getBoolean("relative_time_v2", true)
 
+    // INKVERSE pacote 217 (Etapa 1): reduzir animacoes,
+    // nasce desligado; quem liga ve espera parada.
+    val reduceAnimations: Preference<Boolean> =
+        preferenceStore.getBoolean("pref_reduce_animations", false)
+
     val dateFormat: Preference<String> = preferenceStore.getString("app_date_format", "")
 
     val timeFormat: Preference<TimeFormat> = preferenceStore.getEnum("app_time_format", TimeFormat.FOLLOW_LANGUAGE)

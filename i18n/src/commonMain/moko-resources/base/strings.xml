@@ -1592,6 +1592,8 @@
     <string name="ink_japones_primeiro">Japanese first</string>
     <string name="ink_lado_esquerdo_ajusta_o_brilho_direito_o">Left side adjusts brightness, right side volume</string>
     <string name="ink_layout_do_app">App layout</string>
+    <string name="ink_reduzir_animacoes">Reduce animations</string>
+    <string name="ink_reduzir_animacoes_resumo">Loading placeholders stay still instead of pulsing</string>
     <string name="ink_layout_desc_inkverse">Whole app in the INKVERSE look, floating purple/cyan pill</string>
     <string name="ink_layout_desc_netflix">Whole app dark like streaming, red accent, near-square corners</string>
     <string name="ink_layout_desc_crunchyroll">Whole app dark navy with orange accent</string>

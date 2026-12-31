@@ -1,5 +1,10 @@
 package eu.kanade.tachiyomi.ui.inicio.discovery
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,12 +32,15 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -41,10 +48,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.inkverse.feature.home.discovery.HomeCatalogFormat
 import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import mihon.app.di.appGraph
+import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.DiscoveryMangaDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Search
+import tachiyomi.presentation.core.util.collectAsState
 
 // Textos fixos em português (limite do pacote 75: extração pra
 // recursos de idioma fica pra uma passada futura).
@@ -124,7 +134,7 @@ fun SecaoDescoberta(
                     ),
                     placeholder = {
                         Text(
-                            "Pesquisar mangás e quadrinhos",
+                            "Pesquisar mangás e animes",
                             maxLines = 1,
                         )
                     },
@@ -142,7 +152,10 @@ fun SecaoDescoberta(
         abaixoDoCampo()
 
         if (mostrarBusca && state.isSearching) {
-            CircularProgressIndicator()
+            // INKVERSE pacote 217 (Etapa 1): cartoes de
+            // espera no lugar da rodinha solta; com
+            // "Reduzir animacoes" ligado, ficam parados.
+            EsperaDescoberta()
         }
         if (mostrarBusca) {
             state.errorMessage?.let {
@@ -191,19 +204,42 @@ fun SecaoDescoberta(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 visibleItems.forEach { item ->
-                    val sourceId = item.id.substringBefore(':').toLongOrNull()
+                    // INKVERSE pacote 216: resultado de anime
+                    // tem chave anime:<fonte>:<url> e abre a
+                    // ficha de anime; manga segue como antes.
+                    val ehAnime = item.format == HomeCatalogFormat.ANIME
+                    val restoAnime = item.id.removePrefix("anime:")
+                    val fonteAnimeId = if (ehAnime) {
+                        restoAnime.substringBefore(':').toLongOrNull()
+                    } else {
+                        null
+                    }
+                    val sourceId = if (ehAnime) {
+                        fonteAnimeId
+                    } else {
+                        item.id.substringBefore(':').toLongOrNull()
+                    }
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = sourceId != null) {
                                 sourceId?.let {
-                                    navigator.push(
-                                        DiscoveryMangaDetailsRoute(
-                                            it,
-                                            item.id.substringAfter(':'),
-                                            item.title,
-                                        ),
-                                    )
+                                    if (ehAnime) {
+                                        navigator.push(
+                                            AnimeDetailsRoute(
+                                                it,
+                                                restoAnime.substringAfter(':'),
+                                            ),
+                                        )
+                                    } else {
+                                        navigator.push(
+                                            DiscoveryMangaDetailsRoute(
+                                                it,
+                                                item.id.substringAfter(':'),
+                                                item.title,
+                                            ),
+                                        )
+                                    }
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -249,7 +285,12 @@ fun SecaoDescoberta(
                             ) {
                                 Text(item.title, style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "${item.format.label()} · Fonte ${item.id.substringBefore(':')}",
+                                    if (ehAnime) {
+                                        item.format.label()
+                                    } else {
+                                        "${item.format.label()} · Fonte " +
+                                            item.id.substringBefore(':')
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -283,6 +324,82 @@ fun SecaoDescoberta(
                 if (state.filteredItems.size > state.visibleItemCount) {
                     Button(onClick = viewModel::showMore, modifier = Modifier.fillMaxWidth()) {
                         Text("Mostrar mais resultados")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EsperaDescoberta() {
+    val context = LocalContext.current
+    val reduzir by remember {
+        context.appGraph.uiPreferences.reduceAnimations
+    }.collectAsState()
+    val alfa = if (reduzir) {
+        0.55f
+    } else {
+        val transicao = rememberInfiniteTransition(
+            label = "espera-descoberta",
+        )
+        val animado by transicao.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.7f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "espera-descoberta-alfa",
+        )
+        animado
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(3) {
+            Card(
+                modifier = Modifier.fillMaxWidth().alpha(alfa),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor =
+                    MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Card(
+                        modifier = Modifier.width(56.dp).height(80.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme
+                                .colorScheme.surfaceContainerHighest,
+                        ),
+                    ) {}
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth(0.7f)
+                                .height(16.dp),
+                            shape = RoundedCornerShape(6.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme
+                                    .colorScheme.surfaceContainerHighest,
+                            ),
+                        ) {}
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth(0.45f)
+                                .height(12.dp),
+                            shape = RoundedCornerShape(6.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme
+                                    .colorScheme.surfaceContainerHighest,
+                            ),
+                        ) {}
                     }
                 }
             }

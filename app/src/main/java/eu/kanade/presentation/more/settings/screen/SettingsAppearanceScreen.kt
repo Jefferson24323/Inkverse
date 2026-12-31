@@ -203,6 +203,15 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     preference = uiPreferences.imagesInDescription,
                     title = stringResource(MR.strings.pref_display_images_description),
                 ),
+                // INKVERSE pacote 217 (Etapa 1): reduzir
+                // animacoes, nasce desligado.
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.reduceAnimations,
+                    title = stringResource(MR.strings.ink_reduzir_animacoes),
+                    subtitle = stringResource(
+                        MR.strings.ink_reduzir_animacoes_resumo,
+                    ),
+                ),
             ),
         )
     }

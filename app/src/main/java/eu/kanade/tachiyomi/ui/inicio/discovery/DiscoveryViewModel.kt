@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.inicio.discovery
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.inkverse.feature.home.discovery.HomeCatalogFormat
@@ -53,6 +54,7 @@ data class DiscoveryUiState(
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class DiscoveryViewModel(
+    private val context: Context,
     private val sourceManager: SourceManager,
 ) : ViewModel() {
 
@@ -104,8 +106,11 @@ class DiscoveryViewModel(
                 )
             }
             try {
+                // INKVERSE pacote 216: mangas e animes no
+                // mesmo catalogo da descoberta.
                 val providers: List<HomeCatalogSearchProvider> =
-                    InstalledSourceHomeSearchProviderFactory(sourceManager).create()
+                    InstalledSourceHomeSearchProviderFactory(sourceManager).create() +
+                        InstalledAnimeSourceHomeSearchProviderFactory(context).create()
                 val result = coordinator.search(query, providers)
                 _state.update { it.copy(isSearching = false, result = result) }
             } catch (error: CancellationException) {

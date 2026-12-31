@@ -2366,3 +2366,63 @@ regressao manual e revisao de servicos externos
 proprietario, sem trocar credencial. Doc em
 `docs/architecture/APP-ADAPTERS-215.md`. Sem migracao,
 sem apagar dado. NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 216 — adaptadores de anime do catalogo unificado
+
+Fatia da arquitetura: a descoberta unificada do Inicio
+(pacotes 129-142) so buscava fontes de manga; o formato
+ANIME existia no catalogo sem adaptador. O 216 liga as
+fontes de anime instaladas ao mesmo catalogo
+(`InstalledAnimeSourceHomeSearchProvider`, chave
+`anime:<id>`, selo Anime, capa e generos, no maximo 4
+fontes ao mesmo tempo), com toque abrindo a ficha de
+anime e o campo virando "Pesquisar mangas e animes".
+Regras da busca global reaproveitadas sem duplicar:
+fonte desativada fora, 18+ so com "Incluir fontes 18+"
+ligado, ocultar ja-na-biblioteca escondendo o salvo;
+busca sem gravar historico/ultima fonte (anonimo sem o
+que pausar). Doc em
+`docs/architecture/ANIME-CATALOG-ADAPTERS-216.md`. Sem
+migracao, sem apagar dado. NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 217 — Etapa 1: reduzir animacoes e skeleton
+
+Zip `Inkverse-etapa1-pacote-para-implementacao`
+recebido em 2026-12-31, copia datada guardada fora do
+repo, diferenciado do snapshot da Etapa 0 e conferido
+contra o main e o plano do pacote 214: snapshot
+anterior aos pacotes 209-216, unico conteudo novo e o
+documento de orientacoes da Etapa 1 (registrado em
+`docs/implementation/ETAPA-1-ORIENTACOES-PARA-
+IMPLEMENTACAO.md` com a conferencia; nenhum codigo do
+zip subiu). Identidade premium, barra flutuante e
+layouts ja existem (74/156/163/175/183-189) e nao foram
+refeitos. A fatia que faltava do plano entrou:
+interruptor "Reduzir animacoes" em Configuracoes ->
+Aparencia (`reduceAnimations`, nasce desligado, textos
+nos tres idiomas) e cartoes de espera (skeleton) na
+descoberta do Inicio no lugar da rodinha, parados com
+o interruptor ligado. Sem migracao, sem apagar dado.
+NOVIDADES pt/en anotado.
+
+## INKVERSE pacote 218 — UI consumindo HomePresentation + Etapa 2 registrada
+
+Ultima fatia da fila da arquitetura: a secao Para
+voce / Novidades pra voce do Inicio consome a
+`HomePresentation` do pacote 149 de verdade — a lista
+exibida e a da apresentacao normalizada (sem
+duplicado, sem titulo em branco, limite por secao) e o
+estado vazio vem de `HomeContentState.EMPTY`. Ordem,
+ranking por generos, exclusao do Continuar, visual e
+toques sao os mesmos dos prints aprovados; nada e
+inventado. Doc em
+`docs/architecture/HOME-PRESENTATION-UI-218.md`. O zip
+da Etapa 2 (conta e sincronizacao) foi diferenciado
+do snapshot da Etapa 1: unico conteudo novo e o
+documento de orientacoes, registrado em
+`docs/implementation/ETAPA-2-ORIENTACOES-PARA-IMPLEMENTACAO.md`
+com a conferencia — a pre-condicao do documento (Etapa
+1 integrada e compilando) nao estava cumprida e a
+decisao de backend e do Jefferson, entao nenhum
+backend, login ou sincronizacao entrou. Sem migracao,
+sem apagar dado. NOVIDADES pt/en anotado.

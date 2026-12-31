@@ -55,8 +55,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
+import app.inkverse.feature.home.HomeContentItem
+import app.inkverse.feature.home.HomeContentSection
+import app.inkverse.feature.home.HomeDestination
+import app.inkverse.feature.home.domain.HomeContentState
 import app.inkverse.feature.home.domain.HomeDashboardPolicy
 import app.inkverse.feature.home.domain.HomeDashboardSummary
+import app.inkverse.feature.home.domain.HomePresentationPolicy
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.components.AppBar
@@ -734,7 +739,7 @@ private fun SecaoNovidadesInicio(
     val generosPorManga = recomendacoes.associate {
         it.mangaId to it.generosCombinados
     }
-    val exibidas = if (principal && recomendacoes.isNotEmpty()) {
+    val ordenadas = if (principal && recomendacoes.isNotEmpty()) {
         val porId = novidades.associateBy { it.mangaId }
         val ranqueadas = recomendacoes.mapNotNull { porId[it.mangaId] }
         val resto = novidades.filter {
@@ -743,6 +748,36 @@ private fun SecaoNovidadesInicio(
         (ranqueadas + resto).ifEmpty { novidades }
     } else {
         novidades
+    }
+    // INKVERSE pacote 218: a secao consome a
+    // HomePresentation (pacote 149) de verdade. A
+    // politica so normaliza o que ja ia pra tela (sem
+    // duplicado, sem titulo em branco, limite por
+    // secao); ordem, ranking, visual e toques sao os
+    // mesmos, e o estado vazio vem da apresentacao.
+    val apresentacao = remember(ordenadas) {
+        HomePresentationPolicy.prepare(
+            listOf(
+                HomeContentSection(
+                    id = "para-voce",
+                    title = "Para voce",
+                    items = ordenadas.map { item ->
+                        HomeContentItem(
+                            id = item.mangaId.toString(),
+                            title = item.mangaTitle,
+                            subtitle = item.chapterName,
+                            destination = HomeDestination.READ,
+                        )
+                    },
+                ),
+            ),
+        )
+    }
+    val exibidas = remember(ordenadas, apresentacao) {
+        val porId = ordenadas.associateBy { it.mangaId }
+        apresentacao.sections.firstOrNull()?.items
+            .orEmpty()
+            .mapNotNull { porId[it.id.toLongOrNull()] }
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(
@@ -789,7 +824,7 @@ private fun SecaoNovidadesInicio(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (exibidas.isEmpty()) {
+        if (apresentacao.state == HomeContentState.EMPTY) {
             Text(
                 text = stringResource(
                     MR.strings.ink_nenhum_capitulo_novo_por_aqui,
