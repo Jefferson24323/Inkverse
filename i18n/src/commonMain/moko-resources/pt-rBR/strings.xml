@@ -2021,4 +2021,6 @@
     <string name="ink_atalho_historico_anime_curto">Histórico</string>
     <string name="ink_atalho_historico_anime">Histórico de anime</string>
     <string name="ink_ver_episodios">Ver episódios</string>
+    <string name="ink_limpar_banco_anime_texto">Remover %1$d entradas de anime do banco de dados?</string>
+    <string name="ink_limpar_banco_anime_preserva">Só saem animes fora da biblioteca, sem histórico, progresso, downloads, categorias ou anotações. Sua biblioteca, seu histórico e seu progresso ficam intactos.</string>
 </resources>

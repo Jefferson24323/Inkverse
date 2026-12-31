@@ -33,6 +33,15 @@ data class Backup(
     @ProtoNumber(114) var backupAnimePreferences: List<BackupAnimeStorePreferences> = emptyList(),
     @ProtoNumber(115) var backupAnimePrivatePreferences: List<BackupAnimeStorePreferences> = emptyList(),
     @ProtoNumber(116) var backupAnimeDownloadQueue: List<BackupAnimeDownload> = emptyList(),
+    // INKVERSE pacote 208 (paridade manga x anime):
+    // backup do Navegar anime. Campos novos; backup
+    // antigo restaura sem eles e versao antiga ignora.
+    // Preferencia de fonte sensivel so no campo 120,
+    // escrito com "configuracoes privadas" ligado.
+    @ProtoNumber(117) var backupAnimeDisabledSources: List<String> = emptyList(),
+    @ProtoNumber(118) var backupAnimeSavedSearches: List<BackupAnimeSavedSearch> = emptyList(),
+    @ProtoNumber(119) var backupAnimeSourcePreferences: List<BackupAnimeStorePreferences> = emptyList(),
+    @ProtoNumber(120) var backupAnimeSourcePrivatePreferences: List<BackupAnimeStorePreferences> = emptyList(),
     // INKVERSE: backup do AniZen/Aniyomi (so leitura; nunca escrevemos
     // nestes campos). Backup proprio nao os tem e restaura como antes.
     @ProtoNumber(501) var backupAniZenAnime: List<BackupAniZenAnime> = emptyList(),

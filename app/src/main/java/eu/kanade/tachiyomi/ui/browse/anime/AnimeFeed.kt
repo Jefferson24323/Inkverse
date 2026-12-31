@@ -224,6 +224,35 @@ object AnimeFeed {
         guardar(context, carregar(context).filter { it.id != id })
     }
 
+    // INKVERSE pacote 208: restaurar backup soma as
+    // buscas salvas as que ja estao no aparelho, sem
+    // duplicar pelo id e sem passar do limite. Busca
+    // invalida do arquivo e ignorada, sem crashar.
+    fun mesclarRestauradas(
+        context: Context,
+        restauradas: List<BuscaSalvaFeed>,
+    ) {
+        val atuais = carregar(context)
+        val ids = atuais.map { it.id }.toMutableSet()
+        val mescladas = atuais.toMutableList()
+        for (salva in restauradas) {
+            if (salva.id.isBlank() || salva.nome.isBlank() ||
+                salva.modo !in MODOS
+            ) {
+                continue
+            }
+            if (ids.add(salva.id)) {
+                mescladas += salva.copy(
+                    nome = salva.nome.take(MAXIMO_NOME),
+                    termo = salva.termo.take(MAXIMO_TERMO),
+                    filtrosJson = salva.filtrosJson
+                        .take(MAXIMO_FILTROS_JSON),
+                )
+            }
+        }
+        guardar(context, mescladas.take(MAXIMO_SALVAS))
+    }
+
     fun nomeAutomatico(fonteNome: String?, modo: String, termo: String): String {
         val fonte = fonteNome?.takeIf { it.isNotBlank() } ?: "Fonte"
         val nome = when (modo) {

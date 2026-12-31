@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeDownload
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeFolder
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeStorePreferences
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracker
 import eu.kanade.tachiyomi.data.backup.models.BooleanPreferenceValue
@@ -19,6 +20,9 @@ import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFeed
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
+import eu.kanade.tachiyomi.ui.browse.anime.BuscaSalvaFeed
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
 import kotlinx.coroutines.CancellationException
@@ -52,6 +56,11 @@ class AnimeRestorer(
         preferencias: List<BackupAnimeStorePreferences> = emptyList(),
         preferenciasPrivadas: List<BackupAnimeStorePreferences> = emptyList(),
         filaDownloads: List<BackupAnimeDownload> = emptyList(),
+        // INKVERSE pacote 208: backup do Navegar anime.
+        fontesDesativadas: List<String> = emptyList(),
+        buscasSalvas: List<BackupAnimeSavedSearch> = emptyList(),
+        preferenciasFontes: List<BackupAnimeStorePreferences> = emptyList(),
+        preferenciasFontesPrivadas: List<BackupAnimeStorePreferences> = emptyList(),
         incluirHistorico: Boolean = true,
         incluirTrackers: Boolean = true,
         incluirFilaDownloads: Boolean = true,
@@ -187,11 +196,34 @@ class AnimeRestorer(
             restaurarTrackers(trackers)
         }
         if (incluirPreferencias) {
+            // Pacote 208: guarda o Navegar atual antes,
+            // porque backup antigo traz desativadas e
+            // buscas salvas dentro das preferencias
+            // gerais e sobrescreveria o aparelho.
+            val desativadasAtuais = context
+                .getSharedPreferences(
+                    AnimeBackupCreator.PREFS_ANIME,
+                    Context.MODE_PRIVATE,
+                )
+                .getStringSet(
+                    AnimeBackupCreator.CHAVE_DESATIVADAS,
+                    emptySet(),
+                )
+                .orEmpty()
+            val buscasAtuais = AnimeFeed.carregar(context)
             restaurarPreferencias(preferencias)
             // Privada so existe no arquivo se o backup foi
             // criado com "configuracoes privadas" ligado,
             // igual ao manga: restaurar aplica o que veio.
             restaurarPreferencias(preferenciasPrivadas)
+            restaurarNavegarAnime(
+                desativadasAtuais = desativadasAtuais,
+                buscasAtuais = buscasAtuais,
+                fontesDesativadas = fontesDesativadas,
+                buscasSalvas = buscasSalvas,
+                preferenciasFontes = preferenciasFontes,
+                preferenciasFontesPrivadas = preferenciasFontesPrivadas,
+            )
         }
         if (incluirFilaDownloads) {
             restaurarFilaDownloads(filaDownloads)
@@ -237,6 +269,112 @@ class AnimeRestorer(
         for (arquivo in lista) {
             if (arquivo.store !in
                 AnimeBackupCreator.ARQUIVOS_PREFERENCIAS
+            ) {
+                continue
+            }
+            val editor = context.getSharedPreferences(
+                arquivo.store,
+                Context.MODE_PRIVATE,
+            ).edit()
+            for (preferencia in arquivo.prefs) {
+                when (val valor = preferencia.value) {
+                    is IntPreferenceValue -> editor.putInt(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is LongPreferenceValue -> editor.putLong(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is FloatPreferenceValue -> editor.putFloat(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is BooleanPreferenceValue -> editor.putBoolean(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is StringPreferenceValue -> editor.putString(
+                        preferencia.key,
+                        valor.value,
+                    )
+                    is StringSetPreferenceValue ->
+                        editor.putStringSet(
+                            preferencia.key,
+                            valor.value,
+                        )
+                }
+            }
+            editor.apply()
+        }
+    }
+
+    // INKVERSE pacote 208: Navegar anime de volta
+    // somando, sem apagar o que ja esta no aparelho:
+    // fontes desativadas juntam, buscas salvas do
+    // Feed juntam pelo id e as preferencias de cada
+    // fonte voltam pro arquivo source_<id> dela.
+    // Nome de arquivo fora do padrao e ignorado, pra
+    // backup adulterado nao escrever em qualquer
+    // preferencia.
+    private fun restaurarNavegarAnime(
+        desativadasAtuais: Set<String>,
+        buscasAtuais: List<BuscaSalvaFeed>,
+        fontesDesativadas: List<String>,
+        buscasSalvas: List<BackupAnimeSavedSearch>,
+        preferenciasFontes: List<BackupAnimeStorePreferences>,
+        preferenciasFontesPrivadas: List<BackupAnimeStorePreferences>,
+    ) {
+        val prefs = context.getSharedPreferences(
+            AnimeBackupCreator.PREFS_ANIME,
+            Context.MODE_PRIVATE,
+        )
+        val desativadasAgora = prefs
+            .getStringSet(
+                AnimeBackupCreator.CHAVE_DESATIVADAS,
+                emptySet(),
+            )
+            .orEmpty()
+        prefs.edit()
+            .putStringSet(
+                AnimeBackupCreator.CHAVE_DESATIVADAS,
+                desativadasAtuais + desativadasAgora +
+                    fontesDesativadas,
+            )
+            .apply()
+        AnimeFeed.mesclarRestauradas(
+            context,
+            buscasAtuais + AnimeFeed.carregar(context) + buscasSalvas.map { salva ->
+                BuscaSalvaFeed(
+                    id = salva.id,
+                    fonteId = salva.source,
+                    fonteNome = salva.sourceName
+                        .ifBlank { "Fonte de anime" },
+                    pacote = salva.packageName,
+                    nome = salva.name,
+                    termo = salva.query,
+                    modo = salva.mode,
+                    filtrosJson = salva.filtersJson,
+                )
+            },
+        )
+        restaurarPreferenciasFontes(preferenciasFontes)
+        restaurarPreferenciasFontes(preferenciasFontesPrivadas)
+        // Fonte em cache leu o valor antigo ao nascer:
+        // recria na proxima abertura, igual ao mudar a
+        // preferencia na tela da fonte.
+        AnimeFontes.invalidar()
+    }
+
+    private fun restaurarPreferenciasFontes(
+        lista: List<BackupAnimeStorePreferences>,
+    ) {
+        for (arquivo in lista) {
+            val fonteId = arquivo.store
+                .removePrefix("source_")
+                .toLongOrNull()
+            if (fonteId == null ||
+                arquivo.store != "source_" + fonteId
             ) {
                 continue
             }

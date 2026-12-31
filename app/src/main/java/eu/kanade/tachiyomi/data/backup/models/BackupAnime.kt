@@ -126,3 +126,19 @@ class BackupAnimeDownload(
     @ProtoNumber(8) var server: String = "",
     @ProtoNumber(9) var quality: Int? = null,
 )
+
+// INKVERSE pacote 208: busca salva do Feed de anime
+// (fonte, nome, termo, modo e filtros), igual a busca
+// salva do manga entra no backup. Restaurar soma as
+// que ja estao no aparelho, sem duplicar pelo id.
+@Serializable
+class BackupAnimeSavedSearch(
+    @ProtoNumber(1) var id: String = "",
+    @ProtoNumber(2) var source: Long = 0,
+    @ProtoNumber(3) var sourceName: String = "",
+    @ProtoNumber(4) var packageName: String = "",
+    @ProtoNumber(5) var name: String = "",
+    @ProtoNumber(6) var query: String = "",
+    @ProtoNumber(7) var mode: String = "",
+    @ProtoNumber(8) var filtersJson: String = "",
+)

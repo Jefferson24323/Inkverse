@@ -133,6 +133,11 @@ class BackupCreator(
                             backupAnimePrivatePreferences =
                             anime.preferenciasPrivadas,
                             backupAnimeDownloadQueue = anime.filaDownloads,
+                            backupAnimeDisabledSources = anime.fontesDesativadas,
+                            backupAnimeSavedSearches = anime.buscasSalvas,
+                            backupAnimeSourcePreferences = anime.preferenciasFontes,
+                            backupAnimeSourcePrivatePreferences =
+                            anime.preferenciasFontesPrivadas,
                         ),
                     )
                     if (writer.isEmpty) {

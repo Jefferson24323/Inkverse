@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.create.creators
 import android.content.Context
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeDownload
@@ -10,6 +11,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnimeEpisode
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeFolder
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeRepository
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeStorePreferences
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracker
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
@@ -20,7 +22,10 @@ import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFeed
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EstadoDownloadAnime
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import tachiyomi.data.Database
 
@@ -47,6 +52,11 @@ class AnimeBackupCreator(
         val preferencias: List<BackupAnimeStorePreferences> = emptyList(),
         val preferenciasPrivadas: List<BackupAnimeStorePreferences> = emptyList(),
         val filaDownloads: List<BackupAnimeDownload> = emptyList(),
+        // INKVERSE pacote 208: backup do Navegar anime.
+        val fontesDesativadas: List<String> = emptyList(),
+        val buscasSalvas: List<BackupAnimeSavedSearch> = emptyList(),
+        val preferenciasFontes: List<BackupAnimeStorePreferences> = emptyList(),
+        val preferenciasFontesPrivadas: List<BackupAnimeStorePreferences> = emptyList(),
     )
 
     // INKVERSE pacote 197: opcoes granulares iguais as
@@ -184,6 +194,38 @@ class AnimeBackupCreator(
         } else {
             PreferenciasSeparadas(emptyList(), emptyList())
         }
+        // INKVERSE pacote 208: Navegar anime no backup,
+        // junto das configuracoes do anime (mesmo
+        // interruptor). Desativadas e buscas salvas tem
+        // campo proprio pra restaurar somando, sem
+        // sobrescrever o que ja esta no aparelho.
+        val fontesDesativadas = if (incluirPreferencias) {
+            prefs.getStringSet(CHAVE_DESATIVADAS, emptySet())
+                .orEmpty().toList()
+        } else {
+            emptyList()
+        }
+        val buscasSalvas = if (incluirPreferencias) {
+            AnimeFeed.carregar(context).map { salva ->
+                BackupAnimeSavedSearch(
+                    id = salva.id,
+                    source = salva.fonteId,
+                    sourceName = salva.fonteNome,
+                    packageName = salva.pacote,
+                    name = salva.nome,
+                    query = salva.termo,
+                    mode = salva.modo,
+                    filtersJson = salva.filtrosJson,
+                )
+            }
+        } else {
+            emptyList()
+        }
+        val preferenciasFontes = if (incluirPreferencias) {
+            preferenciasFontesAnime(incluirPrivadas)
+        } else {
+            PreferenciasSeparadas(emptyList(), emptyList())
+        }
         return Resultado(
             animes = animes,
             repositorios = repositorios,
@@ -203,6 +245,10 @@ class AnimeBackupCreator(
             } else {
                 emptyList()
             },
+            fontesDesativadas = fontesDesativadas,
+            buscasSalvas = buscasSalvas,
+            preferenciasFontes = preferenciasFontes.normais,
+            preferenciasFontesPrivadas = preferenciasFontes.privadas,
         )
     }
 
@@ -330,6 +376,96 @@ class AnimeBackupCreator(
         return PreferenciasSeparadas(normais, privadas)
     }
 
+    // INKVERSE pacote 208: preferencias proprias de
+    // cada fonte de anime configuravel, igual as
+    // preferencias de fonte do manga. O arquivo e o
+    // source_<id> que a API de anime usa; chave
+    // sensivel so entra na lista privada, escrita so
+    // com "configuracoes privadas" ligado. Fonte que
+    // nao carrega nao trava o backup.
+    private suspend fun preferenciasFontesAnime(
+        incluirPrivadas: Boolean,
+    ): PreferenciasSeparadas {
+        val normais = mutableListOf<BackupAnimeStorePreferences>()
+        val privadas = mutableListOf<BackupAnimeStorePreferences>()
+        try {
+            AnimeFontes.carregar(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return PreferenciasSeparadas(emptyList(), emptyList())
+        }
+        val fontes = AnimeFontes.fontes
+            .mapNotNull { carregada ->
+                val fonte = carregada.fonte as? ConfigurableAnimeSource
+                    ?: return@mapNotNull null
+                carregada.id to fonte
+            }
+            .distinctBy { it.first }
+        for ((fonteId, fonte) in fontes) {
+            val todas = try {
+                fonte.getSourcePreferences().all
+            } catch (e: Exception) {
+                continue
+            }
+            val normaisFonte = mutableListOf<BackupPreference>()
+            val privadasFonte = mutableListOf<BackupPreference>()
+            for ((chave, valor) in todas) {
+                val preferencia = when (valor) {
+                    is Int -> BackupPreference(
+                        chave,
+                        IntPreferenceValue(valor),
+                    )
+                    is Long -> BackupPreference(
+                        chave,
+                        LongPreferenceValue(valor),
+                    )
+                    is Float -> BackupPreference(
+                        chave,
+                        FloatPreferenceValue(valor),
+                    )
+                    is Boolean -> BackupPreference(
+                        chave,
+                        BooleanPreferenceValue(valor),
+                    )
+                    is String -> BackupPreference(
+                        chave,
+                        StringPreferenceValue(valor),
+                    )
+                    is Set<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val textos = valor as? Set<String>
+                        textos?.let {
+                            BackupPreference(
+                                chave,
+                                StringSetPreferenceValue(it),
+                            )
+                        }
+                    }
+                    else -> null
+                } ?: continue
+                if (chaveSensivel(chave)) {
+                    privadasFonte += preferencia
+                } else {
+                    normaisFonte += preferencia
+                }
+            }
+            if (normaisFonte.isNotEmpty()) {
+                normais += BackupAnimeStorePreferences(
+                    store = "source_" + fonteId,
+                    prefs = normaisFonte,
+                )
+            }
+            if (incluirPrivadas && privadasFonte.isNotEmpty()) {
+                privadas += BackupAnimeStorePreferences(
+                    store = "source_" + fonteId,
+                    prefs = privadasFonte,
+                )
+            }
+        }
+        return PreferenciasSeparadas(normais, privadas)
+    }
+
     private fun chaveSensivel(chave: String): Boolean {
         val minuscula = chave.lowercase()
         return minuscula.startsWith("__private_") ||
@@ -362,6 +498,8 @@ class AnimeBackupCreator(
         const val CHAVE_REPOSITORIOS = "repositorios_anime"
         const val CHAVE_FIXADAS = "fontes_anime_fixadas"
         const val CHAVE_ULTIMA_FONTE = "fonte_anime_ultima_utilizada"
+        const val CHAVE_DESATIVADAS = "fontes_desativadas"
+        const val CHAVE_BUSCAS_SALVAS = "feed_buscas_salvas_v1"
         const val PREFS_MONITORAMENTO = "inkverse_monitoramento"
 
         // Arquivos de preferencias do anime/player/
@@ -380,6 +518,10 @@ class AnimeBackupCreator(
             CHAVE_REPOSITORIOS,
             CHAVE_FIXADAS,
             CHAVE_ULTIMA_FONTE,
+            // Pacote 208: campo proprio, pra restaurar
+            // somando em vez de sobrescrever.
+            CHAVE_DESATIVADAS,
+            CHAVE_BUSCAS_SALVAS,
         )
 
         private val TRECHOS_SENSIVEIS = listOf(

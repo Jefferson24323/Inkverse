@@ -110,4 +110,8 @@
         <item quantity="many">%1$s páginas</item>
         <item quantity="other">%1$s páginas</item>
     </plurals>
+    <plurals name="ink_limpar_banco_anime_contagem">
+        <item quantity="one">%1$d anime fora da biblioteca na base de dados</item>
+        <item quantity="other">%1$d animes fora da biblioteca na base de dados</item>
+    </plurals>
 </resources>

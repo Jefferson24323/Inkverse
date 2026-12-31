@@ -3,6 +3,7 @@ package eu.kanade.presentation.more.settings.screen.advanced
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +39,9 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeLimparBanco
+import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
+import eu.kanade.tachiyomi.ui.browse.anime.lembrarMidiaDivisao
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +74,19 @@ import tachiyomi.presentation.core.util.selectedBackground
 fun ClearDatabaseScreen() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    // INKVERSE pacote 208 (paridade manga x anime):
+    // limpar banco com divisao Mangas | Animes, igual
+    // as outras telas. O lado anime tem contagem
+    // previa por fonte e confirmacao antes de apagar.
+    var midia by lembrarMidiaDivisao("limpar_banco")
+    if (midia == 1) {
+        AnimeLimparBanco(
+            midia = midia,
+            onMudarMidia = { midia = it },
+            onVoltar = navigator::pop,
+        )
+        return
+    }
     val viewModel = metroViewModel<ClearDatabaseViewModel>()
     val state by viewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -161,25 +178,32 @@ fun ClearDatabaseScreen() {
                     )
                 },
             ) { contentPadding ->
-                if (s.items.isEmpty()) {
-                    EmptyScreen(
-                        message = stringResource(MR.strings.database_clean),
-                        modifier = Modifier.padding(contentPadding),
+                Column(modifier = Modifier.padding(contentPadding)) {
+                    DivisaoMangasAnimes(
+                        midia = estadoMidia.intValue,
+                        onMudar = { midia = it },
                     )
-                } else {
-                    LazyColumnWithAction(
-                        contentPadding = contentPadding,
-                        actionLabel = stringResource(MR.strings.action_delete),
-                        actionEnabled = s.selection.isNotEmpty(),
-                        onClickAction = viewModel::showConfirmation,
-                    ) {
-                        items(s.items) { sourceWithCount ->
-                            ClearDatabaseItem(
-                                source = sourceWithCount.source,
-                                count = sourceWithCount.count,
-                                isSelected = s.selection.contains(sourceWithCount.id),
-                                onClickSelect = { viewModel.toggleSelection(sourceWithCount.source) },
-                            )
+                    if (s.items.isEmpty()) {
+                        EmptyScreen(
+                            message = stringResource(MR.strings.database_clean),
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        LazyColumnWithAction(
+                            contentPadding = PaddingValues(0.dp),
+                            actionLabel = stringResource(MR.strings.action_delete),
+                            actionEnabled = s.selection.isNotEmpty(),
+                            onClickAction = viewModel::showConfirmation,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            items(s.items) { sourceWithCount ->
+                                ClearDatabaseItem(
+                                    source = sourceWithCount.source,
+                                    count = sourceWithCount.count,
+                                    isSelected = s.selection.contains(sourceWithCount.id),
+                                    onClickSelect = { viewModel.toggleSelection(sourceWithCount.source) },
+                                )
+                            }
                         }
                     }
                 }

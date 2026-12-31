@@ -2214,4 +2214,6 @@
     <string name="ink_atalho_historico_anime_curto">History</string>
     <string name="ink_atalho_historico_anime">Anime history</string>
     <string name="ink_ver_episodios">View episodes</string>
+    <string name="ink_limpar_banco_anime_texto">Remove %1$d anime entries from the database?</string>
+    <string name="ink_limpar_banco_anime_preserva">Only anime outside your library with no history, progress, downloads, categories or notes are removed. Your library, history and progress stay untouched.</string>
 </resources>

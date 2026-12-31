@@ -139,4 +139,8 @@
         <item quantity="one">%1$d non-library entry in database</item>
         <item quantity="other">%1$d non-library entries in database</item>
     </plurals>
+    <plurals name="ink_limpar_banco_anime_contagem">
+        <item quantity="one">%1$d non-library anime in database</item>
+        <item quantity="other">%1$d non-library anime in database</item>
+    </plurals>
 </resources>

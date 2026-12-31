@@ -1202,3 +1202,72 @@ JOIN anime a ON a.id = h.anime_id
 WHERE a.genre IS NOT NULL AND a.genre != ''
 ORDER BY h.watched_at DESC
 LIMIT 200;
+
+-- INKVERSE pacote 208 (paridade manga x anime, leva
+-- final): limpar banco de anime igual ao do manga.
+-- Candidato e so anime fora da biblioteca sem nada do
+-- usuario: sem historico, sem episodio assistido ou
+-- em progresso, sem categoria, pasta, assistir
+-- depois, anotacao nem capa personalizada. Download
+-- e vinculo de monitoramento sao conferidos na tela
+-- antes de contar e de apagar. Nada sai sozinho: a
+-- tela mostra a contagem por fonte e pede confirmacao.
+getAnimeLimparBancoCandidatos:
+SELECT a.id, a.source_id, a.url
+FROM anime a
+WHERE
+    a.favorite = 0
+    AND a.custom_thumbnail_url IS NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_history h WHERE h.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_episode e
+        WHERE e.anime_id = a.id
+        AND (e.seen = 1 OR e.last_position_ms > 0)
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_categories c WHERE c.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_folders f WHERE f.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_watch_later w WHERE w.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_note n WHERE n.anime_id = a.id
+    );
+
+-- Apaga so os ids confirmados na tela, conferindo de
+-- novo todas as protecoes: se algo virou biblioteca,
+-- historico ou progresso depois da contagem, fica.
+deleteAnimeLimparBancoPorIds:
+DELETE FROM anime
+WHERE id IN :ids
+AND id IN (
+    SELECT a.id FROM anime a
+    WHERE
+    a.favorite = 0
+    AND a.custom_thumbnail_url IS NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_history h WHERE h.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_episode e
+        WHERE e.anime_id = a.id
+        AND (e.seen = 1 OR e.last_position_ms > 0)
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_categories c WHERE c.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_folders f WHERE f.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_watch_later w WHERE w.anime_id = a.id
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM anime_note n WHERE n.anime_id = a.id
+    )
+);

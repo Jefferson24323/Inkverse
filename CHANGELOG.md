@@ -2217,3 +2217,24 @@ no banco. Manual continua sem limite (191), limite só
 onde já existia, nada automático nasce ligado.
 NOVIDADES pt/en anotado. Sem apagar dado, função,
 biblioteca, histórico ou progresso.
+
+## INKVERSE pacote 208 — paridade mangá x anime (leva final)
+
+Limpar banco de anime igual ao do mangá: a tela
+Limpar banco ganha divisão Mangás | Animes, o lado
+anime lista as fontes com a contagem prévia do que
+sairia, selecionar tudo/inverter e confirmação com o
+total antes de apagar. Só sai anime fora da
+biblioteca sem histórico, progresso, categoria,
+pasta, assistir depois, anotação, capa
+personalizada, download ou vínculo de monitoramento;
+a exclusão confere as proteções de novo e nada é
+apagado sozinho. Backup do Navegar anime: fontes
+desativadas, buscas salvas do Feed e preferências de
+cada fonte de anime em campos novos (117 a 120),
+restaurando somando sem apagar o que já está no
+aparelho; preferência sensível de fonte só com
+"configurações privadas" ligado, igual ao mangá.
+Backup antigo restaura como antes. Com o 208 fecha a
+auditoria de paridade mangá × anime (193 a 208).
+NOVIDADES pt/en anotado.
