@@ -2857,6 +2857,19 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 244
+
+Etapa 11, segunda fatia: endereco do APK da extensao so
+https. O anime ja recusava APK sem https e redirecionamento
+que sai do https; o manga baixava de qualquer endereco e so
+conferia a assinatura depois. Agora instalar e atualizar
+extensao de manga recusa APK sem https antes de baixar e
+redirecionamento que sai do https antes de gravar, igual ao
+anime e as lojas do pacote 243. Loja antiga salva nao e
+apagada e extensao ja instalada nao e tocada. Sem
+chave/token no app, conta por ultimo, Etapa 6 dispensada.
+NOVIDADES anotado pt+en.
+
 ## INKVERSE pacote 243
 
 Etapa 11, primeira fatia: seguranca avancada. Modelo de

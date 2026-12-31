@@ -13,6 +13,8 @@
 
 ## Português
 
+- Segurança: o download do APK de extensão de mangá agora só aceita endereço https, igual ao de anime. Extensão já instalada continua como está.
+
 - Segurança: loja de extensões de mangá agora só aceita endereço https, igual à de anime, pra ninguém trocar o índice da loja no caminho. Loja já salva continua como está.
 
 - O Histórico de versões agora abre dentro do app: dá pra ver todas as versões e as notas de cada uma sem sair pro navegador, com a versão instalada marcada.
@@ -22,6 +24,8 @@
 - O modo noturno com preto absoluto agora funciona de verdade em qualquer layout do app: com ele ligado, o fundo das telas fica preto puro, mantendo as cores de destaque e os cartões. Ligar e desligar muda na hora.
 
 ## English
+
+- Security: manga extension APK downloads now only accept https addresses, like anime already did. Extensions already installed stay as they are.
 
 - Security: manga extension stores now only accept https addresses, like anime stores already did, so nobody can swap a store index in transit. Stores already saved stay as they are.
 

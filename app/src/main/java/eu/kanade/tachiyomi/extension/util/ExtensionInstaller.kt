@@ -72,9 +72,24 @@ class ExtensionInstaller(
         val job = scope.launch {
             val tmpFile = File(context.cacheDir, "extension_${extension.pkgName}.apk")
             try {
+                // INKVERSE pacote 244 (Etapa 11): APK de extensao
+                // de manga so por https, igual ao anime e as lojas
+                // do pacote 243. Endereco http pode ser trocado no
+                // caminho (MITM) antes da conferencia de assinatura.
+                // Extensao ja instalada nao e tocada: so o download
+                // novo (instalar ou atualizar) e recusado.
+                require(extension.apkUrl.trim().startsWith("https://", ignoreCase = true)) {
+                    "Endereço do APK sem https recusado por segurança. " +
+                        "Use uma loja de extensões https."
+                }
                 step.value = InstallStep.Downloading
-                val request = Request.Builder().url(extension.apkUrl).build()
+                val request = Request.Builder().url(extension.apkUrl.trim()).build()
                 httpClient.newCall(request).await().use { response ->
+                    // Redirecionamento que sai do https tambem
+                    // recusa, antes de gravar qualquer byte do APK.
+                    require(response.request.url.isHttps) {
+                        "O download do APK saiu do https e foi cancelado por segurança."
+                    }
                     if (!response.isSuccessful) {
                         throw Exception("Failed to download extension")
                     }
