@@ -1494,6 +1494,7 @@
     <string name="ink_play_filme">Filme</string>
     <string name="ink_play_serie">Série</string>
     <string name="ink_play_suporta">Suporta</string>
+    <string name="ink_play_sem_fonte_categoria">Nenhuma fonte habilitada suporta esta categoria ainda. As extensões de anime instaladas só declaram Anime; filmes, séries e doramas aparecem quando uma fonte declarar.</string>
     <string name="ink_player_de_video">Player de vídeo</string>
     <string name="ink_player_interno">Player interno</string>
     <string name="ink_popular">Popular</string>

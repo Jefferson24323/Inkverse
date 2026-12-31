@@ -2599,3 +2599,22 @@ falsa, nenhum dado tocado. Conta/sincronização segue
 por último (decisão do Jefferson em 2026-12-31). Sem
 migração; textos novos nos três idiomas e NOVIDADES
 anotado pt+en.
+
+## INKVERSE pacote 228 — Etapa 5 pesquisa Play por categoria
+
+Terceira fatia da Etapa 5 (fila do pacote 227):
+pesquisa unificada por categoria na busca global
+existente, com chips Todos/Filme/Série/Anime/Dorama.
+Só entra fonte instalada e habilitada que declara o
+tipo e a capacidade SEARCH no contrato do pacote 226;
+a extensão de anime atual declara `LEGACY_ANIME`, então
+entra em Anime/Todos e nunca em Filme, Série ou Dorama
+por presunção, e categoria sem fonte compatível mostra
+aviso honesto, sem tela falsa. Concorrência limitada,
+timeout, cancelamento, 18+, ocultar na biblioteca e
+fonte identificada no grupo seguem como já valiam.
+Nenhuma extensão existente substituída, nenhuma fonte
+embutida, nenhum scraping, nenhum dado tocado.
+Conta/sincronização segue por último (decisão do
+Jefferson em 2026-12-31). Sem migração; texto novo nos
+três idiomas e NOVIDADES anotado pt+en.

@@ -55,6 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.inkverse.feature.watch.PlayCapability
+import app.inkverse.feature.watch.PlaySourceCapabilities
+import app.inkverse.feature.watch.WatchContentType
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
@@ -182,6 +185,12 @@ fun AnimeBuscaGlobalContent(
                 .globalSearchFilterState.get(),
         )
     }
+    // INKVERSE pacote 228 (Etapa 5): categoria do
+    // Play escolhida na pesquisa unificada; null
+    // e todas as categorias que a fonte declara.
+    var tipoPlay by remember {
+        mutableStateOf<WatchContentType?>(null)
+    }
     var resultados by remember {
         mutableStateOf<List<ResultadoBuscaGlobal>>(emptyList())
     }
@@ -199,7 +208,11 @@ fun AnimeBuscaGlobalContent(
         navigator.push(AnimeDetailsRoute(fonte.id, anime.url))
     }
 
-    fun executarBusca(textoAlvo: String, incluirAdultasAlvo: Boolean) {
+    fun executarBusca(
+        textoAlvo: String,
+        incluirAdultasAlvo: Boolean,
+        tipoAlvo: WatchContentType? = tipoPlay,
+    ) {
         val texto = textoAlvo.trim()
         if (texto.isBlank()) return
         // Busca nova cancela a anterior: resposta velha nunca
@@ -211,7 +224,25 @@ fun AnimeBuscaGlobalContent(
         val fixadas = carregarFixadas(context)
         val fontes = estado.fontesCarregadas.filter { carregada ->
             val chave = "fonte:" + carregada.id
-            chave !in estado.fontesDesativadas &&
+            // INKVERSE pacote 228 (Etapa 5): so
+            // fonte habilitada compativel com a
+            // categoria. Extensao de anime atual
+            // declara LEGACY_ANIME (pacote 226):
+            // entra em Anime/Todos, nunca em
+            // Filme, Serie ou Dorama por presuncao.
+            val capacidades =
+                PlaySourceCapabilities.LEGACY_ANIME
+            val compativel = if (tipoAlvo == null) {
+                PlayCapability.SEARCH in
+                    capacidades.capabilities
+            } else {
+                capacidades.supports(
+                    tipoAlvo,
+                    PlayCapability.SEARCH,
+                )
+            }
+            compativel &&
+                chave !in estado.fontesDesativadas &&
                 carregada.pacote !in estado.fontesDesativadas &&
                 (incluirAdultasAlvo || !carregada.adulta) &&
                 (
@@ -446,6 +477,61 @@ fun AnimeBuscaGlobalContent(
                 Text(text = stringResource(MR.strings.ink_buscar), color = Color.White)
             }
         }
+        // INKVERSE pacote 228 (Etapa 5): chips de
+        // categoria do Play; trocar a categoria
+        // refaz a busca so nas fontes compativeis.
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            item {
+                FilterChip(
+                    selected = tipoPlay == null,
+                    onClick = {
+                        tipoPlay = null
+                        if (termoBuscado.isNotBlank()) {
+                            executarBusca(
+                                termoBuscado,
+                                incluirAdultas,
+                                null,
+                            )
+                        }
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_todos,
+                            ),
+                        )
+                    },
+                )
+            }
+            items(
+                listOf(
+                    WatchContentType.MOVIE,
+                    WatchContentType.SERIES,
+                    WatchContentType.ANIME,
+                    WatchContentType.DRAMA,
+                ),
+            ) { tipo ->
+                FilterChip(
+                    selected = tipoPlay == tipo,
+                    onClick = {
+                        tipoPlay = tipo
+                        if (termoBuscado.isNotBlank()) {
+                            executarBusca(
+                                termoBuscado,
+                                incluirAdultas,
+                                tipo,
+                            )
+                        }
+                    },
+                    label = {
+                        Text(rotuloTipoPlay(tipo))
+                    },
+                )
+            }
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 4.dp),
@@ -574,7 +660,19 @@ fun AnimeBuscaGlobalContent(
             resultados.isEmpty() -> {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = stringResource(MR.strings.ink_nenhuma_fonte_entrou_nesta_busca),
+                    text = stringResource(
+                        if (
+                            tipoPlay != null &&
+                            tipoPlay !=
+                            WatchContentType.ANIME
+                        ) {
+                            MR.strings
+                                .ink_play_sem_fonte_categoria
+                        } else {
+                            MR.strings
+                                .ink_nenhuma_fonte_entrou_nesta_busca
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -702,6 +800,8 @@ private fun GrupoBuscaGlobal(
                 )
                 Text(
                     text = rotuloIdiomaBusca(fonte.idioma) +
+                        " \u2022 " +
+                        rotuloTipoPlay(WatchContentType.ANIME) +
                         if (fonte.adulta) " \u2022 18+" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

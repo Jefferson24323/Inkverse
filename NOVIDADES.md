@@ -8,9 +8,14 @@
 
 
 
-<!-- ate-pacote: 227 -->
+<!-- ate-pacote: 228 -->
 
 ## Português
+
+- A busca global ganhou chips de categoria do Play
+  (Todos, Filme, Série, Anime e Dorama): a pesquisa
+  só usa fontes habilitadas que suportam a categoria
+  escolhida, e avisa quando nenhuma fonte suporta.
 
 - A lista de extensões de anime agora mostra o que
   cada uma suporta: o tipo de conteúdo e as
@@ -18,6 +23,11 @@
   e reprodução), também nos detalhes da extensão.
 
 ## English
+
+- Global search gained Play category chips (All,
+  Movie, Series, Anime and Drama): search only uses
+  enabled sources that support the chosen category,
+  and says so when no source supports it.
 
 - The anime extension list now shows what each one
   supports: content type and capabilities (catalog,
