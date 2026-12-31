@@ -112,6 +112,10 @@ internal data class LeituraMotorPlayer(
     val pausadoCache: Boolean,
     val terminou: Boolean,
     val capitulosLidos: List<CapituloPlayer>?,
+    // INKVERSE pacote 252: tamanho de exibicao do video
+    // (dwidth/dheight do MPV). Zero = ainda nao sabe.
+    val larguraVideo: Int = 0,
+    val alturaVideo: Int = 0,
 )
 
 // INKVERSE (auditoria 38): capitulo do MPV, ja com o tipo

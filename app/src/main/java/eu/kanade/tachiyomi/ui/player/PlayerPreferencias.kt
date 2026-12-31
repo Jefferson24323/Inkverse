@@ -145,6 +145,11 @@ data class ConfigPlayer(
     // botoes, textos, barra de tempo e alvos de toque
     // juntos, sem mudar o video.
     val tamanhoControles: String = "normal",
+    // INKVERSE pacote 252: video vertical (9:16) em pe
+    // automatico. "sem_cortar" (padrao) mostra o video
+    // inteiro; "tela_cheia" preenche cortando um pouco;
+    // "desligado" nao gira sozinho.
+    val videoVertical: String = "sem_cortar",
 )
 
 object PlayerPreferencias {
@@ -308,6 +313,10 @@ object PlayerPreferencias {
                 guardado.getString("tamanho_controles", "normal")
                     ?: "normal"
                 ).takeIf { it in TAMANHOS_CONTROLES } ?: "normal",
+            videoVertical = (
+                guardado.getString("video_vertical", "sem_cortar")
+                    ?: "sem_cortar"
+                ).takeIf { it in VIDEOS_VERTICAIS } ?: "sem_cortar",
         )
     }
 
@@ -599,6 +608,10 @@ object PlayerPreferencias {
         return prefTexto(context, "proporcao_tela", "ajustar")
     }
 
+    fun prefVideoVertical(context: Context): Preference<String> {
+        return prefTexto(context, "video_vertical", "sem_cortar")
+    }
+
     // Botao de proporcao no player grava direto, pra lembrar
     // na proxima abertura (auditoria 37).
     fun salvarProporcaoTela(context: Context, valor: String) {
@@ -857,6 +870,8 @@ object PlayerPreferencias {
     private val FONTES_LEGENDA = setOf("padrao", "sans", "serif", "mono")
     private val POSICOES_LEGENDA = setOf(100, 95, 90, 85, 80)
     private val PROPORCOES_TELA = setOf("ajustar", "preencher", "esticar")
+    private val VIDEOS_VERTICAIS =
+        setOf("sem_cortar", "tela_cheia", "desligado")
     private val DECODIFICADORES = setOf(
         "automatico",
         "hardware",

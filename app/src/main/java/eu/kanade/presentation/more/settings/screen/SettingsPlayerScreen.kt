@@ -399,6 +399,19 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_proporcao_da_tela),
                         subtitle = stringResource(MR.strings.ink_tambem_muda_no_botao_tela_do_player),
                     ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefVideoVertical(context),
+                        entries = mapOf(
+                            "sem_cortar" to
+                                stringResource(MR.strings.ink_vertical_sem_cortar_padrao),
+                            "tela_cheia" to
+                                stringResource(MR.strings.ink_vertical_tela_cheia),
+                            "desligado" to
+                                stringResource(MR.strings.ink_vertical_desligado),
+                        ),
+                        title = stringResource(MR.strings.ink_video_vertical),
+                        subtitle = stringResource(MR.strings.ink_video_vertical_sub),
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefPipAutomatico(context),
                         title = stringResource(MR.strings.ink_pip_automatico_ao_sair),

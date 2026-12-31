@@ -13,9 +13,13 @@
 
 ## Português
 
-- Fonte escondida ficou fácil de achar: quando alguma extensão ou fonte está fora da lista por sua escolha (loja oculta, filtro de idioma, 18+ desligado ou fonte desativada), a tela avisa quantas são e o motivo, com botão Mostrar pra trazer de volta na hora. Vale pra mangás e animes.
+- Vídeo vertical (9:16) agora toca em pé automaticamente. Nas Configurações do Player dá pra escolher: em pé sem cortar (padrão), em pé em tela cheia ou desligado. O botão de girar continua mandando quando você usa.
+
+- O episódio por torrent agora começa mais rápido e pausa menos: o app conecta em mais fontes ao mesmo tempo, guarda mais vídeo adiantado e mostra quantas fontes achou e a velocidade enquanto carrega. Torrent sem fontes continua dependendo de quem está compartilhando.
 
 - Extensão de anime instalada não ganha mais o selo "Sem repositório" por engano: loja oculta continua valendo pras suas extensões instaladas, com atualização, e o selo só aparece quando a extensão não está em nenhuma loja cadastrada. Tocando nele, o app explica e leva pra tela de lojas.
+
+- Fonte escondida ficou fácil de achar: quando alguma extensão ou fonte está fora da lista por sua escolha (loja oculta, filtro de idioma, 18+ desligado ou fonte desativada), a tela avisa quantas são e o motivo, com botão Mostrar pra trazer de volta na hora. Vale pra mangás e animes.
 
 - O banner "Em alta" do Início agora gira sozinho entre as suas leituras recentes e troca de item arrastando pro lado. Com "Reduzir animações" ligado, ele só troca no arrastar.
 
@@ -35,9 +39,13 @@
 
 ## English
 
-- Hidden sources are now easy to find: when an extension or source is out of the list by your choice (hidden store, language filter, 18+ turned off or a disabled source), the screen says how many and why, with a Show button to bring them back right away. Works for manga and anime.
+- Vertical video (9:16) now plays upright automatically. In Player settings you can choose: upright with no cropping (default), upright full screen, or off. The rotate button still wins whenever you use it.
+
+- Torrent episodes now start faster and pause less: the app connects to more sources at once, keeps more video buffered ahead and shows how many sources it found and the speed while loading. A torrent with no sources still depends on who is sharing it.
 
 - An installed anime extension no longer gets the "No repository" badge by mistake: a hidden store still counts for your installed extensions, with updates, and the badge only shows when the extension is in no registered store. Tapping it explains and opens the stores screen.
+
+- Hidden sources are now easy to find: when an extension or source is out of the list by your choice (hidden store, language filter, 18+ turned off or a disabled source), the screen says how many and why, with a Show button to bring them back right away. Works for manga and anime.
 
 - The "Trending" banner on Home now rotates on its own through your recent reads and switches items when you swipe sideways. With "Reduce animations" on, it only switches when you swipe.
 

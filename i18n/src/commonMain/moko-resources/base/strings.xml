@@ -2315,4 +2315,9 @@
     <string name="ink_historico_instalada">Installed</string>
     <string name="ink_historico_publicada_como">Published as %1$s</string>
     <string name="ink_historico_beta">Beta channel</string>
+    <string name="ink_video_vertical">Vertical video (9:16)</string>
+    <string name="ink_video_vertical_sub">Plays upright automatically; the rotate button still wins</string>
+    <string name="ink_vertical_sem_cortar_padrao">Upright, no cropping (default)</string>
+    <string name="ink_vertical_tela_cheia">Upright, full screen (crops a little)</string>
+    <string name="ink_vertical_desligado">Off, never rotates on its own</string>
 </resources>

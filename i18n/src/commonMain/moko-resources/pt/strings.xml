@@ -2039,4 +2039,9 @@
     <string name="ink_historico_instalada">Instalada</string>
     <string name="ink_historico_publicada_como">Publicada como %1$s</string>
     <string name="ink_historico_beta">Canal beta</string>
+    <string name="ink_video_vertical">Vídeo vertical (9:16)</string>
+    <string name="ink_video_vertical_sub">Toca em pé automaticamente; o botão de girar continua mandando</string>
+    <string name="ink_vertical_sem_cortar_padrao">Em pé, sem cortar (padrão)</string>
+    <string name="ink_vertical_tela_cheia">Em pé, tela cheia (corta um pouco)</string>
+    <string name="ink_vertical_desligado">Desligado, nunca gira sozinho</string>
 </resources>

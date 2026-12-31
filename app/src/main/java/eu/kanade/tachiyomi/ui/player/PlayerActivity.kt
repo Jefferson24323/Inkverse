@@ -234,7 +234,18 @@ class PlayerActivity : ComponentActivity() {
         runCatching {
             enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
+                    .setAspectRatio(
+                        if (dimensoesAgora.first > 0 &&
+                            dimensoesAgora.second > 0
+                        ) {
+                            Rational(
+                                dimensoesAgora.first,
+                                dimensoesAgora.second,
+                            )
+                        } else {
+                            Rational(16, 9)
+                        },
+                    )
                     .build(),
             )
         }
@@ -245,6 +256,11 @@ class PlayerActivity : ComponentActivity() {
         // automatico so entra com o episodio tocando.
         @Volatile
         var tocandoAgora: Boolean = false
+
+        // INKVERSE pacote 252: dimensoes do video atual pro
+        // PiP (manual e automatico) usar a proporcao real.
+        @Volatile
+        var dimensoesAgora: Pair<Int, Int> = 0 to 0
 
         const val EXTRA_URI = "inkverse_player_uri"
         const val EXTRA_TITULO = "inkverse_player_titulo"
@@ -411,6 +427,18 @@ internal fun PlayerInkverse(
     val buscasAniSkip = remember { mutableSetOf<String>() }
     var rotacaoLivre by remember {
         mutableStateOf(configPlayer.orientacao == "livre")
+    }
+    // INKVERSE pacote 252: video vertical em pe automatico.
+    // verticalAtivo persiste entre episodios pra restaurar
+    // ao voltar pra um deitado; girarManual (botao girar)
+    // ganha do automatico neste episodio.
+    var verticalAtivo by remember { mutableStateOf(false) }
+    var girarManual by remember(uri) { mutableStateOf(false) }
+    var proporcaoAntesVertical by remember {
+        mutableStateOf(configPlayer.proporcaoTela)
+    }
+    var dimensoesVideo by remember(uri) {
+        mutableStateOf(0 to 0)
     }
     var videoDesligado by remember { mutableStateOf(false) }
     var controlesTravados by remember { mutableStateOf(false) }
@@ -1043,7 +1071,9 @@ internal fun PlayerInkverse(
                     TorrentServerApi.prepararStream(
                         urlEfetivaTexto,
                         titulo.orEmpty(),
-                    )
+                    ) { texto ->
+                        preparando = texto
+                    }
                 }
                 hashTorrentHolder[0] = stream.hash
                 uriEfetiva = stream.url.toUri()
@@ -1087,6 +1117,18 @@ internal fun PlayerInkverse(
             }
             if (caminho.contains(".mpd", ignoreCase = true)) {
                 opcoes += "demuxer-lavf-format" to "dash"
+            }
+            // INKVERSE pacote 251: stream local do
+            // torrent com cache maior no MPV, pra
+            // guardar mais video adiantado e pausar
+            // menos esperando peca. So neste caminho:
+            // link direto e download ficam como eram.
+            if (ehTorrent) {
+                opcoes += "cache" to "yes"
+                opcoes += "demuxer-max-bytes" to "256MiB"
+                opcoes += "demuxer-max-back-bytes" to "64MiB"
+                opcoes += "demuxer-readahead-secs" to "120"
+                opcoes += "cache-secs" to "120"
             }
             // INKVERSE (sugestoes 11): voltar alguns
             // segundos ao retomar, pra lembrar a cena.
@@ -1365,6 +1407,10 @@ internal fun PlayerInkverse(
                                 } else {
                                     null
                                 },
+                                larguraVideo = motor
+                                    .getPropertyInt("dwidth") ?: 0,
+                                alturaVideo = motor
+                                    .getPropertyInt("dheight") ?: 0,
                             )
                         }.getOrNull()
                     }
@@ -1380,6 +1426,58 @@ internal fun PlayerInkverse(
                 emPip = activity?.isInPictureInPictureMode == true
                 modoAnonimo = modoAnonimoAtivo(context)
                 if (duracaoMs > 0) {
+                    // INKVERSE pacote 252: video mais alto que
+                    // largo (9:16) gira pra retrato sozinho, no
+                    // tipo das Configuracoes; voltando pra um
+                    // deitado, orientacao e proporcao restauram.
+                    // Girar na mao ganha do automatico.
+                    if (!castAtivo && leitura.larguraVideo > 0 &&
+                        leitura.alturaVideo > 0
+                    ) {
+                        dimensoesVideo = leitura.larguraVideo to
+                            leitura.alturaVideo
+                        PlayerActivity.dimensoesAgora = dimensoesVideo
+                        val vertical = leitura.alturaVideo >
+                            leitura.larguraVideo
+                        if (vertical && !verticalAtivo &&
+                            !girarManual &&
+                            configPlayer.videoVertical != "desligado"
+                        ) {
+                            verticalAtivo = true
+                            proporcaoAntesVertical = proporcaoTela
+                            activity?.requestedOrientation =
+                                ActivityInfo
+                                    .SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            proporcaoTela = if (
+                                configPlayer.videoVertical ==
+                                "tela_cheia"
+                            ) {
+                                "preencher"
+                            } else {
+                                "ajustar"
+                            }
+                            aplicarProporcao(motor, proporcaoTela)
+                            aviso = "Vídeo vertical"
+                        } else if (!vertical && verticalAtivo &&
+                            !girarManual
+                        ) {
+                            verticalAtivo = false
+                            activity?.requestedOrientation =
+                                when (configPlayer.orientacao) {
+                                    "livre" ->
+                                        ActivityInfo
+                                            .SCREEN_ORIENTATION_SENSOR
+                                    "retrato" ->
+                                        ActivityInfo
+                                            .SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                                    else ->
+                                        ActivityInfo
+                                            .SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                }
+                            proporcaoTela = proporcaoAntesVertical
+                            aplicarProporcao(motor, proporcaoTela)
+                        }
+                    }
                     ciclosSemDuracao = 0
                     if (!marcaQuedaLimpa) {
                         marcaQuedaLimpa = true
@@ -2536,7 +2634,18 @@ internal fun PlayerInkverse(
         runCatching {
             atual.enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
+                    .setAspectRatio(
+                        if (dimensoesVideo.first > 0 &&
+                            dimensoesVideo.second > 0
+                        ) {
+                            Rational(
+                                dimensoesVideo.first,
+                                dimensoesVideo.second,
+                            )
+                        } else {
+                            Rational(16, 9)
+                        },
+                    )
                     .build(),
             )
         }
@@ -4469,6 +4578,9 @@ internal fun PlayerInkverse(
                         },
                         selecionada = rotacaoLivre,
                         onClick = {
+                            // INKVERSE pacote 252: girar na mao
+                            // ganha do vertical automatico.
+                            girarManual = true
                             rotacaoLivre = !rotacaoLivre
                             activity?.requestedOrientation =
                                 if (rotacaoLivre) {

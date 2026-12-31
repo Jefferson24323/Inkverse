@@ -8,6 +8,9 @@ import android.content.Context
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -33,6 +36,16 @@ data class TorrentResposta(
     @SerialName("file_stats")
     val fileStats: List<ArquivoTorrent>? = null,
     val trackers: List<String>? = null,
+    // INKVERSE pacote 251: estado pra tela de espera
+    // mostrar fontes e velocidade enquanto carrega.
+    @SerialName("active_peers")
+    val activePeers: Int? = null,
+    @SerialName("total_peers")
+    val totalPeers: Int? = null,
+    @SerialName("connected_seeders")
+    val connectedSeeders: Int? = null,
+    @SerialName("loaded_size")
+    val loadedSize: Long? = null,
 )
 
 @Serializable
@@ -97,6 +110,100 @@ object TorrentServerApi {
         }
     }
 
+    @Volatile
+    private var ajustesRapidosAplicados = false
+
+    private fun postSettings(corpo: String): String {
+        val requisicao = Request.Builder()
+            .url("$HOST_URL/settings")
+            .post(corpo.toRequestBody("application/json".toMediaType()))
+            .build()
+        return clienteRapido.newCall(requisicao).execute().use { resposta ->
+            val texto = resposta.body?.string().orEmpty()
+            if (!resposta.isSuccessful || texto.isBlank()) {
+                throw IllegalStateException("settings sem resposta")
+            }
+            texto
+        }
+    }
+
+    // INKVERSE pacote 251: velocidade do torrent.
+    // O motor subia com os padroes dele (25 conexoes,
+    // cache de 64 MB, preload de metade do cache
+    // antes de tocar). Aqui ele passa a conectar em
+    // mais fontes ao mesmo tempo, guardar mais
+    // pecas adiantadas e comecar a tocar com menos
+    // espera. Campo que a versao do motor nao
+    // conhece e ignorado por ele; qualquer falha
+    // aqui nao impede o torrent de tocar.
+    private fun aplicarAjustesRapidos() {
+        if (ajustesRapidosAplicados) return
+        runCatching {
+            torrServer.TorrServer.addTrackers(TRACKERS_PADRAO)
+        }
+        // Trackers extras que o usuario colou em
+        // Configuracoes -> Player -> Player interno,
+        // um por linha (auditoria 48).
+        runCatching {
+            val extras = contextoApp
+                ?.getSharedPreferences("inkverse_player", 0)
+                ?.getString("trackers_torrent", "")
+                .orEmpty()
+                .lines()
+                .map { it.trim() }
+                .filter {
+                    it.startsWith("udp://") ||
+                        it.startsWith("http://") ||
+                        it.startsWith("https://")
+                }
+            if (extras.isNotEmpty()) {
+                torrServer.TorrServer.addTrackers(
+                    extras.joinToString(",\n"),
+                )
+            }
+        }
+        val aplicou = runCatching {
+            val raizJson = json.parseToJsonElement(
+                postSettings("{\"action\":\"get\"}"),
+            ).jsonObject
+            val sets = raizJson["sets"]?.jsonObject ?: raizJson
+            if (!sets.containsKey("CacheSize")) {
+                return@runCatching false
+            }
+            val novos = sets.toMutableMap()
+            // Mais fontes baixando ao mesmo tempo.
+            novos["ConnectionsLimit"] = JsonPrimitive(60)
+            novos["DhtConnectionLimit"] = JsonPrimitive(1000)
+            // Cache maior: mais pecas adiantadas, menos
+            // pausa pra carregar no meio do episodio.
+            novos["CacheSize"] = JsonPrimitive(256L * 1024 * 1024)
+            // Preload menor em %: com o cache maior,
+            // 10% ja e quase o que os 50% de antes
+            // guardavam, e o video comeca antes.
+            novos["PreloadCache"] = JsonPrimitive(10)
+            novos["ReaderReadAHead"] = JsonPrimitive(100)
+            novos["ResponsiveMode"] = JsonPrimitive(true)
+            novos["RetrackersMode"] = JsonPrimitive(1)
+            // Sem teto de velocidade de baixar/subir.
+            novos["DownloadRateLimit"] = JsonPrimitive(0)
+            novos["UploadRateLimit"] = JsonPrimitive(0)
+            // Segura as fontes por mais tempo em pausa
+            // e ao arrastar a barra de tempo.
+            novos["TorrentDisconnectTimeout"] = JsonPrimitive(60)
+            val corpo = JsonObject(
+                mapOf(
+                    "action" to JsonPrimitive("set"),
+                    "sets" to JsonObject(novos),
+                ),
+            )
+            postSettings(corpo.toString())
+            true
+        }.getOrDefault(false)
+        if (aplicou) {
+            ajustesRapidosAplicados = true
+        }
+    }
+
     /**
      * Sobe o motor TorrServer se ainda nao estiver no ar e espera
      * ele responder. Devolve false se nao conseguir (sem contexto
@@ -104,7 +211,10 @@ object TorrentServerApi {
      */
     @Synchronized
     fun garantirMotor(): Boolean {
-        if (echo().isNotBlank()) return true
+        if (echo().isNotBlank()) {
+            aplicarAjustesRapidos()
+            return true
+        }
         val contexto = contextoApp ?: return false
         val pasta = File(contexto.filesDir, "torrserver")
         runCatching { pasta.mkdirs() }
@@ -117,30 +227,7 @@ object TorrentServerApi {
         fio.start()
         repeat(150) {
             if (echo().isNotBlank()) {
-                runCatching {
-                    torrServer.TorrServer.addTrackers(TRACKERS_PADRAO)
-                }
-                // INKVERSE (auditoria 48): trackers extras
-                // que o usuario colou em Configuracoes ->
-                // Player -> Player interno, um por linha.
-                runCatching {
-                    val extras = contextoApp
-                        ?.getSharedPreferences("inkverse_player", 0)
-                        ?.getString("trackers_torrent", "")
-                        .orEmpty()
-                        .lines()
-                        .map { it.trim() }
-                        .filter {
-                            it.startsWith("udp://") ||
-                                it.startsWith("http://") ||
-                                it.startsWith("https://")
-                        }
-                    if (extras.isNotEmpty()) {
-                        torrServer.TorrServer.addTrackers(
-                            extras.joinToString(",\n"),
-                        )
-                    }
-                }
+                aplicarAjustesRapidos()
                 return true
             }
             Thread.sleep(100)
@@ -173,7 +260,11 @@ object TorrentServerApi {
      * metadados com a lista de arquivos. Lanca excecao se o
      * torrent estiver morto ou sem peers.
      */
-    fun obterTorrent(link: String, titulo: String): TorrentResposta {
+    fun obterTorrent(
+        link: String,
+        titulo: String,
+        aoProgresso: ((String) -> Unit)? = null,
+    ): TorrentResposta {
         if (!garantirMotor()) {
             throw IllegalStateException("motor de torrent indisponivel")
         }
@@ -202,21 +293,77 @@ object TorrentServerApi {
         if (hash.isNullOrBlank()) {
             throw IllegalStateException("torrent sem hash")
         }
-        // Metadados podem demorar: espera a lista de arquivos.
+        // Metadados podem demorar: espera a lista de
+        // arquivos consultando de 0,8 em 0,8 segundo
+        // (antes 3s), pelo mesmo teto de ~2 minutos,
+        // mostrando fontes e velocidade na tela em
+        // vez de texto parado (pacote 251).
         var tentativas = 0
-        while (torrent.fileStats.isNullOrEmpty() && tentativas < 40) {
-            Thread.sleep(3000)
+        var ultimoCarregado = -1L
+        var ultimoInstante = System.currentTimeMillis()
+        while (torrent.fileStats.isNullOrEmpty() && tentativas < 150) {
+            Thread.sleep(800)
             tentativas++
             torrent = runCatching {
                 decodificar(
                     postTorrents(PedidoTorrent(action = "get", hash = hash)),
                 )
             }.getOrDefault(torrent)
+            val agora = System.currentTimeMillis()
+            val carregado = torrent.loadedSize ?: -1L
+            val velocidadeMb = if (
+                carregado >= 0 && ultimoCarregado >= 0 &&
+                agora > ultimoInstante
+            ) {
+                (carregado - ultimoCarregado).coerceAtLeast(0L) *
+                    1000.0 / (agora - ultimoInstante) /
+                    (1024.0 * 1024.0)
+            } else {
+                0.0
+            }
+            if (carregado >= 0) {
+                ultimoCarregado = carregado
+                ultimoInstante = agora
+            }
+            aoProgresso?.invoke(
+                textoProgressoTorrent(
+                    torrent,
+                    tentativas * 800 / 1000,
+                    velocidadeMb,
+                ),
+            )
         }
         if (torrent.fileStats.isNullOrEmpty()) {
             throw IllegalStateException("torrent sem arquivos")
         }
         return torrent
+    }
+
+    // INKVERSE pacote 251: texto da tela de espera
+    // do torrent, com o que esta acontecendo de
+    // verdade (fontes conectadas e velocidade).
+    private fun textoProgressoTorrent(
+        torrent: TorrentResposta,
+        segundos: Int,
+        velocidadeMb: Double,
+    ): String {
+        val fontes = torrent.activePeers ?: torrent.totalPeers ?: 0
+        val partes = mutableListOf<String>()
+        if (fontes > 0) {
+            partes += "$fontes fonte(s)"
+        }
+        val completas = torrent.connectedSeeders ?: 0
+        if (completas > 0) {
+            partes += "$completas completa(s)"
+        }
+        if (velocidadeMb >= 0.05) {
+            val texto = "%.1f".format(velocidadeMb)
+                .replace(".", ",")
+            partes += "$texto MB/s"
+        }
+        partes += "${segundos}s"
+        return "Conectando ao torrent... " +
+            partes.joinToString(" \u2022 ")
     }
 
     private fun enviarTorrent(bytes: ByteArray, titulo: String): TorrentResposta {
@@ -251,8 +398,12 @@ object TorrentServerApi {
      * (index= do magnet, senao o maior arquivo de video) e
      * devolve o link HTTP local que o MPV toca em streaming.
      */
-    fun prepararStream(link: String, titulo: String): StreamTorrent {
-        val torrent = obterTorrent(link, titulo)
+    fun prepararStream(
+        link: String,
+        titulo: String,
+        aoProgresso: ((String) -> Unit)? = null,
+    ): StreamTorrent {
+        val torrent = obterTorrent(link, titulo, aoProgresso)
         val hash = torrent.hash.orEmpty()
         val arquivos = torrent.fileStats.orEmpty()
         val indicePedido = Regex("[?&]index=(\\d+)")
@@ -269,14 +420,25 @@ object TorrentServerApi {
             ".m4v",
             ".ts",
         )
-        val escolhido = arquivos.firstOrNull { it.id == indicePedido }
-            ?: arquivos
-                .filter { arquivo ->
-                    extensoesVideo.any { extensao ->
-                        arquivo.path.endsWith(extensao, ignoreCase = true)
-                    }
-                }
-                .maxByOrNull { it.length }
+        val videos = arquivos.filter { arquivo ->
+            extensoesVideo.any { extensao ->
+                arquivo.path.endsWith(extensao, ignoreCase = true)
+            }
+        }
+        // INKVERSE pacote 251: amostra e trailer nao
+        // sao o episodio; fora da escolha quando o
+        // torrent traz o arquivo de verdade junto.
+        val videosReais = videos.filterNot { arquivo ->
+            val nomeBaixo = File(arquivo.path).name.lowercase()
+            "sample" in nomeBaixo ||
+                "trailer" in nomeBaixo ||
+                "proof" in nomeBaixo
+        }
+        val escolhido = arquivos.firstOrNull {
+            it.id == indicePedido && it in videos
+        }
+            ?: videosReais.maxByOrNull { it.length }
+            ?: videos.maxByOrNull { it.length }
             ?: arquivos.maxByOrNull { it.length }
             ?: throw IllegalStateException("torrent sem arquivos")
         val indice = escolhido.id ?: arquivos.indexOf(escolhido)
@@ -315,5 +477,15 @@ object TorrentServerApi {
         "udp://tracker.openbittorrent.com:6969/announce",
         "udp://tracker.opentrackr.org:1337/announce",
         "udp://tracker.torrent.eu.org:451/announce",
+        // INKVERSE pacote 251: mais trackers publicos
+        // pra achar fonte mais rapido.
+        "udp://open.demonii.com:1337/announce",
+        "udp://tracker.zer0day.to:1337/announce",
+        "udp://tracker.tiny-vps.com:6969/announce",
+        "udp://tracker.moeking.me:6969/announce",
+        "udp://tracker.bittor.pw:1337/announce",
+        "udp://public.popcorn-tracker.org:6969/announce",
+        "udp://tracker.dler.org:6969/announce",
+        "udp://tracker.srv00.com:6969/announce",
     ).joinToString(",\n")
 }

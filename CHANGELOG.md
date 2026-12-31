@@ -2857,6 +2857,21 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 253
+
+Correcao da fila 251/252 (logs do Aplicar pacote de
+2026-12-31 20:50 e 21:01 UTC). O 251 ancorou as
+notas dele no primeiro item do NOVIDADES.md de
+quando foi montado; o 250 aplicou antes, pos o item
+dele no topo e a ancora sumiu nos dois idiomas,
+entao o 251 saia com exit 1 e o 252 nem rodava.
+Este pacote, com nome ordenando antes do 251, move
+o item do 250 pra depois do item do 249 no
+NOVIDADES.md e restaura a ancora, sem apagar item
+nem pacote. Doc novo
+`docs/architecture/INKVERSE-CORRECAO-253.md`. Sem
+codigo do app e sem NOVIDADES novo.
+
 ## INKVERSE pacote 250
 
 Fonte escondida facil de descobrir e mostrar (pedido
@@ -3007,3 +3022,41 @@ Etapa 8 registrada no documento de auditoria. Sem
 funcionalidade nova, sem publicar nada, sem mexer em
 assinatura, banco, IDs ou navegacao. Sem NOVIDADES:
 nada muda pra quem instala.
+
+## INKVERSE pacote 252
+
+Video vertical (9:16) em pe automatico (pedido dele;
+entre tela cheia e sem cortar, "pode ser os 2 tipos").
+O player le dwidth/dheight do MPV no ciclo de estado;
+video mais alto que largo gira pra retrato sozinho no
+tipo das Configuracoes do Player (sem cortar, padrao;
+tela cheia preenchendo; ou desligado). Video deitado
+igual ao de antes e voltando pra um deitado restaura
+orientacao e proporcao sem gravar a temporaria. Botao
+girar ganha do automatico no episodio. PiP com a
+proporcao real do video. Textos novos nos tres
+idiomas, doc novo
+docs/architecture/INKVERSE-VIDEO-VERTICAL-252.md,
+NOVIDADES anotado pt+en.
+
+## INKVERSE pacote 251
+
+Play do torrent mais rapido (pedido dele: "Pode
+melhorar o play do torrent" / "Deixe a velocidade
+mais rapido"). O motor TorrServer subia sem ajuste
+nenhum, nos padroes dele; agora, uma vez por
+abertura do app e antes de adicionar o torrent:
+conexoes 25 -> 60, cache 64 MB -> 256 MB, preload
+50% -> 10%, leitura adiantada 95% -> 100%, modo
+responsivo ligado, sem limite de baixar/subir, DHT
+ate 1000, desconexao 30s -> 60s e trackers publicos
+14 -> 22. Espera dos metadados consultando a cada
+0,8s (antes 3s) mostrando fontes, velocidade e
+tempo na tela. MPV com cache maior so no stream do
+torrent (demuxer 256 MiB, volta 64 MiB, 120s
+adiantado); link direto e download iguais. Escolha
+do arquivo sem sample/trailer/proof e index= so
+valendo pra video. Doc novo
+`docs/architecture/INKVERSE-TORRENT-RAPIDO-251.md`,
+NOVIDADES anotado pt+en. Limite honesto: torrent
+sem fontes nao tem conserto por pacote.
