@@ -1,6 +1,7 @@
 package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -41,6 +42,7 @@ import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BadgeGroup
@@ -196,13 +198,38 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
     readingProgress: Float? = null,
+    // INKVERSE pacote 185 (v53): generos reais da obra
+    // sob o titulo no layout principal.
+    generos: List<String>? = null,
 ) {
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
     GridItemSelectable(
         isSelected = isSelected,
         onClick = onClick,
         onLongClick = onLongClick,
     ) {
-        Column {
+        Column(
+            modifier = if (principal) {
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerLow,
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF7C3AED),
+                                Color(0xFF06B6D4),
+                            ),
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    .padding(6.dp)
+            } else {
+                Modifier
+            },
+        ) {
             MangaGridCover(
                 cover = {
                     MangaCover.Book(
@@ -215,6 +242,27 @@ fun MangaComfortableGridItem(
                 badgesStart = coverBadgeStart,
                 badgesEnd = coverBadgeEnd,
                 content = {
+                    if (principal) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 36.dp, end = 6.dp)
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    Color.Black.copy(alpha = 0.55f),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector =
+                                MaterialSymbols.Rounded.Bookmark,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                     if (onClickContinueReading != null) {
                         ContinueReadingButton(
                             size = ContinueReadingButtonSizeLarge,
@@ -234,6 +282,16 @@ fun MangaComfortableGridItem(
                 minLines = 2,
                 maxLines = titleMaxLines,
             )
+            if (principal && !generos.isNullOrEmpty()) {
+                Text(
+                    text = generos.take(2).joinToString(" • "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             if (readingProgress != null) {
                 InkverseReadingProgress(
                     progress = readingProgress,
@@ -448,17 +506,37 @@ private fun ContinueReadingButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    Box(
+        modifier = modifier.then(
+            if (principal) {
+                // INKVERSE pacote 185 (v53): play em
+                // gradiente roxo/ciano, igual ao conceito.
+                Modifier
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF7C3AED),
+                                Color(0xFF06B6D4),
+                            ),
+                        ),
+                    )
+            } else {
+                Modifier
+            },
+        ),
+    ) {
         FilledIconButton(
             onClick = onClick,
-            shape = MaterialTheme.shapes.small,
-            colors = if (
-                LocalAppLayout.current == AppLayout.INKVERSE
-            ) {
-                // INKVERSE pacote 183: play escuro no canto
-                // da capa, igual ao print.
+            shape = if (principal) {
+                androidx.compose.foundation.shape.CircleShape
+            } else {
+                MaterialTheme.shapes.small
+            },
+            colors = if (principal) {
                 IconButtonDefaults.filledIconButtonColors(
-                    containerColor = Color.Black.copy(alpha = 0.55f),
+                    containerColor = Color.Transparent,
                     contentColor = Color.White,
                 )
             } else {

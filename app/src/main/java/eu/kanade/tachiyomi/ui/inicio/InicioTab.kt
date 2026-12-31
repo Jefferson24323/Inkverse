@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,6 +69,7 @@ import eu.kanade.presentation.theme.espacamentoSecoes
 import eu.kanade.presentation.theme.gradienteDestaque
 import eu.kanade.presentation.theme.gradienteHeroi
 import eu.kanade.presentation.theme.larguraCapaFileira
+import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoAnimesTemporada
 import eu.kanade.tachiyomi.ui.browse.anime.SecaoQueroAssistirDepois
@@ -84,10 +87,20 @@ import mihon.core.designsystem.utils.isExpandedWidthWindow
 import mihon.core.navigation.BuscaUnificadaRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
+import mihon.core.navigation.UpcomingRoute
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Book
+import mihon.icons.materialsymbols.rounded.Bookmark
+import mihon.icons.materialsymbols.rounded.CalendarMonth
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 import mihon.icons.materialsymbols.rounded.Notifications
+import mihon.icons.materialsymbols.rounded.RocketLaunch
+import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -148,11 +161,28 @@ fun InicioTab() {
                                     .clip(RoundedCornerShape(10.dp)),
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "INKVERSE",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Column {
+                                Text(
+                                    text = "INKVERSE",
+                                    style = MaterialTheme
+                                        .typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    fontStyle = FontStyle.Italic,
+                                )
+                                if (layout == AppLayout.INKVERSE) {
+                                    Text(
+                                        text = stringResource(
+                                            MR.strings
+                                                .ink_ler_assistir_descobrir,
+                                        ),
+                                        style = MaterialTheme
+                                            .typography.labelSmall,
+                                        color = MaterialTheme
+                                            .colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
                         }
                     },
                     // INKVERSE pacote 183: topo do layout
@@ -458,6 +488,55 @@ fun InicioTab() {
                             filtroInicio in listOf(0, 3)
                         val mostrarNovidades = !principal ||
                             filtroInicio in listOf(0, 1, 2, 5)
+                        if (principal && filtroInicio == 0) {
+                            // INKVERSE pacote 185 (v53):
+                            // banner Em alta com o que ele
+                            // esta lendo de verdade (capa
+                            // real, carrossel pelos recentes)
+                            // e atalhos do conceito.
+                            BannerEmAltaInicio(
+                                recentes = recentes.orEmpty(),
+                                destaques = novidades,
+                                onContinuarLendo = { mangaId, chapterId ->
+                                    context.startActivity(
+                                        ReaderActivity.newIntent(
+                                            context,
+                                            mangaId,
+                                            chapterId,
+                                        ),
+                                    )
+                                },
+                            )
+                            AtalhosInicio(
+                                onMangas = {
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent.Library(),
+                                        )
+                                },
+                                onAnimes = {
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent.Browse(),
+                                        )
+                                },
+                                onFavoritos = {
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent.Library(),
+                                        )
+                                },
+                                onHistorico = {
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent.History,
+                                        )
+                                },
+                                onCalendario = {
+                                    navigator.push(UpcomingRoute)
+                                },
+                            )
+                        }
                         SecaoDescoberta(
                             mostrarBusca = mostrarBusca,
                             estiloPrincipal = principal,
@@ -546,6 +625,16 @@ fun InicioTab() {
                             dashboard = dashboard,
                             layout = layout,
                         )
+                        if (principal) {
+                            CartaoDescubraInicio(
+                                onExplorar = {
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent.Browse(),
+                                        )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -612,13 +701,33 @@ private fun SecaoNovidadesInicio(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(MR.strings.ink_novidades_pra_voce),
+                text = if (layout == AppLayout.INKVERSE) {
+                    stringResource(MR.strings.ink_para_voce)
+                } else {
+                    stringResource(MR.strings.ink_novidades_pra_voce)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onVerTudo) {
-                Text(stringResource(MR.strings.ink_ver_tudo))
+                Text(
+                    stringResource(
+                        if (layout == AppLayout.INKVERSE) {
+                            MR.strings.ink_ver_mais
+                        } else {
+                            MR.strings.ink_ver_tudo
+                        },
+                    ),
+                )
+                if (layout == AppLayout.INKVERSE) {
+                    Icon(
+                        imageVector = MaterialSymbols
+                            .Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
         if (novidades.isEmpty()) {
@@ -641,11 +750,38 @@ private fun SecaoNovidadesInicio(
                             layout.larguraCapaFileira,
                         ),
                     ) {
-                        MangaCover.Book(
-                            data = item.coverData,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onAbrirManga(item.mangaId) },
-                        )
+                        Box {
+                            MangaCover.Book(
+                                data = item.coverData,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    onAbrirManga(item.mangaId)
+                                },
+                            )
+                            if (layout == AppLayout.INKVERSE) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(6.dp)
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            Color.Black
+                                                .copy(alpha = 0.55f),
+                                        ),
+                                    contentAlignment =
+                                    Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbols
+                                            .Rounded.Bookmark,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = item.mangaTitle,
                             style = MaterialTheme.typography.bodySmall,
@@ -758,6 +894,353 @@ private fun ChipsFiltroInicio(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
+            }
+        }
+    }
+}
+
+private data class ItemBannerInicio(
+    val chave: String,
+    val mangaId: Long,
+    val chapterId: Long,
+    val titulo: String,
+    val capitulo: Double,
+    val coverData: MangaCover,
+)
+
+// INKVERSE pacote 185 (v53): banner Em alta do conceito,
+// com capa e titulo reais do manga que ele esta lendo.
+// A lista vem do historico reativo: leu um manga novo,
+// o banner troca sozinho pro mais recente ao voltar pro
+// Inicio, sem reiniciar o app (a chave do remember
+// volta o carrossel pro primeiro item). Os pontinhos
+// trocam entre os recentes de verdade e o botao abre o
+// capitulo de onde ele parou. Sem arte de terceiros
+// embutida no app.
+@Composable
+private fun BannerEmAltaInicio(
+    recentes: List<HistoryWithRelations>,
+    destaques: List<UpdatesWithRelations>,
+    onContinuarLendo: (Long, Long) -> Unit,
+) {
+    // Sem leitura em andamento, o banner cai pras
+    // novidades reais da biblioteca dele; sem nenhuma
+    // das duas, ele simplesmente nao aparece.
+    val itens = if (recentes.isNotEmpty()) {
+        recentes.take(5).map { item ->
+            ItemBannerInicio(
+                chave = "h" + item.id + item.readAt,
+                mangaId = item.mangaId,
+                chapterId = item.chapterId,
+                titulo = item.title,
+                capitulo = item.chapterNumber,
+                coverData = item.coverData,
+            )
+        }
+    } else {
+        destaques.take(5).map { item ->
+            ItemBannerInicio(
+                chave = "u" + item.chapterId + item.dateFetch,
+                mangaId = item.mangaId,
+                chapterId = item.chapterId,
+                titulo = item.mangaTitle,
+                capitulo = -1.0,
+                coverData = item.coverData,
+            )
+        }
+    }
+    if (itens.isEmpty()) return
+    var indice by remember(itens.first().chave) {
+        mutableIntStateOf(0)
+    }
+    val atual = itens[indice.coerceIn(0, itens.lastIndex)]
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF2A1065), Color(0xFF05070F)),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                ),
+                shape = RoundedCornerShape(24.dp),
+            )
+            .clickable { onContinuarLendo(atual.mangaId, atual.chapterId) }
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                        )
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.ink_em_alta),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = atual.titulo,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (atual.capitulo > -1) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_capitulo,
+                        ) + " " + formatChapterNumber(
+                            atual.capitulo,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.8f),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                        )
+                        .clickable { onContinuarLendo(atual.mangaId, atual.chapterId) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector =
+                            MaterialSymbols.RoundedFilled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_continuar_lendo,
+                            ),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+                if (itens.size > 1) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        horizontalArrangement =
+                        Arrangement.spacedBy(6.dp),
+                    ) {
+                        itens.forEachIndexed { i, _ ->
+                            Box(
+                                modifier = Modifier
+                                    .size(
+                                        width = if (i == indice) {
+                                            18.dp
+                                        } else {
+                                            8.dp
+                                        },
+                                        height = 8.dp,
+                                    )
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (i == indice) {
+                                            Color(0xFF06B6D4)
+                                        } else {
+                                            Color.White
+                                                .copy(alpha = 0.35f)
+                                        },
+                                    )
+                                    .clickable { indice = i },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            MangaCover.Book(
+                data = atual.coverData,
+                modifier = Modifier.width(104.dp),
+                onClick = { onContinuarLendo(atual.mangaId, atual.chapterId) },
+            )
+        }
+    }
+}
+
+// INKVERSE pacote 185 (v53): atalhos do conceito
+// (Mangas, Animes, Favoritos, Historico, Calendario),
+// todos abrindo telas que ja existem.
+@Composable
+private fun AtalhosInicio(
+    onMangas: () -> Unit,
+    onAnimes: () -> Unit,
+    onFavoritos: () -> Unit,
+    onHistorico: () -> Unit,
+    onCalendario: () -> Unit,
+) {
+    val atalhos = listOf(
+        Triple(
+            MaterialSymbols.Rounded.Book,
+            stringResource(MR.strings.ink_mangas),
+            onMangas,
+        ),
+        Triple(
+            MaterialSymbols.RoundedFilled.PlayArrow,
+            stringResource(MR.strings.ink_animes),
+            onAnimes,
+        ),
+        Triple(
+            MaterialSymbols.Rounded.Favorite,
+            stringResource(MR.strings.ink_favoritos),
+            onFavoritos,
+        ),
+        Triple(
+            MaterialSymbols.Rounded.Schedule,
+            stringResource(MR.strings.ink_historico),
+            onHistorico,
+        ),
+        Triple(
+            MaterialSymbols.Rounded.CalendarMonth,
+            stringResource(MR.strings.ink_calendario_de_lancamentos),
+            onCalendario,
+        ),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        atalhos.forEach { (icone, rotulo, acao) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerLow,
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF7C3AED),
+                                Color(0xFF06B6D4),
+                            ),
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    .clickable(onClick = acao)
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = icone,
+                    contentDescription = null,
+                    tint = Color(0xFF06B6D4),
+                    modifier = Modifier.size(26.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = rotulo,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+// INKVERSE pacote 185 (v53): cartao Descubra ainda mais
+// do conceito, abrindo o Navegar que ja existe.
+@Composable
+private fun CartaoDescubraInicio(onExplorar: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF4C1D95), Color(0xFF0E7490)),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                ),
+                shape = RoundedCornerShape(20.dp),
+            )
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.RocketLaunch,
+                contentDescription = null,
+                tint = Color(0xFFFACC15),
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_descubra_ainda_mais,
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_descubra_mais_sub,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable(onClick = onExplorar)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(MR.strings.ink_explorar),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Icon(
+                        imageVector = MaterialSymbols
+                            .Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -45,6 +47,9 @@ fun MoreScreen(
     onClickAbout: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    // INKVERSE pacote 185 (v53): itens da Mais em cartoes
+    // neon no layout principal, igual ao conceito.
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
 
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(contentPadding = contentPadding) {
@@ -55,6 +60,7 @@ fun MoreScreen(
             }
             item {
                 SwitchPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.label_downloaded_only),
                     subtitle = stringResource(MR.strings.downloaded_only_summary),
                     icon = MaterialSymbols.Rounded.CloudOff,
@@ -64,6 +70,7 @@ fun MoreScreen(
             }
             item {
                 SwitchPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.pref_incognito_mode),
                     subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
                     icon = MaterialSymbols.Rounded.Eyeglasses2,
@@ -72,11 +79,12 @@ fun MoreScreen(
                 )
             }
 
-            item { HorizontalDivider() }
+            item { if (!principal) HorizontalDivider() }
 
             item {
                 val downloadQueueState = downloadQueueStateProvider()
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.label_download_queue),
                     subtitle = when (downloadQueueState) {
                         DownloadQueueState.Stopped -> null
@@ -105,6 +113,7 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = "Downloads de anime",
                     subtitle = "Episódios baixados pra assistir offline",
                     icon = MaterialSymbols.Rounded.Download,
@@ -113,6 +122,7 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.categories),
                     icon = MaterialSymbols.AutoMirroredRounded.Label,
                     onPreferenceClick = onClickCategories,
@@ -120,6 +130,7 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.label_stats),
                     icon = MaterialSymbols.Rounded.QueryStats,
                     onPreferenceClick = onClickStats,
@@ -128,6 +139,7 @@ fun MoreScreen(
             item {
                 val context = LocalContext.current
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = "Player de vídeo",
                     subtitle = "Assistir vídeo de link ou arquivo",
                     icon = MaterialSymbols.RoundedFilled.PlayArrow,
@@ -143,16 +155,18 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.label_data_storage),
                     icon = MaterialSymbols.Rounded.Storage,
                     onPreferenceClick = onClickDataAndStorage,
                 )
             }
 
-            item { HorizontalDivider() }
+            item { if (!principal) HorizontalDivider() }
 
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.label_settings),
                     icon = MaterialSymbols.Rounded.Settings,
                     onPreferenceClick = onClickSettings,
@@ -160,6 +174,7 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.check_for_updates),
                     icon = MaterialSymbols.Rounded.Download,
                     onPreferenceClick = onClickSupport,
@@ -167,6 +182,7 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.pref_category_about),
                     icon = MaterialSymbols.Rounded.Info,
                     onPreferenceClick = onClickAbout,
@@ -174,6 +190,7 @@ fun MoreScreen(
             }
             item {
                 TextPreferenceWidget(
+                    cartaoNeon = principal,
                     title = stringResource(MR.strings.label_help),
                     icon = MaterialSymbols.AutoMirroredRounded.Help,
                     onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },

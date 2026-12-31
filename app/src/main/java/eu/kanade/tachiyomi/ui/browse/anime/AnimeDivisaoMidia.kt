@@ -5,9 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Book
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -73,12 +83,14 @@ fun DivisaoMangasAnimes(
             .padding(4.dp),
     ) {
         OpcaoDivisao(
+            icone = MaterialSymbols.Rounded.Book,
             texto = stringResource(MR.strings.ink_mangas),
             selecionada = midia == 0,
             onClick = { onMudar(0) },
             modifier = Modifier.weight(1f),
         )
         OpcaoDivisao(
+            icone = MaterialSymbols.RoundedFilled.PlayArrow,
             texto = stringResource(MR.strings.ink_animes),
             selecionada = midia == 1,
             onClick = { onMudar(1) },
@@ -86,6 +98,7 @@ fun DivisaoMangasAnimes(
         )
         if (mostrarTudo) {
             OpcaoDivisao(
+                icone = MaterialSymbols.RoundedFilled.ViewModule,
                 texto = stringResource(MR.strings.ink_tudo),
                 selecionada = midia == 2,
                 onClick = { onMudar(2) },
@@ -97,6 +110,7 @@ fun DivisaoMangasAnimes(
 
 @Composable
 private fun OpcaoDivisao(
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
     texto: String,
     selecionada: Boolean,
     onClick: () -> Unit,
@@ -120,16 +134,38 @@ private fun OpcaoDivisao(
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = texto,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = if (selecionada) FontWeight.Bold else FontWeight.Normal,
-            color = if (selecionada) {
-                Color.White
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
+        // INKVERSE pacote 185 (v53): icone ao lado do
+        // rotulo no layout principal, igual ao conceito.
+        val principal = LocalAppLayout.current == AppLayout.INKVERSE
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (principal) {
+                Icon(
+                    imageVector = icone,
+                    contentDescription = null,
+                    tint = if (selecionada) {
+                        Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = texto,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (selecionada) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Normal
+                },
+                color = if (selecionada) {
+                    Color.White
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
     }
 }
 

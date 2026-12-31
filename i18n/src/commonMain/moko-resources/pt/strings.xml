@@ -1781,4 +1781,19 @@
     <string name="ink_comece_assistir_e1">Comece a assistir E1</string>
     <string name="ink_animes_em_alta">Animes em alta</string>
     <string name="ink_pesquisar_reticencias">Pesquisar...</string>
+    <string name="ink_ler_assistir_descobrir">LER • ASSISTIR • DESCOBRIR</string>
+    <string name="ink_em_alta">Em alta</string>
+    <string name="ink_para_voce">Para você</string>
+    <string name="ink_animes_recomendados">Animes Recomendados</string>
+    <string name="ink_descubra_ainda_mais">Descubra ainda mais!</string>
+    <string name="ink_descubra_mais_sub">Receba recomendações personalizadas com base no seu histórico.</string>
+    <string name="ink_ver_mais">Ver mais</string>
+    <string name="ink_sua_jornada">Sua jornada, do seu jeito!</string>
+    <string name="ink_fontes_disponiveis">Fontes Disponíveis</string>
+    <string name="ink_fontes_disponiveis_sub">Explore suas fontes favoritas de mangás</string>
+    <string name="ink_continue_onde_parou">Continue de onde parou</string>
+    <string name="ink_mais_antigo">Mais antigo</string>
+    <string name="ink_dias_atras">dias atrás</string>
+    <string name="ink_acessado_agora">Acessado agora</string>
+    <string name="ink_navegar_descobrir_ler">Navegar • Descobrir • Ler</string>
 </resources>

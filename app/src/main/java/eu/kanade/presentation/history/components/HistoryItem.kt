@@ -41,6 +41,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -180,7 +181,9 @@ private fun HistoryItemPrincipal(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            brush = Brush.horizontalGradient(
+                listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+            ),
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -192,7 +195,7 @@ private fun HistoryItemPrincipal(
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 96.dp, height = 64.dp)
+                    .size(width = 80.dp, height = 96.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = onClickCover),
@@ -204,6 +207,37 @@ private fun HistoryItemPrincipal(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
+                if (history.chapterRead) {
+                    // Concluido e 100% de verdade; em
+                    // andamento nao ha percentual real
+                    // (total de paginas nao fica salvo).
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                            )
+                            .padding(
+                                horizontal = 8.dp,
+                                vertical = 2.dp,
+                            ),
+                    ) {
+                        Text(
+                            text = "100%",
+                            color = Color.White,
+                            style = MaterialTheme
+                                .typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -228,25 +262,49 @@ private fun HistoryItemPrincipal(
                 val readAt = remember(timeFormatter, history.readAt) {
                     history.readAt?.toTimestampString(timeFormatter) ?: ""
                 }
+                // INKVERSE pacote 185 (v53): status
+                // colorido do conceito (concluido verde,
+                // em andamento ciano, acessado roxo).
                 val estado = when {
                     history.chapterRead ->
                         stringResource(MR.strings.ink_concluido)
                     history.lastPageRead > 0 ->
-                        stringResource(MR.strings.ink_pagina) + " " +
+                        stringResource(MR.strings.ink_em_andamento) +
+                            " • " +
+                            stringResource(MR.strings.ink_pagina) +
+                            " " +
                             ReadHistoryPolicy.toVisiblePageNumber(
                                 history.lastPageRead,
                             )
-                    else -> stringResource(MR.strings.ink_em_andamento)
+                    else ->
+                        stringResource(MR.strings.ink_acessado_agora)
                 }
-                Text(
-                    text = listOf(estado, readAt)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" • "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val corEstado = when {
+                    history.chapterRead -> Color(0xFF22C55E)
+                    history.lastPageRead > 0 -> Color(0xFF06B6D4)
+                    else -> Color(0xFFA78BFA)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (history.chapterRead) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Check,
+                            contentDescription = null,
+                            tint = corEstado,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = listOf(estado, readAt)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = corEstado,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (history.chapterRead || history.lastPageRead > 0) {
                     Spacer(Modifier.height(6.dp))
                     // O total de paginas do capitulo nao fica

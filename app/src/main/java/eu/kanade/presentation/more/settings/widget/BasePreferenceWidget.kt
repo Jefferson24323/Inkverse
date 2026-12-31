@@ -7,6 +7,7 @@ import androidx.compose.animation.core.StartOffsetType
 import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import kotlinx.coroutines.delay
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -44,12 +53,38 @@ internal fun BasePreferenceWidget(
     onClick: (() -> Unit)? = null,
     widget: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
+    // INKVERSE pacote 185 (v53): item em cartao neon com
+    // icone em circulo e seta, so onde a tela pede (Mais).
+    cartaoNeon: Boolean = false,
 ) {
     val contentAlpha = if (enabled) 1f else DisabledAlpha
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
     Row(
         modifier = modifier
+            .then(
+                if (cartaoNeon) {
+                    Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            MaterialTheme.colorScheme
+                                .surfaceContainerLow,
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                            shape = RoundedCornerShape(20.dp),
+                        )
+                } else {
+                    Modifier
+                },
+            )
             .highlightBackground(highlighted)
             .sizeIn(minHeight = minHeight)
             .clickable(enabled = enabled && onClick != null, onClick = { onClick?.invoke() })
@@ -57,12 +92,32 @@ internal fun BasePreferenceWidget(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .padding(start = PrefsHorizontalPadding, end = 8.dp)
-                    .alpha(contentAlpha),
-                content = { icon() },
-            )
+            if (cartaoNeon) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 12.dp, end = 4.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFF7C3AED),
+                            shape = CircleShape,
+                        )
+                        .alpha(contentAlpha),
+                    contentAlignment = Alignment.Center,
+                    content = { icon() },
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .padding(
+                            start = PrefsHorizontalPadding,
+                            end = 8.dp,
+                        )
+                        .alpha(contentAlpha),
+                    content = { icon() },
+                )
+            }
         }
         Column(
             modifier = Modifier
@@ -86,6 +141,13 @@ internal fun BasePreferenceWidget(
             Box(
                 modifier = Modifier.padding(end = PrefsHorizontalPadding),
                 content = { widget() },
+            )
+        } else if (cartaoNeon && onClick != null) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 12.dp),
             )
         }
     }

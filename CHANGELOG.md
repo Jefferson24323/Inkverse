@@ -1549,3 +1549,57 @@ Same as v0.19.6
   capítulo, página, concluído, em andamento, hoje,
   buscar, continuar lendo, sem data conhecida); nenhum
   texto novo. Sem migração e sem consulta nova.
+
+## INKVERSE pacote 185 — v53 visual neon nas cinco telas
+
+- O Jefferson mandou o conceito visual v53 (cinco
+  prints + documento mestre, v52 de referência) e
+  disse que pode mudar algumas coisas, tem que ficar
+  top. Evolução visual sobre os pacotes 183/184, só no
+  layout principal INKVERSE; os outros layouts do
+  pacote 175 continuam. Nada de função apagada,
+  biblioteca, histórico, progresso e banco intactos,
+  sem migração. Arte de personagem dos prints não
+  entra como imagem fixa: herói usa capa real.
+- Identidade: fundo preto azulado com brilho roxo no
+  topo do Início, borda neon nas capas, capas de
+  fileira e da grade maiores.
+- Início: cabeçalho INKVERSE com o lema "LER •
+  ASSISTIR • DESCOBRIR"; banner "Em alta" com capa,
+  título e capítulo reais do mangá que ele está
+  lendo, trocando sozinho pro mais recente quando ele
+  lê outro (sem reiniciar o app), botão Continuar
+  lendo abrindo o capítulo de onde parou e pontinhos
+  trocando entre os recentes; sem leitura em
+  andamento, cai pras novidades reais da biblioteca; atalhos Mangás/Animes/Favoritos/
+  Histórico/Calendário abrindo telas que já existem;
+  "Para você" com marcador na capa e Ver mais;
+  "Animes Recomendados" (a mesma lista da temporada
+  do AniList) com gêneros, marcador e play em
+  gradiente; cartão "Descubra ainda mais!" com
+  Explorar abrindo o Navegar.
+- Biblioteca: cartões de resumo com ícone em círculo
+  em gradiente; grade confortável em cartão neon com
+  marcador, play em gradiente e gêneros reais da
+  obra sob o título.
+- Histórico: grupos relativos Hoje/Ontem/N dias
+  atrás/Mais antigo com contagem real, subtítulo
+  "Continue de onde parou" e Limpar em pílula no
+  mangá; status colorido (concluído verde com 100%
+  na capa, em andamento ciano com página, acessado
+  agora roxo) sem inventar percentual de mangá;
+  anime com percentual real posição/duração (teto
+  100%) na capa; aba Tudo com a mesma contagem.
+- Navegar: cabeçalho INKVERSE com "Navegar •
+  Descobrir • Ler", divisão Mangás|Animes|Tudo com
+  ícone, Fontes/Extensões/Migrar em pílula com ícone
+  e selecionada em gradiente; fontes de mangá em
+  cartões neon com ícone redondo, Recentes em pílula,
+  pin em círculo e cartão "Fontes Disponíveis" com a
+  contagem real das instaladas.
+- Mais: logo ao lado do nome com "Sua jornada, do
+  seu jeito!" e itens em cartões neon com ícone em
+  círculo e seta (interruptores mantidos). Barra de
+  baixo já tinha borda e selecionado em gradiente.
+- Textos novos como recurso de idioma em inglês,
+  português e pt-BR. Dados reais, nada inventado.

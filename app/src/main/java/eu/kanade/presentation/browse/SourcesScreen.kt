@@ -1,28 +1,50 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.browse.components.BaseSourceItem
+import eu.kanade.presentation.browse.components.SourceIcon
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.ui.browse.source.SourcesViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.RocketLaunch
 import mihon.icons.materialsymbols.roundedfilled.Keep
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
@@ -53,9 +75,104 @@ fun SourcesScreen(
             modifier = Modifier.padding(contentPadding),
         )
         else -> {
+            val principal = LocalAppLayout.current == AppLayout.INKVERSE
             ScrollbarLazyColumn(
                 contentPadding = contentPadding + topSmallPaddingValues,
+                verticalArrangement = if (principal) {
+                    Arrangement.spacedBy(8.dp)
+                } else {
+                    Arrangement.Top
+                },
             ) {
+                if (principal) {
+                    // INKVERSE pacote 185 (v53): cartao
+                    // Fontes Disponiveis com a contagem real
+                    // das fontes instaladas, igual ao conceito.
+                    item(key = "fontes-disponiveis") {
+                        val total = state.items.count {
+                            it is SourceUiModel.Item
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme
+                                .surfaceContainerLow,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                            ),
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                            ),
+                        ) {
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                                modifier = Modifier.padding(14.dp),
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols
+                                        .Rounded.RocketLaunch,
+                                    contentDescription = null,
+                                    tint = Color(0xFF06B6D4),
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(
+                                            MR.strings
+                                                .ink_fontes_disponiveis,
+                                        ),
+                                        style = MaterialTheme
+                                            .typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            MR.strings
+                                                .ink_fontes_disponiveis_sub,
+                                        ),
+                                        style = MaterialTheme
+                                            .typography.bodySmall,
+                                        color = MaterialTheme
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            brush = Brush
+                                                .horizontalGradient(
+                                                    listOf(
+                                                        Color(0xFF7C3AED),
+                                                        Color(0xFF06B6D4),
+                                                    ),
+                                                ),
+                                        )
+                                        .padding(
+                                            horizontal = 12.dp,
+                                            vertical = 4.dp,
+                                        ),
+                                ) {
+                                    Text(
+                                        text = total.toString(),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme
+                                            .typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 items(
                     items = state.items,
                     contentType = {
@@ -114,26 +231,134 @@ private fun SourceItem(
     onClickPin: (Source) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    // INKVERSE pacote 185 (v53): fonte em cartao neon
+    // com icone redondo, Recentes em pilula e pin em
+    // circulo no layout principal, igual ao conceito.
+    val modificador = if (principal) {
+        modifier
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerLow,
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                ),
+                shape = RoundedCornerShape(18.dp),
+            )
+    } else {
+        modifier
+    }
     BaseSourceItem(
-        modifier = modifier,
+        modifier = modificador,
         source = source,
         onClickItem = { onClickItem(source, Listing.Popular) },
         onLongClickItem = { onLongClickItem(source) },
+        icon = if (principal) {
+            {
+                SourceIcon(
+                    source = source,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFF7C3AED),
+                            shape = CircleShape,
+                        ),
+                )
+            }
+        } else {
+            { SourceIcon(source = source, modifier = Modifier.size(48.dp)) }
+        },
         action = {
             if (source.supportsLatest) {
-                TextButton(onClick = { onClickItem(source, Listing.Latest) }) {
-                    Text(
-                        text = stringResource(MR.strings.latest),
-                        style = LocalTextStyle.current.copy(
-                            color = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
+                if (principal) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                                shape = RoundedCornerShape(50),
+                            )
+                            .clickable {
+                                onClickItem(source, Listing.Latest)
+                            }
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 6.dp,
+                            ),
+                    ) {
+                        Row(
+                            verticalAlignment =
+                            Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(MR.strings.latest),
+                                style = MaterialTheme
+                                    .typography.labelLarge,
+                                color = MaterialTheme
+                                    .colorScheme.onSurface,
+                            )
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme
+                                    .colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    TextButton(
+                        onClick = {
+                            onClickItem(source, Listing.Latest)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(MR.strings.latest),
+                            style = LocalTextStyle.current.copy(
+                                color = MaterialTheme
+                                    .colorScheme.primary,
+                            ),
+                        )
+                    }
                 }
             }
-            SourcePinButton(
-                isPinned = Pin.Pinned in source.pin,
-                onClick = { onClickPin(source) },
-            )
+            if (principal) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFF7C3AED),
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SourcePinButton(
+                        isPinned = Pin.Pinned in source.pin,
+                        onClick = { onClickPin(source) },
+                    )
+                }
+            } else {
+                SourcePinButton(
+                    isPinned = Pin.Pinned in source.pin,
+                    onClick = { onClickPin(source) },
+                )
+            }
         },
     )
 }

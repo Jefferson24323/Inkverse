@@ -478,10 +478,34 @@ fun HistoricoAnimesContent() {
                                 itensDoDia.first().assistidoEm,
                             ),
                             style = MaterialTheme
-                                .typography.bodyMedium,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant,
+                                .typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                )
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 2.dp,
+                                ),
+                        ) {
+                            Text(
+                                text = itensDoDia.size.toString(),
+                                color = Color.White,
+                                style = MaterialTheme
+                                    .typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
                 itemsIndexed(
@@ -584,25 +608,36 @@ fun HistoricoAnimesContent() {
 internal fun chaveDiaHistorico(millis: Long): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
 
+@Composable
 internal fun rotuloDiaHistorico(millis: Long): String {
+    // INKVERSE pacote 185 (v53): grupos relativos do
+    // conceito (Hoje, Ontem, N dias atras, Mais antigo).
+    val dias = diasAtrasHistorico(millis)
+    return when {
+        dias <= 0 -> stringResource(MR.strings.ink_hoje)
+        dias == 1 -> stringResource(MR.strings.ink_ontem)
+        dias <= 30 -> dias.toString() + " " +
+            stringResource(MR.strings.ink_dias_atras)
+        else -> stringResource(MR.strings.ink_mais_antigo)
+    }
+}
+
+internal fun diasAtrasHistorico(millis: Long): Int {
     val data = Calendar.getInstance().apply {
         timeInMillis = millis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
     }
-    val hoje = Calendar.getInstance()
-    val mesmoDia = data.get(Calendar.YEAR) ==
-        hoje.get(Calendar.YEAR) &&
-        data.get(Calendar.DAY_OF_YEAR) ==
-        hoje.get(Calendar.DAY_OF_YEAR)
-    val formato = if (
-        data.get(Calendar.YEAR) == hoje.get(Calendar.YEAR)
-    ) {
-        "d 'de' MMMM"
-    } else {
-        "d 'de' MMMM 'de' yyyy"
+    val hoje = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
     }
-    val texto = SimpleDateFormat(formato, Locale("pt", "BR"))
-        .format(Date(millis))
-    return if (mesmoDia) "Hoje · " + texto else texto
+    val diff = hoje.timeInMillis - data.timeInMillis
+    return (diff / (24L * 60 * 60 * 1000)).toInt()
 }
 
 @Composable
@@ -653,6 +688,42 @@ private fun ItemHistoricoAnime(
                         text = item.animeTitulo.take(1).uppercase(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (principal && item.duracaoMs > 0 &&
+                    item.posicaoMs > 0
+                ) {
+                    // Percentual real posicao/duracao, com
+                    // teto em 100 (backup importado pode
+                    // trazer posicao maior que a duracao).
+                    val percentual = (
+                        item.posicaoMs * 100 / item.duracaoMs
+                        ).coerceIn(0, 100)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                            )
+                            .padding(
+                                horizontal = 8.dp,
+                                vertical = 2.dp,
+                            ),
+                    ) {
+                        Text(
+                            text = percentual.toString() + "%",
+                            color = Color.White,
+                            style = MaterialTheme
+                                .typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(12.dp))

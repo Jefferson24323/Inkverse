@@ -227,7 +227,7 @@ fun AppLayout.tipografia(base: Typography): Typography = when (this) {
 // fundo. INKVERSE transparente, do jeito que sempre foi.
 val AppLayout.gradienteHeroi: List<Color>
     get() = when (this) {
-        AppLayout.INKVERSE -> listOf(Color.Transparent, Color.Transparent)
+        AppLayout.INKVERSE -> listOf(Color(0xFF1B0F3B), Color(0xFF05070F))
         AppLayout.NETFLIX -> listOf(Color(0xFF2A0508), Color(0xFF000000))
         AppLayout.CRUNCHYROLL -> listOf(Color(0xFF1B2A3D), Color(0xFF0B1622))
         AppLayout.KOTOTORO -> listOf(Color(0xFF241E3A), Color(0xFF121018))
@@ -259,7 +259,7 @@ val AppLayout.espacamentoSecoes: Dp
 
 val AppLayout.espacamentoGrade: Dp
     get() = when (this) {
-        AppLayout.INKVERSE -> 4.dp
+        AppLayout.INKVERSE -> 8.dp
         AppLayout.NETFLIX -> 6.dp
         AppLayout.CRUNCHYROLL -> 8.dp
         AppLayout.KOTOTORO -> 10.dp
@@ -271,7 +271,7 @@ val AppLayout.espacamentoGrade: Dp
 // maiores nos streamings, como nas fileiras deles.
 val AppLayout.larguraMinimaGrade: Dp
     get() = when (this) {
-        AppLayout.INKVERSE -> 128.dp
+        AppLayout.INKVERSE -> 140.dp
         AppLayout.NETFLIX -> 140.dp
         AppLayout.CRUNCHYROLL -> 132.dp
         AppLayout.KOTOTORO -> 124.dp
@@ -282,7 +282,7 @@ val AppLayout.larguraMinimaGrade: Dp
 // Largura da capa nas fileiras do Inicio.
 val AppLayout.larguraCapaFileira: Dp
     get() = when (this) {
-        AppLayout.INKVERSE -> 96.dp
+        AppLayout.INKVERSE -> 104.dp
         AppLayout.NETFLIX -> 112.dp
         AppLayout.CRUNCHYROLL -> 104.dp
         AppLayout.KOTOTORO -> 100.dp
@@ -302,7 +302,8 @@ val AppLayout.tituloSecaoGrande: Boolean
 // Borda sutil na capa, pra destacar do fundo escuro.
 val AppLayout.bordaCapa: Color?
     get() = when (this) {
-        AppLayout.INKVERSE, AppLayout.KOTOTORO -> null
+        AppLayout.INKVERSE -> Color(0x667C3AED)
+        AppLayout.KOTOTORO -> null
         AppLayout.NETFLIX, AppLayout.CRUNCHYROLL -> Color(0x2EFFFFFF)
         AppLayout.PRIME_VIDEO -> Color(0x3300A8E1)
         AppLayout.DISNEY -> Color(0x332E6BFF)

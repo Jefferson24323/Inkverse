@@ -1,6 +1,8 @@
 package eu.kanade.presentation.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
@@ -67,9 +72,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -105,12 +108,28 @@ fun HistoryScreen(
                             modifier = Modifier.size(26.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(MR.strings.ink_historico),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_historico,
+                                ),
+                                style = MaterialTheme
+                                    .typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            // INKVERSE pacote 185 (v53):
+                            // subtitulo do conceito.
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_continue_onde_parou,
+                                ),
+                                style = MaterialTheme
+                                    .typography.bodySmall,
+                                color = MaterialTheme
+                                    .colorScheme.onSurfaceVariant,
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 buscaAberta = !buscaAberta
@@ -126,19 +145,55 @@ fun HistoryScreen(
                                 ),
                             )
                         }
-                        IconButton(
-                            onClick = {
-                                onDialogChange(
-                                    HistoryViewModel.Dialog.DeleteAll,
+                        // INKVERSE pacote 185 (v53): Limpar
+                        // em pilula neon, igual ao conceito;
+                        // a confirmacao e a que ja existia.
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                    shape = RoundedCornerShape(50),
                                 )
-                            },
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Delete,
-                                contentDescription = stringResource(
-                                    MR.strings.pref_clear_history,
+                                .clickable {
+                                    onDialogChange(
+                                        HistoryViewModel.Dialog
+                                            .DeleteAll,
+                                    )
+                                }
+                                .padding(
+                                    horizontal = 12.dp,
+                                    vertical = 6.dp,
                                 ),
-                            )
+                        ) {
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = MaterialSymbols
+                                        .Rounded.Delete,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        MR.strings.ink_limpar,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                     if (buscaAberta) {
@@ -233,6 +288,27 @@ private fun HistoryScreenContent(
         UiPreferences.timeFormat(timeFormat, locale.platformLocale, is24HourSystem)
     }
 
+    // INKVERSE pacote 185 (v53): contagem real de itens
+    // de cada grupo da linha do tempo.
+    val contagens = remember(history) {
+        val mapa = mutableMapOf<String, Int>()
+        var atual: String? = null
+        history.forEach { modelo ->
+            when (modelo) {
+                is HistoryUiModel.Header -> {
+                    atual = modelo.key
+                    mapa[modelo.key] = 0
+                }
+                is HistoryUiModel.Item -> {
+                    val chave = atual
+                    if (chave != null) {
+                        mapa[chave] = (mapa[chave] ?: 0) + 1
+                    }
+                }
+            }
+        }
+        mapa
+    }
     val layoutDirection = LocalLayoutDirection.current
     FastScrollLazyColumn(
         contentPadding = if (principal) {
@@ -289,10 +365,37 @@ private fun HistoryScreenContent(
                                     item.date,
                                     locale.platformLocale,
                                 ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme
-                                    .onSurfaceVariant,
+                                style = MaterialTheme
+                                    .typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        brush = Brush
+                                            .horizontalGradient(
+                                                listOf(
+                                                    Color(0xFF7C3AED),
+                                                    Color(0xFF06B6D4),
+                                                ),
+                                            ),
+                                    )
+                                    .padding(
+                                        horizontal = 8.dp,
+                                        vertical = 2.dp,
+                                    ),
+                            ) {
+                                Text(
+                                    text = (contagens[item.key] ?: 0)
+                                        .toString(),
+                                    color = Color.White,
+                                    style = MaterialTheme
+                                        .typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     } else {
                         ListGroupHeader(
@@ -352,7 +455,7 @@ private fun HistoryScreenContent(
 @Composable
 private fun rotuloDiaHistoricoManga(
     data: LocalDate,
-    locale: Locale,
+    @Suppress("UNUSED_PARAMETER") locale: Locale,
 ): String {
     val javaData = data.toJavaLocalDate()
     val hoje = Calendar.getInstance()
@@ -363,17 +466,31 @@ private fun rotuloDiaHistoricoManga(
         set(Calendar.MONTH, javaData.monthValue - 1)
         set(Calendar.DAY_OF_MONTH, javaData.dayOfMonth)
     }
-    val formato = if (javaData.year == hoje.get(Calendar.YEAR)) {
-        "d 'de' MMMM"
-    } else {
-        "d 'de' MMMM 'de' yyyy"
+    // INKVERSE pacote 185 (v53): grupos relativos do
+    // conceito (Hoje, Ontem, N dias atras, Mais antigo);
+    // a data completa continua no item.
+    val hojeCal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
     }
-    val texto = SimpleDateFormat(formato, locale)
-        .format(Date(calendario.timeInMillis))
-    return if (mesmoDia) {
-        stringResource(MR.strings.ink_hoje) + " · " + texto
-    } else {
-        texto
+    val diaCal = (calendario.clone() as Calendar).apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val dias = (
+        (hojeCal.timeInMillis - diaCal.timeInMillis) /
+            (24L * 60 * 60 * 1000)
+        ).toInt()
+    return when {
+        mesmoDia || dias <= 0 -> stringResource(MR.strings.ink_hoje)
+        dias == 1 -> stringResource(MR.strings.ink_ontem)
+        dias <= 30 -> dias.toString() + " " +
+            stringResource(MR.strings.ink_dias_atras)
+        else -> stringResource(MR.strings.ink_mais_antigo)
     }
 }
 

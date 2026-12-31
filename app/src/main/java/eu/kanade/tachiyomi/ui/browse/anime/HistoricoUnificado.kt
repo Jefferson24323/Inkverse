@@ -238,10 +238,35 @@ fun HistoricoUnificadoContent() {
                                     itensDoDia.first().quando,
                                 )
                             },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant,
+                            style = MaterialTheme
+                                .typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                )
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 2.dp,
+                                ),
+                        ) {
+                            Text(
+                                text = itensDoDia.size.toString(),
+                                color = Color.White,
+                                style = MaterialTheme
+                                    .typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
                 items(itensDoDia, key = { it.chave }) { entrada ->

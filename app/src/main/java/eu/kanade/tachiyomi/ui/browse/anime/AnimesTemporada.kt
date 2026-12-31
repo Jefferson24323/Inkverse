@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +49,9 @@ import eu.kanade.presentation.theme.cantoCapa
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Bookmark
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -288,7 +294,20 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(MR.strings.ink_temporada_titulo),
+                    text = if (
+                        LocalAppLayout.current == AppLayout.INKVERSE
+                    ) {
+                        // INKVERSE pacote 185 (v53): a
+                        // temporada vira Animes Recomendados
+                        // no layout principal, igual ao
+                        // conceito; a lista e a mesma do
+                        // AniList, sem dado inventado.
+                        stringResource(
+                            MR.strings.ink_animes_recomendados,
+                        )
+                    } else {
+                        stringResource(MR.strings.ink_temporada_titulo)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -380,7 +399,10 @@ private fun CartaoAnimeTemporada(
     posicao: Int,
     onClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.width(92.dp)) {
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    Column(
+        modifier = Modifier.width(if (principal) 104.dp else 92.dp),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -407,7 +429,48 @@ private fun CartaoAnimeTemporada(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (LocalAppLayout.current == AppLayout.INKVERSE) {
+            if (principal) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Bookmark,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF06B6D4),
+                                ),
+                            ),
+                        )
+                        .clickable(onClick = onClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector =
+                        MaterialSymbols.RoundedFilled.PlayArrow,
+                        contentDescription = anime.titulo,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 // INKVERSE pacote 183: numero da posicao no
                 // canto da capa, igual ao print.
                 Box(
@@ -451,6 +514,15 @@ private fun CartaoAnimeTemporada(
                 text = detalhes,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (principal && anime.generos.isNotEmpty()) {
+            Text(
+                text = anime.generos.take(2).joinToString(" • "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -26,6 +26,7 @@ fun TextPreferenceWidget(
     widget: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
     onPreferenceClick: (() -> Unit)? = null,
+    cartaoNeon: Boolean = false,
 ) {
     BasePreferenceWidget(
         modifier = modifier,
@@ -58,6 +59,7 @@ fun TextPreferenceWidget(
         onClick = onPreferenceClick,
         widget = widget,
         enabled = enabled,
+        cartaoNeon = cartaoNeon,
     )
 }
 

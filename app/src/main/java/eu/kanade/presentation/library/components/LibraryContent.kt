@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -241,42 +244,82 @@ fun LibraryContent(
                                 null
                             },
                         ) {
-                            Column(
+                            // INKVERSE pacote 185 (v53):
+                            // icone em circulo neon a
+                            // esquerda do numero, igual ao
+                            // conceito da Biblioteca.
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
                                 modifier = Modifier.padding(
                                     horizontal = 12.dp,
-                                    vertical = 8.dp,
+                                    vertical = 10.dp,
                                 ),
                             ) {
-                                Row(
-                                    verticalAlignment =
-                                    Alignment.CenterVertically,
-                                    horizontalArrangement =
-                                    Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = value,
-                                        style = MaterialTheme
-                                            .typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    if (principal) {
+                                if (principal) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                brush = Brush
+                                                    .horizontalGradient(
+                                                        listOf(
+                                                            Color(
+                                                                0xFF7C3AED,
+                                                            ),
+                                                            Color(
+                                                                0xFF06B6D4,
+                                                            ),
+                                                        ),
+                                                    ),
+                                            ),
+                                        contentAlignment =
+                                        Alignment.Center,
+                                    ) {
                                         Icon(
                                             imageVector = icone,
                                             contentDescription = null,
                                             modifier = Modifier
-                                                .size(16.dp),
-                                            tint = MaterialTheme
-                                                .colorScheme.primary,
+                                                .size(20.dp),
+                                            tint = Color.White,
                                         )
                                     }
+                                    Spacer(Modifier.width(10.dp))
                                 }
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme
-                                        .typography.labelSmall,
-                                    color = MaterialTheme.colorScheme
-                                        .onSurfaceVariant,
-                                )
+                                Column {
+                                    Row(
+                                        verticalAlignment =
+                                        Alignment.CenterVertically,
+                                        horizontalArrangement =
+                                        Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = value,
+                                            style = MaterialTheme
+                                                .typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        if (!principal) {
+                                            Icon(
+                                                imageVector = icone,
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .size(16.dp),
+                                                tint = MaterialTheme
+                                                    .colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme
+                                            .typography.labelSmall,
+                                        color = MaterialTheme
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

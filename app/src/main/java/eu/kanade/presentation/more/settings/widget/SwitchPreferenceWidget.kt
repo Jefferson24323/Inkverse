@@ -21,6 +21,7 @@ fun SwitchPreferenceWidget(
     checked: Boolean = false,
     enabled: Boolean = true,
     onCheckedChanged: (Boolean) -> Unit,
+    cartaoNeon: Boolean = false,
 ) {
     TextPreferenceWidget(
         modifier = modifier,
@@ -37,6 +38,7 @@ fun SwitchPreferenceWidget(
         },
         enabled = enabled,
         onPreferenceClick = { onCheckedChanged(!checked) },
+        cartaoNeon = cartaoNeon,
     )
 }
 

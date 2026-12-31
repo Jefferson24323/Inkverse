@@ -36,6 +36,7 @@ internal fun LibraryComfortableGrid(
             MangaComfortableGridItem(
                 isSelected = manga.id in selection,
                 title = manga.title,
+                generos = manga.genre,
                 coverData = MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,
