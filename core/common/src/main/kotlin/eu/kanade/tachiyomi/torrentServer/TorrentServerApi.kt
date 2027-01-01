@@ -89,6 +89,17 @@ object TorrentServerApi {
         .callTimeout(6, TimeUnit.MINUTES)
         .build()
 
+    // INKVERSE pacote 302: adicionar o torrent com
+    // prazo curto. Antes era o cliente longo e uma
+    // chamada so segurava a tela por minutos, sem
+    // progresso; estourado o prazo, a espera segue
+    // consultando pelo hash do magnet.
+    private val clienteMedio = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .build()
+
     @Volatile
     private var contextoApp: Context? = null
 
@@ -152,7 +163,11 @@ object TorrentServerApi {
                 as? ConnectivityManager
             rede?.isActiveNetworkMetered
         }.getOrNull()
-        return if (medido != false) 64 else 1024
+        // INKVERSE pacote 302: rede nao medida
+        // (Wi-Fi) sem teto de envio, pra nao
+        // estrangular a troca de pecas; dados
+        // moveis continuam limitados.
+        return if (medido != false) 128 else 0
     }
 
     // INKVERSE pacote 272: mudar ajustes pode
@@ -247,7 +262,7 @@ object TorrentServerApi {
             }
             val novos = sets.toMutableMap()
             // Mais fontes baixando ao mesmo tempo.
-            novos["ConnectionsLimit"] = JsonPrimitive(60)
+            novos["ConnectionsLimit"] = JsonPrimitive(100)
             novos["DhtConnectionLimit"] = JsonPrimitive(1000)
             // Cache maior: mais pecas adiantadas, menos
             // pausa pra carregar no meio do episodio.
@@ -259,9 +274,22 @@ object TorrentServerApi {
             // Preload menor em %: com o cache maior,
             // 10% ja e quase o que os 50% de antes
             // guardavam, e o video comeca antes.
-            novos["PreloadCache"] = JsonPrimitive(10)
+            // INKVERSE pacote 302: 2% do cache
+            // antes de tocar (era 10%, ate ~25 MB
+            // esperando o primeiro quadro). O
+            // resto enche tocando.
+            novos["PreloadCache"] = JsonPrimitive(2)
             novos["ReaderReadAHead"] = JsonPrimitive(100)
             novos["ResponsiveMode"] = JsonPrimitive(true)
+            // INKVERSE pacote 302: busca de fontes
+            // ligada mesmo se um ajuste antigo tiver
+            // desligado alguma via.
+            novos["EnableIPv6"] = JsonPrimitive(true)
+            novos["DisableDHT"] = JsonPrimitive(false)
+            novos["DisablePEX"] = JsonPrimitive(false)
+            novos["DisableUPNP"] = JsonPrimitive(false)
+            novos["DisableTCP"] = JsonPrimitive(false)
+            novos["DisableUTP"] = JsonPrimitive(false)
             novos["RetrackersMode"] = JsonPrimitive(1)
             // Baixar sem teto; enviar com limite,
             // menor ainda em dados moveis (272).
@@ -316,14 +344,17 @@ object TorrentServerApi {
         return echo().isNotBlank()
     }
 
-    private fun postTorrents(pedido: PedidoTorrent): String {
+    private fun postTorrents(
+        pedido: PedidoTorrent,
+        cliente: OkHttpClient = clienteLongo,
+    ): String {
         val corpo = json.encodeToString(PedidoTorrent.serializer(), pedido)
             .toRequestBody("application/json".toMediaType())
         val requisicao = Request.Builder()
             .url("$HOST_URL/torrents")
             .post(corpo)
             .build()
-        return clienteLongo.newCall(requisicao).execute().use { resposta ->
+        return cliente.newCall(requisicao).execute().use { resposta ->
             val texto = resposta.body?.string().orEmpty()
             if (!resposta.isSuccessful || texto.isBlank()) {
                 throw IllegalStateException("torrent sem resposta")
@@ -334,6 +365,16 @@ object TorrentServerApi {
 
     private fun decodificar(texto: String): TorrentResposta {
         return json.decodeFromString(TorrentResposta.serializer(), texto)
+    }
+
+    // INKVERSE pacote 302: hash (btih) direto do
+    // magnet, pra consultar o torrent mesmo se a
+    // chamada de adicionar estourar o prazo.
+    private fun hashDoMagnet(link: String): String? {
+        return Regex(
+            "btih:([0-9a-fA-F]{40})",
+            RegexOption.IGNORE_CASE,
+        ).find(link)?.groupValues?.getOrNull(1)?.lowercase()
     }
 
     /**
@@ -364,11 +405,26 @@ object TorrentServerApi {
             }
             enviarTorrent(bytes, titulo)
         } else {
-            decodificar(
-                postTorrents(
-                    PedidoTorrent(action = "add", link = limpo, title = titulo),
-                ),
-            )
+            // INKVERSE pacote 302: prazo curto no
+            // adicionar; se o motor demorar, o
+            // torrent ja entrou nele e a espera
+            // continua pelo hash, com progresso.
+            runCatching {
+                decodificar(
+                    postTorrents(
+                        PedidoTorrent(
+                            action = "add",
+                            link = limpo,
+                            title = titulo,
+                        ),
+                        clienteMedio,
+                    ),
+                )
+            }.getOrElse { erro ->
+                val hashMagnet = hashDoMagnet(limpo)
+                    ?: throw erro
+                TorrentResposta(hash = hashMagnet)
+            }
         }
         val hash = torrent.hash
         if (hash.isNullOrBlank()) {
@@ -382,12 +438,15 @@ object TorrentServerApi {
         var tentativas = 0
         var ultimoCarregado = -1L
         var ultimoInstante = System.currentTimeMillis()
-        while (torrent.fileStats.isNullOrEmpty() && tentativas < 150) {
-            Thread.sleep(800)
+        while (torrent.fileStats.isNullOrEmpty() && tentativas < 360) {
+            Thread.sleep(500)
             tentativas++
             torrent = runCatching {
                 decodificar(
-                    postTorrents(PedidoTorrent(action = "get", hash = hash)),
+                    postTorrents(
+                        PedidoTorrent(action = "get", hash = hash),
+                        clienteRapido,
+                    ),
                 )
             }.getOrDefault(torrent)
             val agora = System.currentTimeMillis()
@@ -409,7 +468,7 @@ object TorrentServerApi {
             aoProgresso?.invoke(
                 textoProgressoTorrent(
                     torrent,
-                    tentativas * 800 / 1000,
+                    tentativas * 500 / 1000,
                     velocidadeMb,
                 ),
             )
@@ -566,7 +625,6 @@ object TorrentServerApi {
         "udp://tracker.moeking.me:6969/announce",
         "udp://tracker.bittor.pw:1337/announce",
         "udp://public.popcorn-tracker.org:6969/announce",
-        "udp://tracker.dler.org:6969/announce",
         "udp://tracker.srv00.com:6969/announce",
     ).joinToString(",\n")
 }

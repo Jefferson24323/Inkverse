@@ -1457,6 +1457,12 @@ internal fun PlayerInkverse(
                 opcoes += "demuxer-max-back-bytes" to "${cacheMb / 4}MiB"
                 opcoes += "demuxer-readahead-secs" to "120"
                 opcoes += "cache-secs" to "120"
+                // INKVERSE pacote 302: nao espera
+                // encher o cache pra comecar a tocar
+                // e retoma com 2s depois de pausar
+                // esperando peca.
+                opcoes += "cache-pause-initial" to "no"
+                opcoes += "cache-pause-wait" to "2"
             } else if (caminho.startsWith("http")) {
                 // INKVERSE pacote 270: stream comum,
                 // HLS e servidor local com cache maior

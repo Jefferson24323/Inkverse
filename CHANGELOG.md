@@ -3711,3 +3711,19 @@ texto novo, sem NOVIDADES, sem migracao.
   episodio/sinopse como reserva) e o upsert
   nunca apaga nome/capa/autor/estado salvos
   por vazio/generico, igual ao manga.
+
+## INKVERSE pacote 302
+- Play de torrent demorando minutos com
+  internet rapida. Adicionar/consultar
+  usavam o cliente longo (uma chamada podia
+  segurar a tela por minutos sem progresso),
+  preload era 10% de ate 256 MB antes do
+  primeiro quadro e o envio era limitado
+  mesmo no Wi-Fi. Agora adicionar tem prazo
+  curto e a espera segue pelo hash do magnet
+  com fontes/velocidade na tela, consultas
+  sao rapidas, preload e 2%, conexoes 100,
+  busca de fontes ligada, envio sem teto no
+  Wi-Fi e o MPV comeca sem encher o cache.
+  Sem trocar o motor: nao precisa de outro
+  servidor torrent.

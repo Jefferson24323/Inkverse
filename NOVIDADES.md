@@ -304,3 +304,21 @@
   real name. Now the name, cover and author
   you already saw stay in details, library
   and history.
+
+- O episodio por torrent comeca a tocar bem antes.
+  Antes o app podia ficar minutos esperando
+  antes do primeiro quadro, mesmo com
+  internet rapida. Agora ele conecta nas
+  fontes mais rapido, mostra quantas achou
+  e a velocidade enquanto carrega, e comeca
+  a tocar com bem menos espera. Torrent com
+  poucas fontes continua dependendo de quem
+  esta compartilhando.
+- Torrent episodes now start playing much sooner.
+  Before, the app could wait minutes before
+  the first frame, even on fast internet. Now
+  it reaches sources faster, shows how many
+  it found and the speed while loading, and
+  starts playing with far less waiting. A
+  torrent with few sources still depends on
+  who is sharing it.
