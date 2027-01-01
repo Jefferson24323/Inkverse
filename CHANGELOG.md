@@ -3264,3 +3264,28 @@ busca unica com o mesmo padrao registradas pra
 proxima leva. Doc novo
 INKVERSE-FONTE-MANTEM-FILTRO-266.md, NOVIDADES
 anotado pt+en. Sem texto novo, sem migracao.
+
+## INKVERSE pacote 267
+
+Plano completo de atualizacoes 2027 (PDF dele
+de 2027-01-01) registrado e conferido item a
+item: WorkManager ja corrigido no 260, seguranca
+na Etapa 11 (243-247), interface/biblioteca nos
+pacotes 156-239, desempenho no 207 e QA no 240
+— o que ja existe nao se refaz. Conflito
+registrado e nao executado: cores dinamicas
+brigariam com a identidade roxo/ciano e o preto
+absoluto dele. Decisoes dele por cima do
+documento: conta agora pra destravar a
+Comunidade, Etapa 6 dispensada, sem Play Store,
+sem fonte embutida/scraping/tela falsa, chave
+privada nunca no app. Fila do que falta de
+verdade, na ordem do PDF: estado da atualizacao
+automatica e backoff, origem/assinatura no
+dialogo de extensao nao confiavel, busca global
+de anime e busca unica mantendo estado (classe
+do 266), auditoria de acessibilidade, medicoes
+antes/depois e validacao no aparelho pelo
+checklist. Doc novo
+INKVERSE-PLANO-2027-267.md. Sem codigo, sem
+texto novo, sem NOVIDADES, sem migracao.
