@@ -4,7 +4,9 @@
 // pro player, sem baixar o arquivo inteiro antes de tocar.
 package eu.kanade.tachiyomi.torrentServer
 
+import android.app.ActivityManager
 import android.content.Context
+import android.net.ConnectivityManager
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -113,6 +115,69 @@ object TorrentServerApi {
     @Volatile
     private var ajustesRapidosAplicados = false
 
+    @Volatile
+    private var envioAplicado = -1
+
+    // INKVERSE pacote 272: memoria (em MB) pro
+    // cache do torrent, conforme o aparelho.
+    // Aparelho fraco nao segura 256 MB de pecas
+    // mais o cache do MPV sem o sistema matar o
+    // app; aparelho forte fica como no 251.
+    fun cacheTorrentMb(context: Context?): Int {
+        return runCatching {
+            val gerente = context
+                ?.getSystemService(Context.ACTIVITY_SERVICE)
+                as? ActivityManager ?: return@runCatching 128
+            val info = ActivityManager.MemoryInfo()
+            gerente.getMemoryInfo(info)
+            val totalMb = info.totalMem / (1024 * 1024)
+            when {
+                gerente.isLowRamDevice || totalMb < 4608 -> 64
+                totalMb < 6656 -> 128
+                else -> 256
+            }
+        }.getOrDefault(128)
+    }
+
+    // INKVERSE pacote 272: limite de envio em
+    // KB por segundo (unidade do TorrServer; zero
+    // no motor significa sem limite). Rede medida
+    // ou desconhecida envia pouco, pra nao gastar
+    // dados moveis nem saturar a subida; baixar
+    // continua sem teto.
+    private fun limiteEnvioKb(): Int {
+        val medido = runCatching {
+            val rede = contextoApp
+                ?.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager
+            rede?.isActiveNetworkMetered
+        }.getOrNull()
+        return if (medido != false) 64 else 1024
+    }
+
+    // INKVERSE pacote 272: mudar ajustes pode
+    // derrubar torrent ativo, entao reaplicar so
+    // quando o motor esta sem nenhum. Cliente
+    // rapido de proposito: motor travado nao pode
+    // segurar a subida por minutos.
+    private fun semTorrentAtivo(): Boolean {
+        return runCatching {
+            val corpo = json.encodeToString(
+                PedidoTorrent.serializer(),
+                PedidoTorrent(action = "list"),
+            ).toRequestBody("application/json".toMediaType())
+            val requisicao = Request.Builder()
+                .url("$HOST_URL/torrents")
+                .post(corpo)
+                .build()
+            clienteRapido.newCall(requisicao).execute().use { resposta ->
+                val texto = resposta.body?.string().orEmpty().trim()
+                resposta.isSuccessful &&
+                    (texto.isEmpty() || texto == "[]" || texto == "null")
+            }
+        }.getOrDefault(false)
+    }
+
     private fun postSettings(corpo: String): String {
         val requisicao = Request.Builder()
             .url("$HOST_URL/settings")
@@ -137,29 +202,39 @@ object TorrentServerApi {
     // conhece e ignorado por ele; qualquer falha
     // aqui nao impede o torrent de tocar.
     private fun aplicarAjustesRapidos() {
-        if (ajustesRapidosAplicados) return
-        runCatching {
-            torrServer.TorrServer.addTrackers(TRACKERS_PADRAO)
+        val envio = limiteEnvioKb()
+        if (ajustesRapidosAplicados &&
+            (envio == envioAplicado || !semTorrentAtivo())
+        ) {
+            return
+        }
+        val primeiraVez = !ajustesRapidosAplicados
+        if (primeiraVez) {
+            runCatching {
+                torrServer.TorrServer.addTrackers(TRACKERS_PADRAO)
+            }
         }
         // Trackers extras que o usuario colou em
         // Configuracoes -> Player -> Player interno,
         // um por linha (auditoria 48).
-        runCatching {
-            val extras = contextoApp
-                ?.getSharedPreferences("inkverse_player", 0)
-                ?.getString("trackers_torrent", "")
-                .orEmpty()
-                .lines()
-                .map { it.trim() }
-                .filter {
-                    it.startsWith("udp://") ||
-                        it.startsWith("http://") ||
-                        it.startsWith("https://")
+        if (primeiraVez) {
+            runCatching {
+                val extras = contextoApp
+                    ?.getSharedPreferences("inkverse_player", 0)
+                    ?.getString("trackers_torrent", "")
+                    .orEmpty()
+                    .lines()
+                    .map { it.trim() }
+                    .filter {
+                        it.startsWith("udp://") ||
+                            it.startsWith("http://") ||
+                            it.startsWith("https://")
+                    }
+                if (extras.isNotEmpty()) {
+                    torrServer.TorrServer.addTrackers(
+                        extras.joinToString(",\n"),
+                    )
                 }
-            if (extras.isNotEmpty()) {
-                torrServer.TorrServer.addTrackers(
-                    extras.joinToString(",\n"),
-                )
             }
         }
         val aplicou = runCatching {
@@ -176,7 +251,11 @@ object TorrentServerApi {
             novos["DhtConnectionLimit"] = JsonPrimitive(1000)
             // Cache maior: mais pecas adiantadas, menos
             // pausa pra carregar no meio do episodio.
-            novos["CacheSize"] = JsonPrimitive(256L * 1024 * 1024)
+            // INKVERSE pacote 272: tamanho conforme
+            // a memoria do aparelho (64/128/256 MB).
+            novos["CacheSize"] = JsonPrimitive(
+                cacheTorrentMb(contextoApp) * 1024L * 1024,
+            )
             // Preload menor em %: com o cache maior,
             // 10% ja e quase o que os 50% de antes
             // guardavam, e o video comeca antes.
@@ -184,9 +263,10 @@ object TorrentServerApi {
             novos["ReaderReadAHead"] = JsonPrimitive(100)
             novos["ResponsiveMode"] = JsonPrimitive(true)
             novos["RetrackersMode"] = JsonPrimitive(1)
-            // Sem teto de velocidade de baixar/subir.
+            // Baixar sem teto; enviar com limite,
+            // menor ainda em dados moveis (272).
             novos["DownloadRateLimit"] = JsonPrimitive(0)
-            novos["UploadRateLimit"] = JsonPrimitive(0)
+            novos["UploadRateLimit"] = JsonPrimitive(envio)
             // Segura as fontes por mais tempo em pausa
             // e ao arrastar a barra de tempo.
             novos["TorrentDisconnectTimeout"] = JsonPrimitive(60)
@@ -201,6 +281,7 @@ object TorrentServerApi {
         }.getOrDefault(false)
         if (aplicou) {
             ajustesRapidosAplicados = true
+            envioAplicado = envio
         }
     }
 

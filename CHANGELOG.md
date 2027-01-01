@@ -3327,3 +3327,14 @@ texto novo, sem NOVIDADES, sem migracao.
   PackageManager; Inicio decodifica o avatar reduzido
   pro tamanho de exibicao e memoriza as
   derivacoes de novidades/recentes.
+
+## INKVERSE pacote 272
+- Torrent conforme a memoria do aparelho e com
+  envio limitado, do arquivo dele de outra
+  ferramenta conferido e adaptado: cache do
+  motor e do MPV 64/128/256 MB pela RAM (antes
+  256 fixo do pacote 251), envio 64 KB/s em
+  rede medida e 1024 KB/s fora dela (baixar sem
+  teto), reaplicacao ao trocar de rede so sem
+  torrent ativo, checagem com cliente rapido e
+  leitura de rede/memoria com falha macia.

@@ -20,6 +20,11 @@
 
 ## Português
 
+- O torrent ficou mais leve em celular com
+  menos memoria e gasta menos dados moveis:
+  o cache se ajusta ao aparelho e o envio fica
+  limitado nos dados moveis.
+
 - O aplicativo abre e volta pras telas mais
   rapido: a Biblioteca de Animes nao recarrega
   tudo quando nada mudou, as lojas de extensoes
@@ -27,6 +32,11 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Torrents got lighter on phones with less
+  memory and use less mobile data: the cache
+  adapts to the device and uploading stays
+  limited on mobile data.
 
 - The app opens and returns to screens faster:
   the Anime Library no longer reloads everything

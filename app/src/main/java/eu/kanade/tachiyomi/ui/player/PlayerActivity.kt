@@ -1368,9 +1368,13 @@ internal fun PlayerInkverse(
             // menos esperando peca. So neste caminho:
             // link direto e download ficam como eram.
             if (ehTorrent) {
+                // INKVERSE pacote 272: cache do MPV
+                // conforme a memoria do aparelho,
+                // igual ao cache do motor.
+                val cacheMb = TorrentServerApi.cacheTorrentMb(context)
                 opcoes += "cache" to "yes"
-                opcoes += "demuxer-max-bytes" to "256MiB"
-                opcoes += "demuxer-max-back-bytes" to "64MiB"
+                opcoes += "demuxer-max-bytes" to "${cacheMb}MiB"
+                opcoes += "demuxer-max-back-bytes" to "${cacheMb / 4}MiB"
                 opcoes += "demuxer-readahead-secs" to "120"
                 opcoes += "cache-secs" to "120"
             } else if (caminho.startsWith("http")) {
