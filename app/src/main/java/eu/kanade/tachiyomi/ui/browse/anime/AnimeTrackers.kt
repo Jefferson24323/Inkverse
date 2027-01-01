@@ -1664,13 +1664,28 @@ object AnimeTrackers {
                         .status(appContext, fonteId, animeUrl)
                     val notaLocal = AnimeMonitoramento
                         .nota(appContext, fonteId, animeUrl)
+                    // INKVERSE pacote 277 (Yugen): o
+                    // progresso automatico nunca anda
+                    // pra tras, igual ao manga.
+                    // Desmarcar episodio nao baixa o
+                    // progresso na conta; vale o maior
+                    // entre local e conta. Puxar falhou,
+                    // manda o local como antes.
+                    val progressoConta = runCatching {
+                        puxar(appContext, servico, remoteId)
+                            ?.progresso
+                    }.getOrNull()
+                    val progressoFinal = maxOf(
+                        progresso,
+                        progressoConta ?: progresso,
+                    )
                     enviar(
                         appContext,
                         servico,
                         remoteId,
                         statusLocal.ifBlank { "assistindo" },
                         notaLocal,
-                        progresso,
+                        progressoFinal,
                     )
                 }
             }

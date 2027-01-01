@@ -3384,3 +3384,16 @@ texto novo, sem NOVIDADES, sem migracao.
   entrada (padrao 266): voltar dos detalhes
   mantem busca, filtros, resultados e
   posicao.
+
+## INKVERSE pacote 277
+- Primeira fatia do Yugen (zip dele de
+  2027-01-01, GPLv3, so comportamento):
+  progresso do tracker de anime nunca anda
+  pra tras na sincronizacao automatica.
+  Desmarcar episodio nao baixa mais o
+  progresso no AniList/MyAnimeList/Kitsu/
+  Shikimori/Bangumi/Simkl; manda o maior
+  entre local e conta, igual ao manga.
+  Editor manual continua mandando o valor
+  escolhido. Fila do Yugen registrada no
+  doc INKVERSE-YUGEN-PROGRESSO-TRACKER-277.

@@ -20,6 +20,13 @@
 
 ## Português
 
+- Desmarcar um episodio nao baixa mais o
+  progresso nos servicos de monitoramento
+  vinculados: a sincronizacao automatica
+  mantem o maior progresso, igual aos
+  mangas. Baixar de proposito continua
+  possivel no editor manual.
+
 - A busca de animes ficou igual a de
   mangas: campo Pesquisar no topo, chips
   Fixado, Todas e Ha resultados, progresso
@@ -55,6 +62,13 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Unmarking an episode no longer lowers
+  your progress on linked tracking
+  services: automatic sync keeps the
+  furthest progress, just like manga.
+  Lowering it on purpose is still
+  possible in the manual editor.
 
 - Anime search now matches manga search:
   search field at the top, Pinned, All and
