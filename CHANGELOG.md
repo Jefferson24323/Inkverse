@@ -3806,3 +3806,22 @@ texto novo, sem NOVIDADES, sem migracao.
   chave nem dado pessoal) e diz isso em
   portugues, com o erro inteiro dentro do
   dialogo (texto novo nos tres idiomas).
+
+## INKVERSE pacote 308
+- Conta, tabelas e primeira sincronizacao
+  (Etapa 2): ele confirmou em 2027-01-01
+  17:28 a conta conectada e autorizou o
+  proximo passo. SQL entregue ao dono pra
+  colar no painel do Supabase cria
+  ink_perfis, ink_preferencias e
+  ink_progresso com RLS (cada conta so as
+  linhas dela; anon nada). App ganha
+  Sincronizacao na tela da conta: grava o
+  perfil dele e le de volta, so o dele,
+  sessao + Publishable key ja salvas;
+  nada da biblioteca sobe; sem conta o
+  app segue local. Tabela ausente vira
+  mensagem em portugues (texto novo nos
+  tres idiomas). Proximas fatias:
+  preferencias, listas, progresso em
+  lotes, perfil editavel, Comunidade.

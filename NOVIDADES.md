@@ -21,6 +21,8 @@
 
 ## Português
 
+- A conta INKVERSE ganhou Sincronização: com a conta conectada, tocar nela grava o seu perfil na sua conta e lê de volta, só o seu. Nada da sua biblioteca sobe nesta etapa, e sem conta o app continua funcionando inteiro.
+
 - Criar conta com endereço de projeto que não existe agora diz isso na tela, em português, em vez de culpar sua internet: confira a URL salva letra por letra e se o projeto está ativo no painel do Supabase. O erro também fica escrito inteiro dentro da janela de entrar, sem cortar.
 
 - Episódio sem servidor agora diz o motivo na tela, em português: se a fonte não listou servidor, se nenhum respondeu, se respondeu sem vídeo ou se o link veio vazio. A folha também ganhou Tentar de novo, Abrir na WebView e Procurar em outra fonte, em vez de só mostrar o erro.
@@ -30,6 +32,8 @@
 - Pesquisar anime agora procura só nas fontes de anime instaladas, e pesquisar mangá só nas de mangá: o progresso não conta mais centenas de fontes do outro lado. No chip Todos continua procurando nos dois.
 
 ## English
+
+- The INKVERSE account gained Synchronization: with the account connected, tapping it saves your profile to your account and reads it back, only yours. Nothing from your library is sent in this step, and without an account the app keeps working in full.
 
 - Creating an account with a project address that does not exist now says so on screen instead of blaming your internet: check the saved URL letter by letter and whether the project is active in the Supabase dashboard. The error also stays written in full inside the sign-in dialog, without being cut off.
 

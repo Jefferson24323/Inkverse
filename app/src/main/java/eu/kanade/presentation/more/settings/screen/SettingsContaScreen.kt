@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import eu.kanade.domain.account.ContaLocalRepositorio
+import eu.kanade.domain.account.ContaSincronizacao
 import eu.kanade.domain.account.ContaSupabaseAuth
 import eu.kanade.domain.account.EstadoConta
 import eu.kanade.domain.account.chavePareceServiceRole
@@ -52,6 +53,9 @@ data object SettingsContaScreen : SearchableSettings {
         val preferencias = remember { context.appGraph.contaPreferences }
         val repositorio = remember { ContaLocalRepositorio(preferencias) }
         val auth = remember { ContaSupabaseAuth(preferencias) }
+        val sincronizacao = remember {
+            ContaSincronizacao(preferencias, auth)
+        }
         val url by preferencias.supabaseUrl.collectAsState()
         val chave by preferencias.supabaseChavePublica.collectAsState()
         val emailSessao by preferencias.sessaoEmail.collectAsState()
@@ -68,6 +72,16 @@ data object SettingsContaScreen : SearchableSettings {
         val textoEntrar = stringResource(MR.strings.ink_conta_entrar)
         val textoCriar = stringResource(MR.strings.ink_conta_criar)
         val textoSair = stringResource(MR.strings.ink_conta_sair)
+        val textoSincronizar =
+            stringResource(MR.strings.ink_conta_sincronizar)
+        val textoSincronizarResumo = stringResource(
+            MR.strings.ink_conta_sincronizar_resumo,
+        )
+        val textoSincronizado =
+            stringResource(MR.strings.ink_conta_sincronizado)
+        val textoTabelasAusentes = stringResource(
+            MR.strings.ink_conta_tabelas_ausentes,
+        )
         val textoSucesso = stringResource(MR.strings.ink_conta_sucesso)
         val textoErro = stringResource(MR.strings.ink_conta_erro)
         val textoConfirmarEmail =
@@ -358,6 +372,39 @@ data object SettingsContaScreen : SearchableSettings {
         val itensConta: List<Preference.PreferenceItem<out Any, out Any>> =
             when (estado) {
                 EstadoConta.CONECTADA -> listOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = textoSincronizar,
+                        subtitle = textoSincronizarResumo,
+                        onClick = {
+                            scope.launch {
+                                val resultado =
+                                    sincronizacao
+                                        .sincronizarPerfil()
+                                resultado.fold(
+                                    onSuccess = {
+                                        context.toast(
+                                            textoSincronizado,
+                                        )
+                                    },
+                                    onFailure = { erro ->
+                                        val motivo =
+                                            erro.message.orEmpty()
+                                        context.toast(
+                                            if (motivo ==
+                                                ContaSincronizacao
+                                                    .ERRO_TABELAS_AUSENTES
+                                            ) {
+                                                textoTabelasAusentes
+                                            } else {
+                                                textoErro +
+                                                    " " + motivo
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    ),
                     Preference.PreferenceItem.TextPreference(
                         title = textoSair,
                         onClick = {

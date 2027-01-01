@@ -1383,6 +1383,10 @@
     <string name="ink_conta_chave_dica">Chave Publishable (sb_publishable_) ou anon antiga. Nunca a Secret.</string>
     <string name="ink_conta_estado_conectada">Conectado como</string>
     <string name="ink_conta_erro_rede_host">Não achei o endereço do projeto. Confira a URL guardada e a sua internet:</string>
+    <string name="ink_conta_sincronizar">Sincronização</string>
+    <string name="ink_conta_sincronizar_resumo">Grava o seu perfil na sua conta e lê de volta. Nada da sua biblioteca sobe nesta etapa.</string>
+    <string name="ink_conta_sincronizado">Perfil sincronizado com a sua conta.</string>
+    <string name="ink_conta_tabelas_ausentes">As tabelas da conta ainda não existem no projeto: execute o SQL no painel do Supabase (SQL Editor) e tente outra vez.</string>
     <string name="ink_conta_erro_projeto_inexistente">Esse endereço de projeto não existe no DNS: confira a URL guardada letra a letra com a do painel do Supabase e veja se o projeto está ativo lá (projeto pausado ou apagado some do DNS). Endereço que não foi achado:</string>
     <string name="ink_conta_erro_rede">Sem ligação ao projeto. Confira a sua internet e tente outra vez.</string>
     <string name="ink_conta_erro_tempo">O projeto demorou demasiado a responder. Tente outra vez.</string>
