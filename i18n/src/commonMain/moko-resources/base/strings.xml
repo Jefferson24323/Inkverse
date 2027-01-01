@@ -1661,6 +1661,8 @@
     <string name="ink_legenda_nas_barras_pretas">Subtitles in the black bars</string>
     <string name="ink_legendas_avancado">Subtitles (advanced)</string>
     <string name="ink_legendas_e_audio">Subtitles and audio</string>
+    <string name="ink_previa_legenda">Subtitle preview</string>
+    <string name="ink_previa_legenda_texto">This is how your subtitle will look</string>
     <string name="ink_leia_um_quadrinho_e_ele">Read a comic and it will appear on this screen.</string>
     <string name="ink_lembrar_brilho_e_volume">Remember brightness and volume</string>
     <string name="ink_lendo_o_indice">Reading the index...</string>

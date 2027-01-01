@@ -20,6 +20,12 @@
 
 ## Português
 
+- Agora da pra ver a previa ao vivo da
+  legenda nas configuracoes do player:
+  trocou tamanho, cor, borda, fundo,
+  fonte ou posicao, a previa muda na
+  hora, sem precisar abrir um episodio.
+
 - O botao de pular abertura funciona sem
   internet no episodio que voce ja abriu:
   os tempos ficam guardados no aparelho e
@@ -73,6 +79,12 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now see a live subtitle preview
+  in the player settings: change size,
+  color, border, background, font or
+  position and the preview updates right
+  away, no episode needed.
 
 - The skip opening button works offline
   on episodes you already opened: the

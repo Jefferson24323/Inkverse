@@ -3423,3 +3423,17 @@ texto novo, sem NOVIDADES, sem migracao.
   AniSkip ficam guardados no aparelho por
   anime/episodio/duracao e valem sem rede,
   atualizando quando a rede responde.
+
+## INKVERSE pacote 280
+- Primeira fatia dos zips OtakuWorld (Apache
+  2.0), NHApp (sem licenca) e AniHyou (GPLv3)
+  conferidos contra o app: quase tudo ja
+  existia; fonte embutida, TV e cor dinamica
+  ficam fora/adiados. Entra a ideia da previa
+  ao vivo da legenda do OtakuWorld, com
+  codigo proprio: Configuracoes -> Player
+  mostra a legenda sobre fundo escuro mudando
+  na hora com tamanho, cor, borda, fundo,
+  fonte e posicao, lendo as mesmas
+  instancias de preferencia das opcoes.
+  Fila das tres referencias no doc.

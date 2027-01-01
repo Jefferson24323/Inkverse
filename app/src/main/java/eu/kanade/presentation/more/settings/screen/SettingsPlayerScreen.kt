@@ -1,11 +1,15 @@
 
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -19,11 +23,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.ui.player.LegendasInternet
@@ -35,6 +47,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 
 // INKVERSE (auditoria 27) - Configuracoes -> Player, no padrao
 // AniZen/Aniyomi. So preferencia com acao real no player atual;
@@ -59,6 +72,27 @@ data object SettingsPlayerScreen : SearchableSettings {
             "ja,jpn,pt,por,pob,en" to stringResource(MR.strings.ink_japones_primeiro),
             "es,spa,pt,por,pob,en" to stringResource(MR.strings.ink_espanhol_primeiro),
         )
+        // INKVERSE pacote 280: mesmas instancias
+        // pras opcoes de legenda e pra previa ao
+        // vivo, pra previa acompanhar a troca.
+        val prefTamanhoLegenda =
+            PlayerPreferencias.prefTamanhoLegenda(context)
+        val prefCorLegenda =
+            PlayerPreferencias.prefCorLegenda(context)
+        val prefBordaLegenda =
+            PlayerPreferencias.prefBordaLegenda(context)
+        val prefFundoLegenda =
+            PlayerPreferencias.prefFundoLegenda(context)
+        val prefFonteLegenda =
+            PlayerPreferencias.prefFonteLegenda(context)
+        val prefPosicaoLegenda =
+            PlayerPreferencias.prefPosicaoLegenda(context)
+        val tamanhoLegenda by prefTamanhoLegenda.collectAsState()
+        val corLegenda by prefCorLegenda.collectAsState()
+        val bordaLegenda by prefBordaLegenda.collectAsState()
+        val fundoLegenda by prefFundoLegenda.collectAsState()
+        val fonteLegenda by prefFonteLegenda.collectAsState()
+        val posicaoLegenda by prefPosicaoLegenda.collectAsState()
         return listOf(
             Preference.PreferenceItem.InfoPreference(
                 stringResource(MR.strings.ink_as_mudancas_valem_na_proxima_vez_que),
@@ -220,8 +254,22 @@ data object SettingsPlayerScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.ink_legendas_e_audio),
                 preferenceItems = listOf(
+                    Preference.PreferenceItem.CustomPreference(
+                        title = stringResource(
+                            MR.strings.ink_previa_legenda,
+                        ),
+                    ) {
+                        PreviaLegenda(
+                            tamanhoPercento = tamanhoLegenda,
+                            cor = corLegenda,
+                            borda = bordaLegenda,
+                            fundo = fundoLegenda,
+                            fonte = fonteLegenda,
+                            posicao = posicaoLegenda,
+                        )
+                    },
                     Preference.PreferenceItem.ListPreference(
-                        preference = PlayerPreferencias.prefTamanhoLegenda(context),
+                        preference = prefTamanhoLegenda,
                         entries = mapOf(
                             70 to stringResource(MR.strings.ink_menor_70),
                             85 to "85%",
@@ -265,7 +313,7 @@ data object SettingsPlayerScreen : SearchableSettings {
                         ),
                     ),
                     Preference.PreferenceItem.ListPreference(
-                        preference = PlayerPreferencias.prefCorLegenda(context),
+                        preference = prefCorLegenda,
                         entries = mapOf(
                             "padrao" to stringResource(MR.strings.ink_padrao_do_video),
                             "branco" to stringResource(MR.strings.ink_branco),
@@ -278,7 +326,7 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_cor_do_texto_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
-                        preference = PlayerPreferencias.prefBordaLegenda(context),
+                        preference = prefBordaLegenda,
                         entries = mapOf(
                             "padrao" to stringResource(MR.strings.ink_padrao_do_video),
                             "sem" to stringResource(MR.strings.ink_sem_borda),
@@ -290,7 +338,7 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_contorno_em_volta_das_letras),
                     ),
                     Preference.PreferenceItem.ListPreference(
-                        preference = PlayerPreferencias.prefFundoLegenda(context),
+                        preference = prefFundoLegenda,
                         entries = mapOf(
                             "padrao" to stringResource(MR.strings.ink_padrao_do_video),
                             "sem" to stringResource(MR.strings.ink_sem_fundo),
@@ -300,7 +348,7 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_caixa_escura_atras_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
-                        preference = PlayerPreferencias.prefFonteLegenda(context),
+                        preference = prefFonteLegenda,
                         entries = mapOf(
                             "padrao" to stringResource(MR.strings.ink_padrao_do_video),
                             "sans" to stringResource(MR.strings.ink_sem_serifa_limpa),
@@ -311,7 +359,7 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_letra_da_legenda),
                     ),
                     Preference.PreferenceItem.ListPreference(
-                        preference = PlayerPreferencias.prefPosicaoLegenda(context),
+                        preference = prefPosicaoLegenda,
                         entries = mapOf(
                             100 to stringResource(MR.strings.ink_embaixo_padrao),
                             95 to stringResource(MR.strings.ink_um_pouco_acima),
@@ -909,6 +957,80 @@ data object SettingsPlayerScreen : SearchableSettings {
                     },
                 ),
             ),
+        )
+    }
+}
+
+// INKVERSE pacote 280: previa ao vivo da legenda
+// (ideia do OtakuWorld, codigo proprio). Mostra o
+// resultado das opcoes de tamanho, cor, borda,
+// fundo, fonte e posicao sobre fundo escuro,
+// mudando na hora ao trocar uma opcao.
+@Composable
+private fun PreviaLegenda(
+    tamanhoPercento: Int,
+    cor: String,
+    borda: String,
+    fundo: String,
+    fonte: String,
+    posicao: Int,
+) {
+    val corTexto = when (cor) {
+        "amarelo" -> Color(0xFFFFFF00)
+        "ciano" -> Color(0xFF00E5FF)
+        "verde" -> Color(0xFF69F0AE)
+        "rosa" -> Color(0xFFFF80AB)
+        else -> Color.White
+    }
+    val familia = when (fonte) {
+        "serif" -> FontFamily.Serif
+        "mono" -> FontFamily.Monospace
+        else -> FontFamily.SansSerif
+    }
+    val sombra = when (borda) {
+        "sem" -> null
+        "fina" -> Shadow(Color.Black, blurRadius = 2f)
+        "grossa" -> Shadow(Color.Black, blurRadius = 10f)
+        else -> Shadow(Color.Black, blurRadius = 5f)
+    }
+    // Posicao 100 e embaixo, 80 e perto do meio:
+    // quanto menor, mais respiro embaixo.
+    val respiroBaixo = ((100 - posicao) * 3).dp + 10.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 150.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF101018))
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Text(
+            text = stringResource(
+                MR.strings.ink_previa_legenda_texto,
+            ),
+            color = corTexto,
+            fontSize = (18 * tamanhoPercento / 100).sp,
+            fontFamily = familia,
+            textAlign = TextAlign.Center,
+            style = TextStyle(shadow = sombra),
+            modifier = Modifier
+                .padding(bottom = respiroBaixo)
+                .then(
+                    if (fundo == "fundo") {
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(
+                                Color.Black.copy(alpha = 0.6f),
+                            )
+                            .padding(
+                                horizontal = 10.dp,
+                                vertical = 4.dp,
+                            )
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
 }

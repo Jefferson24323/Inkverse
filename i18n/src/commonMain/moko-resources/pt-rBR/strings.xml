@@ -1468,6 +1468,8 @@
     <string name="ink_legenda_nas_barras_pretas">Legenda nas barras pretas</string>
     <string name="ink_legendas_avancado">Legendas (avançado)</string>
     <string name="ink_legendas_e_audio">Legendas e áudio</string>
+    <string name="ink_previa_legenda">Prévia da legenda</string>
+    <string name="ink_previa_legenda_texto">É assim que sua legenda vai ficar</string>
     <string name="ink_leia_um_quadrinho_e_ele">Leia um quadrinho e ele aparece nesta tela.</string>
     <string name="ink_lembrar_brilho_e_volume">Lembrar brilho e volume</string>
     <string name="ink_lendo_o_indice">Lendo o índice...</string>
