@@ -2857,6 +2857,20 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 254
+
+Selo "Sem repositorio" oferecendo cadastrar a loja
+conhecida (prints dele de 2026-12-31 17:10 e 21:21,
+ja depois da 0.6.6 com o 249). O caminho que o 249
+nao cobria e a loja de origem nao cadastrada no
+aparelho: tocando no selo, o app procura a extensao
+nas lojas conhecidas nao cadastradas (Project Nox,
+Yuzono, SalmanBappi) e, achando, oferece "Cadastrar
+loja" com um toque, validando o indice antes de
+salvar; nada e cadastrado sozinho. Selo tambem nao
+aparece durante o carregamento do catalogo. Textos
+novos nos tres idiomas. NOVIDADES anotado pt+en.
+
 ## INKVERSE pacote 253
 
 Correcao da fila 251/252 (logs do Aplicar pacote de

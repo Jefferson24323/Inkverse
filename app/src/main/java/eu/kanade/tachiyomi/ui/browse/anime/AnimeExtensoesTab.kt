@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeExtensionDetailsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
@@ -609,10 +611,41 @@ internal fun ItemExtensaoAnime(
         compararVersoes(extensao.versao, versaoInstalada) > 0
     var mostrarConflito by remember { mutableStateOf(false) }
     var mostrarSemRepositorio by remember { mutableStateOf(false) }
+    // INKVERSE pacote 254: loja conhecida achada pro
+    // selo, e a procura em andamento.
+    var lojaConhecida by remember {
+        mutableStateOf<RepositorioAnime?>(null)
+    }
+    var verificandoLojaConhecida by remember {
+        mutableStateOf(false)
+    }
     var mostrarDesinstalar by remember { mutableStateOf(false) }
+    LaunchedEffect(mostrarSemRepositorio) {
+        if (mostrarSemRepositorio) {
+            // INKVERSE pacote 254: procura a extensao
+            // nas lojas conhecidas nao cadastradas, fora
+            // da thread principal, pra oferecer o
+            // cadastro com um toque. Nada e cadastrado
+            // sem ele tocar.
+            verificandoLojaConhecida = true
+            lojaConhecida = null
+            lojaConhecida = withContext(Dispatchers.IO) {
+                procurarLojaConhecidaAnime(
+                    extensao.pacote,
+                    estado.repositorios,
+                )
+            }
+            verificandoLojaConhecida = false
+        }
+    }
     if (mostrarSemRepositorio) {
         // INKVERSE pacote 249: selo com caminho pra
         // resolver, em vez de so marcar a extensao.
+        // Pacote 254: achando a loja conhecida, o
+        // botao cadastra ela (validando o indice antes
+        // de salvar, igual ao cadastro manual) e o
+        // catalogo recarrega com a instalada casando.
+        val lojaEncontrada = lojaConhecida
         AlertDialog(
             onDismissRequest = { mostrarSemRepositorio = false },
             title = {
@@ -623,21 +656,51 @@ internal fun ItemExtensaoAnime(
                     text = stringResource(
                         MR.strings.ink_sem_repositorio_texto,
                         extensao.nome,
-                    ),
+                    ) + when {
+                        verificandoLojaConhecida ->
+                            "\n\n" + stringResource(
+                                MR.strings.ink_sem_repositorio_procurando,
+                            )
+                        lojaEncontrada != null ->
+                            "\n\n" + stringResource(
+                                MR.strings.ink_sem_repositorio_encontrada,
+                                lojaEncontrada.nome,
+                            )
+                        else -> ""
+                    },
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        mostrarSemRepositorio = false
-                        estado.mostrarRepositorios = true
-                    },
-                ) {
-                    Text(
-                        stringResource(
-                            MR.strings.ink_lojas_de_extensoes,
-                        ),
-                    )
+                if (lojaEncontrada != null) {
+                    TextButton(
+                        onClick = {
+                            mostrarSemRepositorio = false
+                            estado.adicionarRepositorio(
+                                context,
+                                escopo,
+                                lojaEncontrada.indiceUrl,
+                            )
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_cadastrar_loja,
+                            ),
+                        )
+                    }
+                } else {
+                    TextButton(
+                        onClick = {
+                            mostrarSemRepositorio = false
+                            estado.mostrarRepositorios = true
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_lojas_de_extensoes,
+                            ),
+                        )
+                    }
                 }
             },
             dismissButton = {
@@ -835,7 +898,9 @@ internal fun ItemExtensaoAnime(
                 if (secaoInstalada &&
                     versaoInstalada != null &&
                     extensao.apkUrl.isBlank() &&
-                    estado.lojasComFalha == 0
+                    estado.lojasComFalha == 0 &&
+                    !estado.carregando &&
+                    !estado.atualizandoCatalogo
                 ) {
                     Spacer(Modifier.width(6.dp))
                     Box(

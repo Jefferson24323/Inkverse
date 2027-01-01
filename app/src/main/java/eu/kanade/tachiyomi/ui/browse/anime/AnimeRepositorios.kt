@@ -873,3 +873,51 @@ internal fun copiarTexto(context: Context, texto: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("INKVERSE", texto))
 }
+
+// INKVERSE pacote 254: lojas conhecidas de anime, as
+// tres que o proprietario escolheu no comeco. A lista
+// so serve pra oferecer o cadastro quando uma extensao
+// instalada esta sem repositorio: nada e cadastrado
+// sozinho e nenhum catalogo aparece sem ele tocar em
+// cadastrar, com a mesma validacao de sempre.
+internal val LOJAS_CONHECIDAS_ANIME = listOf(
+    RepositorioAnime(
+        nome = "Project Nox",
+        indiceUrl = "https://raw.githubusercontent.com/" +
+            "ProjectNox-org/anime-extensoes/repo/index.min.json",
+    ),
+    RepositorioAnime(
+        nome = "Yuzono",
+        indiceUrl = "https://raw.githubusercontent.com/" +
+            "yuzono/anime-repo/repo/index.min.json",
+    ),
+    RepositorioAnime(
+        nome = "SalmanBappi",
+        indiceUrl = "https://raw.githubusercontent.com/" +
+            "salmanbappi/extensions-repo/main/index.min.json",
+    ),
+)
+
+// Procura o pacote nas lojas conhecidas que ainda nao
+// estao cadastradas (mesma pasta conta como cadastrada,
+// qualquer que seja o formato do indice). Leitura que
+// falha so pula a loja: sem internet, o dialogo fica
+// com o caminho manual pra tela de lojas.
+internal fun procurarLojaConhecidaAnime(
+    pacote: String,
+    cadastradas: List<RepositorioAnime>,
+): RepositorioAnime? {
+    val basesCadastradas = cadastradas.map { it.baseUrl }.toSet()
+    for (loja in LOJAS_CONHECIDAS_ANIME) {
+        if (loja.baseUrl in basesCadastradas) continue
+        val achou = try {
+            lerIndiceRepositorio(loja).extensoes.any {
+                it.pacote == pacote
+            }
+        } catch (e: Exception) {
+            false
+        }
+        if (achou) return loja
+    }
+    return null
+}

@@ -1561,6 +1561,9 @@
     <string name="ink_escondidas_18">%1$d 18+ extension(s) hidden by your settings.</string>
     <string name="ink_fontes_desativadas_escondidas">%1$d source(s) hidden because they are disabled.</string>
     <string name="ink_sem_repositorio_texto">%1$s is not in any registered store, so it does not receive updates. Register its store in Extension stores and it will be matched again. Nothing is deleted.</string>
+    <string name="ink_sem_repositorio_procurando">Looking for it in the known stores…</string>
+    <string name="ink_sem_repositorio_encontrada">It is in the %1$s store. Tap Register store and it will be matched again, with updates.</string>
+    <string name="ink_cadastrar_loja">Register store</string>
     <string name="ink_fontes">Sources</string>
     <string name="ink_forca_das_cores_do_video">Strength of the video colors: %s</string>
     <string name="ink_forca_o_formato_de_cor_yuv420p_ajuda">Forces the YUV420P color format (helps on some devices)</string>
