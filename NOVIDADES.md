@@ -20,6 +20,13 @@
 
 ## Português
 
+- A conta ficou mais facil de ligar: o
+  endereco do projeto e arrumado sozinho ao
+  colar, da pra conferir o que ficou salvo
+  na tela e, se a rede nao achar o endereco,
+  o aplicativo tenta de outro jeito e explica
+  o erro em portugues.
+
 - O torrent ficou mais leve em celular com
   menos memoria e gasta menos dados moveis:
   o cache se ajusta ao aparelho e o envio fica
@@ -32,6 +39,13 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- The account got easier to connect: the
+  project address is fixed up automatically
+  when pasted, you can check what was saved
+  on screen and, if the network cannot find
+  the address, the app tries another way and
+  explains the error clearly.
 
 - Torrents got lighter on phones with less
   memory and use less mobile data: the cache

@@ -20,6 +20,7 @@ import eu.kanade.domain.account.EstadoConta
 import eu.kanade.domain.account.chavePareceServiceRole
 import eu.kanade.domain.account.chavePublicaValida
 import eu.kanade.domain.account.limparValorConta
+import eu.kanade.domain.account.normalizarUrlConta
 import eu.kanade.domain.account.urlContaValida
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.toast
@@ -70,6 +71,22 @@ data object SettingsContaScreen : SearchableSettings {
         val textoErro = stringResource(MR.strings.ink_conta_erro)
         val textoConfirmarEmail =
             stringResource(MR.strings.ink_conta_confirmar_email)
+        val textoErroRedeHost =
+            stringResource(MR.strings.ink_conta_erro_rede_host)
+        val textoErroRede =
+            stringResource(MR.strings.ink_conta_erro_rede)
+        val textoErroTempo =
+            stringResource(MR.strings.ink_conta_erro_tempo)
+        val textoErroCredenciais =
+            stringResource(MR.strings.ink_conta_erro_credenciais)
+        val textoErroEmailCadastrado = stringResource(
+            MR.strings.ink_conta_erro_email_cadastrado,
+        )
+        val textoErroSenhaFraca =
+            stringResource(MR.strings.ink_conta_erro_senha_fraca)
+        val textoErroMuitasTentativas = stringResource(
+            MR.strings.ink_conta_erro_muitas_tentativas,
+        )
 
         var mostrarDialogo by remember { mutableStateOf(false) }
         var criandoConta by remember { mutableStateOf(false) }
@@ -146,14 +163,48 @@ data object SettingsContaScreen : SearchableSettings {
                                     onFailure = { erro ->
                                         val motivo = erro.message.orEmpty()
                                         context.toast(
-                                            if (
+                                            when {
                                                 motivo ==
-                                                ContaSupabaseAuth
-                                                    .ERRO_CONFIRMAR_EMAIL
-                                            ) {
-                                                textoConfirmarEmail
-                                            } else {
-                                                textoErro + " " + motivo
+                                                    ContaSupabaseAuth
+                                                        .ERRO_CONFIRMAR_EMAIL ->
+                                                    textoConfirmarEmail
+                                                motivo.startsWith(
+                                                    ContaSupabaseAuth
+                                                        .ERRO_REDE_HOST,
+                                                ) ->
+                                                    textoErroRedeHost +
+                                                        " " +
+                                                        motivo
+                                                            .substringAfter(
+                                                                "|",
+                                                                "",
+                                                            )
+                                                motivo ==
+                                                    ContaSupabaseAuth
+                                                        .ERRO_REDE ->
+                                                    textoErroRede
+                                                motivo ==
+                                                    ContaSupabaseAuth
+                                                        .ERRO_REDE_TEMPO ->
+                                                    textoErroTempo
+                                                motivo ==
+                                                    ContaSupabaseAuth
+                                                        .ERRO_CREDENCIAIS ->
+                                                    textoErroCredenciais
+                                                motivo ==
+                                                    ContaSupabaseAuth
+                                                        .ERRO_EMAIL_CADASTRADO ->
+                                                    textoErroEmailCadastrado
+                                                motivo ==
+                                                    ContaSupabaseAuth
+                                                        .ERRO_SENHA_FRACA ->
+                                                    textoErroSenhaFraca
+                                                motivo ==
+                                                    ContaSupabaseAuth
+                                                        .ERRO_MUITAS_TENTATIVAS ->
+                                                    textoErroMuitasTentativas
+                                                else ->
+                                                    textoErro + " " + motivo
                                             },
                                         )
                                     },
@@ -174,7 +225,11 @@ data object SettingsContaScreen : SearchableSettings {
         if (editandoCampo != 0) {
             val editandoUrl = editandoCampo == 1
             val valorAtual = if (editandoUrl) url else chave
-            val limpo = limparValorConta(textoCampo)
+            val limpo = if (editandoUrl) {
+                normalizarUrlConta(textoCampo)
+            } else {
+                limparValorConta(textoCampo)
+            }
             val segredo = !editandoUrl &&
                 chavePareceServiceRole(limpo)
             val valido = if (editandoUrl) {
@@ -198,7 +253,10 @@ data object SettingsContaScreen : SearchableSettings {
                 !editandoUrl -> stringResource(
                     MR.strings.ink_conta_chave_dica,
                 )
-                else -> null
+                limpo.isEmpty() -> null
+                else -> stringResource(
+                    MR.strings.ink_conta_url_sera_salva,
+                ) + " " + limpo
             }
             AlertDialog(
                 onDismissRequest = { editandoCampo = 0 },
@@ -307,9 +365,11 @@ data object SettingsContaScreen : SearchableSettings {
                 ) + itensConta + listOf(
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.ink_conta_url),
-                        subtitle = stringResource(
-                            MR.strings.ink_conta_url_resumo,
-                        ),
+                        subtitle = url.ifBlank {
+                            stringResource(
+                                MR.strings.ink_conta_url_resumo,
+                            )
+                        },
                         onClick = {
                             textoCampo = url
                             editandoCampo = 1
@@ -319,9 +379,13 @@ data object SettingsContaScreen : SearchableSettings {
                         title = stringResource(
                             MR.strings.ink_conta_chave_publica,
                         ),
-                        subtitle = stringResource(
-                            MR.strings.ink_conta_chave_resumo,
-                        ),
+                        subtitle = if (chave.length > 24) {
+                            chave.take(15) + "…" + chave.takeLast(4)
+                        } else {
+                            stringResource(
+                                MR.strings.ink_conta_chave_resumo,
+                            )
+                        },
                         onClick = {
                             textoCampo = chave
                             editandoCampo = 2

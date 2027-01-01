@@ -1,5 +1,6 @@
 package eu.kanade.domain.account
 
+import eu.kanade.tachiyomi.network.dohCloudflare
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -8,6 +9,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 // INKVERSE pacote 261 (Etapa 2): login de verdade no
@@ -34,6 +38,17 @@ class ContaSupabaseAuth(
         OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+    }
+
+    // INKVERSE pacote 273: reserva com o DNS seguro
+    // do resto do app, so pra quando o DNS do
+    // aparelho/operadora nao resolve o projeto.
+    private val clienteDnsSeguro: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .dohCloudflare()
             .build()
     }
 
@@ -110,8 +125,7 @@ class ContaSupabaseAuth(
     }
 
     private fun configuracao(): Pair<String, String>? {
-        val url = limparValorConta(preferencias.supabaseUrl.get())
-            .trimEnd('/')
+        val url = normalizarUrlConta(preferencias.supabaseUrl.get())
         val chave = limparValorConta(
             preferencias.supabaseChavePublica.get(),
         )
@@ -176,7 +190,35 @@ class ContaSupabaseAuth(
         if (!tokenAcesso.isNullOrEmpty()) {
             construtor.header("Authorization", "Bearer $tokenAcesso")
         }
-        cliente.newCall(construtor.build()).execute().use { resposta ->
+        val pedido = construtor.build()
+        try {
+            executar(cliente, pedido)
+        } catch (e: UnknownHostException) {
+            // O DNS do aparelho nao resolveu: tenta o
+            // DNS seguro antes de desistir.
+            try {
+                executar(clienteDnsSeguro, pedido)
+            } catch (e2: UnknownHostException) {
+                throw IllegalStateException(
+                    ERRO_REDE_HOST + "|" + hostDe(url),
+                )
+            } catch (e2: SocketTimeoutException) {
+                throw IllegalStateException(ERRO_REDE_TEMPO)
+            } catch (e2: IOException) {
+                throw IllegalStateException(ERRO_REDE)
+            }
+        } catch (e: SocketTimeoutException) {
+            throw IllegalStateException(ERRO_REDE_TEMPO)
+        } catch (e: IOException) {
+            throw IllegalStateException(ERRO_REDE)
+        }
+    }
+
+    private fun executar(
+        clienteHttp: OkHttpClient,
+        pedido: Request,
+    ): JSONObject {
+        clienteHttp.newCall(pedido).execute().use { resposta ->
             val texto = resposta.body?.string().orEmpty()
             val json = runCatching { JSONObject(texto) }
                 .getOrElse { JSONObject() }
@@ -185,15 +227,50 @@ class ContaSupabaseAuth(
                     .ifEmpty { json.optString("msg") }
                     .ifEmpty { json.optString("message") }
                     .ifEmpty { "HTTP ${resposta.code}" }
-                throw IllegalStateException(motivo)
+                throw IllegalStateException(codigoErroServidor(motivo))
             }
-            json
+            return json
+        }
+    }
+
+    private fun hostDe(url: String): String {
+        return url.substringAfter("://")
+            .substringBefore("/")
+            .substringBefore(":")
+    }
+
+    // Erro conhecido do servidor vira codigo que a
+    // tela traduz; desconhecido continua mostrando
+    // a mensagem dele.
+    private fun codigoErroServidor(motivo: String): String {
+        val texto = motivo.lowercase()
+        return when {
+            "invalid login credentials" in texto ->
+                ERRO_CREDENCIAIS
+            "already registered" in texto ||
+                "already exists" in texto ->
+                ERRO_EMAIL_CADASTRADO
+            "password should be" in texto ||
+                "weak password" in texto ->
+                ERRO_SENHA_FRACA
+            "rate limit" in texto || "too many" in texto ->
+                ERRO_MUITAS_TENTATIVAS
+            "email not confirmed" in texto ->
+                ERRO_CONFIRMAR_EMAIL
+            else -> motivo
         }
     }
 
     companion object {
         const val ERRO_SEM_CONFIGURACAO = "conta_sem_configuracao"
         const val ERRO_CONFIRMAR_EMAIL = "conta_confirmar_email"
+        const val ERRO_REDE_HOST = "conta_erro_rede_host"
+        const val ERRO_REDE = "conta_erro_rede"
+        const val ERRO_REDE_TEMPO = "conta_erro_rede_tempo"
+        const val ERRO_CREDENCIAIS = "conta_erro_credenciais"
+        const val ERRO_EMAIL_CADASTRADO = "conta_erro_email_cadastrado"
+        const val ERRO_SENHA_FRACA = "conta_erro_senha_fraca"
+        const val ERRO_MUITAS_TENTATIVAS = "conta_erro_muitas_tentativas"
         private const val MARGEM_MILLIS = 60_000L
         private val JSON = "application/json".toMediaType()
     }

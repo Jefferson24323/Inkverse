@@ -1642,6 +1642,14 @@
     <string name="ink_conta_url_invalida">Invalid URL. It starts with https:// and looks like https://yourproject.supabase.co</string>
     <string name="ink_conta_chave_dica">Publishable key (sb_publishable_) or old anon key. Never the Secret key.</string>
     <string name="ink_conta_estado_conectada">Connected as</string>
+    <string name="ink_conta_erro_rede_host">Could not find the project address. Check the saved URL and your internet:</string>
+    <string name="ink_conta_erro_rede">No connection to the project. Check your internet and try again.</string>
+    <string name="ink_conta_erro_tempo">The project took too long to answer. Try again.</string>
+    <string name="ink_conta_erro_credenciais">Wrong email or password.</string>
+    <string name="ink_conta_erro_email_cadastrado">This email already has an account. Sign in instead.</string>
+    <string name="ink_conta_erro_senha_fraca">Password too weak. Use a longer one.</string>
+    <string name="ink_conta_erro_muitas_tentativas">Too many tries. Wait a bit and try again.</string>
+    <string name="ink_conta_url_sera_salva">Will be saved as:</string>
     <string name="ink_layout_desc_inkverse">Whole app in the INKVERSE look, floating purple/cyan pill</string>
     <string name="ink_layout_desc_netflix">Whole app dark like streaming, red accent, near-square corners</string>
     <string name="ink_layout_desc_crunchyroll">Whole app dark navy with orange accent</string>

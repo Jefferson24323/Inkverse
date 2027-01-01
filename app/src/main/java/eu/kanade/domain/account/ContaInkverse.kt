@@ -61,14 +61,66 @@ fun limparValorConta(valor: String): String {
     return valor.filterNot { it.isWhitespace() }
 }
 
-// A URL do projeto precisa ser https; vazio limpa.
+// INKVERSE pacote 273: arruma a URL colada antes
+// de validar, guardar e usar. Aspas da colagem
+// saem, endereco sem esquema ganha https://,
+// maiusculas do host viram minusculas e caminho,
+// consulta e fragmento saem (fica so esquema e
+// host). Link do painel do Supabase colado por
+// engano vira o endereco do projeto.
+fun normalizarUrlConta(valor: String): String {
+    val limpa = limparValorConta(valor)
+        .trim('"', '\'', '`', '<', '>', '(', ')', '[', ']')
+    if (limpa.isEmpty()) return ""
+    val painel = "supabase.com/dashboard/project/"
+    val posicaoPainel = limpa.lowercase().indexOf(painel)
+    if (posicaoPainel >= 0) {
+        val referencia = limpa
+            .substring(posicaoPainel + painel.length)
+            .takeWhile { it.isLetterOrDigit() }
+        if (referencia.isNotEmpty()) {
+            return "https://" + referencia.lowercase() +
+                ".supabase.co"
+        }
+    }
+    val comEsquema = if (limpa.contains("://")) {
+        limpa
+    } else {
+        "https://" + limpa
+    }
+    val esquema = comEsquema.substringBefore("://").lowercase()
+    val host = comEsquema.substringAfter("://")
+        .substringBefore("/")
+        .substringBefore("?")
+        .substringBefore("#")
+        .substringBefore(":")
+        .lowercase()
+        .removePrefix("www.")
+        .trimEnd('.')
+    if (host.isEmpty()) return comEsquema
+    return esquema + "://" + host
+}
+
+// A URL do projeto precisa ser https com host de
+// verdade; vazio limpa. Rotulo so com letra,
+// numero e hifen, sem comecar ou terminar com
+// hifen, e final com pelo menos duas letras:
+// colagem errada e recusada aqui, nao vira erro
+// de DNS no entrar.
 fun urlContaValida(url: String): Boolean {
-    val limpa = limparValorConta(url)
+    val limpa = normalizarUrlConta(url)
     if (limpa.isEmpty()) return true
-    val host = limpa.removePrefix("https://")
-    return limpa.startsWith("https://") &&
-        host.contains(".") && !host.startsWith(".") &&
-        !host.endsWith(".")
+    if (!limpa.startsWith("https://")) return false
+    val rotulos = limpa.removePrefix("https://").split(".")
+    if (rotulos.size < 2) return false
+    val rotuloRuim = rotulos.any { rotulo ->
+        rotulo.isEmpty() || rotulo.startsWith("-") ||
+            rotulo.endsWith("-") ||
+            !rotulo.all { it.isLetterOrDigit() || it == '-' }
+    }
+    if (rotuloRuim) return false
+    val fim = rotulos.last()
+    return fim.length >= 2 && fim.all { it.isLetter() }
 }
 
 // A chave publica pode ficar no aparelho; a secreta

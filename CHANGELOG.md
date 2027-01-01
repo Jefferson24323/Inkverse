@@ -3338,3 +3338,15 @@ texto novo, sem NOVIDADES, sem migracao.
   teto), reaplicacao ao trocar de rede so sem
   torrent ativo, checagem com cliente rapido e
   leitura de rede/memoria com falha macia.
+
+## INKVERSE pacote 273
+- Criar conta nao para no erro cru de DNS:
+  URL do projeto normalizada ao salvar e ao
+  usar (aspas da colagem fora, sem esquema
+  ganha https, caminho fora, link do painel
+  vira o endereco do projeto), validacao de
+  host de verdade, endereco salvo visivel na
+  tela da conta com previa no dialogo, nova
+  tentativa com DNS seguro quando o DNS do
+  aparelho nao resolve e erro em portugues
+  dizendo o que conferir.
