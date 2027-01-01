@@ -1995,6 +1995,9 @@
     <string name="ink_abrir_opensubtitles">Abrir o site do OpenSubtitles</string>
     <string name="ink_inicio">Início</string>
     <string name="ink_minhas_listas">Minhas Listas</string>
+    <string name="ink_comunidade">Comunidade</string>
+    <string name="ink_comunidade_resumo">Entre na comunidade do INKVERSE no Discord</string>
+    <string name="ink_comunidade_em_breve">A comunidade abre em breve no Discord</string>
     <string name="ink_explorar">Explorar</string>
     <string name="ink_simulcasts">Simulcasts</string>
     <string name="ink_conta">Conta</string>

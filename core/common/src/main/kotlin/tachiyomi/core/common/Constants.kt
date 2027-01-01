@@ -7,6 +7,13 @@ object Constants {
     const val URL_DONATE_OPENCOLLECTIVE = "https://opencollective.com/mihon/contribute"
     const val URL_DISCORD = "https://discord.gg/mihon"
 
+    // INKVERSE pacote 315: convite permanente
+    // da comunidade no Discord dele. Vazia
+    // ate ele mandar o link; sem link, a
+    // entrada na tela Mais diz que abre em
+    // breve. Preencher so esta linha.
+    const val URL_COMUNIDADE_DISCORD = ""
+
     const val MANGA_EXTRA = "manga"
 
     const val MAIN_ACTIVITY = "eu.kanade.tachiyomi.ui.main.MainActivity"

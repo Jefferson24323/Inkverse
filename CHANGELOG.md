@@ -3936,3 +3936,20 @@ texto novo, sem NOVIDADES, sem migracao.
   la, sem uso. Comunidade e Inkverse AI
   ficam sem a base da conta ate ele
   decidir de novo; nao cobrar.
+
+## INKVERSE pacote 315
+- Comunidade pelo Discord, sem conta no
+  app: ele escolheu em 2027-01-01 19:28,
+  depois de tirar a conta (314). Entra a
+  entrada Comunidade no fim da tela Mais,
+  com o icone do Discord. O convite
+  permanente ainda nao foi enviado: o
+  lugar do link e a constante
+  URL_COMUNIDADE_DISCORD, nascendo vazia;
+  sem link, a entrada diz que abre em
+  breve, sem quebrar. Quando ele mandar,
+  um pacote de uma linha preenche, e o
+  mesmo link entra no Miyomi e no README.
+  O Discord do Mihon que ja existia ficou
+  como estava. Textos novos nos tres
+  idiomas.

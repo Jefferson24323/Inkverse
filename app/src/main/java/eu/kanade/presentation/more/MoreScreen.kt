@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
@@ -23,6 +24,8 @@ import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.simpleicons.Discord
+import mihon.icons.simpleicons.SimpleIcons
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
@@ -204,6 +207,34 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_help),
                     icon = MaterialSymbols.AutoMirroredRounded.Help,
                     onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
+                )
+            }
+            item {
+                val context = LocalContext.current
+                val comunidadeEmBreve =
+                    stringResource(MR.strings.ink_comunidade_em_breve)
+                TextPreferenceWidget(
+                    cartaoNeon = principal,
+                    title = stringResource(MR.strings.ink_comunidade),
+                    subtitle = if (Constants.URL_COMUNIDADE_DISCORD.isBlank()) {
+                        comunidadeEmBreve
+                    } else {
+                        stringResource(MR.strings.ink_comunidade_resumo)
+                    },
+                    icon = SimpleIcons.Discord,
+                    onPreferenceClick = {
+                        if (Constants.URL_COMUNIDADE_DISCORD.isBlank()) {
+                            Toast.makeText(
+                                context,
+                                comunidadeEmBreve,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            uriHandler.openUri(
+                                Constants.URL_COMUNIDADE_DISCORD,
+                            )
+                        }
+                    },
                 )
             }
         }

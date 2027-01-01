@@ -2277,6 +2277,9 @@
     <string name="ink_abrir_opensubtitles">Open OpenSubtitles site</string>
     <string name="ink_inicio">Home</string>
     <string name="ink_minhas_listas">My Lists</string>
+    <string name="ink_comunidade">Community</string>
+    <string name="ink_comunidade_resumo">Join the INKVERSE community on Discord</string>
+    <string name="ink_comunidade_em_breve">The community opens soon on Discord</string>
     <string name="ink_explorar">Explore</string>
     <string name="ink_simulcasts">Simulcasts</string>
     <string name="ink_conta">Account</string>
