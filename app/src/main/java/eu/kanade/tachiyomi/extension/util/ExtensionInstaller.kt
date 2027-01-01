@@ -286,7 +286,22 @@ class ExtensionInstaller(
                     tempFile.getUriCompat(context),
                     installer,
                 )
-                ContextCompat.startForegroundService(context, intent)
+                try {
+                    ContextCompat.startForegroundService(context, intent)
+                } catch (e: IllegalStateException) {
+                    // INKVERSE pacote 260: Android 12+ recusa
+                    // servico em primeiro plano com o app em
+                    // segundo plano. Motivo claro na tela em
+                    // vez da mensagem crua da excecao.
+                    logcat(LogPriority.WARN, e) {
+                        "Foreground recusado ao instalar extensao"
+                    }
+                    throw Exception(
+                        context.stringResource(
+                            MR.strings.ink_extensao_segundo_plano,
+                        ),
+                    )
+                }
             }
         }
     }

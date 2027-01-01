@@ -17,4 +17,16 @@
 
 ## Português
 
+- Atualizações e backups em segundo plano continuam
+  rodando mesmo quando o Android não deixa mostrar a
+  notificação de progresso com o app fechado, sem
+  erro no caminho.
+
+
 ## English
+
+- Background updates and backups keep running even
+  when Android does not allow the progress
+  notification with the app closed, without errors
+  along the way.
+

@@ -2857,6 +2857,27 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 260
+
+Servico em primeiro plano recusado pelo Android nao
+derruba tarefa em segundo plano (log dele via
+Copilot de 2027-01-01, Xiaomi Android 16:
+ForegroundServiceStartNotAllowedException no
+EHentaiUpdateWorker, sem falha fatal). Conferencia:
+esse worker nao existe no codigo do INKVERSE (vem
+de extensao, nao se corrige daqui); os workers do
+app ja passavam por setForegroundSafely capturando
+IllegalStateException. Agora processo em segundo
+plano de verdade nem tenta o foreground no Android
+12+ e a tarefa continua sem notificacao de
+progresso; instalador de extensao recusado mostra
+motivo claro. Aviso de extensao nao confiavel e
+protecao esperada do loader de manga, registrado
+no doc sem afrouxar nada. Texto novo nos tres
+idiomas, doc novo
+INKVERSE-FOREGROUND-SEGUNDO-PLANO-260.md,
+NOVIDADES anotado pt+en. Sem migracao.
+
 ## INKVERSE pacote 259
 
 Episodio entra direto no play na maior qualidade e
