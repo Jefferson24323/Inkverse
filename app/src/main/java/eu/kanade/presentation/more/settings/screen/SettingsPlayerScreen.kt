@@ -876,6 +876,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_pular_filler_e_recap),
                         subtitle = stringResource(MR.strings.ink_capitulo_chamado_filler_recap_e_pulado),
                     ),
+                ),
+            ),
+            // INKVERSE pacote 298: organizacao das
+            // configuracoes; torrent com torrent. Os
+            // trackers extras sairam do Player interno
+            // pro grupo proprio, mesma chave de sempre:
+            // o valor ja colado continua valendo.
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.ink_torrent),
+                preferenceItems = listOf(
                     Preference.PreferenceItem.CustomPreference(
                         title = stringResource(MR.strings.ink_trackers_extras_do_torrent),
                     ) {

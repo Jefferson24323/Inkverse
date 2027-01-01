@@ -789,8 +789,25 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     // entra direto no play, maior
                     // qualidade primeiro; trocar e na
                     // folha HQ dentro do player.
-                    val direto = ordenarVideosMaiorQualidade(
+                    // INKVERSE pacote 298: com servidor
+                    // e/ou qualidade preferidos nesta
+                    // fonte, a preferencia dele manda;
+                    // sem preferencia, maior qualidade.
+                    registrarServidoresDaFonte(
+                        context,
+                        atual.pacote,
                         encontrados,
+                    )
+                    val direto = ordenarVideosPreferenciaFonte(
+                        encontrados,
+                        servidorPreferidoDaFonte(
+                            context,
+                            atual.pacote,
+                        ),
+                        qualidadePreferidaDaFonte(
+                            context,
+                            atual.pacote,
+                        ),
                     ).firstOrNull()
                     if (direto != null) {
                         tocar(direto)
@@ -4960,7 +4977,10 @@ private fun escolhaVideoLembrada(
         "inkverse_anime",
         Context.MODE_PRIVATE,
     )
-    val servidor = prefs.getString("download_servidor", null)
+    // INKVERSE pacote 298: servidor preferido
+    // desta fonte manda antes do lembrado geral.
+    val servidor = servidorPreferidoDaFonte(context, pacoteFonte)
+        ?: prefs.getString("download_servidor", null)
         ?: prefs.getString("assistir_servidor", null)
     // INKVERSE (auditoria 54): qualidade preferida desta
     // fonte (engrenagem) manda na escolha automatica.

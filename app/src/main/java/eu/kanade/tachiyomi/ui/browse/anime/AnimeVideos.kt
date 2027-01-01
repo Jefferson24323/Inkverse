@@ -252,6 +252,85 @@ fun qualidadePreferidaDaFonte(context: Context, pacote: String?): Int? {
         .takeIf { it > 0 }
 }
 
+// INKVERSE pacote 298: servidor preferido desta
+// fonte (engrenagem), igual aos prints de outro
+// app que ele mandou. Ausente = automatico, maior
+// qualidade primeiro como ele escolheu no 259.
+fun servidorPreferidoDaFonte(
+    context: Context,
+    pacote: String?,
+): String? {
+    if (pacote.isNullOrBlank()) return null
+    return context
+        .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+        .getString("servidor_fonte_" + pacote, null)
+        ?.takeIf { it.isNotBlank() }
+}
+
+// INKVERSE pacote 298: servidores que esta fonte
+// ja mostrou num episodio, pra lista da
+// engrenagem nao inventar nome nenhum.
+fun servidoresConhecidosDaFonte(
+    context: Context,
+    pacote: String?,
+): List<String> {
+    if (pacote.isNullOrBlank()) return emptyList()
+    return context
+        .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
+        .getStringSet("servidores_fonte_" + pacote, emptySet())
+        .orEmpty()
+        .sorted()
+}
+
+fun registrarServidoresDaFonte(
+    context: Context,
+    pacote: String?,
+    videos: List<VideoEscolhivel>,
+) {
+    if (pacote.isNullOrBlank() || videos.isEmpty()) return
+    val prefs = context.getSharedPreferences(
+        "inkverse_anime",
+        Context.MODE_PRIVATE,
+    )
+    val chave = "servidores_fonte_" + pacote
+    val conhecidos = prefs.getStringSet(chave, emptySet())
+        .orEmpty()
+    val novos = (conhecidos + videos.map { it.servidor })
+        .filter { it.isNotBlank() }
+        .distinct()
+        .sorted()
+        .take(30)
+    if (novos.toSet() != conhecidos) {
+        prefs.edit().putStringSet(chave, novos.toSet()).apply()
+    }
+}
+
+// INKVERSE pacote 298: ordem do toque direto.
+// Sem preferencia na fonte, maior qualidade
+// primeiro (259). Com servidor e/ou qualidade
+// preferidos, a escolha dele entra primeiro e o
+// resto segue na maior qualidade, pra folha HQ
+// e pra queda quando o preferido falha.
+fun ordenarVideosPreferenciaFonte(
+    videos: List<VideoEscolhivel>,
+    servidorPreferido: String?,
+    qualidadePreferida: Int?,
+): List<VideoEscolhivel> {
+    val ordenados = ordenarVideosMaiorQualidade(videos)
+    if (servidorPreferido == null &&
+        qualidadePreferida == null
+    ) {
+        return ordenados
+    }
+    val escolhido = escolherVideoAutomatico(
+        videos = ordenados,
+        servidorPreferido = servidorPreferido,
+        qualidadePreferida = qualidadePreferida,
+    ) ?: return ordenados
+    return listOf(escolhido) +
+        ordenados.filter { it !== escolhido }
+}
+
 // INKVERSE pacote 164 (item 46 do PDF): qualidade
 // automatica pela internet. Desligada (padrao),
 // vale o de sempre: escolha manual/lembrada, senao

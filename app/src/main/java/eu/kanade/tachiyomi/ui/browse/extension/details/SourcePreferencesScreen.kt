@@ -78,6 +78,7 @@ import eu.kanade.tachiyomi.source.sourcePreferences
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.FonteAnimeCarregada
 import eu.kanade.tachiyomi.ui.browse.anime.abrirWebViewFonteAnime
+import eu.kanade.tachiyomi.ui.browse.anime.servidoresConhecidosDaFonte
 import eu.kanade.tachiyomi.util.view.setIncognito
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -254,6 +255,15 @@ internal fun AnimeItensInkverseFonte(
     var qualidade by remember {
         mutableIntStateOf(prefs.getInt(chaveQualidade, 0))
     }
+    // INKVERSE pacote 298: servidor preferido
+    // desta fonte, igual aos prints dele.
+    val chaveServidor = "servidor_fonte_" + (pacote ?: titulo)
+    var servidorPreferido by remember {
+        mutableStateOf(prefs.getString(chaveServidor, null))
+    }
+    val servidoresConhecidos = remember {
+        servidoresConhecidosDaFonte(context, pacote ?: titulo)
+    }
     var confirmarDesinstalar by remember { mutableStateOf(false) }
     val motivoErro = pacote?.let { pacoteFonte ->
         AnimeFontes.erros.firstOrNull { it.pacote == pacoteFonte }?.motivo
@@ -284,8 +294,9 @@ internal fun AnimeItensInkverseFonte(
         }
         Text(
             text = "Usada quando o app escolhe a qualidade sozinho " +
-                "nesta fonte, como em baixar próximos e retomar " +
-                "do histórico.",
+                "nesta fonte: tocar no episódio, baixar próximos " +
+                "e retomar do histórico. Sem escolha, entra a " +
+                "maior qualidade.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -319,6 +330,81 @@ internal fun AnimeItensInkverseFonte(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
+        }
+        // INKVERSE pacote 298: servidor preferido
+        // desta fonte. A preferencia dele manda no
+        // toque direto; automatico = maior
+        // qualidade, como ele escolheu no 259.
+        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            PreferenceGroupHeader(
+                title = stringResource(
+                    MR.strings.ink_servidor_preferido_desta_fonte,
+                ),
+            )
+        }
+        Text(
+            text = stringResource(
+                MR.strings.ink_servidor_preferido_resumo,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        val opcoesServidor = listOf<String?>(null) +
+            (servidoresConhecidos + listOfNotNull(servidorPreferido))
+                .distinct()
+                .sorted()
+        for (opcaoServidor in opcoesServidor) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        servidorPreferido = opcaoServidor
+                        if (opcaoServidor == null) {
+                            prefs.edit().remove(chaveServidor).apply()
+                        } else {
+                            prefs.edit()
+                                .putString(chaveServidor, opcaoServidor)
+                                .apply()
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                RadioButton(
+                    selected = servidorPreferido == opcaoServidor,
+                    onClick = {
+                        servidorPreferido = opcaoServidor
+                        if (opcaoServidor == null) {
+                            prefs.edit().remove(chaveServidor).apply()
+                        } else {
+                            prefs.edit()
+                                .putString(chaveServidor, opcaoServidor)
+                                .apply()
+                        }
+                    },
+                )
+                Text(
+                    text = opcaoServidor ?: stringResource(
+                        MR.strings
+                            .ink_servidor_automatico_maior_qualidade,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        }
+        if (servidoresConhecidos.isEmpty()) {
+            Text(
+                text = stringResource(
+                    MR.strings.ink_servidores_aparecem_apos_episodio,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 4.dp,
+                ),
+            )
         }
         // INKVERSE pacote 177: "Abrir site da fonte"
         // abre a WebView de dentro do app, no dominio

@@ -3667,3 +3667,15 @@ texto novo, sem NOVIDADES, sem migracao.
   os filtros padrao da fonte antes de
   desistir. Erro de verdade continua erro
   com tentar de novo.
+
+## INKVERSE pacote 298
+- Prints de outro app (2027-01-01): servidor
+  preferido por fonte na engrenagem da fonte, com
+  os servidores que a fonte ja mostrou; a
+  preferencia manda no toque direto e na escolha
+  automatica, sem preferencia continua a maior
+  qualidade (259). Organizacao: trackers extras
+  do torrent saem do Player interno pro grupo
+  proprio Torrent, mesma chave e mesmo valor.
+  Resto dos prints e da organizacao na fila do
+  roteiro.

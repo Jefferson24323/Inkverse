@@ -1747,6 +1747,11 @@
     <string name="ink_tempo_da_contagem">Tempo da contagem</string>
     <string name="ink_temporizador_pra_dormir">Temporizador pra dormir</string>
     <string name="ink_tentar_de_novo">Tentar de novo</string>
+    <string name="ink_servidor_preferido_desta_fonte">Servidor preferido desta fonte</string>
+    <string name="ink_servidor_preferido_resumo">A sua escolha manda ao tocar no episódio. Automático entra na maior qualidade.</string>
+    <string name="ink_servidor_automatico_maior_qualidade">Automático (maior qualidade)</string>
+    <string name="ink_servidores_aparecem_apos_episodio">Os servidores desta fonte aparecem aqui depois de abrir um episódio dela.</string>
+    <string name="ink_torrent">Torrent</string>
     <string name="ink_catalogo_lojas_vazio">O catálogo das lojas não carregou, então só estão aparecendo as extensões instaladas. Confira a internet e as lojas e tente de novo.</string>
     <string name="ink_idioma_da_fonte">Idioma da fonte</string>
     <string name="ink_tirar_do_continuar_assistindo">Tirar do continuar assistindo</string>

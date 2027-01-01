@@ -2023,6 +2023,11 @@
     <string name="ink_tempo_da_contagem">Countdown time</string>
     <string name="ink_temporizador_pra_dormir">Sleep timer</string>
     <string name="ink_tentar_de_novo">Try again</string>
+    <string name="ink_servidor_preferido_desta_fonte">Preferred server for this source</string>
+    <string name="ink_servidor_preferido_resumo">Your choice wins when you tap an episode. Automatic enters the highest quality.</string>
+    <string name="ink_servidor_automatico_maior_qualidade">Automatic (highest quality)</string>
+    <string name="ink_servidores_aparecem_apos_episodio">The servers of this source appear here after you open an episode from it.</string>
+    <string name="ink_torrent">Torrent</string>
     <string name="ink_catalogo_lojas_vazio">The store catalog did not load, so only installed extensions are showing. Check your connection and stores, then try again.</string>
     <string name="ink_idioma_da_fonte">Source language</string>
     <string name="ink_tirar_do_continuar_assistindo">Remove from continue watching</string>

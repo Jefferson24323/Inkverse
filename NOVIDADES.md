@@ -20,6 +20,8 @@
 
 ## Português
 
+- Agora da pra escolher o servidor preferido de cada fonte na engrenagem dela: tocar no episodio entra no servidor e na qualidade que voce escolheu; sem escolha, continua a maior qualidade. Os trackers do torrent ganharam grupo proprio nas configuracoes do player.
+
 - Busca dentro da fonte que nao encontra nada nao aparece mais como erro: mostra que nao achou, e o app tenta outras formas do texto (com e sem hifen, sem acento) antes de desistir.
 
 - Pesquisar fonte pra instalar agora acha tambem a copia de outra loja, mesmo ja tendo uma instalada com o mesmo nome. Se o catalogo das lojas nao carregar, a tela avisa e oferece tentar de novo. Na folha Filtrar, todo idioma das suas lojas aparece com a quantidade, e tocando em Fontes voce ve quais sao as fontes daquele idioma.
@@ -147,6 +149,8 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now pick the preferred server for each source in its gear screen: tapping an episode enters the server and quality you chose; with no choice, it stays the highest quality. Torrent trackers got their own group in the player settings.
 
 - Searching inside a source and finding nothing no longer shows as an error: it says nothing was found, and the app tries other forms of the text (with and without hyphen, without accents) before giving up.
 
