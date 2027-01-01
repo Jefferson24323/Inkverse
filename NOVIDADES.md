@@ -18,12 +18,22 @@
 
 ## Português
 
+- A tela de migrar animes de uma fonte agora abre
+  em tela cheia, com a lista inteira rolando sem
+  o limite de 200. Busca e seleção continuam
+  iguais.
+
 - Pesquisar extensões agora acha: a busca procura
   em todas as lojas e idiomas, mesmo nas que estão
   escondidas pelos filtros, e ignora acento e
   espaço no nome.
 
 ## English
+
+- Migrating anime from a source now opens full
+  screen, with the whole list scrolling and no
+  200-item limit. Search and selection work the
+  same.
 
 - Searching extensions now finds them: search
   looks across every store and language, even the

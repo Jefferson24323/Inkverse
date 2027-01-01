@@ -3208,3 +3208,18 @@ nem espaco e casando pacote, idioma, loja e fonte.
 Sem busca, lista e aviso de escondidas do 250
 iguais. Doc novo INKVERSE-PESQUISA-EXTENSOES-263.md,
 NOVIDADES anotado pt+en. Sem migracao.
+
+## INKVERSE pacote 264
+
+Migrar em tela cheia, pedido dele de 2027-01-01
+com print ("deixa tela cheia"). A tela "Migrar de
+<fonte>" do anime era AlertDialog com lista fixa
+de 320dp e corte nos primeiros 200; virou Dialog
+de tela cheia com a lista rolando na altura
+inteira, mantendo busca, selecionar todos, selecao
+em lote, botao i e Fechar. Corte de 200 removido
+(LazyColumn so monta o visivel) e aviso saiu.
+Manga ja era tela cheia (MigrationListScreen),
+conferido. Doc novo
+INKVERSE-MIGRAR-TELA-CHEIA-264.md, NOVIDADES
+anotado pt+en. Sem migracao.

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -43,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import kotlinx.coroutines.CancellationException
@@ -352,18 +353,32 @@ internal fun AnimeMigrarContent(
                 it.titulo.contains(buscaAnime, ignoreCase = true)
             }
         }
-        AlertDialog(
+        // INKVERSE pacote 264: migrar em tela cheia,
+        // pedido dele com print ("deixa tela cheia").
+        Dialog(
             onDismissRequest = { fonteEscolhida = null },
-            title = {
-                Text(
-                    stringResource(
-                        MR.strings.ink_migrar_de_fonte,
-                        fonte.second,
-                    ),
-                )
-            },
-            text = {
-                Column {
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+            ),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_migrar_de_fonte,
+                            fonte.second,
+                        ),
+                        style = MaterialTheme.typography
+                            .headlineSmall,
+                    )
+                    Spacer(Modifier.height(12.dp))
                     when {
                         carregandoAnimes -> {
                             Row(
@@ -441,11 +456,17 @@ internal fun AnimeMigrarContent(
                                     }
                                 }
                             }
+                            // INKVERSE pacote 264: lista na
+                            // altura inteira da tela.
                             LazyColumn(
-                                modifier = Modifier.height(320.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
                             ) {
                                 items(
-                                    visiveis.take(200),
+                                    // INKVERSE pacote 264: sem
+                                    // corte de 200.
+                                    visiveis,
                                     key = { it.id },
                                 ) { anime ->
                                     Row(
@@ -553,44 +574,47 @@ internal fun AnimeMigrarContent(
                                     }
                                 }
                             }
-                            if (visiveis.size > 200) {
+                        }
+                    }
+                    // INKVERSE pacote 264: botoes fixos
+                    // embaixo da tela cheia.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { fonteEscolhida = null },
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_fechar,
+                                ),
+                            )
+                        }
+                        if (selecionados.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    lote = animes.filter {
+                                        it.id in selecionados
+                                    }
+                                    fonteEscolhida = null
+                                },
+                            ) {
                                 Text(
-                                    text = stringResource(MR.strings.ink_mostrando_primeiros_200_busca),
-                                    style = MaterialTheme.typography
-                                        .bodySmall,
-                                    color = MaterialTheme.colorScheme
-                                        .onSurfaceVariant,
+                                    stringResource(
+                                        MR.strings
+                                            .ink_migrar_selecionados,
+                                        selecionados.size
+                                            .toString(),
+                                    ),
                                 )
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                if (selecionados.isNotEmpty()) {
-                    TextButton(
-                        onClick = {
-                            lote = animes.filter {
-                                it.id in selecionados
-                            }
-                            fonteEscolhida = null
-                        },
-                    ) {
-                        Text(
-                            stringResource(
-                                MR.strings.ink_migrar_selecionados,
-                                selecionados.size.toString(),
-                            ),
-                        )
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { fonteEscolhida = null }) {
-                    Text(stringResource(MR.strings.ink_fechar))
-                }
-            },
-        )
+            }
+        }
     }
     escolhido?.let { anime ->
         DialogoMigracaoAnime(
