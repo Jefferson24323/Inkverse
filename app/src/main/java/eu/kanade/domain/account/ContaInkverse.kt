@@ -12,6 +12,7 @@ import java.util.Base64
 enum class EstadoConta {
     NAO_CONFIGURADA,
     DESCONECTADA,
+    CONECTADA,
 }
 
 data class ConfiguracaoConta(
