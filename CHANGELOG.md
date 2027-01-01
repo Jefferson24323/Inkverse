@@ -3916,3 +3916,23 @@ texto novo, sem NOVIDADES, sem migracao.
   la aparelho novo segue nao configurado.
   Contas de todo mundo ficam no projeto
   dele, no limite do plano gratuito.
+
+## INKVERSE pacote 314
+- Conta e sincronizacao retiradas do app:
+  ele decidiu em 2027-01-01 19:27, depois
+  de saber do custo do plano. Sai a tela
+  Conta INKVERSE inteira (criar conta,
+  entrar, Sincronizacao, URL do projeto e
+  chave publica), a entrada no menu e na
+  busca de Configuracoes, a navegacao, a
+  injecao das preferencias da conta, os
+  arquivos de dominio da conta e os
+  textos ink_conta_* nos tres idiomas.
+  Fica o rotulo Conta da barra inferior,
+  nome da aba Mais nos layouts. O app
+  continua inteiro sem conta. Nada foi
+  apagado do aparelho nem do painel do
+  Supabase: tabelas e conta dele continuam
+  la, sem uso. Comunidade e Inkverse AI
+  ficam sem a base da conta ate ele
+  decidir de novo; nao cobrar.
