@@ -282,3 +282,12 @@
   really run on both sides. Turn them on in settings
   and manga, anime and backup run on schedule, with
   overdue runs catching up as soon as possible.
+
+- O backup agora restaura os animes tambem no AniZen e no Aniyomi.
+  Os mangas ja restauravam no Mihon; agora o
+  mesmo arquivo leva os animes no formato que
+  esses apps leem. O arquivo fica um pouco maior.
+- Backups now restore anime in AniZen and Aniyomi too.
+  Manga already restored in Mihon; the same file
+  now carries anime in the format those apps read.
+  The file gets a bit larger.

@@ -126,7 +126,13 @@ class BackupRestorer(
             restoreAmount += 1
         }
         if (options.anime) {
-            restoreAmount += backup.backupAnime.size + backup.backupAniZenAnime.size
+            // INKVERSE pacote 300: com anime nos campos
+            // proprios, o espelho AniZen nao conta.
+            restoreAmount += if (backup.backupAnime.isNotEmpty()) {
+                backup.backupAnime.size
+            } else {
+                backup.backupAniZenAnime.size
+            }
         }
 
         coroutineScope {
@@ -135,14 +141,24 @@ class BackupRestorer(
             } else {
                 null
             }
-            if (options.appSettings && backup.backupAniZenAnime.isEmpty()) {
+            if (options.appSettings &&
+                (
+                    backup.backupAniZenAnime.isEmpty() ||
+                        backup.backupAnime.isNotEmpty()
+                    )
+            ) {
                 restoreAppPreferences(
                     backup.backupPreferences,
                     backup.backupCategories.takeIf { options.categories },
                     restoreCategoriesJob,
                 )
             }
-            if (options.sourceSettings && backup.backupAniZenAnime.isEmpty()) {
+            if (options.sourceSettings &&
+                (
+                    backup.backupAniZenAnime.isEmpty() ||
+                        backup.backupAnime.isNotEmpty()
+                    )
+            ) {
                 restoreSourcePreferences(backup.backupSourcePreferences)
             }
             if (options.libraryEntries) {
@@ -299,16 +315,33 @@ class BackupRestorer(
     ) = launch {
         ensureActive()
         try {
-            val categoriasAniZen = backup.backupAniZenCategories
-                .filter { it.name.isNotBlank() }
+            // INKVERSE pacote 300: formato proprio manda;
+            // o espelho so vale em backup so do AniZen.
+            val espelhoAniZen = backup.backupAnime.isEmpty()
+            val categoriasAniZen = if (espelhoAniZen) {
+                backup.backupAniZenCategories
+                    .filter { it.name.isNotBlank() }
+            } else {
+                emptyList()
+            }
+            val animesAniZen = if (espelhoAniZen) {
+                backup.backupAniZenAnime
+            } else {
+                emptyList()
+            }
+            val lojasAniZen = if (espelhoAniZen) {
+                backup.backupAniZenStores
+            } else {
+                emptyList()
+            }
             val nomePorOrdemAniZen = categoriasAniZen
                 .associate { it.order to it.name }
             animeRestorer(
-                backup.backupAnime + backup.backupAniZenAnime.map {
+                backup.backupAnime + animesAniZen.map {
                     it.toBackupAnime(nomePorOrdemAniZen)
                 },
                 backup.backupAnimeRepositories +
-                    backup.backupAniZenStores.map { it.toBackupAnimeRepository() },
+                    lojasAniZen.map { it.toBackupAnimeRepository() },
                 backup.backupAnimePinnedSources,
                 backup.backupAnimeLastUsedSource,
                 backup.backupAnimeCategories + categoriasAniZen.map {
@@ -333,7 +366,11 @@ class BackupRestorer(
             logcat(LogPriority.ERROR, e)
             errors.add(Date() to "Animes: nao foi possivel restaurar (${e.message})")
         }
-        restoreProgress += backup.backupAnime.size + backup.backupAniZenAnime.size
+        restoreProgress += if (backup.backupAnime.isNotEmpty()) {
+            backup.backupAnime.size
+        } else {
+            backup.backupAniZenAnime.size
+        }
         notifier.showRestoreProgress(
             context.stringResource(MR.strings.backup_anime),
             restoreProgress.load(),

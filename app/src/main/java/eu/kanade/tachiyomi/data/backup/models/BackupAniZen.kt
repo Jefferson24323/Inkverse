@@ -117,3 +117,60 @@ fun BackupAniZenCategory.toBackupAnimeCategory(): BackupAnimeCategory {
 fun BackupAniZenStore.toBackupAnimeRepository(): BackupAnimeRepository {
     return BackupAnimeRepository(name = name, indexUrl = indexUrl)
 }
+
+// INKVERSE pacote 300: escrita espelhada no formato
+// do AniZen/Aniyomi (campos 501/502/505), pra o
+// backup restaurar o anime la tambem. So o que o
+// formato deles guarda: pastas, anotacao, assistir
+// depois, capa personalizada e posicao exata em
+// milissegundos ficam so nos campos proprios.
+fun BackupAnime.toBackupAniZenAnime(
+    ordemPorNome: Map<String, Long>,
+): BackupAniZenAnime {
+    return BackupAniZenAnime(
+        source = source,
+        url = url,
+        title = title,
+        artist = artist,
+        author = author,
+        description = description,
+        genre = genre
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList(),
+        status = status.toInt(),
+        thumbnailUrl = thumbnailUrl,
+        dateAdded = favoriteAt ?: 0,
+        episodes = episodes.map { episodio ->
+            BackupAniZenEpisode(
+                url = episodio.url,
+                name = episodio.name,
+                scanlator = episodio.scanlator,
+                seen = episodio.seen,
+                lastSecondSeen = episodio.lastPositionMs
+                    .coerceAtLeast(0) / 1000,
+                dateUpload = episodio.dateUpload,
+                episodeNumber = episodio.episodeNumber.toFloat(),
+            )
+        },
+        categories = categories.mapNotNull { ordemPorNome[it] },
+        favorite = favorite,
+        history = history?.let { item ->
+            listOf(
+                BackupAniZenHistory(
+                    url = item.episodeUrl,
+                    lastRead = item.watchedAt,
+                ),
+            )
+        } ?: emptyList(),
+    )
+}
+
+fun BackupAnimeCategory.toBackupAniZenCategory(): BackupAniZenCategory {
+    return BackupAniZenCategory(name = name, order = order, flags = flags)
+}
+
+fun BackupAnimeRepository.toBackupAniZenStore(): BackupAniZenStore {
+    return BackupAniZenStore(indexUrl = indexUrl, name = name)
+}

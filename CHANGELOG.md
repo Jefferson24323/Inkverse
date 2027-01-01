@@ -3689,3 +3689,13 @@ texto novo, sem NOVIDADES, sem migracao.
   anime em primeiro plano igual ao manga;
   tela explica notificacao e bateria. Nada
   liga sozinho.
+
+## INKVERSE pacote 300
+- Pergunta do Jefferson: o backup funciona no
+  Mihon e no AniZen? Manga ja ia nos campos
+  padrao e restaura no Mihon; o anime so ia
+  nos campos proprios e sumia no AniZen.
+  Agora o anime tambem e escrito espelhado
+  nos campos 501/502/505 do AniZen/Aniyomi.
+  Restaurando aqui, o formato proprio manda
+  e o espelho e ignorado, sem duplicar.

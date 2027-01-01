@@ -22,6 +22,9 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.toBackupAniZenAnime
+import eu.kanade.tachiyomi.data.backup.models.toBackupAniZenCategory
+import eu.kanade.tachiyomi.data.backup.models.toBackupAniZenStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -114,6 +117,11 @@ class BackupCreator(
                     } else {
                         AnimeBackupCreator.Resultado(emptyList(), emptyList(), emptyList())
                     }
+                    // INKVERSE pacote 300: ordem das
+                    // categorias pelo nome, pro espelho
+                    // no formato do AniZen/Aniyomi.
+                    val ordemPorNome = anime.categorias
+                        .associate { it.name to it.order }
                     writer.writeMetadata(
                         Backup(
                             backupManga = emptyList(),
@@ -138,6 +146,19 @@ class BackupCreator(
                             backupAnimeSourcePreferences = anime.preferenciasFontes,
                             backupAnimeSourcePrivatePreferences =
                             anime.preferenciasFontesPrivadas,
+                            // INKVERSE pacote 300: espelho do
+                            // anime nos campos do AniZen/
+                            // Aniyomi (501/502/505), pra
+                            // restaurar la tambem.
+                            backupAniZenAnime = anime.animes.map {
+                                it.toBackupAniZenAnime(ordemPorNome)
+                            },
+                            backupAniZenCategories = anime.categorias.map {
+                                it.toBackupAniZenCategory()
+                            },
+                            backupAniZenStores = anime.repositorios.map {
+                                it.toBackupAniZenStore()
+                            },
                         ),
                     )
                     if (writer.isEmpty) {
