@@ -2857,6 +2857,20 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 256
+
+Correcao da compilacao do Montar (log dele de
+2026-12-31 22:56, Montar da 0.6.8 parando em
+:app:compileReleaseKotlin com 5 erros no
+ExtensionInstaller.kt do pacote 255). Causa:
+stringResource e extensao de Context e as quatro
+chamadas novas ficaram sem receptor dentro da
+corrotina, onde o receptor implicito e CoroutineScope;
+o erro de ambiguidade do Exception era cascata.
+Agora context.stringResource(...) nos quatro pontos.
+Varredura do mesmo tipo no 255 sem outro caso. Sem
+NOVIDADES novo: o item do 255 continua pendente.
+
 ## INKVERSE pacote 255
 
 Instalar extensao de manga volta a abrir o instalador

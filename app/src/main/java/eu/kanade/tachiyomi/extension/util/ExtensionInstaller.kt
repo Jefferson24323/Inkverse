@@ -105,7 +105,7 @@ class ExtensionInstaller(
                     }
                     if (!response.isSuccessful) {
                         throw Exception(
-                            stringResource(MR.strings.ink_extensao_baixar_erro),
+                            context.stringResource(MR.strings.ink_extensao_baixar_erro),
                         )
                     }
                     // Interruptible so cancelInstall stops the body read too
@@ -124,7 +124,7 @@ class ExtensionInstaller(
                 if (packageInfo == null) {
                     tmpFile.delete()
                     throw Exception(
-                        stringResource(
+                        context.stringResource(
                             MR.strings.ink_extensao_assinatura_diferente,
                             extension.store.name,
                         ),
@@ -142,10 +142,10 @@ class ExtensionInstaller(
                 // o motivo aparece na tela (https recusado,
                 // assinatura diferente, download ou instalador).
                 val motivo = e.message?.takeIf { it.isNotBlank() }
-                    ?: stringResource(MR.strings.ink_extensao_erro_desconhecido)
+                    ?: context.stringResource(MR.strings.ink_extensao_erro_desconhecido)
                 withContext(Dispatchers.Main) {
                     context.toast(
-                        stringResource(MR.strings.ink_extensao_instalar_erro, motivo),
+                        context.stringResource(MR.strings.ink_extensao_instalar_erro, motivo),
                     )
                 }
             }
