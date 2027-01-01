@@ -1179,6 +1179,8 @@
     <string name="ink_captura_de_tela">Captura de tela</string>
     <string name="ink_captura_de_tela_salva_na_galeria">Captura de tela (salva na galeria)</string>
     <string name="ink_carregando">Carregando...</string>
+    <string name="ink_pulo_nao_carregou_voltei">Não consegui pular pra esse ponto. Voltei pra onde estava.</string>
+    <string name="ink_pulo_nao_carregou">Esse ponto não carregou. Tente de novo ou escolha outro servidor/qualidade no HQ.</string>
     <string name="ink_carregando_as_fontes_instaladas">Carregando as fontes instaladas...</string>
     <string name="ink_carregando_fontes_instaladas">Carregando fontes instaladas...</string>
     <string name="ink_carregando_sua_biblioteca">Carregando sua biblioteca...</string>

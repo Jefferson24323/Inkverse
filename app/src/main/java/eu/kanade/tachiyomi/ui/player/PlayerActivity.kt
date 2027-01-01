@@ -116,6 +116,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
 import eu.kanade.tachiyomi.ui.browse.anime.timestampsDoVideoJson
 import `is`.xyz.mpv.MPV
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -564,6 +565,21 @@ internal fun PlayerInkverse(
     // entao o pulo fica guardado e vale assim que a
     // duracao chega, no ciclo de estado abaixo.
     var puloPendenteSeg by remember { mutableStateOf(0) }
+    // INKVERSE pacote 270: pulo em andamento.
+    // destinoPuloMs e pra onde ele pulou,
+    // posicaoAntesPuloMs e de onde saiu (pra
+    // voltar se o ponto nao carregar e pra nao
+    // salvar destino nao carregado), inicioPuloMs
+    // marca o prazo e voltandoDoPulo distingue a
+    // volta automatica do pulo dele.
+    var buscandoPulo by remember { mutableStateOf(false) }
+    var destinoPuloMs by remember { mutableLongStateOf(0L) }
+    var posicaoAntesPuloMs by remember {
+        mutableLongStateOf(0L)
+    }
+    var inicioPuloMs by remember { mutableLongStateOf(0L) }
+    var voltandoDoPulo by remember { mutableStateOf(false) }
+    var trabalhoPulo by remember { mutableStateOf<Job?>(null) }
     var avancoCancelado by remember { mutableStateOf(false) }
     // Pacote 35: indicador do modo anonimo no topo do player.
     var modoAnonimo by remember { mutableStateOf(modoAnonimoAtivo(context)) }
@@ -595,6 +611,20 @@ internal fun PlayerInkverse(
                     context,
                     uri,
                     posicaoMs,
+                    duracaoMs,
+                    animeId,
+                    episodioId,
+                )
+            }
+        } else if (buscandoPulo) {
+            // INKVERSE pacote 270: no meio do pulo,
+            // salva de onde ele saiu; o destino so
+            // vira posicao depois de carregar.
+            runCatching {
+                salvarPosicaoValores(
+                    context,
+                    uri,
+                    posicaoAntesPuloMs,
                     duracaoMs,
                     animeId,
                     episodioId,
@@ -683,15 +713,52 @@ internal fun PlayerInkverse(
         mostrarControles()
     }
 
+    // INKVERSE pacote 270: caminho unico de todo
+    // pulo no celular. A posicao anda na hora, o
+    // comando pro MPV roda fora da thread da tela
+    // e toques seguidos juntam num destino so
+    // (o respiro de 120ms cancela o pedido
+    // anterior), em vez de enfileirar seek em
+    // cima de seek esperando o demuxer. O prazo
+    // e a volta ficam no ciclo de estado.
+    fun executarPulo(destinoMs: Long, voltando: Boolean = false) {
+        if (destruido || duracaoMs <= 0) return
+        val destino = destinoMs.coerceIn(0L, duracaoMs)
+        if (!buscandoPulo && !voltando) {
+            posicaoAntesPuloMs = posicaoMs
+        }
+        voltandoDoPulo = voltando
+        buscandoPulo = true
+        destinoPuloMs = destino
+        inicioPuloMs = System.currentTimeMillis()
+        posicaoMs = destino
+        // A miniatura da barra nao disputa rede com
+        // o seek ao soltar o dedo.
+        extratorMiniatura.novoPedido()
+        trabalhoPulo?.cancel()
+        trabalhoPulo = escopoTroca.launch {
+            delay(120)
+            withContext(Dispatchers.IO) {
+                if (!destruido) {
+                    runCatching {
+                        motor.command(
+                            "seek",
+                            (destino / 1000.0).toString(),
+                            "absolute",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     // Buscar pra um tempo em segundos, na TV ou no
     // celular, conforme onde o episodio esta tocando.
     fun buscarParaSegundos(segundos: Double) {
         if (castAtivo) {
             controladorCast.buscar((segundos * 1000).toLong())
         } else {
-            runCatching {
-                motor.setPropertyDouble("time-pos", segundos)
-            }
+            executarPulo((segundos * 1000).toLong())
         }
     }
 
@@ -1306,6 +1373,18 @@ internal fun PlayerInkverse(
                 opcoes += "demuxer-max-back-bytes" to "64MiB"
                 opcoes += "demuxer-readahead-secs" to "120"
                 opcoes += "cache-secs" to "120"
+            } else if (caminho.startsWith("http")) {
+                // INKVERSE pacote 270: stream comum,
+                // HLS e servidor local com cache maior
+                // no MPV, pra pular pra frente e pra
+                // tras cair mais vezes no que ja
+                // baixou. Arquivo baixado fica como
+                // estava.
+                opcoes += "cache" to "yes"
+                opcoes += "demuxer-max-bytes" to "128MiB"
+                opcoes += "demuxer-max-back-bytes" to "32MiB"
+                opcoes += "demuxer-readahead-secs" to "60"
+                opcoes += "cache-secs" to "60"
             }
             // INKVERSE (sugestoes 11): voltar alguns
             // segundos ao retomar, pra lembrar a cena.
@@ -1669,13 +1748,7 @@ internal fun PlayerInkverse(
                     if (!castAtivo && puloPendenteSeg != 0) {
                         val pulo = puloPendenteSeg
                         puloPendenteSeg = 0
-                        runCatching {
-                            motor.command(
-                                "seek",
-                                pulo.toString(),
-                                "relative",
-                            )
-                        }
+                        executarPulo(posicaoMs + pulo * 1000L)
                     }
                 } else if (!castAtivo && preparando == null &&
                     ++ciclosSemDuracao > 60 && erroPlayer == null
@@ -1696,7 +1769,52 @@ internal fun PlayerInkverse(
                     ciclosCapitulos = 0
                     leitura.capitulosLidos?.let { capitulos = it }
                 }
+                // INKVERSE pacote 270: prazo do pulo.
+                // Chegou perto do destino e saiu do
+                // cache, o pulo acabou. Passou de 15s
+                // sem carregar, volta pro ponto de
+                // antes com aviso; se nem a volta
+                // carregar, avisa e destrava, sem tela
+                // de erro nem quadro congelado.
+                if (buscandoPulo && !castAtivo) {
+                    val distanciaPulo =
+                        kotlin.math.abs(posicaoMs - destinoPuloMs)
+                    if (!leitura.pausadoCache &&
+                        distanciaPulo <= 4000
+                    ) {
+                        buscandoPulo = false
+                        voltandoDoPulo = false
+                    } else if (
+                        System.currentTimeMillis() -
+                        inicioPuloMs > 15_000
+                    ) {
+                        if (!voltandoDoPulo &&
+                            posicaoAntesPuloMs != destinoPuloMs
+                        ) {
+                            aviso = context.stringResource(
+                                MR.strings.ink_pulo_nao_carregou_voltei,
+                            )
+                            mostrarControles()
+                            executarPulo(
+                                posicaoAntesPuloMs,
+                                voltando = true,
+                            )
+                        } else {
+                            buscandoPulo = false
+                            voltandoDoPulo = false
+                            aviso = context.stringResource(
+                                MR.strings.ink_pulo_nao_carregou,
+                            )
+                            mostrarControles()
+                        }
+                    }
+                }
                 carregando = leitura.pausadoCache ||
+                    (
+                        buscandoPulo &&
+                            System.currentTimeMillis() -
+                            inicioPuloMs > 600
+                        ) ||
                     (duracaoMs <= 0 && erroPlayer == null)
                 val terminouAgora = duracaoMs > 0 && leitura.terminou
                 // INKVERSE (auditoria 48): pular filler/recap
@@ -1727,13 +1845,9 @@ internal fun PlayerInkverse(
                             indiceAtual + 1,
                         )
                         if (proximo != null) {
-                            runCatching {
-                                motor.command(
-                                    "seek",
-                                    proximo.tempoSeg.toString(),
-                                    "absolute",
-                                )
-                            }
+                            executarPulo(
+                                (proximo.tempoSeg * 1000).toLong(),
+                            )
                             aviso = "Filler/recap pulado"
                         }
                     }
@@ -1857,7 +1971,16 @@ internal fun PlayerInkverse(
             mostrarControles()
             return
         }
-        runCatching { motor.command("seek", segundos.toString(), "relative") }
+        // INKVERSE pacote 270: a partir do destino
+        // do pulo em andamento, pra toque seguido
+        // somar no mesmo destino em vez de
+        // enfileirar seek relativo no MPV.
+        val basePulo = if (buscandoPulo) {
+            destinoPuloMs
+        } else {
+            posicaoMs
+        }
+        executarPulo(basePulo + segundos * 1000L)
         aviso = if (segundos > 0) "+${segundos}s" else "${segundos}s"
         mostrarControles()
     }
@@ -1894,13 +2017,7 @@ internal fun PlayerInkverse(
                     duracaoMs,
                 )
             } else {
-                runCatching {
-                    motor.command(
-                        "seek",
-                        (destino / 1000.0).toString(),
-                        "absolute",
-                    )
-                }
+                executarPulo(destino)
             }
             posicaoMs = destino
         }
@@ -3078,11 +3195,7 @@ internal fun PlayerInkverse(
                     val segundos = partes.getOrNull(1)
                         ?.toIntOrNull() ?: 0
                     if (partes.getOrNull(2) == "absolute") {
-                        motor.command(
-                            "seek",
-                            segundos.toString(),
-                            "absolute",
-                        )
+                        executarPulo(segundos * 1000L)
                     } else {
                         pular(segundos)
                     }

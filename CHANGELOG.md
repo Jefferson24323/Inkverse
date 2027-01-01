@@ -3305,3 +3305,14 @@ texto novo, sem NOVIDADES, sem migracao.
   erro com tentar de novo; paginacao dos dois
   lados para quando a fonte repete a pagina ou
   devolve vazia com proxima pagina.
+
+## INKVERSE pacote 270
+- Pular no player nao trava: todo seek (toque
+  duplo, setas, +85s, barra, capitulos, pular
+  abertura, busca horizontal, midia) passa por
+  um caminho so, fora da thread da tela, com
+  toques seguidos juntados num destino, posicao
+  e carregando na hora, prazo de 15s e volta pro
+  ponto de antes se o destino nao carregar;
+  salvamento durante o pulo grava a posicao de
+  antes; stream/HLS ganha cache maior no MPV.

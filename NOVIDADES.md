@@ -19,6 +19,12 @@
 
 ## Português
 
+- Pular no episodio nao trava mais o player:
+  a posicao anda na hora, aparece carregando
+  se o ponto novo demorar, e se ele nao
+  carregar o episodio volta pra onde estava,
+  com aviso, em vez de congelar.
+
 - Algumas fontes ficavam carregando
   infinitamente. Agora todo carregamento de
   fonte tem prazo: se a fonte nao responder,
@@ -32,6 +38,13 @@
   a chave Secret continua recusada.
 
 ## English
+
+- Skipping in the episode no longer freezes
+  the player: the position moves right away,
+  loading shows if the new point takes a
+  while, and if it does not load the episode
+  returns to where it was, with a notice,
+  instead of freezing.
 
 - Some sources kept loading forever. Now
   every source load has a deadline: if the

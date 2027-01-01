@@ -1372,6 +1372,8 @@
     <string name="ink_captura_de_tela">Screenshot</string>
     <string name="ink_captura_de_tela_salva_na_galeria">Screenshot (saves to gallery)</string>
     <string name="ink_carregando">Loading...</string>
+    <string name="ink_pulo_nao_carregou_voltei">Could not skip to that point. Returned to where you were.</string>
+    <string name="ink_pulo_nao_carregou">That point did not load. Try again or pick another server/quality on HQ.</string>
     <string name="ink_carregando_as_fontes_instaladas">Loading the installed sources...</string>
     <string name="ink_carregando_fontes_instaladas">Loading installed sources...</string>
     <string name="ink_carregando_sua_biblioteca">Loading your library...</string>
