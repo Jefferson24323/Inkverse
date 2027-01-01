@@ -146,6 +146,9 @@ data object SettingsLibraryScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_library_update),
             preferenceItems = listOf(
+                Preference.PreferenceItem.InfoPreference(
+                    stringResource(MR.strings.ink_automatico_info),
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = autoUpdateIntervalPref,
                     entries = mapOf(

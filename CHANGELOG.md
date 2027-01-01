@@ -3679,3 +3679,13 @@ texto novo, sem NOVIDADES, sem migracao.
   proprio Torrent, mesma chave e mesmo valor.
   Resto dos prints e da organizacao na fila do
   roteiro.
+
+## INKVERSE pacote 299
+- Pedido do Jefferson: atualizacao automatica
+  funcionando pra manga e anime, e backup
+  tambem. Ao abrir o app, os tres agendamentos
+  sao garantidos sem reiniciar o relogio;
+  rodada atrasada entra na hora; worker de
+  anime em primeiro plano igual ao manga;
+  tela explica notificacao e bateria. Nada
+  liga sozinho.

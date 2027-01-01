@@ -1358,6 +1358,9 @@
     <string name="ink_marcar_assistidos">Mark as watched</string>
     <string name="ink_atualizacoes_mostrando_limite">Showing the most recent updates:</string>
     <string name="ink_nenhuma_atualizacao_filtro">No updates match this filter.</string>
+    <string name="ink_atualizando_animes">Updating anime library</string>
+    <string name="ink_automatico_info">When on, manga and anime updates and the automatic backup run on their own. If the phone blocks background work, allow notifications and remove the app from battery saving so the schedule is not stopped.</string>
+    <string name="ink_backup_auto_info">The automatic backup includes manga and anime. If it stops running, check notifications and battery saving for the app.</string>
     <string name="ink_notif_episodios_novos">New anime episodes</string>
     <string name="ink_notif_episodio_novo_um">Found 1 new episode. Tap to see it in Updates.</string>
     <string name="ink_notif_episodios_novos_varios">new episodes found. Tap to see them in Updates.</string>

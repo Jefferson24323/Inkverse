@@ -444,6 +444,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         fun setupTask(
             context: Context,
             prefInterval: Int? = null,
+            politica: ExistingPeriodicWorkPolicy =
+                ExistingPeriodicWorkPolicy.UPDATE,
         ) {
             val preferences = context.appGraph.libraryPreferences
             val interval = prefInterval ?: preferences.autoUpdateInterval.get()
@@ -485,9 +487,36 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
                 context.workManager.enqueueUniquePeriodicWork(
                     WORK_NAME_AUTO,
-                    ExistingPeriodicWorkPolicy.UPDATE,
+                    politica,
                     request,
                 )
+
+                // INKVERSE pacote 299: rodada atrasada nao
+                // espera o proximo ciclo. Se a ultima
+                // atualizacao passou do intervalo (ou nunca
+                // houve), entra uma rodada agora, com as
+                // mesmas restricoes; KEEP evita duplicar.
+                val ultima = preferences.lastUpdatedTimestamp.get()
+                val atrasada = ultima == 0L ||
+                    System.currentTimeMillis() - ultima >
+                    interval.toLong() * 60 * 60 * 1000L
+                if (atrasada) {
+                    val agora = OneTimeWorkRequestBuilder<LibraryUpdateWorker>()
+                        .addTag(TAG)
+                        .addTag(WORK_NAME_AUTO)
+                        .setConstraints(constraints)
+                        .setBackoffCriteria(
+                            BackoffPolicy.LINEAR,
+                            10,
+                            TimeUnit.MINUTES,
+                        )
+                        .build()
+                    context.workManager.enqueueUniqueWork(
+                        "$WORK_NAME_AUTO:atrasada",
+                        ExistingWorkPolicy.KEEP,
+                        agora,
+                    )
+                }
             } else {
                 context.workManager.cancelUniqueWork(WORK_NAME_AUTO)
             }

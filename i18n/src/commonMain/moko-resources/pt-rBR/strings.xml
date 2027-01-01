@@ -1165,6 +1165,9 @@
     <string name="ink_marcar_assistidos">Marcar como assistidos</string>
     <string name="ink_atualizacoes_mostrando_limite">Mostrando as atualizações mais recentes:</string>
     <string name="ink_nenhuma_atualizacao_filtro">Nenhuma atualização combina com esse filtro.</string>
+    <string name="ink_atualizando_animes">Atualizando a biblioteca de animes</string>
+    <string name="ink_automatico_info">Ligado, a atualização de mangás e animes e o backup automático rodam sozinhos. Se o celular bloquear trabalho em segundo plano, permita as notificações e tire o app da economia de bateria pra não parar o agendamento.</string>
+    <string name="ink_backup_auto_info">O backup automático inclui mangás e animes. Se ele parar de rodar, confira as notificações e a economia de bateria do app.</string>
     <string name="ink_notif_episodios_novos">Episódios novos de anime</string>
     <string name="ink_notif_episodio_novo_um">Encontrei 1 episódio novo. Toque pra ver em Atualizações.</string>
     <string name="ink_notif_episodios_novos_varios">episódios novos encontrados. Toque pra ver em Atualizações.</string>

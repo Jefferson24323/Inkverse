@@ -5,23 +5,28 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ServiceInfo
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.buildNotificationChannel
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
+import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -511,6 +516,11 @@ class AnimeAtualizacaoAutomaticaWorker(
         if (!config.ligada) return Result.success()
         if (AnimeAtualizador.estado.value.rodando) return Result.retry()
 
+        // INKVERSE pacote 299: igual ao manga, a rodada
+        // sobe pra primeiro plano (quando o Android
+        // permite) pra nao ser morta no meio.
+        setForegroundSafely()
+
         val antes = AnimeAtualizador.estado.value
         AnimeAtualizador.iniciar(
             applicationContext,
@@ -522,13 +532,15 @@ class AnimeAtualizacaoAutomaticaWorker(
         // Espera a rodada comecar (ou terminar tao rapido que
         // nem deu pra ver rodando, ex.: nada pra verificar).
         var comecou = false
-        repeat(30) {
+        var tentativas = 0
+        while (!comecou && tentativas < 30) {
             val estado = AnimeAtualizador.estado.value
             if (estado.rodando || estado != antes) {
                 comecou = true
-                return@repeat
+            } else {
+                tentativas++
+                delay(500)
             }
-            delay(500)
         }
         if (!comecou) return Result.retry()
 
@@ -549,5 +561,31 @@ class AnimeAtualizacaoAutomaticaWorker(
         // Erro de fonte nao vira nova tentativa: a proxima
         // rodada do intervalo tenta de novo sozinha.
         return Result.success()
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notificacao = applicationContext
+            .notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
+                setSmallIcon(android.R.drawable.stat_notify_sync)
+                setContentTitle(
+                    applicationContext.stringResource(
+                        MR.strings.ink_atualizando_animes,
+                    ),
+                )
+                setOngoing(true)
+            }.build()
+        return ForegroundInfo(
+            ID_PROGRESSO_ANIME,
+            notificacao,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            } else {
+                0
+            },
+        )
+    }
+
+    private companion object {
+        const val ID_PROGRESSO_ANIME = -805
     }
 }

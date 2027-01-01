@@ -112,7 +112,12 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
             return context.workManager.isRunning(TAG_MANUAL)
         }
 
-        fun setupTask(context: Context, prefInterval: Int? = null) {
+        fun setupTask(
+            context: Context,
+            prefInterval: Int? = null,
+            politica: ExistingPeriodicWorkPolicy =
+                ExistingPeriodicWorkPolicy.UPDATE,
+        ) {
             val backupPreferences = context.appGraph.backupPreferences
             val interval = prefInterval ?: backupPreferences.backupInterval.get()
             if (interval > 0) {
@@ -132,11 +137,16 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
                     .setInputData(workDataOf(IS_AUTO_BACKUP_KEY to true))
                     .build()
 
-                context.workManager.enqueueUniquePeriodicWork(TAG_AUTO, ExistingPeriodicWorkPolicy.UPDATE, request)
+                context.workManager.enqueueUniquePeriodicWork(TAG_AUTO, politica, request)
 
                 // INKVERSE: se nunca houve backup automatico, faz o primeiro
-                // agora em vez de esperar o ciclo inteiro.
-                if (backupPreferences.lastAutoBackupTimestamp.get() == 0L) {
+                // agora em vez de esperar o ciclo inteiro. Pacote 299:
+                // o mesmo vale pra rodada atrasada alem do intervalo.
+                val ultimoBackup = backupPreferences.lastAutoBackupTimestamp.get()
+                val backupAtrasado = ultimoBackup == 0L ||
+                    System.currentTimeMillis() - ultimoBackup >
+                    interval.toLong() * 60 * 60 * 1000L
+                if (backupAtrasado) {
                     val primeiro = OneTimeWorkRequestBuilder<BackupCreateWorker>()
                         .addTag(TAG_AUTO)
                         .setInputData(workDataOf(IS_AUTO_BACKUP_KEY to true))

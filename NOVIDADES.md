@@ -273,3 +273,12 @@
   when nothing changed, extension stores load
   together instead of waiting for each other and
   Home got lighter.
+
+- Atualização automática e backup automático agora funcionam de verdade nos dois lados.
+  Ligando nas configurações, mangás, animes e o backup
+  rodam sozinhos no intervalo escolhido, e rodada
+  atrasada entra assim que der.
+- Automatic library updates and automatic backup now
+  really run on both sides. Turn them on in settings
+  and manga, anime and backup run on schedule, with
+  overdue runs catching up as soon as possible.

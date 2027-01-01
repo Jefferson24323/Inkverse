@@ -14,6 +14,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.preference.PreferenceManager
+import androidx.work.ExistingPeriodicWorkPolicy
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.key.Keyer
@@ -30,6 +31,7 @@ import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
+import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
@@ -41,6 +43,7 @@ import eu.kanade.tachiyomi.data.coil.InstalledSourceIconKeyer
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher
 import eu.kanade.tachiyomi.data.coil.MangaCoverKeyer
 import eu.kanade.tachiyomi.data.coil.MangaKeyer
+import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -151,6 +154,26 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // de animes estiver ligada, garante o agendamento ao
         // abrir o app, sem reiniciar o intervalo.
         AnimeAtualizacaoAutomatica.garantirAgendamento(this)
+
+        // INKVERSE pacote 299: o mesmo pros mangas e pro
+        // backup automatico. Antes so agendavam na migracao,
+        // ao mudar a opcao ou ao restaurar; se o Android
+        // apagava o trabalho, ficava ligado e nunca rodava.
+        // KEEP mantem o relogio de quem ja existe e a rodada
+        // atrasada entra na hora. Nada liga sozinho: intervalo
+        // desligado continua cancelando o trabalho.
+        runCatching {
+            LibraryUpdateWorker.setupTask(
+                this,
+                politica = ExistingPeriodicWorkPolicy.KEEP,
+            )
+        }
+        runCatching {
+            BackupCreateWorker.setupTask(
+                this,
+                politica = ExistingPeriodicWorkPolicy.KEEP,
+            )
+        }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
