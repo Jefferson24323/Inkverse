@@ -1660,8 +1660,8 @@
     <string name="ink_conta_estado_conectada">Connected as</string>
     <string name="ink_conta_erro_rede_host">Could not find the project address. Check the saved URL and your internet:</string>
     <string name="ink_conta_sincronizar">Synchronization</string>
-    <string name="ink_conta_sincronizar_resumo">Saves your profile to your account and reads it back. Nothing from your library is sent in this step.</string>
-    <string name="ink_conta_sincronizado">Profile synchronized with your account.</string>
+    <string name="ink_conta_sincronizar_resumo">Saves your profile and your appearance preferences to your account and reads back what is newer. Nothing from your library is sent in this step.</string>
+    <string name="ink_conta_sincronizado">Profile and preferences synchronized with your account.</string>
     <string name="ink_conta_tabelas_ausentes">The account tables do not exist yet in the project: run the SQL in the Supabase dashboard (SQL Editor) and try again.</string>
     <string name="ink_conta_erro_projeto_inexistente">This project address does not exist in DNS: check the saved URL letter by letter against the Supabase dashboard and see whether the project is active there (a paused or deleted project disappears from DNS). Address that was not found:</string>
     <string name="ink_conta_erro_rede">No connection to the project. Check your internet and try again.</string>

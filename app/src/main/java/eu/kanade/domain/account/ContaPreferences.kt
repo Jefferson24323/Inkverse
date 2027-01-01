@@ -37,4 +37,15 @@ class ContaPreferences(
 
     val sessaoExpiraEm: Preference<Long> =
         preferenceStore.getLong("pref_conta_sessao_expira_em", 0L)
+
+    // INKVERSE pacote 312 (Etapa 2): foto das
+    // preferencias na ultima sincronizacao, so
+    // neste aparelho. Comparar com ela diz o que
+    // mudou aqui e o que veio mais novo da conta,
+    // sem apagar escolha de ninguem.
+    val syncPreferenciasFoto: Preference<String> =
+        preferenceStore.getString(
+            "pref_conta_sync_preferencias_foto",
+            "",
+        )
 }

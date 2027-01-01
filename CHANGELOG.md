@@ -3881,3 +3881,21 @@ texto novo, sem NOVIDADES, sem migracao.
   apaga o parcial e nao avisa erro. So
   os ultimos 5 titulos na memoria.
   Textos novos nos tres idiomas.
+
+## INKVERSE pacote 312
+- Conta, preferencias sincronizando (Etapa
+  2): ele confirmou no aparelho em
+  2027-01-01 19:19 o perfil sincronizado e
+  autorizou as proximas fatias. A tabela
+  ink_preferencias do 308 passa a guardar
+  aparencia e personalizacao (tema, layout,
+  forma da capa, densidade, texto, Inicio,
+  menu, conteudo, recomendacoes), lista
+  fechada sem URL, chave, sessao, login de
+  tracker nem segredo; nada da biblioteca
+  sobe. Conflito pelo instante maior por
+  chave com foto local da ultima
+  sincronizacao; primeira vez num aparelho,
+  a conta vence o padrao. Sem SQL novo.
+  Proximas: listas, progresso em lotes,
+  perfil editavel, Comunidade.

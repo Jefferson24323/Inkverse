@@ -53,8 +53,15 @@ data object SettingsContaScreen : SearchableSettings {
         val preferencias = remember { context.appGraph.contaPreferences }
         val repositorio = remember { ContaLocalRepositorio(preferencias) }
         val auth = remember { ContaSupabaseAuth(preferencias) }
+        val uiPreferences = remember {
+            context.appGraph.uiPreferences
+        }
         val sincronizacao = remember {
-            ContaSincronizacao(preferencias, auth)
+            ContaSincronizacao(
+                preferencias,
+                auth,
+                uiPreferences,
+            )
         }
         val url by preferencias.supabaseUrl.collectAsState()
         val chave by preferencias.supabaseChavePublica.collectAsState()
@@ -377,9 +384,17 @@ data object SettingsContaScreen : SearchableSettings {
                         subtitle = textoSincronizarResumo,
                         onClick = {
                             scope.launch {
-                                val resultado =
+                                val perfil =
                                     sincronizacao
                                         .sincronizarPerfil()
+                                val resultado = if (
+                                    perfil.isSuccess
+                                ) {
+                                    sincronizacao
+                                        .sincronizarPreferencias()
+                                } else {
+                                    perfil
+                                }
                                 resultado.fold(
                                     onSuccess = {
                                         context.toast(
