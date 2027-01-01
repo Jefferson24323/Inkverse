@@ -1346,10 +1346,10 @@
     <string name="ink_conta_estado_desconectada">Configuração salva neste aparelho. Entre ou crie uma conta abaixo.</string>
     <string name="ink_conta_url">URL do projeto Supabase</string>
     <string name="ink_conta_url_resumo">Guardada só neste aparelho</string>
-    <string name="ink_conta_chave_publica">Chave pública (anon)</string>
-    <string name="ink_conta_chave_resumo">Guardada só neste aparelho. Nunca cole a service_role.</string>
+    <string name="ink_conta_chave_publica">Chave pública (Publishable)</string>
+    <string name="ink_conta_chave_resumo">Guardada só neste aparelho. Cole a Publishable (sb_publishable_); nunca a Secret.</string>
     <string name="ink_conta_valor_invalido">Valor inválido — confira e tente de novo</string>
-    <string name="ink_conta_info">A conta é opcional: leitura, biblioteca e player funcionam sem ela. A chave de serviço (service_role) nunca entra no aplicativo.</string>
+    <string name="ink_conta_info">A conta é opcional: leitura, biblioteca e player funcionam sem ela. A chave Secret (sb_secret_) nunca entra no aplicativo.</string>
     <string name="ink_conta_confirmar_email">Conta criada. Confirme seu e-mail e depois entre.</string>
     <string name="ink_conta_erro">Não deu pra entrar.</string>
     <string name="ink_conta_sucesso">Você entrou na sua conta INKVERSE</string>
@@ -1358,6 +1358,11 @@
     <string name="ink_conta_sair">Sair da conta</string>
     <string name="ink_conta_criar">Criar conta</string>
     <string name="ink_conta_entrar">Entrar</string>
+    <string name="ink_conta_campo_ja_salvo">Este valor já está salvo. Cole um diferente pra habilitar o OK, ou cancele.</string>
+    <string name="ink_conta_chave_secreta_recusada">Esta é a chave Secret — ela nunca entra no app. Cole a Publishable (sb_publishable_).</string>
+    <string name="ink_conta_chave_formato_invalido">Isso não parece uma chave pública. Cole a Publishable (sb_publishable_) ou a anon antiga.</string>
+    <string name="ink_conta_url_invalida">URL inválida. Ela começa com https:// e é parecida com https://seuprojeto.supabase.co</string>
+    <string name="ink_conta_chave_dica">Chave Publishable (sb_publishable_) ou anon antiga. Nunca a Secret.</string>
     <string name="ink_conta_estado_conectada">Conectado como</string>
     <string name="ink_layout_desc_inkverse">App inteiro no visual INKVERSE, pílula flutuante roxo/ciano</string>
     <string name="ink_layout_desc_netflix">App inteiro escuro de streaming, destaque vermelho e cantos quase quadrados</string>

@@ -1622,10 +1622,10 @@
     <string name="ink_conta_estado_desconectada">Setup saved on this device. Sign in or create an account below.</string>
     <string name="ink_conta_url">Supabase project URL</string>
     <string name="ink_conta_url_resumo">Stored only on this device</string>
-    <string name="ink_conta_chave_publica">Public key (anon)</string>
-    <string name="ink_conta_chave_resumo">Stored only on this device. Never paste the service_role key.</string>
+    <string name="ink_conta_chave_publica">Public key (Publishable)</string>
+    <string name="ink_conta_chave_resumo">Stored only on this device. Paste the Publishable key (sb_publishable_); never the Secret key.</string>
     <string name="ink_conta_valor_invalido">Invalid value — check it and try again</string>
-    <string name="ink_conta_info">The account is optional: reading, library and player work without it. The service key (service_role) never goes into the app.</string>
+    <string name="ink_conta_info">The account is optional: reading, library and player work without it. The Secret key (sb_secret_) never goes into the app.</string>
     <string name="ink_conta_confirmar_email">Account created. Confirm your email, then sign in.</string>
     <string name="ink_conta_erro">Could not sign in.</string>
     <string name="ink_conta_sucesso">Signed in to your INKVERSE account</string>
@@ -1634,6 +1634,11 @@
     <string name="ink_conta_sair">Sign out</string>
     <string name="ink_conta_criar">Create account</string>
     <string name="ink_conta_entrar">Sign in</string>
+    <string name="ink_conta_campo_ja_salvo">This value is already saved. Paste a different one to enable OK, or cancel.</string>
+    <string name="ink_conta_chave_secreta_recusada">This is the Secret key — it never goes into the app. Paste the Publishable key (sb_publishable_).</string>
+    <string name="ink_conta_chave_formato_invalido">This does not look like a public key. Paste the Publishable key (sb_publishable_) or the old anon key.</string>
+    <string name="ink_conta_url_invalida">Invalid URL. It starts with https:// and looks like https://yourproject.supabase.co</string>
+    <string name="ink_conta_chave_dica">Publishable key (sb_publishable_) or old anon key. Never the Secret key.</string>
     <string name="ink_conta_estado_conectada">Connected as</string>
     <string name="ink_layout_desc_inkverse">Whole app in the INKVERSE look, floating purple/cyan pill</string>
     <string name="ink_layout_desc_netflix">Whole app dark like streaming, red accent, near-square corners</string>

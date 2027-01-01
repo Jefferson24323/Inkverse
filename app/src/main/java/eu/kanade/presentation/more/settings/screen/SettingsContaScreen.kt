@@ -18,6 +18,8 @@ import eu.kanade.domain.account.ContaLocalRepositorio
 import eu.kanade.domain.account.ContaSupabaseAuth
 import eu.kanade.domain.account.EstadoConta
 import eu.kanade.domain.account.chavePareceServiceRole
+import eu.kanade.domain.account.chavePublicaValida
+import eu.kanade.domain.account.limparValorConta
 import eu.kanade.domain.account.urlContaValida
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.toast
@@ -71,6 +73,9 @@ data object SettingsContaScreen : SearchableSettings {
 
         var mostrarDialogo by remember { mutableStateOf(false) }
         var criandoConta by remember { mutableStateOf(false) }
+        // 0 = fechado, 1 = URL, 2 = chave publica.
+        var editandoCampo by remember { mutableStateOf(0) }
+        var textoCampo by remember { mutableStateOf("") }
         var email by remember { mutableStateOf("") }
         var senha by remember { mutableStateOf("") }
         var ocupado by remember { mutableStateOf(false) }
@@ -166,6 +171,105 @@ data object SettingsContaScreen : SearchableSettings {
             )
         }
 
+        if (editandoCampo != 0) {
+            val editandoUrl = editandoCampo == 1
+            val valorAtual = if (editandoUrl) url else chave
+            val limpo = limparValorConta(textoCampo)
+            val segredo = !editandoUrl &&
+                chavePareceServiceRole(limpo)
+            val valido = if (editandoUrl) {
+                urlContaValida(limpo)
+            } else {
+                chavePublicaValida(limpo)
+            }
+            val motivo = when {
+                limpo == valorAtual -> stringResource(
+                    MR.strings.ink_conta_campo_ja_salvo,
+                )
+                segredo -> stringResource(
+                    MR.strings.ink_conta_chave_secreta_recusada,
+                )
+                !valido && editandoUrl -> stringResource(
+                    MR.strings.ink_conta_url_invalida,
+                )
+                !valido -> stringResource(
+                    MR.strings.ink_conta_chave_formato_invalido,
+                )
+                !editandoUrl -> stringResource(
+                    MR.strings.ink_conta_chave_dica,
+                )
+                else -> null
+            }
+            AlertDialog(
+                onDismissRequest = { editandoCampo = 0 },
+                title = {
+                    Text(
+                        text = stringResource(
+                            if (editandoUrl) {
+                                MR.strings.ink_conta_url
+                            } else {
+                                MR.strings.ink_conta_chave_publica
+                            },
+                        ),
+                    )
+                },
+                text = {
+                    OutlinedTextField(
+                        value = textoCampo,
+                        onValueChange = {
+                            textoCampo = limparValorConta(it)
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    if (editandoUrl) {
+                                        MR.strings.ink_conta_url
+                                    } else {
+                                        MR.strings
+                                            .ink_conta_chave_publica
+                                    },
+                                ),
+                            )
+                        },
+                        supportingText = motivo?.let { texto ->
+                            { Text(text = texto) }
+                        },
+                        isError = limpo.isNotEmpty() && !valido,
+                        singleLine = true,
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { editandoCampo = 0 }) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.action_cancel,
+                            ),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            if (editandoUrl) {
+                                preferencias.supabaseUrl.set(limpo)
+                            } else {
+                                preferencias.supabaseChavePublica
+                                    .set(limpo)
+                            }
+                            editandoCampo = 0
+                        },
+                        enabled = valido && limpo != valorAtual,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.action_ok,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+
         val itensConta: List<Preference.PreferenceItem<out Any, out Any>> =
             when (estado) {
                 EstadoConta.CONECTADA -> listOf(
@@ -201,38 +305,26 @@ data object SettingsContaScreen : SearchableSettings {
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(textoEstado),
                 ) + itensConta + listOf(
-                    Preference.PreferenceItem.EditTextPreference(
-                        preference = preferencias.supabaseUrl,
+                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.ink_conta_url),
                         subtitle = stringResource(
                             MR.strings.ink_conta_url_resumo,
                         ),
-                        onValueChanged = {
-                            if (!urlContaValida(it)) {
-                                context.toast(
-                                    MR.strings.ink_conta_valor_invalido,
-                                )
-                                return@EditTextPreference false
-                            }
-                            true
+                        onClick = {
+                            textoCampo = url
+                            editandoCampo = 1
                         },
                     ),
-                    Preference.PreferenceItem.EditTextPreference(
-                        preference = preferencias.supabaseChavePublica,
+                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(
                             MR.strings.ink_conta_chave_publica,
                         ),
                         subtitle = stringResource(
                             MR.strings.ink_conta_chave_resumo,
                         ),
-                        onValueChanged = {
-                            if (chavePareceServiceRole(it)) {
-                                context.toast(
-                                    MR.strings.ink_conta_valor_invalido,
-                                )
-                                return@EditTextPreference false
-                            }
-                            true
+                        onClick = {
+                            textoCampo = chave
+                            editandoCampo = 2
                         },
                     ),
                     Preference.PreferenceItem.InfoPreference(

@@ -3289,3 +3289,10 @@ antes/depois e validacao no aparelho pelo
 checklist. Doc novo
 INKVERSE-PLANO-2027-267.md. Sem codigo, sem
 texto novo, sem NOVIDADES, sem migracao.
+
+## INKVERSE pacote 268
+- Conta INKVERSE aceita a chave Publishable nova
+  do Supabase (sb_publishable_) alem da anon
+  antiga, recusa Secret/service_role com motivo
+  na tela e o dialogo de URL/chave explica
+  quando o OK esta cinza.

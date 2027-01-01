@@ -54,24 +54,59 @@ class ContaLocalRepositorio(
     }
 }
 
-// A URL do projeto precisa ser https; vazio limpa.
-fun urlContaValida(url: String): Boolean {
-    val limpa = url.trim()
-    return limpa.isEmpty() ||
-        (limpa.startsWith("https://") && limpa.contains("."))
+// Colagem de URL/chave costuma vir com espaco ou
+// quebra de linha junto; nenhum dos dois faz parte
+// do valor, entao sai tudo antes de validar/guardar.
+fun limparValorConta(valor: String): String {
+    return valor.filterNot { it.isWhitespace() }
 }
 
-// A chave publica (anon) pode ficar no aparelho; a de
-// servico (service_role) nunca. As duas sao JWT: o
-// papel vai no meio do token, entao da pra recusar a
-// errada antes de guardar.
+// A URL do projeto precisa ser https; vazio limpa.
+fun urlContaValida(url: String): Boolean {
+    val limpa = limparValorConta(url)
+    if (limpa.isEmpty()) return true
+    val host = limpa.removePrefix("https://")
+    return limpa.startsWith("https://") &&
+        host.contains(".") && !host.startsWith(".") &&
+        !host.endsWith(".")
+}
+
+// A chave publica pode ficar no aparelho; a secreta
+// nunca. Projeto novo do Supabase usa Publishable
+// (sb_publishable_) e Secret (sb_secret_); projeto
+// antigo usa anon e service_role, as duas JWT com o
+// papel no meio do token. Da pra recusar a errada
+// antes de guardar nos dois formatos.
 fun chavePareceServiceRole(chave: String): Boolean {
-    val limpa = chave.trim()
+    val limpa = limparValorConta(chave)
+    if (limpa.startsWith("sb_secret_")) return true
     if (limpa.contains("service_role")) return true
     val partes = limpa.split(".")
     if (partes.size != 3) return false
     return runCatching {
         val payload = Base64.getUrlDecoder().decode(partes[1])
         String(payload, Charsets.UTF_8).contains("service_role")
+    }.getOrDefault(false)
+}
+
+// Chave publica valida: vazio limpa, publishable
+// nova ou anon antiga (JWT com papel anon). Secret
+// e service_role nunca, e texto qualquer tambem
+// nao, pra colagem errada nao virar erro so no
+// entrar.
+fun chavePublicaValida(chave: String): Boolean {
+    val limpa = limparValorConta(chave)
+    if (limpa.isEmpty()) return true
+    if (chavePareceServiceRole(limpa)) return false
+    if (limpa.startsWith("sb_publishable_")) {
+        val resto = limpa.removePrefix("sb_publishable_")
+        return resto.length >= 10 &&
+            resto.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+    }
+    val partes = limpa.split(".")
+    if (partes.size != 3) return false
+    return runCatching {
+        val payload = Base64.getUrlDecoder().decode(partes[1])
+        String(payload, Charsets.UTF_8).contains("\"anon\"")
     }.getOrDefault(false)
 }

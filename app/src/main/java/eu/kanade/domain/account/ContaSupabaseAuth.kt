@@ -110,12 +110,15 @@ class ContaSupabaseAuth(
     }
 
     private fun configuracao(): Pair<String, String>? {
-        val url = preferencias.supabaseUrl.get().trim().trimEnd('/')
-        val chave = preferencias.supabaseChavePublica.get().trim()
+        val url = limparValorConta(preferencias.supabaseUrl.get())
+            .trimEnd('/')
+        val chave = limparValorConta(
+            preferencias.supabaseChavePublica.get(),
+        )
         if (!urlContaValida(url) || url.isEmpty() || chave.isEmpty()) {
             return null
         }
-        if (chavePareceServiceRole(chave)) return null
+        if (!chavePublicaValida(chave)) return null
         return url to chave
     }
 
