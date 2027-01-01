@@ -79,7 +79,9 @@ internal fun AnimeMigrarContent(
     var animes by remember { mutableStateOf<List<AnimeSalvo>>(emptyList()) }
     var carregandoAnimes by remember { mutableStateOf(false) }
     var erroAnimes by remember { mutableStateOf(false) }
-    var buscaAnime by remember { mutableStateOf("") }
+    // INKVERSE pacote 310: busca segurada no
+    // estado do catalogo, nao em remember local.
+    var buscaAnime by estado.buscaAnimeMigrar
     var escolhido by remember { mutableStateOf<AnimeSalvo?>(null) }
     // INKVERSE pacote 190: selecao pra migrar em lote,
     // igual ao fluxo do AniZen (selecionar animes ->

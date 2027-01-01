@@ -4,14 +4,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.TabbedScreen
-import eu.kanade.tachiyomi.ui.browse.anime.AnimeCatalogoState
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeCatalogoViewModel
 import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.animeExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.anime.animeMigrateTab
@@ -46,7 +46,10 @@ fun BrowseTab() {
         extensionsTab(extensionsViewModel),
         migrateSourceTab(),
     )
-    val animeEstado = remember { AnimeCatalogoState() }
+    // INKVERSE pacote 310: estado segurado pelo
+    // ViewModel da entrada; voltar de uma fonte
+    // mantem a pesquisa escrita.
+    val animeEstado = viewModel<AnimeCatalogoViewModel>().estado
     // INKVERSE (auditoria 62): Animes ganha a aba
     // Migrar, igual ao lado manga e ao print de
     // referencia (Fontes | Extensoes | Migrar).

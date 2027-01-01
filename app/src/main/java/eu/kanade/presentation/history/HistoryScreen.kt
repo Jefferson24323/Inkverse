@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +91,12 @@ fun HistoryScreen(
     // icone, busca e lixeira de limpar tudo no topo (a
     // confirmacao e a limpeza sao as que ja existiam).
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
-    var buscaAberta by remember { mutableStateOf(false) }
+    // INKVERSE pacote 310: o texto ja ficava no
+    // ViewModel, mas o campo nascia fechado na
+    // volta dos detalhes; agora abre com ele.
+    var buscaAberta by rememberSaveable {
+        mutableStateOf(!state.searchQuery.isNullOrEmpty())
+    }
     Scaffold(
         topBar = { scrollBehavior ->
             if (principal) {

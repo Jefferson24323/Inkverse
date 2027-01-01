@@ -3839,3 +3839,24 @@ texto novo, sem NOVIDADES, sem migracao.
   sem mexer em codigo nem na base.
   Registrado: pt com outros 84 textos
   sem traducao que o pt-rBR ja tem.
+
+## INKVERSE pacote 310
+- Pesquisa nao some ao clicar e voltar,
+  em tudo que e pesquisar (relato dele de
+  2027-01-01 18:02, fonte na aba Animes).
+  Causa: estado do Navegar de animes em
+  remember local do BrowseTab, descartado
+  ao abrir a fonte; mesmo remember local
+  na busca da Biblioteca e do Historico
+  de animes e na busca de anime do
+  Migrar. Correcao no padrao 266/276:
+  ViewModel da entrada segurando o
+  estado; filtro de fonte do Migrar (um
+  e em lote) com rememberSaveable; campo
+  do Historico de manga abrindo com o
+  texto que ja estava no ViewModel. Ja
+  certos sem mudanca: fonte de anime
+  (266), busca global/unica (276) e o
+  manga em ViewModel (Biblioteca,
+  Historico, Extensoes, global, fonte,
+  Migrar).

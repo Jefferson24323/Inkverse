@@ -53,7 +53,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
@@ -170,6 +172,15 @@ fun HistoricoEAtualizacoesMangas() {
     }
 }
 
+// INKVERSE pacote 310: busca do Historico de
+// animes segurada pelo ViewModel da entrada
+// (padrao do 266): abrir um anime e voltar
+// mantem o texto escrito e o campo aberto.
+private class HistoricoAnimesBuscaViewModel : ViewModel() {
+    val buscaAberta = mutableStateOf(false)
+    val busca = mutableStateOf("")
+}
+
 @Composable
 fun HistoricoAnimesContent() {
     val context = LocalContext.current
@@ -182,8 +193,9 @@ fun HistoricoAnimesContent() {
     var erro by remember { mutableStateOf<String?>(null) }
     // INKVERSE pacote 183: busca e lixeira do topo no
     // layout principal, igual ao print.
-    var buscaAberta by remember { mutableStateOf(false) }
-    var busca by remember { mutableStateOf("") }
+    val buscaVm: HistoricoAnimesBuscaViewModel = viewModel()
+    var buscaAberta by buscaVm.buscaAberta
+    var busca by buscaVm.busca
     var confirmarLimpar by remember { mutableStateOf(false) }
     // INKVERSE pacote 203: confirmar remover do
     // historico, igual ao manga.

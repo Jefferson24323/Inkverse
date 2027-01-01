@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
@@ -65,6 +66,11 @@ class AnimeCatalogoState {
 
     // INKVERSE (auditoria 62): busca da aba Migrar.
     var buscaMigrar by mutableStateOf<String?>(null)
+
+    // INKVERSE pacote 310: busca do anime dentro
+    // da fonte escolhida no Migrar, no estado
+    // segurado, nao em remember local.
+    val buscaAnimeMigrar = mutableStateOf("")
 
     // INKVERSE pacote 190: filtro de idiomas das
     // extensoes de anime igual ao AniZen: um interruptor
@@ -631,6 +637,17 @@ class AnimeCatalogoState {
         mensagemRepositorio = "Repositório " + repositorio.nome + " removido."
         atualizar(context, escopo)
     }
+}
+
+// INKVERSE pacote 310: estado do Navegar de
+// animes fora do composable, segurado pelo
+// ViewModel da entrada (padrao do 266).
+// Antes morava em remember local do
+// BrowseTab: abrir uma fonte descartava a
+// pesquisa de Fontes, Extensoes e Migrar, e
+// na volta tinha que escrever de novo.
+class AnimeCatalogoViewModel : ViewModel() {
+    val estado = AnimeCatalogoState()
 }
 
 @Composable

@@ -21,6 +21,8 @@
 
 ## Português
 
+- Pesquisar e voltar agora mantém o que você escreveu: pesquisou uma fonte, um anime ou um mangá, clicou pra ver e voltou, a pesquisa continua lá, sem precisar escrever de novo. Vale no Navegar, na Biblioteca, no Histórico e no Migrar, nos mangás e nos animes.
+
 - Textos que apareciam em inglês agora estão em português: backup de animes, desinstalar extensão, classificação de conteúdo, rolagem automática do leitor e filtros de imagem, entre outros.
 
 - A conta INKVERSE ganhou Sincronização: com a conta conectada, tocar nela grava o seu perfil na sua conta e lê de volta, só o seu. Nada da sua biblioteca sobe nesta etapa, e sem conta o app continua funcionando inteiro.
@@ -34,6 +36,8 @@
 - Pesquisar anime agora procura só nas fontes de anime instaladas, e pesquisar mangá só nas de mangá: o progresso não conta mais centenas de fontes do outro lado. No chip Todos continua procurando nos dois.
 
 ## English
+
+- Searching and coming back now keeps what you typed: search for a source, an anime or a manga, tap to open it and come back, and your search is still there, with no need to type it again. It works in Browse, Library, History and Migrate, for both manga and anime.
 
 - Texts that showed in English are now in Portuguese: anime backup, uninstalling extensions, content rating, reader auto scroll and image filters, among others.
 

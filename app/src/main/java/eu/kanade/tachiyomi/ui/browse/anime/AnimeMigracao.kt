@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +94,9 @@ fun DialogoMigracaoAnime(
     var fontes by remember {
         mutableStateOf<List<FonteAnimeCarregada>>(emptyList())
     }
-    var filtroFonte by remember { mutableStateOf("") }
+    // INKVERSE pacote 310: filtro de fonte
+    // guardado, nao some ao sair e voltar.
+    var filtroFonte by rememberSaveable { mutableStateOf("") }
     var origemId by remember { mutableStateOf(animeAtualId) }
     var fonteDestino by remember {
         mutableStateOf<FonteAnimeCarregada?>(null)

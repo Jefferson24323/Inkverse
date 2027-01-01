@@ -71,7 +71,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.result.ResultEffect
 import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.model.AppLayout
@@ -273,6 +275,15 @@ private fun rotuloEstado(status: Long): String = when (status) {
     else -> "Desconhecido"
 }
 
+// INKVERSE pacote 310: busca da Biblioteca de
+// animes segurada pelo ViewModel da entrada
+// (padrao do 266): abrir um anime e voltar
+// mantem o texto escrito e o campo aberto.
+private class BibliotecaAnimesBuscaViewModel : ViewModel() {
+    val buscaAberta = mutableStateOf(false)
+    val busca = mutableStateOf("")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BibliotecaAnimesContent() {
@@ -292,8 +303,9 @@ private fun BibliotecaAnimesContent() {
         mutableStateOf<String?>(null)
     }
     var config by remember { mutableStateOf(lerConfig(context)) }
-    var buscaAberta by remember { mutableStateOf(false) }
-    var busca by remember { mutableStateOf("") }
+    val buscaVm: BibliotecaAnimesBuscaViewModel = viewModel()
+    var buscaAberta by buscaVm.buscaAberta
+    var busca by buscaVm.busca
     var mostrarFolha by remember { mutableStateOf(false) }
     var menuAberto by remember { mutableStateOf(false) }
     var sementeAleatoria by remember { mutableLongStateOf(System.nanoTime()) }
