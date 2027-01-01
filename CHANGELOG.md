@@ -3244,3 +3244,23 @@ Opcao e padrao intactos. Doc novo
 INKVERSE-OCULTOS-CARREGA-PROXIMA-265.md,
 NOVIDADES anotado pt+en, texto novo nos tres
 idiomas. Sem migracao.
+
+## INKVERSE pacote 266
+
+Voltar dos detalhes nao reinicia a fonte aberta,
+relato dele de 2027-01-01 ("quando volto dps que
+clicei ele reiniciar e preciso colocar o filtro
+de novo"). Causa: a tela da fonte de anime
+guardava listagem, busca, filtros, animes e
+pagina em remember local, descartado ao abrir os
+detalhes. Correcao: estado num AnimeFonteEstado
+segurado por ViewModel da entrada de navegacao,
+igual ao manga (BrowseSourceViewModel ja
+sobrevivia, conferido), cargas no viewModelScope
+sem cancelar ao sair da tela. Voltar mantem
+busca, filtros, paginas carregadas e rolagem;
+sair da fonte descarta. Busca global de anime e
+busca unica com o mesmo padrao registradas pra
+proxima leva. Doc novo
+INKVERSE-FONTE-MANTEM-FILTRO-266.md, NOVIDADES
+anotado pt+en. Sem texto novo, sem migracao.

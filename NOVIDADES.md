@@ -18,6 +18,12 @@
 
 ## Português
 
+- Dentro de uma fonte de anime, tocar num
+  título e voltar não reinicia mais a listagem:
+  a busca, os filtros que você aplicou, as
+  páginas já carregadas e a posição ficam como
+  estavam, sem precisar filtrar tudo de novo.
+
 - Com "Ocultar títulos que já estão na
   biblioteca" ligado, a fonte não para mais no
   aviso quando a página inteira já está salva:
@@ -36,6 +42,13 @@
   espaço no nome.
 
 ## English
+
+- Inside an anime source, opening a title and
+  going back no longer restarts the listing:
+  your search, the filters you applied, the
+  pages already loaded and your position stay
+  as they were, with no need to filter all over
+  again.
 
 - With "Hide titles already in your library"
   on, a source no longer stops at the notice

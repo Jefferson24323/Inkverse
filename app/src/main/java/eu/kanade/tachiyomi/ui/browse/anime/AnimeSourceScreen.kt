@@ -24,12 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -81,6 +81,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
@@ -132,6 +137,55 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private enum class ListagemAnime { POPULARES, RECENTES, BUSCA }
 
+// INKVERSE pacote 266: estado da fonte aberta fora
+// do composable. Antes morava em remember local e
+// era descartado ao abrir os detalhes; na volta a
+// listagem reiniciava sem busca nem filtro. Agora
+// mora aqui, segurado pelo ViewModel da entrada de
+// navegacao, igual ao BrowseSourceViewModel do
+// manga: voltar mantem busca, filtros, paginas
+// carregadas e rolagem; sair da fonte de vez
+// descarta o estado.
+private class AnimeFonteEstado(
+    fonteId: Long,
+    recentesInicial: Boolean,
+    buscaInicial: String?,
+    buscasSalvas: List<BuscaSalvaFeed>,
+) {
+    val carregada = mutableStateOf(AnimeFontes.fonte(fonteId))
+    val listagem = mutableStateOf(
+        when {
+            !buscaInicial.isNullOrBlank() -> ListagemAnime.BUSCA
+            recentesInicial -> ListagemAnime.RECENTES
+            else -> ListagemAnime.POPULARES
+        },
+    )
+    val mostrarBusca = mutableStateOf(!buscaInicial.isNullOrBlank())
+    val modoLista = mutableStateOf(false)
+    val busca = mutableStateOf(buscaInicial.orEmpty())
+    val filtros = mutableStateOf<AnimeFilterList?>(null)
+    val animes = mutableStateOf<List<SAnime>>(emptyList())
+    val pagina = mutableStateOf(0)
+    val temProxima = mutableStateOf(false)
+    val carregando = mutableStateOf(true)
+    val carregandoMais = mutableStateOf(false)
+    val erro = mutableStateOf<String?>(null)
+    val erroPaginacao = mutableStateOf<String?>(null)
+    val geracao = mutableStateOf(0)
+    val tarefa = mutableStateOf<Job?>(null)
+    val grade = LazyGridState()
+    val lista = LazyListState()
+    val selecionados = mutableStateOf<Set<String>>(emptySet())
+    val buscasSalvasFonte = mutableStateOf(buscasSalvas)
+    val versaoSelo = mutableStateOf(0)
+    val mostrarOcultosBiblioteca = mutableStateOf(false)
+    val paginasAutomaticasOcultas = mutableStateOf(0)
+}
+
+private class AnimeFonteEstadoViewModel(
+    val estado: AnimeFonteEstado,
+) : ViewModel()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimeSourceScreen(
@@ -145,77 +199,78 @@ fun AnimeSourceScreen(
     val mensagemSemEndereco = stringResource(
         MR.strings.ink_fonte_sem_endereco_webview,
     )
-    val escopo = rememberCoroutineScope()
+    // INKVERSE pacote 266: estado segurado pelo
+    // ViewModel da entrada; o escopo e o dele, pra
+    // carga nao cancelar ao abrir os detalhes.
+    val estadoVm: AnimeFonteEstadoViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                AnimeFonteEstadoViewModel(
+                    AnimeFonteEstado(
+                        fonteId = fonteId,
+                        recentesInicial = recentesInicial,
+                        buscaInicial = buscaInicial,
+                        buscasSalvas = AnimeFeed
+                            .carregar(context.applicationContext)
+                            .filter { it.fonteId == fonteId },
+                    ),
+                )
+            }
+        },
+    )
+    val estado = estadoVm.estado
+    val escopo = estadoVm.viewModelScope
 
-    var carregada by remember { mutableStateOf(AnimeFontes.fonte(fonteId)) }
-    var listagem by remember {
-        mutableStateOf(
-            when {
-                !buscaInicial.isNullOrBlank() -> ListagemAnime.BUSCA
-                recentesInicial -> ListagemAnime.RECENTES
-                else -> ListagemAnime.POPULARES
-            },
-        )
-    }
-    var mostrarBusca by remember {
-        mutableStateOf(!buscaInicial.isNullOrBlank())
-    }
-    var modoLista by remember { mutableStateOf(false) }
+    var carregada by estado.carregada
+    var listagem by estado.listagem
+    var mostrarBusca by estado.mostrarBusca
+    var modoLista by estado.modoLista
     val focoBusca = remember { FocusRequester() }
-    var busca by remember { mutableStateOf(buscaInicial.orEmpty()) }
-    var filtros by remember { mutableStateOf<AnimeFilterList?>(null) }
+    var busca by estado.busca
+    var filtros by estado.filtros
     var mostrarFiltros by remember { mutableStateOf(false) }
     // Estados dos filtros antes de abrir a folha: cancelar
     // restaura, em vez de aplicar sem querer.
     var estadosFiltrosAntes by remember {
         mutableStateOf<List<Pair<AnimeFilter<*>, Any?>>?>(null)
     }
-    var animes by remember { mutableStateOf<List<SAnime>>(emptyList()) }
-    var pagina by remember { mutableStateOf(0) }
-    var temProxima by remember { mutableStateOf(false) }
-    var carregando by remember { mutableStateOf(true) }
-    var carregandoMais by remember { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<String?>(null) }
-    var erroPaginacao by remember { mutableStateOf<String?>(null) }
+    var animes by estado.animes
+    var pagina by estado.pagina
+    var temProxima by estado.temProxima
+    var carregando by estado.carregando
+    var carregandoMais by estado.carregandoMais
+    var erro by estado.erro
+    var erroPaginacao by estado.erroPaginacao
     // Geracao + Job: resposta velha (busca anterior, pagina antiga)
     // nunca sobrescreve a listagem atual.
-    var geracao by remember { mutableStateOf(0) }
-    var tarefa by remember { mutableStateOf<Job?>(null) }
-    val grade = rememberLazyGridState()
-    val lista = rememberLazyListState()
+    var geracao by estado.geracao
+    var tarefa by estado.tarefa
+    val grade = estado.grade
+    val lista = estado.lista
 
     // Selecao multipla (padrao AniZen): segurar numa capa entra
     // no modo; tocar alterna. Guarda as urls selecionadas.
-    var selecionados by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selecionados by estado.selecionados
     var salvandoSelecao by remember { mutableStateOf(false) }
     var mostrarCategoriasSelecao by remember { mutableStateOf(false) }
     // INKVERSE (auditoria 40): salvar a listagem atual no
     // Feed e chips das buscas ja salvas desta fonte.
     var mostrarSalvarFeed by remember { mutableStateOf(false) }
-    var buscasSalvasFonte by remember {
-        mutableStateOf(
-            AnimeFeed.carregar(context)
-                .filter { it.fonteId == fonteId },
-        )
-    }
+    var buscasSalvasFonte by estado.buscasSalvasFonte
     val modoSelecao = selecionados.isNotEmpty()
     // INKVERSE (auditoria 63): selo "na biblioteca" nas
     // capas, igual ao manga. versaoSelo sobe depois de
     // salvar a selecao, pra o selo aparecer na hora.
-    var versaoSelo by remember { mutableStateOf(0) }
+    var versaoSelo by estado.versaoSelo
     // INKVERSE pacote 258: Mostrar da pagina toda
     // oculta vale so nesta listagem; listagem nova
     // volta a ocultar, sem desligar a opcao.
-    var mostrarOcultosBiblioteca by remember {
-        mutableStateOf(false)
-    }
+    var mostrarOcultosBiblioteca by estado.mostrarOcultosBiblioteca
     // INKVERSE pacote 265: paginas seguidas que a
     // tela ja buscou sozinha atras de titulo fora
     // da biblioteca nesta listagem; zera em
     // listagem nova e no Carregar mais na mao.
-    var paginasAutomaticasOcultas by remember {
-        mutableStateOf(0)
-    }
+    var paginasAutomaticasOcultas by estado.paginasAutomaticasOcultas
     val urlsBiblioteca = urlsNaBibliotecaAnime(
         fonteId = fonteId,
         animes = animes,
