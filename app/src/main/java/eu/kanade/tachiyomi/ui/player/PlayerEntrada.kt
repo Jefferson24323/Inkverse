@@ -42,6 +42,23 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
 
+// INKVERSE pacote 259: alternativa de
+// servidor/qualidade do episodio em exibicao, pra
+// folha HQ e pra queda automatica quando uma falha.
+internal data class AlternativaVideoPlayer(
+    val servidor: String,
+    val titulo: String,
+    val url: String,
+    val resolucao: Int?,
+    val bitrate: Int?,
+    val preferido: Boolean,
+    val headers: Map<String, String>,
+    val legendas: List<Pair<String, String>>,
+    val audios: List<Pair<String, String>>,
+    val mpvArgs: List<Pair<String, String>>,
+    val timestamps: List<Triple<Double, Double, String>>,
+)
+
 /** Episodio em exibicao no player (auditoria 6). */
 internal data class EstadoEpisodioPlayer(
     val uri: Uri,
@@ -56,6 +73,8 @@ internal data class EstadoEpisodioPlayer(
     val posicaoInicialMs: Long,
     val servidorPreferido: String?,
     val qualidadePreferida: Int?,
+    val alternativas: List<AlternativaVideoPlayer> = emptyList(),
+    val urlsTentadas: Set<String> = emptySet(),
 )
 
 @Composable
@@ -75,6 +94,7 @@ internal fun TelaPlayerInkverse(
     animeTitulo: String? = null,
     servidorPreferido: String? = null,
     qualidadePreferida: Int? = null,
+    alternativasIniciais: List<AlternativaVideoPlayer> = emptyList(),
     ordemCrescente: Boolean = true,
     fonteId: Long = -1L,
     onVoltar: () -> Unit,
@@ -95,6 +115,7 @@ internal fun TelaPlayerInkverse(
                     posicaoInicialMs = posicaoInicialMs,
                     servidorPreferido = servidorPreferido,
                     qualidadePreferida = qualidadePreferida,
+                    alternativas = alternativasIniciais,
                 )
             },
         )
@@ -174,6 +195,8 @@ internal fun TelaPlayerInkverse(
                     animeTitulo = animeTitulo,
                     servidorPreferido = estadoAtual.servidorPreferido,
                     qualidadePreferida = estadoAtual.qualidadePreferida,
+                    alternativas = estadoAtual.alternativas,
+                    urlsTentadas = estadoAtual.urlsTentadas,
                     ordemCrescente = ordemCrescente,
                     onTrocarEpisodio = { estado = it },
                     fonteId = fonteId,

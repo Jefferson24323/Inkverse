@@ -103,12 +103,17 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.ContadorDadosMoveis
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
+import eu.kanade.tachiyomi.ui.browse.anime.VideoEscolhivel
+import eu.kanade.tachiyomi.ui.browse.anime.audiosDoVideoJson
 import eu.kanade.tachiyomi.ui.browse.anime.baixarProximosTresAutomatico
+import eu.kanade.tachiyomi.ui.browse.anime.listarVideosEpisodioAtual
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
+import eu.kanade.tachiyomi.ui.browse.anime.mpvArgsDoVideoJson
 import eu.kanade.tachiyomi.ui.browse.anime.qualidadeDoVideo
 import eu.kanade.tachiyomi.ui.browse.anime.qualidadeEfetivaPelaInternet
 import eu.kanade.tachiyomi.ui.browse.anime.resolverEpisodioVizinho
+import eu.kanade.tachiyomi.ui.browse.anime.timestampsDoVideoJson
 import `is`.xyz.mpv.MPV
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -124,6 +129,7 @@ import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.Warning
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.io.File
@@ -163,6 +169,8 @@ class PlayerActivity : ComponentActivity() {
             intent?.getIntExtra(EXTRA_QUALIDADE, -1)?.takeIf { it > 0 }
         val ordemCrescenteInicial =
             intent?.getBooleanExtra(EXTRA_ORDEM_CRESCENTE, true) ?: true
+        val alternativasIniciais =
+            lerAlternativas(intent?.getStringExtra(EXTRA_ALTERNATIVAS))
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -206,6 +214,7 @@ class PlayerActivity : ComponentActivity() {
                         animeTitulo = animeTituloInicial,
                         servidorPreferido = servidorInicial,
                         qualidadePreferida = qualidadeInicial,
+                        alternativasIniciais = alternativasIniciais,
                         ordemCrescente = ordemCrescenteInicial,
                         fonteId = fonteIdInicial,
                         onVoltar = { finish() },
@@ -279,6 +288,7 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_SERVIDOR = "inkverse_player_servidor"
         const val EXTRA_QUALIDADE = "inkverse_player_qualidade"
         const val EXTRA_ORDEM_CRESCENTE = "inkverse_player_ordem_crescente"
+        const val EXTRA_ALTERNATIVAS = "inkverse_player_alternativas"
     }
 }
 
@@ -300,6 +310,8 @@ internal fun PlayerInkverse(
     animeTitulo: String? = null,
     servidorPreferido: String? = null,
     qualidadePreferida: Int? = null,
+    alternativas: List<AlternativaVideoPlayer> = emptyList(),
+    urlsTentadas: Set<String> = emptySet(),
     ordemCrescente: Boolean = true,
     onTrocarEpisodio: (EstadoEpisodioPlayer) -> Unit = {},
     fonteId: Long = -1L,
@@ -382,6 +394,21 @@ internal fun PlayerInkverse(
     // INKVERSE (auditoria 37): folha Mais opcoes, proporcao
     // atual e temporizador pra dormir.
     var menuMaisAberto by remember { mutableStateOf(false) }
+    // INKVERSE pacote 259: folha HQ de
+    // servidores/qualidades dentro do player.
+    var menuQualidadeAberto by remember { mutableStateOf(false) }
+    var alternativasQualidade by remember(uri) {
+        mutableStateOf(alternativas)
+    }
+    var carregandoQualidade by remember(uri) {
+        mutableStateOf(false)
+    }
+    var erroQualidade by remember(uri) {
+        mutableStateOf<String?>(null)
+    }
+    var tentandoOutroServidor by remember(uri) {
+        mutableStateOf(false)
+    }
     // INKVERSE (auditoria 46): zoom do pinch-to-zoom.
     var zoomVideo by remember { mutableFloatStateOf(1f) }
     var fillerPuladoIndice by remember { mutableStateOf(-1) }
@@ -971,6 +998,156 @@ internal fun PlayerInkverse(
     fun trocarEpisodio(direcao: Int) {
         val vizinho = if (direcao > 0) proximoEpisodio else episodioAnterior
         if (vizinho != null) trocarParaEpisodio(vizinho)
+    }
+
+    // INKVERSE pacote 259: troca servidor/qualidade
+    // do mesmo episodio mantendo a posicao; as urls
+    // tentadas vao junto pra queda automatica nao
+    // repetir a que ja falhou.
+    fun trocarVideo(alternativa: AlternativaVideoPlayer) {
+        if (alternativa.url == uri.toString()) return
+        menuQualidadeAberto = false
+        manterCastHolder[0] = castAtivo
+        salvar()
+        onTrocarEpisodio(
+            EstadoEpisodioPlayer(
+                uri = alternativa.url.toUri(),
+                titulo = titulo,
+                headers = alternativa.headers,
+                legendas = alternativa.legendas,
+                audios = alternativa.audios,
+                mpvArgs = alternativa.mpvArgs,
+                timestamps = alternativa.timestamps,
+                episodioId = episodioId,
+                // Compensa o voltar-ao-retomar da
+                // abertura: trocar mantem a posicao.
+                posicaoInicialMs = maxOf(
+                    posicaoMs,
+                    posicaoInicialMs.coerceAtLeast(0L),
+                ) + configPlayer.voltarAoRetomarSegundos * 1000L,
+                servidorPreferido = alternativa.servidor,
+                qualidadePreferida = alternativa.resolucao
+                    ?: qualidadePreferida,
+                alternativas = alternativasQualidade
+                    .ifEmpty { alternativas },
+                urlsTentadas = urlsTentadas +
+                    uri.toString() + alternativa.url,
+            ),
+        )
+    }
+
+    fun alternativaDeVideo(
+        escolhivel: VideoEscolhivel,
+    ): AlternativaVideoPlayer {
+        val video = escolhivel.video
+        return AlternativaVideoPlayer(
+            servidor = escolhivel.servidor,
+            titulo = video.videoTitle,
+            url = video.videoUrl.trim(),
+            resolucao = qualidadeDoVideo(video),
+            bitrate = video.bitrate,
+            preferido = video.preferred,
+            headers = escolhivel.headers,
+            legendas = video.subtitleTracks.map {
+                it.url to it.lang
+            },
+            audios = lerLegendas(audiosDoVideoJson(video)),
+            mpvArgs = lerMpvArgs(mpvArgsDoVideoJson(video)),
+            timestamps = lerTimestamps(
+                timestampsDoVideoJson(video),
+            ),
+        )
+    }
+
+    // Alternativas do episodio atual: as que vieram
+    // dos detalhes; sem elas (Historico, Continuar,
+    // troca de episodio), busca na fonte agora.
+    suspend fun buscarAlternativas(): List<AlternativaVideoPlayer> {
+        if (alternativasQualidade.isNotEmpty()) {
+            return alternativasQualidade
+        }
+        val urlAnime = animeUrl
+        val episodioAtual = episodiosLista.firstOrNull {
+            it.id == episodioId
+        }
+        if (urlAnime.isNullOrBlank() || episodioAtual == null ||
+            fonteId < 0
+        ) {
+            return emptyList()
+        }
+        val encontradas = listarVideosEpisodioAtual(
+            context = context,
+            fonteId = fonteId,
+            animeUrl = urlAnime,
+            animeTitulo = animeTitulo.orEmpty(),
+            episodio = episodioAtual,
+        ).map { alternativaDeVideo(it) }
+        if (encontradas.isNotEmpty()) {
+            alternativasQualidade = encontradas
+        }
+        return encontradas
+    }
+
+    fun abrirFolhaQualidade() {
+        menuQualidadeAberto = true
+        mostrarControles()
+        if (alternativasQualidade.isNotEmpty() ||
+            carregandoQualidade
+        ) {
+            return
+        }
+        carregandoQualidade = true
+        erroQualidade = null
+        escopoTroca.launch {
+            try {
+                val encontradas = buscarAlternativas()
+                if (encontradas.isEmpty()) {
+                    erroQualidade = context.stringResource(
+                        MR.strings.ink_nenhuma_qualidade_encontrada,
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                erroQualidade = mensagemErroFonte(e)
+            } finally {
+                carregandoQualidade = false
+            }
+        }
+    }
+
+    // INKVERSE pacote 259: se o servidor/qualidade
+    // atual falhar ao tocar, cai pra proxima
+    // alternativa (maior qualidade primeiro) sem
+    // travar na tela de erro. Sem alternativa nova,
+    // o erro continua na tela como antes.
+    LaunchedEffect(erroPlayer, uri) {
+        if (erroPlayer == null || destruido || castAtivo) {
+            return@LaunchedEffect
+        }
+        tentandoOutroServidor = true
+        aviso = context.stringResource(
+            MR.strings.ink_tentando_outro_servidor,
+        )
+        try {
+            val lista = buscarAlternativas()
+            val proxima = lista.firstOrNull {
+                it.url != uri.toString() &&
+                    it.url !in urlsTentadas
+            }
+            if (proxima != null) {
+                aviso = context.stringResource(
+                    MR.strings.ink_tentando_outro_servidor,
+                )
+                trocarVideo(proxima)
+            } else {
+                tentandoOutroServidor = false
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            tentandoOutroServidor = false
+        }
     }
 
     // Paisagem + tela cheia, igual aos outros apps de anime.
@@ -3513,6 +3690,25 @@ internal fun PlayerInkverse(
                         }
                     }
                     BotaoTransmitirTv(controladorCast)
+                    // INKVERSE pacote 259: botao HQ de
+                    // servidores/qualidades, igual ao
+                    // print dele.
+                    if (alternativas.isNotEmpty() || fonteId >= 0) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable { abrirFolhaQualidade() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "HQ",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme
+                                    .typography.titleMedium,
+                            )
+                        }
+                    }
                     // INKVERSE (auditoria 68): topo
                     // enxuto igual a Netflix; PiP e
                     // girar tela em Mais opcoes.
@@ -3969,6 +4165,166 @@ internal fun PlayerInkverse(
                     }
                 },
             )
+        }
+
+        // INKVERSE pacote 259: folha HQ com
+        // servidores/qualidades, maior primeiro,
+        // atual destacada; trocar mantem a posicao.
+        if (menuQualidadeAberto) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    menuQualidadeAberto = false
+                    mostrarControles()
+                },
+                containerColor = Color(0xFF171B2B),
+                contentColor = Color.White,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.ink_qualidades),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    when {
+                        carregandoQualidade -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = Color(0xFF06B6D4),
+                                )
+                            }
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_buscando_qualidades,
+                                ),
+                                color = Color(0xFFB9BED6),
+                            )
+                        }
+                        erroQualidade != null &&
+                            alternativasQualidade.isEmpty() -> {
+                            Text(
+                                text = erroQualidade.orEmpty(),
+                                color = Color(0xFFB9BED6),
+                            )
+                        }
+                        else -> {
+                            alternativasQualidade
+                                .sortedWith(
+                                    compareByDescending<
+                                        AlternativaVideoPlayer,
+                                        > { it.resolucao ?: -1 }
+                                        .thenByDescending {
+                                            it.bitrate ?: -1
+                                        }
+                                        .thenByDescending {
+                                            it.preferido
+                                        },
+                                )
+                                .forEach { alternativa ->
+                                    val atual =
+                                        alternativa.url ==
+                                            uri.toString()
+                                    val rotuloQualidade =
+                                        alternativa.resolucao
+                                            ?.let { it.toString() + "p" }
+                                    val rotuloBitrate =
+                                        alternativa.bitrate?.let { valor ->
+                                            when {
+                                                valor >= 100_000 -> {
+                                                    val mbps =
+                                                        valor / 1_000_000.0
+                                                    String.format(
+                                                        java.util.Locale(
+                                                            "pt",
+                                                            "BR",
+                                                        ),
+                                                        "%.2f Mbps",
+                                                        mbps,
+                                                    )
+                                                }
+                                                valor >= 1_000 ->
+                                                    (valor / 1_000)
+                                                        .toString() +
+                                                        " kbps"
+                                                else ->
+                                                    valor.toString() +
+                                                        " kbps"
+                                            }
+                                        }
+                                    val extras = listOfNotNull(
+                                        rotuloQualidade,
+                                        rotuloBitrate,
+                                        if (atual) {
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_qualidade_atual,
+                                            )
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(
+                                                enabled = !atual,
+                                            ) {
+                                                trocarVideo(
+                                                    alternativa,
+                                                )
+                                            }
+                                            .padding(vertical = 10.dp),
+                                    ) {
+                                        Text(
+                                            text = listOf(
+                                                alternativa.servidor,
+                                                alternativa.titulo,
+                                            ).filter {
+                                                it.isNotBlank()
+                                            }.joinToString(" - "),
+                                            color = if (atual) {
+                                                Color(0xFF06B6D4)
+                                            } else {
+                                                Color.White
+                                            },
+                                            fontWeight = if (atual) {
+                                                FontWeight.Bold
+                                            } else {
+                                                FontWeight.Normal
+                                            },
+                                            style = MaterialTheme
+                                                .typography.bodyLarge,
+                                        )
+                                        if (extras.isNotEmpty()) {
+                                            Text(
+                                                text = extras
+                                                    .joinToString(" - "),
+                                                color = Color(
+                                                    0xFFB9BED6,
+                                                ),
+                                                style = MaterialTheme
+                                                    .typography
+                                                    .bodyMedium,
+                                            )
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
         }
 
         // INKVERSE streaming (auditoria 11): audio/legendas e
@@ -4853,7 +5209,7 @@ internal fun PlayerInkverse(
             }
         }
 
-        if (erroPlayer != null) {
+        if (erroPlayer != null && !tentandoOutroServidor) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()

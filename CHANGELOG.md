@@ -2857,6 +2857,24 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 259
+
+Episodio entra direto no play na maior qualidade e
+troca de servidor/qualidade dentro do player pelo
+botao HQ (pedido dele de 2027-01-01 com prints da
+folha de servidores, do HQ e da folha Qualities;
+"ja entrasse direto no play", maior qualidade
+primeiro). Toque normal nao para mais na folha dos
+detalhes (ela continua pro baixar e pro erro sem
+video); alternativas vao junto pro player ou sao
+buscadas na fonte; folha HQ lista maior primeiro
+com resolucao/bitrate e atual destacada, trocar
+mantem a posicao; servidor que falha cai pra
+proxima alternativa sem repetir as tentadas.
+Textos novos nos tres idiomas, doc novo
+INKVERSE-PLAY-DIRETO-QUALIDADE-259.md, NOVIDADES
+anotado pt+en. Sem migracao, nada apagado.
+
 ## INKVERSE pacote 258
 
 Recentes da fonte de anime vazio com motivo claro

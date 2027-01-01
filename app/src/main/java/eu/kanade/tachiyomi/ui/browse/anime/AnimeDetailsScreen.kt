@@ -717,6 +717,13 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 qualidadeDoVideo(video) ?: -1,
             )
             putExtra(PlayerActivity.EXTRA_ORDEM_CRESCENTE, ordemCrescente)
+            // INKVERSE pacote 259: alternativas do
+            // episodio pro botao HQ do player e pra
+            // queda automatica se a maior falhar.
+            putExtra(
+                PlayerActivity.EXTRA_ALTERNATIVAS,
+                alternativasVideosJson(videos),
+            )
         }
         lembrarEscolhaVideo(
             context = context,
@@ -761,6 +768,19 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 if (minhaGeracao != geracaoVideos) return@launch
                 videos = encontrados
                 if (encontrados.isEmpty()) {
+                    erroVideos = "Nenhum servidor devolveu vídeo pra este episódio."
+                } else if (!baixar) {
+                    // INKVERSE pacote 259: toque normal
+                    // entra direto no play, maior
+                    // qualidade primeiro; trocar e na
+                    // folha HQ dentro do player.
+                    val direto = ordenarVideosMaiorQualidade(
+                        encontrados,
+                    ).firstOrNull()
+                    if (direto != null) {
+                        tocar(direto)
+                        return@launch
+                    }
                     erroVideos = "Nenhum servidor devolveu vídeo pra este episódio."
                 }
             } catch (e: CancellationException) {
@@ -3369,7 +3389,31 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
-    if (episodioEscolhido != null) {
+    // INKVERSE pacote 259: buscando servidores pro
+    // toque direto, sem folha no caminho.
+    if (carregandoVideos && !modoFolhaBaixar) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x99000000)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(MR.strings.ink_buscando_episodio),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+
+    if (
+        episodioEscolhido != null &&
+        (modoFolhaBaixar || erroVideos != null)
+    ) {
         ModalBottomSheet(
             onDismissRequest = {
                 episodioEscolhido = null
@@ -4734,6 +4778,49 @@ private fun BotaoDownloadEpisodio(
             )
         }
     }
+}
+
+// INKVERSE pacote 259: alternativas do episodio em
+// JSON pro player (folha HQ e queda automatica).
+// Leitura defensiva do outro lado: formato estranho
+// vira lista vazia e o episodio toca igual.
+private fun alternativasVideosJson(
+    lista: List<VideoEscolhivel>,
+): String {
+    val ordenadas = ordenarVideosMaiorQualidade(lista)
+    val resultado = JSONArray()
+    ordenadas.forEach { escolhivel ->
+        val video = escolhivel.video
+        val headersJson = JSONObject()
+        escolhivel.headers.forEach { (nome, valor) ->
+            if (!headersJson.has(nome)) {
+                headersJson.put(nome, valor)
+            }
+        }
+        val legendasJson = JSONArray()
+        video.subtitleTracks.forEach { legenda ->
+            legendasJson.put(
+                JSONObject()
+                    .put("url", legenda.url)
+                    .put("lang", legenda.lang),
+            )
+        }
+        resultado.put(
+            JSONObject()
+                .put("servidor", escolhivel.servidor)
+                .put("titulo", video.videoTitle)
+                .put("url", video.videoUrl.trim())
+                .put("resolucao", qualidadeDoVideo(video) ?: -1)
+                .put("bitrate", video.bitrate ?: -1)
+                .put("preferido", video.preferred)
+                .put("headers", headersJson.toString())
+                .put("legendas", legendasJson.toString())
+                .put("audios", audiosDoVideoJson(video))
+                .put("mpvArgs", mpvArgsDoVideoJson(video))
+                .put("timestamps", timestampsDoVideoJson(video)),
+        )
+    }
+    return resultado.toString()
 }
 
 // Servidor/qualidade lembrados: o de baixar manda, e o de

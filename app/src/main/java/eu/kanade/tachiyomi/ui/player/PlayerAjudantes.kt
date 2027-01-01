@@ -448,6 +448,55 @@ internal fun lerTimestamps(
     }
 }
 
+// INKVERSE pacote 259: alternativas de
+// servidor/qualidade vindas dos detalhes. Formato
+// estranho vira lista vazia; a folha HQ busca na
+// fonte quando nao veio nada.
+internal fun lerAlternativas(
+    json: String?,
+): List<AlternativaVideoPlayer> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val lista = JSONArray(json)
+        (0 until lista.length()).mapNotNull { indice ->
+            val item = lista.optJSONObject(indice)
+                ?: return@mapNotNull null
+            val url = item.optString("url").trim()
+            if (url.isBlank() || url == "null") {
+                null
+            } else {
+                AlternativaVideoPlayer(
+                    servidor = item.optString("servidor"),
+                    titulo = item.optString("titulo"),
+                    url = url,
+                    resolucao = item.optInt("resolucao", -1)
+                        .takeIf { it > 0 },
+                    bitrate = item.optInt("bitrate", -1)
+                        .takeIf { it > 0 },
+                    preferido = item.optBoolean("preferido"),
+                    headers = lerHeaders(
+                        item.optString("headers"),
+                    ),
+                    legendas = lerLegendas(
+                        item.optString("legendas"),
+                    ),
+                    audios = lerLegendas(
+                        item.optString("audios"),
+                    ),
+                    mpvArgs = lerMpvArgs(
+                        item.optString("mpvArgs"),
+                    ),
+                    timestamps = lerTimestamps(
+                        item.optString("timestamps"),
+                    ),
+                )
+            }
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
 // Destino do pulo pelos tempos da fonte: so vale se a
 // posicao esta dentro do trecho de abertura ou
 // encerramento (com folga de 2s antes) e o destino nao

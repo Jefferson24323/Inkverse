@@ -253,6 +253,61 @@ fun escolherVideoAutomatico(
     ).firstOrNull()
 }
 
+// INKVERSE pacote 259: maior qualidade primeiro
+// (resolucao, depois bitrate, depois o recomendado
+// da fonte; torrent por ultimo no empate). E a ordem
+// do toque direto nos detalhes, da folha HQ do
+// player e da queda pra proxima quando uma falha.
+fun ordenarVideosMaiorQualidade(
+    videos: List<VideoEscolhivel>,
+): List<VideoEscolhivel> {
+    return videos
+        .filter { urlTocavel(it.video.videoUrl) }
+        .sortedWith(
+            compareByDescending<VideoEscolhivel> {
+                qualidadeDoVideo(it.video) ?: -1
+            }.thenByDescending {
+                it.video.bitrate ?: -1
+            }.thenByDescending {
+                it.video.preferred
+            }.thenBy {
+                if (usaTorrent(it)) 1 else 0
+            },
+        )
+}
+
+/**
+ * Lista completa de servidores/qualidades do episodio
+ * em exibicao, maior qualidade primeiro. Pro botao HQ
+ * do player e pra queda automatica quando o servidor
+ * atual falha; vazio se a fonte nao estiver instalada
+ * ou nenhum servidor devolver video tocavel.
+ */
+suspend fun listarVideosEpisodioAtual(
+    context: Context,
+    fonteId: Long,
+    animeUrl: String,
+    animeTitulo: String,
+    episodio: EpisodioSalvo,
+): List<VideoEscolhivel> {
+    if (AnimeFontes.fonte(fonteId) == null) {
+        AnimeFontes.carregar(context)
+    }
+    val carregada = AnimeFontes.fonte(fonteId) ?: return emptyList()
+    val anime = SAnime.create().apply {
+        url = animeUrl
+        title = animeTitulo
+    }
+    val episodioFonte = SEpisode.create().apply {
+        url = episodio.url
+        name = episodio.nome
+        episode_number = episodio.numero.toFloat()
+    }
+    return ordenarVideosMaiorQualidade(
+        buscarVideosEpisodio(carregada, anime, episodioFonte),
+    )
+}
+
 /**
  * Resolve o episodio vizinho pro player: carrega a fonte se
  * precisar, busca os servidores e escolhe lembrando servidor e

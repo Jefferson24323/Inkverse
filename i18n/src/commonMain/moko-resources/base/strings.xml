@@ -2334,4 +2334,9 @@
     <string name="ink_vertical_sem_cortar_padrao">Upright, no cropping (default)</string>
     <string name="ink_vertical_tela_cheia">Upright, full screen (crops a little)</string>
     <string name="ink_vertical_desligado">Off, never rotates on its own</string>
+    <string name="ink_qualidades">Qualities</string>
+    <string name="ink_buscando_qualidades">Looking for qualities...</string>
+    <string name="ink_nenhuma_qualidade_encontrada">No other quality found for this episode.</string>
+    <string name="ink_qualidade_atual">current</string>
+    <string name="ink_tentando_outro_servidor">This server failed; trying the next one...</string>
 </resources>
