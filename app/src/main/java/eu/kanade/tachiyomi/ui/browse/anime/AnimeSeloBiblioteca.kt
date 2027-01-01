@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import kotlinx.coroutines.CancellationException
 import mihon.app.di.appGraph
@@ -144,4 +146,60 @@ fun ocultarNaBibliotecaAnime(): Boolean {
     val ocultar by preferencia.changes()
         .collectAsState(initial = preferencia.get())
     return ocultar
+}
+
+// INKVERSE pacote 265: teto de paginas seguidas que
+// o app busca sozinho atras de titulo fora da
+// biblioteca, pra nao girar pra sempre numa fonte
+// que so tem titulo ja salvo.
+const val MAX_PAGINAS_OCULTAS_AUTOMATICAS = 10
+
+// Leitura fora de composable, pra quem busca pagina
+// decidir se continua procurando.
+fun ocultarNaBibliotecaAnimeAgora(context: Context): Boolean {
+    return context.applicationContext.appGraph
+        .sourcePreferences.hideInLibraryItems.get()
+}
+
+// INKVERSE pacote 265: com ocultar ligado, pagina
+// toda ja salva nao para a busca: carrega as
+// proximas paginas ate achar titulo fora da
+// biblioteca, bater no teto ou a fonte acabar.
+// Devolve os de fora primeiro, pra fileira mostrar
+// o que ele ainda nao colocou na biblioteca. Com
+// ocultar desligado, e a primeira pagina so.
+suspend fun buscarAnimesAteVisivel(
+    context: Context,
+    fonteId: Long,
+    limite: Int,
+    buscarPagina: suspend (Int) -> AnimesPage,
+): List<SAnime> {
+    val ocultar = ocultarNaBibliotecaAnimeAgora(context)
+    val acumulados = mutableListOf<SAnime>()
+    var pagina = 1
+    while (true) {
+        val resultado = buscarPagina(pagina)
+        acumulados += sanitizarAnimes(resultado.animes)
+        val unicos = acumulados.distinctBy { it.url }
+        if (!ocultar) return unicos.take(limite)
+        val naBiblioteca = try {
+            AnimeBanco.urlsNaBiblioteca(
+                context,
+                fonteId,
+                unicos.map { it.url },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet()
+        }
+        val visiveis = unicos.filter { it.url !in naBiblioteca }
+        if (visiveis.isNotEmpty() || !resultado.hasNextPage ||
+            pagina >= MAX_PAGINAS_OCULTAS_AUTOMATICAS
+        ) {
+            val ocultos = unicos.filter { it.url in naBiblioteca }
+            return (visiveis + ocultos).take(limite)
+        }
+        pagina++
+    }
 }

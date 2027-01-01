@@ -1452,6 +1452,7 @@
     <string name="ink_nenhum_anime_com_esses_filtros">Nenhum anime com esses filtros.\n\nSua biblioteca continua salva; é o filtro, a busca ou a categoria que não achou nada.</string>
     <string name="ink_nenhum_anime_encontrado_com_essa">Nenhum anime encontrado com essa busca.</string>
     <string name="ink_todos_ocultos_na_biblioteca">Todos os títulos daqui já estão na sua biblioteca e estão ocultos pela sua configuração.</string>
+    <string name="ink_procurando_fora_biblioteca">Procurando títulos fora da sua biblioteca...</string>
     <string name="ink_carregar_mais">Carregar mais</string>
     <string name="ink_nenhum_anime_nesta_busca_agora">Nenhum anime nesta busca agora.</string>
     <string name="ink_nenhum_anime_salvo_ainda_abra">Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e toque em \"Salvar na biblioteca\" pra ele aparecer aqui.</string>

@@ -10,11 +10,27 @@ class GetRemoteManga(
     private val repository: SourceRepository,
 ) {
 
-    operator fun invoke(sourceId: Long, query: String, filterList: FilterList): SourcePagingSource {
+    operator fun invoke(
+        sourceId: Long,
+        query: String,
+        filterList: FilterList,
+        hideInLibraryItems: Boolean = false,
+    ): SourcePagingSource {
         return when (query) {
-            QUERY_POPULAR -> repository.getPopular(sourceId)
-            QUERY_LATEST -> repository.getLatest(sourceId)
-            else -> repository.search(sourceId, query, filterList)
+            QUERY_POPULAR -> repository.getPopular(
+                sourceId,
+                hideInLibraryItems,
+            )
+            QUERY_LATEST -> repository.getLatest(
+                sourceId,
+                hideInLibraryItems,
+            )
+            else -> repository.search(
+                sourceId,
+                query,
+                filterList,
+                hideInLibraryItems,
+            )
         }
     }
 

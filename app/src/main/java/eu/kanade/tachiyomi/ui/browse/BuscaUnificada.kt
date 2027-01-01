@@ -66,13 +66,14 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.FiltroAudioAnime
 import eu.kanade.tachiyomi.ui.browse.anime.FonteAnimeCarregada
+import eu.kanade.tachiyomi.ui.browse.anime.MAX_PAGINAS_OCULTAS_AUTOMATICAS
 import eu.kanade.tachiyomi.ui.browse.anime.SeloNaBibliotecaAnime
+import eu.kanade.tachiyomi.ui.browse.anime.buscarAnimesAteVisivel
 import eu.kanade.tachiyomi.ui.browse.anime.carregarFixadas
 import eu.kanade.tachiyomi.ui.browse.anime.chamarFonte
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import eu.kanade.tachiyomi.ui.browse.anime.ocultarNaBibliotecaAnime
-import eu.kanade.tachiyomi.ui.browse.anime.sanitizarAnimes
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.CancellationException
@@ -717,31 +718,72 @@ private suspend fun buscarNaFonteManga(
         idioma = fonte.legacyLang,
     )
     return try {
-        val pagina = withTimeoutOrNull(60_000) {
-            withContext(Dispatchers.IO) {
-                fonte.getSearchManga(1, texto, fonte.getFilterList())
+        // INKVERSE pacote 265: com ocultar ligado,
+        // pagina toda ja salva carrega a proxima
+        // sozinha, com o mesmo teto do anime.
+        val ocultar = context.appGraph.sourcePreferences
+            .hideInLibraryItems.get()
+        val filtros = withContext(Dispatchers.IO) {
+            fonte.getFilterList()
+        }
+        val acumuladas = mutableListOf<Manga>()
+        var paginaAlvo = 1
+        var temProxima = true
+        while (temProxima &&
+            paginaAlvo <= MAX_PAGINAS_OCULTAS_AUTOMATICAS
+        ) {
+            val pagina = withTimeoutOrNull(60_000) {
+                withContext(Dispatchers.IO) {
+                    fonte.getSearchManga(
+                        paginaAlvo,
+                        texto,
+                        filtros,
+                    )
+                }
             }
-        } ?: return base.copy(
-            erro = "A fonte demorou demais pra responder.",
-            carregando = false,
-        )
-        val obras = pagina.mangas
-            .map { it.toDomainManga(fonte.id) }
-            .distinctBy { it.url }
-            .take(RESULTADOS_POR_FONTE_UNIFICADA)
-        val locais = withContext(Dispatchers.IO) {
-            context.appGraph.networkToLocalManga(obras)
+            if (pagina == null) {
+                if (acumuladas.isEmpty()) {
+                    return base.copy(
+                        erro = "A fonte demorou demais pra responder.",
+                        carregando = false,
+                    )
+                }
+                break
+            }
+            val obras = pagina.mangas
+                .map { it.toDomainManga(fonte.id) }
+                .distinctBy { it.url }
+            val locais = withContext(Dispatchers.IO) {
+                context.appGraph.networkToLocalManga(obras)
+            }
+            val urlsVistas = acumuladas.map { it.url }.toSet()
+            acumuladas += locais.filter { it.url !in urlsVistas }
+            temProxima = pagina.hasNextPage && obras.isNotEmpty()
+            if (!ocultar ||
+                acumuladas.any { it.favoriteAt == null }
+            ) {
+                break
+            }
+            paginaAlvo++
+        }
+        val ordenadas = if (ocultar) {
+            acumuladas.filter { it.favoriteAt == null } +
+                acumuladas.filter { it.favoriteAt != null }
+        } else {
+            acumuladas
         }
         base.copy(
-            itens = locais.map { manga ->
-                ItemBuscaUnificada(
-                    titulo = manga.title,
-                    capa = manga.thumbnailUrl,
-                    url = manga.url,
-                    naBiblioteca = manga.favoriteAt != null,
-                    manga = manga,
-                )
-            },
+            itens = ordenadas
+                .take(RESULTADOS_POR_FONTE_UNIFICADA)
+                .map { manga ->
+                    ItemBuscaUnificada(
+                        titulo = manga.title,
+                        capa = manga.thumbnailUrl,
+                        url = manga.url,
+                        naBiblioteca = manga.favoriteAt != null,
+                        manga = manga,
+                    )
+                },
             carregando = false,
         )
     } catch (e: CancellationException) {
@@ -768,25 +810,40 @@ private suspend fun buscarNaFonteAnime(
         adulta = carregada.adulta,
     )
     return try {
-        val pagina = chamarFonte {
-            withContext(Dispatchers.IO) {
-                val fonte = carregada.fonte
-                val filtros = try {
-                    fonte.getFilterList()
-                } catch (e: Throwable) {
-                    AnimeFilterList()
+        val filtros = try {
+            chamarFonte {
+                withContext(Dispatchers.IO) {
+                    carregada.fonte.getFilterList()
                 }
-                val uteis = AnimeFilterList(
-                    filtros.filter {
-                        it !is AnimeFilter.Header &&
-                            it !is AnimeFilter.Separator
-                    },
-                )
-                fonte.getSearchAnime(1, texto, uteis)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AnimeFilterList()
+        }
+        val uteis = AnimeFilterList(
+            filtros.filter {
+                it !is AnimeFilter.Header &&
+                    it !is AnimeFilter.Separator
+            },
+        )
+        // INKVERSE pacote 265: pagina toda ja salva
+        // carrega a proxima sozinha.
+        val animes = buscarAnimesAteVisivel(
+            context,
+            carregada.id,
+            RESULTADOS_POR_FONTE_UNIFICADA,
+        ) { paginaAlvo ->
+            chamarFonte {
+                withContext(Dispatchers.IO) {
+                    carregada.fonte.getSearchAnime(
+                        paginaAlvo,
+                        texto,
+                        uteis,
+                    )
+                }
             }
         }
-        val animes = sanitizarAnimes(pagina.animes)
-            .take(RESULTADOS_POR_FONTE_UNIFICADA)
         val naBiblioteca = try {
             AnimeBanco.urlsNaBiblioteca(
                 context,

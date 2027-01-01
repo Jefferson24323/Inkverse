@@ -17,7 +17,12 @@ class SourceSearchPagingSource(
     private val query: String,
     private val filters: FilterList,
     networkToLocalManga: NetworkToLocalManga,
-) : BaseSourcePagingSource(source, networkToLocalManga) {
+    hideInLibraryItems: Boolean = false,
+) : BaseSourcePagingSource(
+    source,
+    networkToLocalManga,
+    hideInLibraryItems,
+) {
     override suspend fun requestNextPage(source: Source, currentPage: Int): MangasPage {
         return source.getSearchManga(currentPage, query, filters)
     }
@@ -26,7 +31,12 @@ class SourceSearchPagingSource(
 class SourcePopularPagingSource(
     source: suspend () -> Source,
     networkToLocalManga: NetworkToLocalManga,
-) : BaseSourcePagingSource(source, networkToLocalManga) {
+    hideInLibraryItems: Boolean = false,
+) : BaseSourcePagingSource(
+    source,
+    networkToLocalManga,
+    hideInLibraryItems,
+) {
     override suspend fun requestNextPage(source: Source, currentPage: Int): MangasPage {
         return source.getPopularManga(currentPage)
     }
@@ -35,7 +45,12 @@ class SourcePopularPagingSource(
 class SourceLatestPagingSource(
     source: suspend () -> Source,
     networkToLocalManga: NetworkToLocalManga,
-) : BaseSourcePagingSource(source, networkToLocalManga) {
+    hideInLibraryItems: Boolean = false,
+) : BaseSourcePagingSource(
+    source,
+    networkToLocalManga,
+    hideInLibraryItems,
+) {
     override suspend fun requestNextPage(source: Source, currentPage: Int): MangasPage {
         return source.getLatestUpdates(currentPage)
     }
@@ -44,6 +59,7 @@ class SourceLatestPagingSource(
 abstract class BaseSourcePagingSource(
     private val source: suspend () -> Source,
     private val networkToLocalManga: NetworkToLocalManga,
+    private val hideInLibraryItems: Boolean = false,
 ) : SourcePagingSource() {
 
     private val seenManga = hashSetOf<String>()
@@ -55,21 +71,50 @@ abstract class BaseSourcePagingSource(
 
         return try {
             val source = source()
-            val mangasPage = withContext(Dispatchers.IO) {
-                requestNextPage(source, page.toInt())
-                    .takeIf { it.mangas.isNotEmpty() }
-                    ?: throw NoResultsException()
+            // INKVERSE pacote 265: com ocultar ligado,
+            // pagina inteira ja favorita nao vira tela
+            // vazia: busca as proximas paginas dentro
+            // deste carregamento ate achar titulo fora
+            // da biblioteca, com teto de paginas
+            // seguidas e respeitando o fim da fonte.
+            val visiveis = mutableListOf<Manga>()
+            var paginaAtual = page
+            var temProxima = true
+            var primeira = true
+            while (temProxima &&
+                paginaAtual - page < MAX_PAGINAS_OCULTAS
+            ) {
+                val mangasPage = withContext(Dispatchers.IO) {
+                    requestNextPage(source, paginaAtual.toInt())
+                }
+                if (mangasPage.mangas.isEmpty()) {
+                    if (primeira) throw NoResultsException()
+                    temProxima = false
+                    break
+                }
+                primeira = false
+                val manga = mangasPage.mangas
+                    .map { it.toDomainManga(source.id) }
+                    .filter { seenManga.add(it.url) }
+                    .let { networkToLocalManga(it) }
+                visiveis += if (hideInLibraryItems) {
+                    manga.filter { !it.favorite }
+                } else {
+                    manga
+                }
+                temProxima = mangasPage.hasNextPage
+                if (visiveis.isNotEmpty() || !temProxima ||
+                    paginaAtual - page + 1 >= MAX_PAGINAS_OCULTAS
+                ) {
+                    break
+                }
+                paginaAtual++
             }
 
-            val manga = mangasPage.mangas
-                .map { it.toDomainManga(source.id) }
-                .filter { seenManga.add(it.url) }
-                .let { networkToLocalManga(it) }
-
             LoadResult.Page(
-                data = manga,
+                data = visiveis,
                 prevKey = null,
-                nextKey = if (mangasPage.hasNextPage) page + 1 else null,
+                nextKey = if (temProxima) paginaAtual + 1 else null,
             )
         } catch (e: CancellationException) {
             throw e
@@ -87,3 +132,8 @@ abstract class BaseSourcePagingSource(
 }
 
 class NoResultsException : Exception()
+
+// INKVERSE pacote 265: teto de paginas seguidas
+// atras de titulo fora da biblioteca por
+// carregamento, igual ao lado anime.
+private const val MAX_PAGINAS_OCULTAS = 10L

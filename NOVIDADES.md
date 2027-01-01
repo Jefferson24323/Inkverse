@@ -18,6 +18,13 @@
 
 ## Português
 
+- Com "Ocultar títulos que já estão na
+  biblioteca" ligado, a fonte não para mais no
+  aviso quando a página inteira já está salva:
+  ela carrega as próximas páginas sozinha até
+  mostrar os títulos que você ainda não colocou
+  na biblioteca.
+
 - A tela de migrar animes de uma fonte agora abre
   em tela cheia, com a lista inteira rolando sem
   o limite de 200. Busca e seleção continuam
@@ -29,6 +36,12 @@
   espaço no nome.
 
 ## English
+
+- With "Hide titles already in your library"
+  on, a source no longer stops at the notice
+  when the whole page is already saved: it loads
+  the next pages by itself until it shows the
+  titles you have not added to your library yet.
 
 - Migrating anime from a source now opens full
   screen, with the whole list scrolling and no

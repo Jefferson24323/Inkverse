@@ -3223,3 +3223,24 @@ Manga ja era tela cheia (MigrationListScreen),
 conferido. Doc novo
 INKVERSE-MIGRAR-TELA-CHEIA-264.md, NOVIDADES
 anotado pt+en. Sem migracao.
+
+## INKVERSE pacote 265
+
+Pagina toda oculta carrega a proxima sozinha,
+pedido dele de 2027-01-01 com print da MissAV
+("Era pra mostra as que nao coloquei na
+biblioteca"). Fonte de anime (Popular, Recentes e
+busca) busca paginas seguintes enquanto tudo
+estiver salvo, teto de 10 paginas seguidas, aviso
+com Mostrar/Carregar mais so se nao achar nada ou
+bater no teto. Busca global, Feed e busca unica
+de anime pelo ajudante buscarAnimesAteVisivel,
+mesmo teto; busca unica de manga com o mesmo
+laco. Fonte de manga: ocultar dentro do
+BaseSourcePagingSource buscando paginas seguintes
+no mesmo carregamento, teto de 10, e espera em
+vez de tela vazia enquanto a proxima carrega.
+Opcao e padrao intactos. Doc novo
+INKVERSE-OCULTOS-CARREGA-PROXIMA-265.md,
+NOVIDADES anotado pt+en, texto novo nos tres
+idiomas. Sem migracao.

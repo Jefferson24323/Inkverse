@@ -76,21 +76,37 @@ class SourceRepositoryImpl(
         sourceId: Long,
         query: String,
         filterList: FilterList,
+        hideInLibraryItems: Boolean,
     ): SourcePagingSource {
         return SourceSearchPagingSource(
             { sourceManager.getOrStub(sourceId) },
             query,
             filterList,
             networkToLocalManga,
+            hideInLibraryItems,
         )
     }
 
-    override fun getPopular(sourceId: Long): SourcePagingSource {
-        return SourcePopularPagingSource({ sourceManager.getOrStub(sourceId) }, networkToLocalManga)
+    override fun getPopular(
+        sourceId: Long,
+        hideInLibraryItems: Boolean,
+    ): SourcePagingSource {
+        return SourcePopularPagingSource(
+            { sourceManager.getOrStub(sourceId) },
+            networkToLocalManga,
+            hideInLibraryItems,
+        )
     }
 
-    override fun getLatest(sourceId: Long): SourcePagingSource {
-        return SourceLatestPagingSource({ sourceManager.getOrStub(sourceId) }, networkToLocalManga)
+    override fun getLatest(
+        sourceId: Long,
+        hideInLibraryItems: Boolean,
+    ): SourcePagingSource {
+        return SourceLatestPagingSource(
+            { sourceManager.getOrStub(sourceId) },
+            networkToLocalManga,
+            hideInLibraryItems,
+        )
     }
 
     private fun mapSourceToDomainSource(source: Source): DomainSource = DomainSource(

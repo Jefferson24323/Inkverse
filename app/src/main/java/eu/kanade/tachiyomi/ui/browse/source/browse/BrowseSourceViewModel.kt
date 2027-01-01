@@ -133,7 +133,12 @@ class BrowseSourceViewModel(
         .distinctUntilChanged()
         .map { listing ->
             Pager(PagingConfig(pageSize = 25)) {
-                getRemoteManga(sourceId, listing.query ?: "", listing.filters)
+                getRemoteManga(
+                    sourceId,
+                    listing.query ?: "",
+                    listing.filters,
+                    hideInLibraryItems,
+                )
             }.flow.map { pagingData ->
                 pagingData.map { manga ->
                     getManga.subscribe(manga.url, manga.source)

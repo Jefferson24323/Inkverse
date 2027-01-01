@@ -72,7 +72,15 @@ fun BrowseSourceContent(
         }
     }
 
-    if (mangaList.itemCount == 0 && mangaList.loadState.refresh is LoadState.Loading) {
+    // INKVERSE pacote 265: pagina toda oculta com a
+    // proxima ainda carregando mostra espera, nao a
+    // tela vazia de nenhum resultado.
+    if (mangaList.itemCount == 0 &&
+        (
+            mangaList.loadState.refresh is LoadState.Loading ||
+                mangaList.loadState.append is LoadState.Loading
+            )
+    ) {
         LoadingScreen(Modifier.padding(contentPadding))
         return
     }

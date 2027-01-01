@@ -523,18 +523,29 @@ fun AnimeFeedContent(
                                         ?: throw IllegalStateException(
                                             "fonte sumiu",
                                         )
-                                    val pagina = chamarFonte {
-                                        withContext(Dispatchers.IO) {
-                                            buscarNaFonteFeed(
-                                                carregada,
-                                                salva,
-                                            )
+                                    // INKVERSE pacote 265: pagina
+                                    // toda ja salva carrega a
+                                    // proxima sozinha.
+                                    val animes =
+                                        buscarAnimesAteVisivel(
+                                            context,
+                                            carregada.id,
+                                            RESULTADOS_POR_BUSCA_FEED,
+                                        ) { paginaAlvo ->
+                                            chamarFonte {
+                                                withContext(
+                                                    Dispatchers.IO,
+                                                ) {
+                                                    buscarNaFonteFeed(
+                                                        carregada,
+                                                        salva,
+                                                        paginaAlvo,
+                                                    )
+                                                }
+                                            }
                                         }
-                                    }
                                     ResultadoFeed(
-                                        animes = sanitizarAnimes(
-                                            pagina.animes,
-                                        ).take(RESULTADOS_POR_BUSCA_FEED),
+                                        animes = animes,
                                         aviso = if (
                                             salva.modo == "recentes" &&
                                             !carregada.suportaRecentes
@@ -800,12 +811,13 @@ fun AnimeFeedContent(
 private suspend fun buscarNaFonteFeed(
     carregada: FonteAnimeCarregada,
     salva: BuscaSalvaFeed,
+    pagina: Int = 1,
 ) = when (salva.modo) {
-    "popular" -> carregada.fonte.getPopularAnime(1)
+    "popular" -> carregada.fonte.getPopularAnime(pagina)
     "recentes" -> if (carregada.suportaRecentes) {
-        carregada.fonte.getLatestUpdates(1)
+        carregada.fonte.getLatestUpdates(pagina)
     } else {
-        carregada.fonte.getPopularAnime(1)
+        carregada.fonte.getPopularAnime(pagina)
     }
     else -> {
         val lista = runCatching { carregada.fonte.getFilterList() }
@@ -821,7 +833,7 @@ private suspend fun buscarNaFonteFeed(
         } else {
             lista
         }
-        carregada.fonte.getSearchAnime(1, salva.termo, uteis)
+        carregada.fonte.getSearchAnime(pagina, salva.termo, uteis)
     }
 }
 

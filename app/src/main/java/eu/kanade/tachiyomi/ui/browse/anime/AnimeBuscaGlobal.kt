@@ -269,35 +269,52 @@ fun AnimeBuscaGlobalContent(
                         async {
                             permissoes.withPermit {
                                 val resultado = try {
-                                    val pagina = chamarFonte {
-                                        withContext(Dispatchers.IO) {
-                                            val fonte = carregada.fonte
-                                            val filtros = try {
-                                                fonte.getFilterList()
-                                            } catch (e: Throwable) {
-                                                AnimeFilterList()
+                                    val filtros = try {
+                                        chamarFonte {
+                                            withContext(Dispatchers.IO) {
+                                                carregada.fonte
+                                                    .getFilterList()
                                             }
-                                            // Com texto, filtro so de
-                                            // cabecalho/separador sai,
-                                            // igual a tela da fonte.
-                                            val uteis = AnimeFilterList(
-                                                filtros.filter {
-                                                    it !is AnimeFilter.Header &&
-                                                        it !is AnimeFilter.Separator
-                                                },
-                                            )
-                                            fonte.getSearchAnime(
-                                                1,
-                                                texto,
-                                                uteis,
-                                            )
                                         }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        AnimeFilterList()
                                     }
+                                    // Com texto, filtro so de
+                                    // cabecalho/separador sai,
+                                    // igual a tela da fonte.
+                                    val uteis = AnimeFilterList(
+                                        filtros.filter {
+                                            it !is AnimeFilter.Header &&
+                                                it !is AnimeFilter.Separator
+                                        },
+                                    )
+                                    // INKVERSE pacote 265: pagina
+                                    // toda ja salva carrega a
+                                    // proxima sozinha.
+                                    val animes =
+                                        buscarAnimesAteVisivel(
+                                            context,
+                                            carregada.id,
+                                            RESULTADOS_POR_FONTE,
+                                        ) { paginaAlvo ->
+                                            chamarFonte {
+                                                withContext(
+                                                    Dispatchers.IO,
+                                                ) {
+                                                    carregada.fonte
+                                                        .getSearchAnime(
+                                                            paginaAlvo,
+                                                            texto,
+                                                            uteis,
+                                                        )
+                                                }
+                                            }
+                                        }
                                     ResultadoBuscaGlobal(
                                         fonte = carregada,
-                                        animes = sanitizarAnimes(
-                                            pagina.animes,
-                                        ).take(RESULTADOS_POR_FONTE),
+                                        animes = animes,
                                         carregando = false,
                                     )
                                 } catch (e: CancellationException) {
