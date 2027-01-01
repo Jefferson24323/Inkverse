@@ -54,6 +54,7 @@ import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import eu.kanade.tachiyomi.ui.library.inkverse.toInkverseReadLibraryEntry
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -189,6 +190,15 @@ fun LibraryContent(
                     it.libraryManga.toInkverseReadLibraryEntry(ultimoCapitulo = it.ultimoCapitulo)
                 }
             }
+            // INKVERSE pacote 305: primeiros titulos
+            // da categoria aberta traduzem em lote
+            // em segundo plano, pelo mesmo tradutor
+            // das outras telas.
+            TraducaoAutomatica.TraduzirTitulosDaBiblioteca(
+                currentCategoryItems.take(160).map {
+                    it.libraryManga.manga.title
+                },
+            )
             // Resumo reutiliza os entries ja memorizados acima; textos fixos
             // em portugues por enquanto (limite do pacote 75).
             val overview = remember(entries) { ReadLibraryOverviewPolicy.summarize(entries) }

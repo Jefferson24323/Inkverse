@@ -7,6 +7,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.category.visualName
+import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import tachiyomi.domain.category.model.Category
 import tachiyomi.presentation.core.components.material.TabText
 
@@ -28,7 +29,8 @@ internal fun LibraryTabs(
                 onClick = { onTabItemClick(index) },
                 text = {
                     TabText(
-                        text = category.visualName,
+                        text = TraducaoAutomatica
+                            .textoTraduzido(category.visualName),
                         badgeCount = getItemCountForCategory(category),
                     )
                 },

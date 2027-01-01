@@ -377,6 +377,31 @@ object TraducaoAutomatica {
         return if (ligada) exibido else original
     }
 
+    // INKVERSE pacote 305: titulos da Biblioteca
+    // traduzem em lote em segundo plano, pelo
+    // mesmo caminho das outras telas. Antes cada
+    // item pedia sozinho ao aparecer e rolando a
+    // biblioteca o pedido era cancelado ao sair
+    // da tela. Teto de 160 por abertura/categoria:
+    // biblioteca enorme nao traduz tudo de uma
+    // vez nem trava a tela, e o cache guarda pra
+    // nao traduzir de novo a cada abertura.
+    // Interruptor desligado = nenhum pedido.
+    @Composable
+    fun TraduzirTitulosDaBiblioteca(titulos: List<String>) {
+        val context = LocalContext.current
+        val ligada = ativa(context)
+        val destino = idioma(context)
+        val lote = remember(titulos, destino) {
+            titulos.distinct().take(160)
+        }
+        LaunchedEffect(lote, ligada, destino) {
+            if (ligada && lote.isNotEmpty()) {
+                traduzirVarios(context, lote)
+            }
+        }
+    }
+
     // Preferencia simples sobre o SharedPreferences proprio, no
     // formato que a tela de configuracoes do app espera.
     private class PreferenciaLocal<T>(

@@ -3753,3 +3753,20 @@ texto novo, sem NOVIDADES, sem migracao.
   e conta so o lado escolhido (Todos = os
   dois), trocar o chip refaz a busca e o
   total inicial e o do lado.
+
+## INKVERSE pacote 305
+- Traducao automatica da Biblioteca, pedido
+  dele de 2027-01-01 17:14 ("so tem em
+  outras coisas"). Ja existia o tradutor
+  do pacote 24 chamado nos itens dos dois
+  lados, mas cada item pedia sozinho ao
+  aparecer e rolando o pedido era cancelado
+  ao sair da tela; categoria, genero e
+  grupo nao traduziam. Agora os primeiros
+  160 titulos da categoria/lista filtrada
+  traduzem em lote em segundo plano pelo
+  mesmo traduzirVarios/cache/interruptor
+  (sem traducao nem configuracao nova),
+  categoria/genero/grupo pelo mesmo
+  textoTraduzido e titulo original como
+  descricao acessivel do traduzido.

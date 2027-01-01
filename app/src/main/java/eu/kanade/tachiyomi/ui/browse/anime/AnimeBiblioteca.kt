@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -919,6 +921,14 @@ private fun BibliotecaAnimesContent() {
         }
         filtroPronto = true
     }
+    // INKVERSE pacote 305: primeiros titulos da
+    // lista filtrada traduzem em lote em segundo
+    // plano, pelo mesmo tradutor das outras
+    // telas; rolar mostra do cache, sem esperar
+    // item a item.
+    TraducaoAutomatica.TraduzirTitulosDaBiblioteca(
+        filtrados.take(160).map { it.titulo },
+    )
     // INKVERSE pacote 95: grupo de categoria protegida
     // fechada nao aparece no agrupamento (pacote 188:
     // calculado dentro do agrupamento memorizado).
@@ -1414,10 +1424,12 @@ private fun BibliotecaAnimesContent() {
                     if (principal) {
                         PilulaNeonBiblioteca(
                             rotulo = if (fechada) {
-                                categoria.nome
+                                TraducaoAutomatica
+                                    .textoTraduzido(categoria.nome)
                             } else {
-                                "${categoria.nome} " +
-                                    "(${categoria.total})"
+                                TraducaoAutomatica
+                                    .textoTraduzido(categoria.nome) +
+                                    " (${categoria.total})"
                             },
                             selecionada =
                             categoriaSelecionada == categoria.id,
@@ -1457,10 +1469,16 @@ private fun BibliotecaAnimesContent() {
                             label = {
                                 Text(
                                     if (fechada) {
-                                        categoria.nome
+                                        TraducaoAutomatica
+                                            .textoTraduzido(
+                                                categoria.nome,
+                                            )
                                     } else {
-                                        "${categoria.nome} " +
-                                            "(${categoria.total})"
+                                        TraducaoAutomatica
+                                            .textoTraduzido(
+                                                categoria.nome,
+                                            ) +
+                                            " (${categoria.total})"
                                     },
                                 )
                             },
@@ -2236,7 +2254,7 @@ private data class ResumoBibliotecaAnimes(
 @Composable
 private fun TituloGrupo(rotulo: String) {
     Text(
-        text = rotulo,
+        text = TraducaoAutomatica.textoTraduzido(rotulo),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
@@ -2661,7 +2679,14 @@ private fun FolhaConfigBiblioteca(
                                             ),
                                         )
                                     },
-                                    label = { Text(categoria.nome) },
+                                    label = {
+                                        Text(
+                                            TraducaoAutomatica
+                                                .textoTraduzido(
+                                                    categoria.nome,
+                                                ),
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -2950,6 +2975,9 @@ private fun CapaAnimeBiblioteca(
                 ) {
                     Text(
                         text = TraducaoAutomatica.textoTraduzido(anime.titulo),
+                        modifier = Modifier.semantics {
+                            contentDescription = anime.titulo
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -2966,7 +2994,11 @@ private fun CapaAnimeBiblioteca(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .semantics {
+                        contentDescription = anime.titulo
+                    },
             )
         }
     }
@@ -3043,6 +3075,9 @@ private fun LinhaAnimeBiblioteca(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = TraducaoAutomatica.textoTraduzido(anime.titulo),
+                modifier = Modifier.semantics {
+                    contentDescription = anime.titulo
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,

@@ -33,6 +33,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -291,7 +293,11 @@ fun MangaComfortableGridItem(
             )
             if (principal && !generos.isNullOrEmpty()) {
                 Text(
-                    text = generos.take(2).joinToString(" • "),
+                    text = generos.take(2)
+                        .map {
+                            TraducaoAutomatica.textoTraduzido(it)
+                        }
+                        .joinToString(" • "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -362,7 +368,9 @@ private fun GridItemTitle(
     maxLines: Int = 2,
 ) {
     Text(
-        modifier = modifier,
+        modifier = modifier.semantics {
+            contentDescription = title
+        },
         text = TraducaoAutomatica.textoTraduzido(title),
         fontSize = 12.sp,
         lineHeight = 18.sp,
@@ -453,6 +461,9 @@ fun MangaListItem(
         ) {
             Text(
                 text = TraducaoAutomatica.textoTraduzido(title),
+                modifier = Modifier.semantics {
+                    contentDescription = title
+                },
                 maxLines = if (ultimoCapitulo != null) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,

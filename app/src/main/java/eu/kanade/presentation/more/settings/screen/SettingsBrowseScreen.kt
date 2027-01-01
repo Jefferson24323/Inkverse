@@ -160,9 +160,11 @@ data object SettingsBrowseScreen : SearchableSettings {
                     Preference.PreferenceItem.SwitchPreference(
                         preference = TraducaoAutomatica.preferenciaAtiva(context),
                         title = "Traduzir títulos e filtros",
-                        subtitle = "Títulos da biblioteca e textos das fontes " +
-                            "traduzidos automaticamente. Só o título/rótulo " +
-                            "é enviado ao serviço de tradução; desligado, " +
+                        subtitle = "Títulos da biblioteca (mangás e animes, " +
+                            "em lote ao abrir) e textos das fontes " +
+                            "traduzidos automaticamente, com o título " +
+                            "original guardado. Só o título/rótulo é " +
+                            "enviado ao serviço de tradução; desligado, " +
                             "nada sai do aparelho.",
                     ),
                     Preference.PreferenceItem.ListPreference(
