@@ -68,7 +68,28 @@ object AniSkip {
                 ?: return@runCatching emptyList()
             val malId = resolverMalId(context, tituloLimpo)
                 ?: return@runCatching emptyList()
-            buscarIntervalos(malId, numeroEpisodio, duracaoSeg)
+            val intervalosRede279 = buscarIntervalos(
+                malId,
+                numeroEpisodio,
+                duracaoSeg,
+            )
+            if (intervalosRede279.isNotEmpty()) {
+                guardarIntervalos(
+                    context,
+                    malId,
+                    numeroEpisodio,
+                    duracaoSeg,
+                    intervalosRede279,
+                )
+                intervalosRede279
+            } else {
+                lerIntervalosGuardados(
+                    context,
+                    malId,
+                    numeroEpisodio,
+                    duracaoSeg,
+                )
+            }
         }.getOrDefault(emptyList())
     }
 
@@ -314,6 +335,83 @@ object AniSkip {
             )
         }
         return intervalos.sortedBy { it.inicioSeg }
+    }
+
+    // INKVERSE pacote 279: intervalos guardados no
+    // aparelho (ideia dos tempos offline do NyanTV,
+    // codigo proprio). Chave por anime, episodio e
+    // duracao arredondada; valor "inicio:fim:tipo"
+    // separado por ponto e virgula, tipo 0 abertura
+    // e 1 encerramento. Leitura valida igual a rede:
+    // dentro do episodio e tamanho de abertura.
+    private fun chaveIntervalos(
+        malId: Int,
+        numeroEpisodio: Int,
+        duracaoSeg: Double,
+    ): String {
+        return "skip_" + malId + "_" + numeroEpisodio +
+            "_" + duracaoArredondada(duracaoSeg)
+    }
+
+    private fun lerIntervalosGuardados(
+        context: Context,
+        malId: Int,
+        numeroEpisodio: Int,
+        duracaoSeg: Double,
+    ): List<IntervaloAniSkip> {
+        val texto = runCatching {
+            context.getSharedPreferences(
+                PREFS_CACHE,
+                Context.MODE_PRIVATE,
+            ).getString(
+                chaveIntervalos(malId, numeroEpisodio, duracaoSeg),
+                null,
+            )
+        }.getOrNull() ?: return emptyList()
+        val intervalos = mutableListOf<IntervaloAniSkip>()
+        for (parte in texto.split(";")) {
+            val campos = parte.split(":")
+            if (campos.size != 3) continue
+            val inicio = campos[0].toDoubleOrNull() ?: continue
+            val fim = campos[1].toDoubleOrNull() ?: continue
+            if (inicio.isNaN() || fim.isNaN()) continue
+            if (inicio < 0 || fim <= inicio) continue
+            if (fim > duracaoSeg + 5) continue
+            val tamanho = fim - inicio
+            if (tamanho < 5 || tamanho > 600) continue
+            intervalos.add(
+                IntervaloAniSkip(
+                    inicioSeg = inicio,
+                    fimSeg = fim,
+                    encerramento = campos[2] == "1",
+                ),
+            )
+        }
+        return intervalos.sortedBy { it.inicioSeg }
+    }
+
+    private fun guardarIntervalos(
+        context: Context,
+        malId: Int,
+        numeroEpisodio: Int,
+        duracaoSeg: Double,
+        intervalos: List<IntervaloAniSkip>,
+    ) {
+        if (intervalos.isEmpty()) return
+        val texto = intervalos.joinToString(";") { intervalo ->
+            val tipo = if (intervalo.encerramento) "1" else "0"
+            intervalo.inicioSeg.toString() + ":" +
+                intervalo.fimSeg.toString() + ":" + tipo
+        }
+        runCatching {
+            context.getSharedPreferences(
+                PREFS_CACHE,
+                Context.MODE_PRIVATE,
+            ).edit().putString(
+                chaveIntervalos(malId, numeroEpisodio, duracaoSeg),
+                texto,
+            ).apply()
+        }
     }
 
     // Executa e devolve o corpo em texto, ou null em qualquer

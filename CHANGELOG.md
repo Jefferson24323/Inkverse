@@ -3411,3 +3411,15 @@ texto novo, sem NOVIDADES, sem migracao.
   colecao rounded. Fila do Zangetsu
   registrada no doc
   INKVERSE-ZANGETSU-BUSCA-VOZ-278.
+
+## INKVERSE pacote 279
+- Primeira fatia dos zips Shinyomi (GPLv3,
+  app de computador) e NyanTV (AGPLv3,
+  Android TV) conferidos contra o app: quase
+  tudo ja existia; TV e nuvem seguem adiados
+  por ele. Entra a ideia dos tempos de pular
+  offline do NyanTV, com codigo proprio: os
+  intervalos de abertura/encerramento do
+  AniSkip ficam guardados no aparelho por
+  anime/episodio/duracao e valem sem rede,
+  atualizando quando a rede responde.

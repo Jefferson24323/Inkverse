@@ -20,6 +20,11 @@
 
 ## Português
 
+- O botao de pular abertura funciona sem
+  internet no episodio que voce ja abriu:
+  os tempos ficam guardados no aparelho e
+  atualizam sozinhos quando tem rede.
+
 - Agora da pra pesquisar falando: com a
   pesquisa aberta, toca no microfone e
   falar o nome do manga ou do anime.
@@ -68,6 +73,11 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- The skip opening button works offline
+  on episodes you already opened: the
+  times are kept on your device and
+  refresh themselves when you are online.
 
 - You can now search by voice: with search
   open, tap the microphone and say the
