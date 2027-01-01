@@ -280,6 +280,12 @@ private fun BibliotecaAnimesContent() {
     // motivo com "Tentar de novo".
     var erroCarregar by remember { mutableStateOf<String?>(null) }
     var recarregar by remember { mutableIntStateOf(0) }
+    // INKVERSE pacote 271: carimbo da ultima leitura
+    // boa da biblioteca. Voltar pra tela com o mesmo
+    // carimbo nao rele as ~94 mil linhas.
+    var carimboCarregado by remember {
+        mutableStateOf<String?>(null)
+    }
     var config by remember { mutableStateOf(lerConfig(context)) }
     var buscaAberta by remember { mutableStateOf(false) }
     var busca by remember { mutableStateOf("") }
@@ -631,11 +637,30 @@ private fun BibliotecaAnimesContent() {
         // nada salvo. Agora cancelamento propaga, erro vira
         // mensagem com tentar de novo e a lista anterior
         // fica na tela.
+        // INKVERSE pacote 271: carimbo igual ao da
+        // ultima leitura boa e nada mudou do que a
+        // tela mostra; pula a releitura inteira
+        // (biblioteca, categorias, pastas e indice
+        // de busca). Erro anterior nunca pula: o
+        // tentar de novo continua forcando.
+        val carimbo = try {
+            AnimeBanco.carimboBiblioteca(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (carimbo != null && carimbo == carimboCarregado &&
+            carregou && erroCarregar == null
+        ) {
+            return@LaunchedEffect
+        }
         try {
             val lidos = AnimeBanco.biblioteca(context)
             animes = lidos
             erroCarregar = null
             carregou = true
+            carimboCarregado = carimbo
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

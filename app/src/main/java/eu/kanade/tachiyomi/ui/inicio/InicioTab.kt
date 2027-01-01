@@ -143,19 +143,29 @@ fun InicioTab() {
 
     val updatesState by updatesViewModel.state.collectAsStateWithLifecycle()
 
-    val novidades = updatesState.items
-        .map { it.update }
-        .distinctBy { it.mangaId }
-        .take(10)
+    // INKVERSE pacote 271: derivacoes memorizadas
+    // pela lista de origem; sem isso, cada
+    // recomposicao refiltrava e gerava lista nova,
+    // redisparando o efeito das recomendacoes.
+    val novidades = remember(updatesState.items) {
+        updatesState.items
+            .map { it.update }
+            .distinctBy { it.mangaId }
+            .take(10)
+    }
 
-    val capitulosNovos = updatesState.items.filter { !it.update.read }
+    val capitulosNovos = remember(updatesState.items) {
+        updatesState.items.filter { !it.update.read }
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val recentes = state.list
-        ?.filterIsInstance<HistoryUiModel.Item>()
-        ?.map { it.item }
-        ?.distinctBy { it.mangaId }
-        ?.take(12)
+    val recentes = remember(state.list) {
+        state.list
+            ?.filterIsInstance<HistoryUiModel.Item>()
+            ?.map { it.item }
+            ?.distinctBy { it.mangaId }
+            ?.take(12)
+    }
 
     val dashboard = remember(recentes, capitulosNovos) {
         HomeDashboardPolicy.summarize(
@@ -172,12 +182,17 @@ fun InicioTab() {
         metroViewModel<RecomendacoesInicioViewModel>()
     val recomendacoesState by recomendacoesViewModel.state
         .collectAsStateWithLifecycle()
-    val idsNovidades = novidades.map { it.mangaId }
-    val leiturasRecentes = recentes.orEmpty().map { item ->
-        LeituraRecenteInicio(
-            mangaId = item.mangaId,
-            lidoEmMs = item.readAt?.toEpochMilliseconds() ?: 0L,
-        )
+    val idsNovidades = remember(novidades) {
+        novidades.map { it.mangaId }
+    }
+    val leiturasRecentes = remember(recentes) {
+        recentes.orEmpty().map { item ->
+            LeituraRecenteInicio(
+                mangaId = item.mangaId,
+                lidoEmMs = item.readAt
+                    ?.toEpochMilliseconds() ?: 0L,
+            )
+        }
     }
     LaunchedEffect(idsNovidades, leiturasRecentes, layout) {
         if (layout == AppLayout.INKVERSE) {
@@ -225,9 +240,39 @@ fun InicioTab() {
                                     "avatar_inkverse.jpg",
                                 )
                                 if (arquivo.exists()) {
+                                    // INKVERSE pacote 271:
+                                    // decodifica ja reduzido
+                                    // pro tamanho de exibicao
+                                    // (34dp), nao a foto
+                                    // inteira na thread da
+                                    // tela.
                                     runCatching {
+                                        val limites =
+                                            BitmapFactory.Options()
+                                                .apply {
+                                                    inJustDecodeBounds =
+                                                        true
+                                                }
                                         BitmapFactory.decodeFile(
                                             arquivo.absolutePath,
+                                            limites,
+                                        )
+                                        var amostra = 1
+                                        while (
+                                            limites.outWidth /
+                                            (amostra * 2) >= 128 &&
+                                            limites.outHeight /
+                                            (amostra * 2) >= 128
+                                        ) {
+                                            amostra *= 2
+                                        }
+                                        BitmapFactory.decodeFile(
+                                            arquivo.absolutePath,
+                                            BitmapFactory.Options()
+                                                .apply {
+                                                    inSampleSize =
+                                                        amostra
+                                                },
                                         )
                                     }.getOrNull()
                                 } else {

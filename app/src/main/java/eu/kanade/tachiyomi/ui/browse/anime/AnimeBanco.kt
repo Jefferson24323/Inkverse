@@ -463,6 +463,43 @@ object AnimeBanco {
         )
     }
 
+    // INKVERSE pacote 271: carimbo barato do que a
+    // Biblioteca de Animes mostra. Igual ao da ultima
+    // leitura boa, a tela nao rele as ~94 mil linhas
+    // nem remonta o indice de busca ao voltar.
+    suspend fun carimboBiblioteca(context: Context): String {
+        return banco(context).animeQueries
+            .getAnimeLibraryStamp {
+                    total,
+                    titulos,
+                    capas,
+                    estados,
+                    ultimoFavorito,
+                    textos,
+                    episodios,
+                    vistos,
+                    emProgresso,
+                    ultimoVisto,
+                    ultimoEpisodio,
+                    ligacoesCategoria,
+                    categorias,
+                    nomesCategoria,
+                    ligacoesPasta,
+                    pastas,
+                    nomesPasta,
+                ->
+                listOf(
+                    total, titulos, capas, estados,
+                    ultimoFavorito, textos, episodios,
+                    vistos, emProgresso, ultimoVisto,
+                    ultimoEpisodio, ligacoesCategoria,
+                    categorias, nomesCategoria,
+                    ligacoesPasta, pastas, nomesPasta,
+                ).joinToString("|")
+            }
+            .awaitAsOne()
+    }
+
     suspend fun biblioteca(context: Context): List<AnimeSalvo> {
         // INKVERSE (auditoria 53): se a consulta completa
         // (com contagens de episodios) falhar, cai pra

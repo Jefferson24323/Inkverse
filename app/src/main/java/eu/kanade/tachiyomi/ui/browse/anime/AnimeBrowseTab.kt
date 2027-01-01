@@ -14,6 +14,8 @@ import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.BuscaUnificadaRoute
@@ -163,50 +165,75 @@ class AnimeCatalogoState {
             val contagem = mutableMapOf<String, Int>()
             val metasLidas = mutableMapOf<String, MetaRepositorio>()
             var falhasOcultas = 0
-            val (todas, listaOcultas) = withContext(Dispatchers.IO) {
-                val lista = mutableListOf<ExtensaoAnime>()
-                val listaOcultas = mutableListOf<ExtensaoAnime>()
-                for (repositorio in cadastrados) {
-                    // INKVERSE pacote 249: loja oculta tambem
-                    // e lida, numa lista separada. Ela nao
-                    // mostra o catalogo na lista, mas volta
-                    // a valer pras extensoes ja instaladas
-                    // dela, que antes ganhavam o selo "Sem
-                    // repositorio" e ficavam sem atualizacao.
-                    val oculta = repositorio.indiceUrl in escondidos
-                    try {
-                        val resultado = lerIndiceRepositorio(repositorio)
-                        val meta = resultado.meta
-                            ?: lerMetaRepositorio(repositorio)
-                        metasLidas[repositorio.indiceUrl] = meta
-                        contagem[repositorio.indiceUrl] = resultado.extensoes.size
-                        if (oculta) {
-                            listaOcultas += resultado.extensoes
-                        } else {
-                            lista += resultado.extensoes
-                        }
-                    } catch (e: Exception) {
-                        val meta = lerMetaRepositorio(repositorio)
-                        metasLidas[repositorio.indiceUrl] = meta
-                        if (oculta) {
-                            falhasOcultas++
-                        } else {
-                            falhas += meta.nome + " (" + motivoErroLeitura(e) + ")"
+            // INKVERSE pacote 271: lojas lidas em
+            // paralelo, nao uma esperando a outra; o
+            // resultado e o mesmo, na mesma ordem de
+            // cadastro. Loja oculta tambem e lida, numa
+            // lista separada (pacote 249): nao mostra o
+            // catalogo na lista, mas vale pras ja
+            // instaladas dela.
+            val leituras = withContext(Dispatchers.IO) {
+                cadastrados.map { repositorio ->
+                    async {
+                        val oculta =
+                            repositorio.indiceUrl in escondidos
+                        try {
+                            val resultado =
+                                lerIndiceRepositorio(repositorio)
+                            val meta = resultado.meta
+                                ?: lerMetaRepositorio(repositorio)
+                            LeituraLoja(
+                                repositorio = repositorio,
+                                oculta = oculta,
+                                meta = meta,
+                                extensoes = resultado.extensoes,
+                                falha = null,
+                            )
+                        } catch (e: Exception) {
+                            LeituraLoja(
+                                repositorio = repositorio,
+                                oculta = oculta,
+                                meta = lerMetaRepositorio(
+                                    repositorio,
+                                ),
+                                extensoes = emptyList(),
+                                falha = motivoErroLeitura(e),
+                            )
                         }
                     }
+                }.awaitAll()
+            }
+            val todas = mutableListOf<ExtensaoAnime>()
+            val listaOcultas = mutableListOf<ExtensaoAnime>()
+            for (leitura in leituras) {
+                metasLidas[leitura.repositorio.indiceUrl] =
+                    leitura.meta
+                if (leitura.falha == null) {
+                    contagem[leitura.repositorio.indiceUrl] =
+                        leitura.extensoes.size
+                    if (leitura.oculta) {
+                        listaOcultas += leitura.extensoes
+                    } else {
+                        todas += leitura.extensoes
+                    }
+                } else if (leitura.oculta) {
+                    falhasOcultas++
+                } else {
+                    falhas += leitura.meta.nome +
+                        " (" + leitura.falha + ")"
                 }
-                lista to listaOcultas
             }
             metas = metasLidas
             contagens = contagem
             lojasComFalha = falhas.size + falhasOcultas
-            val instaladasLidas = withContext(Dispatchers.IO) {
-                extensoesInstaladas(context)
-            }
+            // INKVERSE pacote 271: uma passada so do
+            // PackageManager pras instaladas e pras
+            // assinaturas.
+            val (instaladasLidas, assinaturasLidas) =
+                withContext(Dispatchers.IO) {
+                    instaladasEAssinaturasAnime(context)
+                }
             instaladas = instaladasLidas
-            val assinaturasLidas = withContext(Dispatchers.IO) {
-                lerAssinaturasInstaladas(context)
-            }
             assinaturasPorPacote = assinaturasLidas
             // A mesma extensão pode estar em mais de um repositório.
             // Se ela ja esta instalada, a versao oferecida e a da

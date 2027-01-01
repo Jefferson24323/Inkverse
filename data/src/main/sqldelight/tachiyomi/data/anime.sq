@@ -226,6 +226,69 @@ WHERE a.favorite = 1
 GROUP BY a.id
 ORDER BY a.title COLLATE NOCASE;
 
+-- INKVERSE pacote 271: carimbo barato da biblioteca
+-- de anime. Resume, numa linha so, tudo que a tela
+-- mostra (favoritos, textos, estados, episodios,
+-- vistos, progresso e categorias/pastas), pra volta
+-- pra tela nao reler as ~94 mil linhas quando nada
+-- mudou. Sem last_update de proposito: sincronizar
+-- detalhes carimba a hora mesmo sem mudar o visivel.
+getAnimeLibraryStamp:
+SELECT
+    count(*) AS total,
+    CAST(coalesce(sum(length(a.title)), 0) AS INTEGER)
+        AS titulos,
+    CAST(coalesce(sum(length(coalesce(
+        a.custom_thumbnail_url, a.thumbnail_url, ''
+    ))), 0) AS INTEGER) AS capas,
+    CAST(coalesce(sum(a.status), 0) AS INTEGER)
+        AS estados,
+    CAST(coalesce(max(a.favorite_at), 0) AS INTEGER)
+        AS ultimo_favorito,
+    CAST(coalesce(sum(
+        length(coalesce(a.author, ''))
+        + length(coalesce(a.artist, ''))
+        + length(coalesce(a.genre, ''))
+    ), 0) AS INTEGER) AS textos,
+    (SELECT count(*) FROM anime_episode e
+        JOIN anime f ON f.id = e.anime_id
+        WHERE f.favorite = 1) AS episodios,
+    (SELECT CAST(coalesce(sum(e.seen), 0) AS INTEGER)
+        FROM anime_episode e
+        JOIN anime f ON f.id = e.anime_id
+        WHERE f.favorite = 1) AS vistos,
+    (SELECT CAST(coalesce(sum(CASE
+            WHEN e.last_position_ms > 0 THEN 1 ELSE 0
+        END), 0) AS INTEGER)
+        FROM anime_episode e
+        JOIN anime f ON f.id = e.anime_id
+        WHERE f.favorite = 1) AS em_progresso,
+    (SELECT CAST(coalesce(max(e.last_seen_at), 0)
+            AS INTEGER)
+        FROM anime_episode e
+        JOIN anime f ON f.id = e.anime_id
+        WHERE f.favorite = 1) AS ultimo_visto,
+    (SELECT CAST(coalesce(max(e.date_upload), 0)
+            AS INTEGER)
+        FROM anime_episode e
+        JOIN anime f ON f.id = e.anime_id
+        WHERE f.favorite = 1) AS ultimo_episodio,
+    (SELECT count(*) FROM anime_categories)
+        AS ligacoes_categoria,
+    (SELECT count(*) FROM anime_category)
+        AS categorias,
+    (SELECT CAST(coalesce(sum(length(name)), 0)
+            AS INTEGER)
+        FROM anime_category) AS nomes_categoria,
+    (SELECT count(*) FROM anime_folders)
+        AS ligacoes_pasta,
+    (SELECT count(*) FROM anime_folder) AS pastas,
+    (SELECT CAST(coalesce(sum(length(name)), 0)
+            AS INTEGER)
+        FROM anime_folder) AS nomes_pasta
+FROM anime a
+WHERE a.favorite = 1;
+
 -- INKVERSE (auditoria 53): leitura simples dos favoritos,
 -- reserva pra biblioteca nunca sumir se a consulta com
 -- contagens de episodios falhar.

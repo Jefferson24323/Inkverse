@@ -3316,3 +3316,14 @@ texto novo, sem NOVIDADES, sem migracao.
   ponto de antes se o destino nao carregar;
   salvamento durante o pulo grava a posicao de
   antes; stream/HLS ganha cache maior no MPV.
+
+## INKVERSE pacote 271
+- Velocidade, primeira fatia: Biblioteca de
+  Animes nao rele ~94 mil linhas ao voltar pra
+  tela quando nada mudou (carimbo agregado
+  barato antes da leitura); catalogo de
+  extensoes de anime le as lojas em paralelo,
+  instaladas e assinaturas numa passada so do
+  PackageManager; Inicio decodifica o avatar reduzido
+  pro tamanho de exibicao e memoriza as
+  derivacoes de novidades/recentes.

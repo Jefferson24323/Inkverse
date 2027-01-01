@@ -718,6 +718,67 @@ internal fun lerAssinaturasInstaladas(context: Context): Map<String, List<String
     return resultado
 }
 
+// INKVERSE pacote 271: instaladas e assinaturas
+// numa passada so do PackageManager. Antes o
+// catalogo varria todos os apps do aparelho duas
+// vezes por atualizacao (extensoesInstaladas e
+// lerAssinaturasInstaladas, que continuam existindo
+// pros outros chamadores).
+internal fun instaladasEAssinaturasAnime(
+    context: Context,
+): Pair<Map<String, String>, Map<String, List<String>>> {
+    val instaladas = mutableMapOf<String, String>()
+    val assinaturas = mutableMapOf<String, List<String>>()
+    val pm = context.packageManager
+    val bandeiraAssinatura =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+
+    @Suppress("DEPRECATION")
+    val pacotes = pm.getInstalledPackages(
+        PackageManager.GET_CONFIGURATIONS or bandeiraAssinatura,
+    )
+    for (pacote in pacotes) {
+        val ehAnime = pacote.reqFeatures.orEmpty()
+            .any { it.name == "tachiyomi.animeextension" }
+        if (!ehAnime) continue
+        instaladas[pacote.packageName] =
+            pacote.versionName.orEmpty()
+        assinaturas[pacote.packageName] = try {
+            val certificados =
+                if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.P
+                ) {
+                    val signingInfo = pacote.signingInfo
+                    when {
+                        signingInfo == null -> null
+                        signingInfo.hasMultipleSigners() ->
+                            signingInfo.apkContentsSigners
+                        else ->
+                            signingInfo.signingCertificateHistory
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    pacote.signatures
+                }
+            certificados.orEmpty().map { assinatura ->
+                MessageDigest.getInstance("SHA-256")
+                    .digest(assinatura.toByteArray())
+                    .joinToString("") { byte ->
+                        "%02x".format(byte)
+                    }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+    return instaladas to assinaturas
+}
+
 /** Nome bonito da extensão instalada, pelo rótulo do app no Android. */
 internal fun nomeInstalado(context: Context, pacote: String): String {
     val rotulo = try {

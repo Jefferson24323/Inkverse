@@ -20,4 +20,16 @@
 
 ## Português
 
+- O aplicativo abre e volta pras telas mais
+  rapido: a Biblioteca de Animes nao recarrega
+  tudo quando nada mudou, as lojas de extensoes
+  carregam juntas em vez de uma esperar a outra
+  e o Inicio ficou mais leve.
+
 ## English
+
+- The app opens and returns to screens faster:
+  the Anime Library no longer reloads everything
+  when nothing changed, extension stores load
+  together instead of waiting for each other and
+  Home got lighter.
