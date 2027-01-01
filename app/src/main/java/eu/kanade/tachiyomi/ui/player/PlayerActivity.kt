@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -240,6 +241,51 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    // INKVERSE pacote 293: teclas do player.
+    // Espaco, play/pause, centro do direcional,
+    // Enter e botao A pausam e retomam; setas,
+    // L1/R1 e voltar/avancar pulam 10 segundos.
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent?,
+    ): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_BUTTON_A,
+            -> {
+                val alternar = aoAlternarPausaTecla
+                    ?: return super.onKeyDown(keyCode, event)
+                if ((event?.repeatCount ?: 0) == 0) {
+                    alternar()
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_L1,
+            KeyEvent.KEYCODE_MEDIA_REWIND,
+            -> {
+                val pular = aoPularTecla
+                    ?: return super.onKeyDown(keyCode, event)
+                pular(-10)
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_BUTTON_R1,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            -> {
+                val pular = aoPularTecla
+                    ?: return super.onKeyDown(keyCode, event)
+                pular(10)
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     // INKVERSE (auditoria 27): PiP automatico ao sair do app
     // com o episodio tocando, igual ao Aniyomi. Pausado ou com
     // a preferencia desligada, sair do app nao abre janelinha.
@@ -286,6 +332,18 @@ class PlayerActivity : ComponentActivity() {
         // PiP (manual e automatico) usar a proporcao real.
         @Volatile
         var dimensoesAgora: Pair<Int, Int> = 0 to 0
+
+        // INKVERSE pacote 293: pontes das teclas do
+        // player (teclado e controle de jogo, ideia
+        // do Kototoro, Apache 2.0, codigo proprio).
+        // Registradas enquanto o player esta na tela
+        // e limpas ao sair; nulas, a tecla volta pro
+        // sistema.
+        @Volatile
+        var aoAlternarPausaTecla: (() -> Unit)? = null
+
+        @Volatile
+        var aoPularTecla: ((Int) -> Unit)? = null
 
         const val EXTRA_URI = "inkverse_player_uri"
         const val EXTRA_TITULO = "inkverse_player_titulo"
@@ -2042,6 +2100,22 @@ internal fun PlayerInkverse(
     val alternarMidiaAtual by rememberUpdatedState { alternarPausa() }
     val pularMidiaAtual by rememberUpdatedState { segundos: Int ->
         pular(segundos)
+    }
+    // INKVERSE pacote 293: teclas apontam pras
+    // mesmas funcoes da sessao de midia.
+    SideEffect {
+        PlayerActivity.aoAlternarPausaTecla = {
+            alternarMidiaAtual()
+        }
+        PlayerActivity.aoPularTecla = { segundos ->
+            pularMidiaAtual(segundos)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            PlayerActivity.aoAlternarPausaTecla = null
+            PlayerActivity.aoPularTecla = null
+        }
     }
     val proximoMidiaAtual by rememberUpdatedState { trocarEpisodio(1) }
     val anteriorMidiaAtual by rememberUpdatedState { trocarEpisodio(-1) }

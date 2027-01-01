@@ -20,6 +20,10 @@
 
 ## Português
 
+- Agora da pra usar teclado ou controle de jogo no player:
+  espaco ou botao A pausa e retoma, e as setas ou L1/R1
+  pulam 10 segundos pra tras ou pra frente.
+
 - Agora da pra filtrar os animes da temporada por genero
   no Inicio: toque num genero acima da fileira e so
   ficam os daquele genero, sem esperar carregar de novo.
@@ -131,6 +135,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now use a keyboard or game controller in the
+  player: space or the A button pauses and resumes, and
+  the arrows or L1/R1 skip 10 seconds back or forward.
 
 - You can now filter this season's anime by genre on
   Home: tap a genre above the row and only titles of

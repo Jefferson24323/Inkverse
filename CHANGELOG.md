@@ -3599,3 +3599,15 @@ texto novo, sem NOVIDADES, sem migracao.
   do Inicio: chips Todos + generos da lista
   filtram na hora, sem buscar de novo, com a
   posicao do ranking original mantida.
+
+## INKVERSE pacote 293
+- Link do Kototoro conferido contra o app:
+  manga, novel e video num so, OCR local,
+  DLNA e espacos, licenca Apache 2.0, adaptar
+  com credito. Quase tudo ja existia,
+  inclusive o layout Kototoro confirmado no
+  aparelho. Entra o suporte a teclas do
+  player: espaco, play/pause, centro do
+  direcional e botao A pausam e retomam;
+  setas, L1/R1 e voltar/avancar pulam
+  10 segundos, pelas mesmas funcoes da tela.
