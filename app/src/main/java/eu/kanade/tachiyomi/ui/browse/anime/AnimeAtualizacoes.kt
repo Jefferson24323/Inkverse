@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
@@ -56,7 +57,12 @@ import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import eu.kanade.tachiyomi.util.system.cancelNotification
+import eu.kanade.tachiyomi.util.system.notificationBuilder
+import eu.kanade.tachiyomi.util.system.notify
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +80,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -87,6 +94,7 @@ import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
@@ -96,6 +104,7 @@ import java.util.Collections
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import mihon.icons.materialsymbols.R as MaterialSymbolsR
 
 // INKVERSE auditoria 26: atualizar a biblioteca de animes e a
 // tela Atualizações, no padrão do manga/Aniyomi. Pacote 191:
@@ -260,6 +269,11 @@ suspend fun baixarAtualizacoesAnime(
 
 object AnimeAtualizador {
 
+    // INKVERSE pacote 311: notificacao de
+    // progresso da atualizacao de animes, o
+    // mesmo id da rodada automatica.
+    const val ID_NOTIFICACAO_PROGRESSO_ANIME = -805
+
     private val fluxoEstado = MutableStateFlow(EstadoAtualizacaoAnimes())
     val estado: StateFlow<EstadoAtualizacaoAnimes> = fluxoEstado
 
@@ -321,6 +335,68 @@ object AnimeAtualizador {
         val pulados = AtomicInteger(0)
         val erros = Collections.synchronizedList(mutableListOf<String>())
         var total = 0
+        // INKVERSE pacote 311: notificacao de
+        // progresso igual a do manga e a do
+        // print que ele mandou: porcentagem,
+        // barra, ultimos titulos passando e
+        // Cancelar, na manual e na automatica.
+        // So os ultimos 5 titulos ficam na
+        // memoria, pra biblioteca enorme nao
+        // pesar; ocultar conteudo das
+        // notificacoes tambem vale aqui.
+        val titulosRecentes = Collections.synchronizedList(
+            mutableListOf<String>(),
+        )
+        var ultimaNotificacao = 0L
+        fun notificarProgresso() {
+            if (total <= 0) return
+            val agora = System.currentTimeMillis()
+            if (feitos.get() < total &&
+                agora - ultimaNotificacao < 500L
+            ) {
+                return
+            }
+            ultimaNotificacao = agora
+            val ocultar = runCatching {
+                context.appGraph.securityPreferences
+                    .hideNotificationContent.get()
+            }.getOrDefault(false)
+            val percentual = feitos.get() * 100 / total
+            val titulos = synchronized(titulosRecentes) {
+                titulosRecentes.toList()
+            }
+            val notificacao = context.notificationBuilder(
+                Notifications.CHANNEL_LIBRARY_PROGRESS,
+            ) {
+                setSmallIcon(android.R.drawable.stat_notify_sync)
+                setContentTitle(
+                    context.stringResource(
+                        MR.strings.notification_updating_progress,
+                        "$percentual%",
+                    ),
+                )
+                setProgress(total, feitos.get(), false)
+                setOngoing(true)
+                setOnlyAlertOnce(true)
+                if (!ocultar && titulos.isNotEmpty()) {
+                    setContentText(titulos.last())
+                    setStyle(
+                        NotificationCompat.BigTextStyle()
+                            .bigText(titulos.joinToString("\n")),
+                    )
+                }
+                addAction(
+                    MaterialSymbolsR.drawable.rounded_close,
+                    context.stringResource(MR.strings.action_cancel),
+                    NotificationReceiver
+                        .cancelarAtualizacaoAnimePendingBroadcast(context),
+                )
+            }.build()
+            context.notify(
+                ID_NOTIFICACAO_PROGRESSO_ANIME,
+                notificacao,
+            )
+        }
 
         fun publicar(mensagemFinal: String? = null, rodando: Boolean = true) {
             fluxoEstado.value = EstadoAtualizacaoAnimes(
@@ -332,6 +408,13 @@ object AnimeAtualizador {
                 erros = synchronized(erros) { erros.toList() },
                 mensagemFinal = mensagemFinal,
             )
+            if (rodando) {
+                notificarProgresso()
+            } else {
+                context.cancelNotification(
+                    ID_NOTIFICACAO_PROGRESSO_ANIME,
+                )
+            }
         }
 
         try {
@@ -427,6 +510,31 @@ object AnimeAtualizador {
                                     var primeiroErro: String? = null
                                     for (anime in entrada.value) {
                                         ensureActive()
+                                        // INKVERSE pacote 311:
+                                        // titulo passando na
+                                        // notificacao, sem vazar
+                                        // categoria protegida.
+                                        if (bloqueadas.isEmpty() ||
+                                            runCatching {
+                                                AnimeBanco
+                                                    .categoriasDoAnime(
+                                                        context,
+                                                        anime.id,
+                                                    )
+                                            }.getOrDefault(emptySet())
+                                                .none { it in bloqueadas }
+                                        ) {
+                                            synchronized(titulosRecentes) {
+                                                titulosRecentes.add(
+                                                    anime.titulo.take(60),
+                                                )
+                                                while (
+                                                    titulosRecentes.size > 5
+                                                ) {
+                                                    titulosRecentes.removeAt(0)
+                                                }
+                                            }
+                                        }
                                         try {
                                             val achados = atualizarUm(
                                                 context,

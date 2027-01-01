@@ -26,6 +26,8 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeFeed
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.EstadoDownloadAnime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import tachiyomi.data.Database
 
@@ -70,6 +72,7 @@ class AnimeBackupCreator(
         incluirFilaDownloads: Boolean = true,
         incluirPreferencias: Boolean = true,
         incluirPrivadas: Boolean = false,
+        aoProgresso: (Int, Int, String) -> Unit = { _, _, _ -> },
     ): Resultado {
         val queries = database.animeQueries
         val episodiosPorAnime = queries.getAllAnimeEpisodesForBackup().awaitAsList()
@@ -103,7 +106,17 @@ class AnimeBackupCreator(
             .getAllAnimeNotesForBackup()
             .awaitAsList()
             .associate { it.anime_id to it.note }
-        val animes = queries.getAllAnimeForBackup().awaitAsList().map { anime ->
+        val listaAnimes = queries.getAllAnimeForBackup().awaitAsList()
+        val contextoCorrotina = currentCoroutineContext()
+        val animes = listaAnimes.mapIndexed { indice, anime ->
+            // INKVERSE pacote 311: progresso titulo
+            // a titulo pra notificacao, sem chamar
+            // a cada anime da biblioteca enorme, e
+            // Cancelar vale no meio do caminho.
+            if (indice % 200 == 0) {
+                contextoCorrotina.ensureActive()
+                aoProgresso(indice, listaAnimes.size, anime.title)
+            }
             BackupAnime(
                 source = anime.source_id,
                 url = anime.url,

@@ -114,7 +114,15 @@ class LibraryUpdateNotifier(
 
         if (!securityPreferences.hideNotificationContent.get()) {
             val updatingText = manga.joinToString("\n") { it.title.chop(40) }
+            // INKVERSE pacote 311: titulo tambem no
+            // texto fechado, nao so expandido.
+            progressNotificationBuilder.setContentText(
+                manga.lastOrNull()?.title?.chop(40) ?: "",
+            )
             progressNotificationBuilder.setStyle(NotificationCompat.BigTextStyle().bigText(updatingText))
+        } else {
+            progressNotificationBuilder.setContentText("")
+            progressNotificationBuilder.setStyle(null)
         }
 
         context.notify(

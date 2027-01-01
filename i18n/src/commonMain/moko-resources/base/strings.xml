@@ -2408,4 +2408,8 @@
     <string name="ink_tentando_outro_servidor">This server failed; trying the next one...</string>
     <string name="ink_ativar">Enable</string>
     <string name="ink_fontes_disponiveis_sub_anime">Explore your favorite anime sources</string>
+    <string name="ink_criando_backup_progresso">Creating backup… (%s)</string>
+    <string name="ink_backup_salvando_mangas">Saving manga</string>
+    <string name="ink_backup_salvando_animes">Saving anime</string>
+    <string name="ink_backup_escrevendo_arquivo">Writing the backup file</string>
 </resources>

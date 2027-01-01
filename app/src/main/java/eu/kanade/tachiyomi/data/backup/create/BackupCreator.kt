@@ -66,7 +66,17 @@ class BackupCreator(
         fun create(isAutoBackup: Boolean): BackupCreator
     }
 
-    suspend fun backup(uri: Uri, options: BackupOptions): String {
+    // INKVERSE pacote 311: aoProgresso recebe
+    // porcentagem, etapa e o titulo que esta
+    // salvando, pra notificacao igual a do
+    // print. Peso por etapa: mangas e animes
+    // contam titulo a titulo, escrever o
+    // arquivo fecha a conta.
+    suspend fun backup(
+        uri: Uri,
+        options: BackupOptions,
+        aoProgresso: (Int, String, String?) -> Unit = { _, _, _ -> },
+    ): String {
         var file: UniFile? = null
         try {
             file = if (isAutoBackup) {
@@ -91,7 +101,19 @@ class BackupCreator(
             }
 
             val nonFavoriteManga = if (options.readEntries) mangaRepository.getReadMangaNotInLibrary() else emptyList()
-            val backupManga = backupMangas(getFavorites.await() + nonFavoriteManga, options)
+            val listaManga = getFavorites.await() + nonFavoriteManga
+            val backupManga = backupMangas(listaManga, options)
+            val pesoManga = if (options.libraryEntries) 40 else 0
+            val pesoAnime = if (options.anime) 45 else 0
+            val pesoResto = 15
+            val pesoTotal = pesoManga + pesoAnime + pesoResto
+            fun percentual(pesoFeito: Double): Int =
+                (pesoFeito * 100 / pesoTotal).toInt().coerceIn(0, 100)
+            aoProgresso(
+                0,
+                context.stringResource(MR.strings.ink_backup_salvando_mangas),
+                null,
+            )
 
             file.openOutputStream()
                 .also {
@@ -101,9 +123,21 @@ class BackupCreator(
                 .sink().gzip().buffer().use {
                     val writer = BackupWriter(it, parser)
                     val sourceIds = mutableSetOf<Long>()
+                    var mangasFeitos = 0
                     backupManga.collect { manga ->
                         writer.writeEntry(manga)
                         sourceIds += manga.source
+                        mangasFeitos++
+                        aoProgresso(
+                            percentual(
+                                pesoManga.toDouble() * mangasFeitos /
+                                    listaManga.size.coerceAtLeast(1),
+                            ),
+                            context.stringResource(
+                                MR.strings.ink_backup_salvando_mangas,
+                            ),
+                            manga.title,
+                        )
                     }
                     val anime = if (options.anime) {
                         animeBackupCreator(
@@ -113,6 +147,19 @@ class BackupCreator(
                             options.animeDownloadQueue,
                             incluirPreferencias = options.animeSettings,
                             incluirPrivadas = options.privateSettings,
+                            aoProgresso = { feitos, totalAnimes, titulo ->
+                                aoProgresso(
+                                    percentual(
+                                        pesoManga + pesoAnime.toDouble() *
+                                            feitos /
+                                            totalAnimes.coerceAtLeast(1),
+                                    ),
+                                    context.stringResource(
+                                        MR.strings.ink_backup_salvando_animes,
+                                    ),
+                                    titulo,
+                                )
+                            },
                         )
                     } else {
                         AnimeBackupCreator.Resultado(emptyList(), emptyList(), emptyList())
@@ -122,6 +169,15 @@ class BackupCreator(
                     // no formato do AniZen/Aniyomi.
                     val ordemPorNome = anime.categorias
                         .associate { it.name to it.order }
+                    aoProgresso(
+                        percentual(
+                            pesoManga + pesoAnime + pesoResto / 2.0,
+                        ),
+                        context.stringResource(
+                            MR.strings.ink_backup_escrevendo_arquivo,
+                        ),
+                        null,
+                    )
                     writer.writeMetadata(
                         Backup(
                             backupManga = emptyList(),
@@ -169,6 +225,13 @@ class BackupCreator(
 
             // Make sure it's a valid backup file
             val _ = backupFileValidator.validate(fileUri)
+            aoProgresso(
+                100,
+                context.stringResource(
+                    MR.strings.ink_backup_escrevendo_arquivo,
+                ),
+                null,
+            )
 
             if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp.set(Clock.System.now().toEpochMilliseconds())

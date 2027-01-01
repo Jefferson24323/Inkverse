@@ -48,11 +48,58 @@ class BackupNotifier(
         context.notify(id, build())
     }
 
-    fun showBackupProgress(): NotificationCompat.Builder {
-        val builder = with(progressNotificationBuilder) {
-            setContentTitle(context.stringResource(MR.strings.creating_backup))
+    private var ultimaNotificacaoBackup = 0L
 
-            setProgress(0, 0, true)
+    // INKVERSE pacote 311: backup igual ao print
+    // que ele mandou, no manual e no automatico:
+    // porcentagem, barra, o que esta salvando
+    // passando (so as ultimas linhas) e
+    // Cancelar. Sem porcentagem conhecida,
+    // barra girando como antes.
+    @Synchronized
+    fun showBackupProgress(
+        percentual: Int = -1,
+        etapa: String = "",
+        linhas: List<String> = emptyList(),
+    ): NotificationCompat.Builder {
+        val agora = System.currentTimeMillis()
+        if (percentual in 0 until 100 &&
+            agora - ultimaNotificacaoBackup < 500L
+        ) {
+            return progressNotificationBuilder
+        }
+        ultimaNotificacaoBackup = agora
+        val builder = with(progressNotificationBuilder) {
+            if (percentual >= 0) {
+                setContentTitle(
+                    context.stringResource(
+                        MR.strings.ink_criando_backup_progresso,
+                        "${percentual.coerceIn(0, 100)}%",
+                    ),
+                )
+                setProgress(100, percentual.coerceIn(0, 100), false)
+            } else {
+                setContentTitle(context.stringResource(MR.strings.creating_backup))
+                setProgress(0, 0, true)
+            }
+            if (!preferences.hideNotificationContent.get()) {
+                setContentText(etapa)
+                if (linhas.isNotEmpty()) {
+                    setStyle(
+                        NotificationCompat.BigTextStyle()
+                            .bigText(linhas.takeLast(5).joinToString("\n")),
+                    )
+                }
+            } else {
+                setContentText("")
+                setStyle(null)
+            }
+            clearActions()
+            addAction(
+                MaterialSymbolsR.drawable.rounded_close,
+                context.stringResource(MR.strings.action_cancel),
+                NotificationReceiver.cancelBackupCreatePendingBroadcast(context),
+            )
         }
 
         builder.show(Notifications.ID_BACKUP_PROGRESS)

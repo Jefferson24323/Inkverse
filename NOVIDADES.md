@@ -22,4 +22,8 @@
 
 ## Português
 
+- Atualizar a biblioteca e fazer backup agora mostram o progresso na notificação: porcentagem, barra, os títulos passando e botão Cancelar, igual nos mangás, nos animes e no backup manual e automático. Dá pra acompanhar pela tela de bloqueio sem abrir o app.
+
 ## English
+
+- Updating the library and creating a backup now show progress in the notification: percentage, bar, titles going by and a Cancel button, the same for manga, anime and manual or automatic backup. You can follow it from the lock screen without opening the app.

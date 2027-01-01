@@ -13,6 +13,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.hippo.unifile.UniFile
@@ -24,7 +26,9 @@ import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.AppGraph
@@ -64,14 +68,40 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
             ?: BackupOptions()
 
         return try {
+            // INKVERSE pacote 311: ultimas linhas
+            // passando na notificacao, so 5 na
+            // memoria.
+            val linhasRecentes = mutableListOf<String>()
             val location =
                 withContext(Dispatchers.IO) {
-                    backupCreatorFactory.create(isAutoBackup = isAutoBackup).backup(uri, options)
+                    backupCreatorFactory.create(isAutoBackup = isAutoBackup)
+                        .backup(uri, options) { percentual, etapa, titulo ->
+                            if (!titulo.isNullOrBlank()) {
+                                synchronized(linhasRecentes) {
+                                    linhasRecentes.add(titulo.take(60))
+                                    while (linhasRecentes.size > 5) {
+                                        linhasRecentes.removeAt(0)
+                                    }
+                                }
+                            }
+                            notifier.showBackupProgress(
+                                percentual,
+                                etapa,
+                                synchronized(linhasRecentes) {
+                                    linhasRecentes.toList()
+                                },
+                            )
+                        }
                 }
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)
             }
             Result.success()
+        } catch (e: CancellationException) {
+            // INKVERSE pacote 311: ele tocou em
+            // Cancelar na notificacao; arquivo
+            // parcial ja apagado, sem aviso de erro.
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             if (!isAutoBackup) notifier.showBackupError(e.message)
@@ -108,6 +138,32 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
     }
 
     companion object {
+        // INKVERSE pacote 311: Cancelar da
+        // notificacao para a rodada que esta
+        // rodando, manual ou automatica, sem
+        // apagar o agendamento do automatico.
+        suspend fun stop(context: Context) {
+            val workManager = context.workManager
+            val consulta = WorkQuery.Builder
+                .fromTags(listOf(TAG_MANUAL, TAG_AUTO))
+                .addStates(listOf(WorkInfo.State.RUNNING))
+                .build()
+            var automaticoParado = false
+            workManager.getWorkInfosFlow(consulta).first()
+                .forEach { trabalho ->
+                    if (trabalho.tags.contains(TAG_AUTO)) {
+                        automaticoParado = true
+                    }
+                    workManager.cancelWorkById(trabalho.id)
+                }
+            if (automaticoParado) {
+                // Reagenda o periodico sem disparar
+                // outro backup na hora: ele acabou
+                // de cancelar este.
+                setupTask(context, primeiroSeAtrasado = false)
+            }
+        }
+
         suspend fun isManualJobRunning(context: Context): Boolean {
             return context.workManager.isRunning(TAG_MANUAL)
         }
@@ -117,6 +173,7 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
             prefInterval: Int? = null,
             politica: ExistingPeriodicWorkPolicy =
                 ExistingPeriodicWorkPolicy.UPDATE,
+            primeiroSeAtrasado: Boolean = true,
         ) {
             val backupPreferences = context.appGraph.backupPreferences
             val interval = prefInterval ?: backupPreferences.backupInterval.get()
@@ -146,7 +203,7 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
                 val backupAtrasado = ultimoBackup == 0L ||
                     System.currentTimeMillis() - ultimoBackup >
                     interval.toLong() * 60 * 60 * 1000L
-                if (backupAtrasado) {
+                if (backupAtrasado && primeiroSeAtrasado) {
                     val primeiro = OneTimeWorkRequestBuilder<BackupCreateWorker>()
                         .addTag(TAG_AUTO)
                         .setInputData(workDataOf(IS_AUTO_BACKUP_KEY to true))

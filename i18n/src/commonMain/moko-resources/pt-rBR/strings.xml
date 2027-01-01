@@ -2261,4 +2261,8 @@
     <string name="shader_parameters">Parâmetros</string>
     <string name="show_chapter_thumbnail">Miniatura do capítulo</string>
     <string name="upcoming">Em breve</string>
+    <string name="ink_criando_backup_progresso">Criando backup… (%s)</string>
+    <string name="ink_backup_salvando_mangas">Salvando mangás</string>
+    <string name="ink_backup_salvando_animes">Salvando animes</string>
+    <string name="ink_backup_escrevendo_arquivo">Escrevendo o arquivo do backup</string>
 </resources>

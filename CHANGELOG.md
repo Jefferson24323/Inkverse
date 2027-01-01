@@ -3860,3 +3860,24 @@ texto novo, sem NOVIDADES, sem migracao.
   manga em ViewModel (Biblioteca,
   Historico, Extensoes, global, fonte,
   Migrar).
+
+## INKVERSE pacote 311
+- Notificacao de progresso igual a do
+  print que ele mandou em 2027-01-01
+  18:30 (porcentagem, barra, titulos
+  passando e Cancelar), na atualizacao
+  da biblioteca e no backup. Manga ja
+  tinha; entrou o titulo no texto
+  fechado. Anime nao tinha notificacao
+  de progresso: agora manual e
+  automatica mostram, com Cancelar de
+  verdade e sem vazar categoria
+  protegida. Backup era so barra
+  girando: agora porcentagem por etapa
+  contando titulo a titulo nos mangas e
+  nos animes, ultimas linhas passando e
+  Cancelar no manual e no automatico
+  sem apagar o agendamento; cancelar
+  apaga o parcial e nao avisa erro. So
+  os ultimos 5 titulos na memoria.
+  Textos novos nos tres idiomas.

@@ -7,9 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeAtualizador
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
 import eu.kanade.tachiyomi.ui.browse.anime.baixarAtualizacoesAnime
 import eu.kanade.tachiyomi.ui.browse.anime.marcarAtualizacoesAnimeAssistidas
@@ -84,6 +86,18 @@ class NotificationReceiver : BroadcastReceiver() {
                     "application/x-protobuf+gzip",
                 )
             ACTION_CANCEL_RESTORE -> cancelRestore(context)
+            // INKVERSE pacote 311: Cancelar da
+            // notificacao de progresso.
+            ACTION_CANCEL_ANIME_UPDATE -> {
+                AnimeAtualizador.cancelar()
+                dismissNotification(
+                    context,
+                    AnimeAtualizador.ID_NOTIFICACAO_PROGRESSO_ANIME,
+                )
+            }
+            ACTION_CANCEL_BACKUP_CREATE -> launchAsync {
+                BackupCreateWorker.stop(context)
+            }
             // Cancel library update and dismiss notification
             ACTION_CANCEL_LIBRARY_UPDATE -> cancelLibraryUpdate(context)
             // INKVERSE pacote 196: acoes da notificacao de
@@ -259,6 +273,10 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val ACTION_SHARE_BACKUP = "$ID.$NAME.SEND_BACKUP"
 
         private const val ACTION_CANCEL_RESTORE = "$ID.$NAME.CANCEL_RESTORE"
+        private const val ACTION_CANCEL_ANIME_UPDATE =
+            "$ID.$NAME.CANCEL_ANIME_UPDATE"
+        private const val ACTION_CANCEL_BACKUP_CREATE =
+            "$ID.$NAME.CANCEL_BACKUP_CREATE"
 
         private const val ACTION_CANCEL_LIBRARY_UPDATE = "$ID.$NAME.CANCEL_LIBRARY_UPDATE"
 
@@ -690,6 +708,37 @@ class NotificationReceiver : BroadcastReceiver() {
          * @param notificationId id of notification
          * @return [PendingIntent]
          */
+        // INKVERSE pacote 311: Cancelar da
+        // notificacao de progresso de anime e
+        // da de backup.
+        internal fun cancelarAtualizacaoAnimePendingBroadcast(
+            context: Context,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java).apply {
+                action = ACTION_CANCEL_ANIME_UPDATE
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                -814,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        internal fun cancelBackupCreatePendingBroadcast(
+            context: Context,
+        ): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java).apply {
+                action = ACTION_CANCEL_BACKUP_CREATE
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                -815,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
         internal fun cancelRestorePendingBroadcast(context: Context, notificationId: Int): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java).apply {
                 action = ACTION_CANCEL_RESTORE
