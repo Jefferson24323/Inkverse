@@ -3727,3 +3727,15 @@ texto novo, sem NOVIDADES, sem migracao.
   Wi-Fi e o MPV comeca sem encher o cache.
   Sem trocar o motor: nao precisa de outro
   servidor torrent.
+
+## INKVERSE pacote 303
+- Correcao do Montar de 2027-01-01 16:43,
+  que parou compilando com 2 erros: escape
+  ilegal barra-ponto no Regex do pacote 301
+  (AnimeExtensionLoader) e leitura de
+  LocalAppLayout.current dentro do escopo
+  da LazyColumn (AnimeFontesTab, pacote
+  275). Barra dobrada no Regex e leitura
+  do layout movida pro corpo da tela.
+  Varredura da leva 276-302 pelo mesmo
+  tipo nao achou outro caso no modulo app.

@@ -519,6 +519,11 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                 )
             }
             else -> {
+                // INKVERSE pacote 303: leitura do layout
+                // fora do escopo da LazyColumn, que nao
+                // e contexto @Composable.
+                val layoutPrincipalFontes =
+                    LocalAppLayout.current == AppLayout.INKVERSE
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -526,7 +531,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
                 ) {
-                    if (LocalAppLayout.current == AppLayout.INKVERSE) {
+                    if (layoutPrincipalFontes) {
                         item(key = "fontes-disponiveis-anime") {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),

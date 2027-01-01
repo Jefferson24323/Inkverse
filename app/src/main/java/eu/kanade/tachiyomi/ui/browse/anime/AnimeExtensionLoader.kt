@@ -601,7 +601,7 @@ fun mesclarDetalhesAnime(
             ?.name
             ?.substringBefore("📂")
             ?.replace(
-                Regex("(?i)\.(mp4|mkv|avi|webm|mov)$"),
+                Regex("(?i)\\.(mp4|mkv|avi|webm|mov)$"),
                 "",
             )
             ?.trim()
