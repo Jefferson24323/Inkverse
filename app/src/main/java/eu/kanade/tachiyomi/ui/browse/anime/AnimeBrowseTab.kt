@@ -101,6 +101,15 @@ class AnimeCatalogoState {
     var extensoesLojaOculta by mutableStateOf<List<ExtensaoAnime>>(
         emptyList(),
     )
+
+    // INKVERSE pacote 296: catalogo inteiro por
+    // pacote, antes de juntar mesmo nome e
+    // idioma numa linha so. A busca explicita
+    // usa ele, pra copia nao instalada de
+    // outra loja nao sumir atras da instalada.
+    var extensoesBusca by mutableStateOf<List<ExtensaoAnime>>(
+        emptyList(),
+    )
     var fixadas by mutableStateOf<Set<String>>(emptySet())
     var ultimaFonteId by mutableStateOf<Long?>(null)
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
@@ -260,7 +269,7 @@ class AnimeCatalogoState {
                     if (porVersao != 0) porVersao else x.codigo.compareTo(y.codigo)
                 } ?: versoes.first()
             }
-            val catalogoVisivel = todas
+            val porPacote = todas
                 .groupBy { it.pacote }
                 .values
                 .map { versoes ->
@@ -280,12 +289,13 @@ class AnimeCatalogoState {
                         escolhida.assinaturaRepositorio !in assinaturas
                     escolhida.copy(conflitoAssinatura = conflito)
                 }
-                // Repositorios diferentes as vezes publicam a MESMA
-                // extensao com pacotes diferentes (ex.: 4KHDHub no SB
-                // e no Yu): na lista ela aparece uma vez so, a de
-                // maior versao. Se uma delas ja esta instalada, fica
-                // a instalada, pra atualizacao continuar no mesmo
-                // pacote e nao instalar outra copia do lado.
+            // Repositorios diferentes as vezes publicam a MESMA
+            // extensao com pacotes diferentes (ex.: 4KHDHub no SB
+            // e no Yu): na lista ela aparece uma vez so, a de
+            // maior versao. Se uma delas ja esta instalada, fica
+            // a instalada, pra atualizacao continuar no mesmo
+            // pacote e nao instalar outra copia do lado.
+            val catalogoVisivel = porPacote
                 .groupBy { it.nome.trim().lowercase() + "|" + it.idioma }
                 .values
                 .flatMap { iguais ->
@@ -342,6 +352,9 @@ class AnimeCatalogoState {
                 compareBy<ExtensaoAnime> { prioridadeIdioma(it.idioma) }
                     .thenBy { it.nome.lowercase() },
             )
+            // INKVERSE pacote 296: busca e folha
+            // Filtrar enxergam o catalogo inteiro.
+            extensoesBusca = porPacote
             // INKVERSE pacote 250: quantas extensoes de
             // loja oculta ficaram fora da lista (as ja
             // instaladas entraram acima, pacote 249).

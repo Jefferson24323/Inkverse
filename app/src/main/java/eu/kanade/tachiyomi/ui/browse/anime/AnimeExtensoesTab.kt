@@ -161,7 +161,14 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     }
     val demais = (
         if (buscando) {
-            (estado.extensoes + estado.extensoesLojaOculta)
+            // INKVERSE pacote 296: buscando, vale o
+            // catalogo inteiro por pacote, nao so o
+            // deduplicado da lista.
+            (
+                estado.extensoesBusca.ifEmpty {
+                    estado.extensoes
+                } + estado.extensoesLojaOculta
+                )
                 .distinctBy { it.repositorio + "|" + it.pacote }
         } else {
             estado.extensoes
@@ -169,7 +176,13 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
         ).filter { extensao ->
         extensao.pacote !in estado.instaladas &&
             (buscando || estado.mostrarAdultas || !extensao.adulta) &&
-            (buscando || extensao.idioma in estado.idiomasAtivos) &&
+            (
+                buscando ||
+                    extensao.idioma in estado.idiomasAtivos ||
+                    extensao.fontesDoCatalogo.any {
+                        it.idioma in estado.idiomasAtivos
+                    }
+                ) &&
             combinaBusca(extensao)
     }.groupBy { it.idioma }
         .entries
@@ -225,12 +238,98 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                         var buscaIdioma by remember {
                             mutableStateOf("")
                         }
-                        val idiomasExistentes = remember(
-                            estado.extensoes,
+                        // INKVERSE pacote 296: todo idioma
+                        // das lojas cadastradas, nao so o
+                        // do catalogo visivel deduplicado:
+                        // entra loja oculta, instalada fora
+                        // do catalogo e idioma de dentro de
+                        // extensao multi-idioma, com as
+                        // fontes de cada idioma pra expandir.
+                        val catalogoIdiomas = (
+                            estado.extensoesBusca.ifEmpty {
+                                estado.extensoes
+                            } + estado.extensoesLojaOculta +
+                                instaladasForaDoCatalogo
+                            ).distinctBy {
+                            it.repositorio + "|" + it.pacote
+                        }
+                        val fontesPorIdioma = remember(
+                            catalogoIdiomas,
+                            estado.instaladas,
                         ) {
-                            estado.extensoes
-                                .groupingBy { it.idioma }
-                                .eachCount()
+                            val mapa = mutableMapOf<
+                                String,
+                                MutableSet<String>,
+                                >()
+                            for (extensao in catalogoIdiomas) {
+                                val instalada =
+                                    extensao.pacote in
+                                        estado.instaladas
+                                val idiomas = buildSet {
+                                    add(extensao.idioma)
+                                    extensao.fontesDoCatalogo
+                                        .forEach { add(it.idioma) }
+                                }
+                                for (idioma in idiomas) {
+                                    val nomes = mapa.getOrPut(
+                                        idioma,
+                                    ) { mutableSetOf() }
+                                    if (extensao.idioma == idioma) {
+                                        nomes += extensao.nome +
+                                            if (instalada) {
+                                                " (" +
+                                                    "instalada)"
+                                            } else {
+                                                ""
+                                            }
+                                    }
+                                    extensao.fontesDoCatalogo
+                                        .filter {
+                                            it.idioma == idioma
+                                        }
+                                        .forEach { fonte ->
+                                            nomes += fonte.nome +
+                                                if (instalada) {
+                                                    " (" +
+                                                        "instalada)"
+                                                } else {
+                                                    ""
+                                                }
+                                        }
+                                }
+                            }
+                            mapa.mapValues { (_, nomes) ->
+                                nomes.sortedBy {
+                                    it.lowercase()
+                                }
+                            }
+                        }
+                        val idiomasExistentes = remember(
+                            catalogoIdiomas,
+                        ) {
+                            val pacotesPorIdioma = mutableMapOf<
+                                String,
+                                MutableSet<String>,
+                                >()
+                            for (extensao in catalogoIdiomas) {
+                                val idiomas = buildSet {
+                                    add(extensao.idioma)
+                                    extensao.fontesDoCatalogo
+                                        .forEach { add(it.idioma) }
+                                }
+                                for (idioma in idiomas) {
+                                    pacotesPorIdioma.getOrPut(
+                                        idioma,
+                                    ) { mutableSetOf() } +=
+                                        extensao.pacote
+                                }
+                            }
+                            pacotesPorIdioma.mapValues {
+                                it.value.size
+                            }
+                        }
+                        var idiomasExpandidos by remember {
+                            mutableStateOf<Set<String>>(emptySet())
                         }
                         val idiomasVisiveis = idiomasExistentes
                             .entries
@@ -307,56 +406,100 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                                 idiomasVisiveis,
                                 key = { it.key },
                             ) { (idioma, total) ->
-                                Row(
-                                    verticalAlignment =
-                                    Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
-                                ) {
-                                    Column(
+                                Column {
+                                    Row(
+                                        verticalAlignment =
+                                        Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .weight(1f),
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
                                     ) {
-                                        Text(
-                                            text = rotuloIdioma(
-                                                idioma,
-                                            ),
-                                            style = MaterialTheme
-                                                .typography.bodyMedium,
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f),
+                                        ) {
+                                            Text(
+                                                text = rotuloIdioma(
+                                                    idioma,
+                                                ),
+                                                style = MaterialTheme
+                                                    .typography.bodyMedium,
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    MR.strings
+                                                        .ink_extensoes_qtd,
+                                                    total.toString(),
+                                                ),
+                                                style = MaterialTheme
+                                                    .typography.bodySmall,
+                                                color = MaterialTheme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                            )
+                                        }
+                                        Switch(
+                                            checked = idioma in
+                                                estado.idiomasAtivos,
+                                            onCheckedChange = { ligado ->
+                                                estado
+                                                    .definirIdiomasAtivos(
+                                                        context,
+                                                        if (ligado) {
+                                                            estado
+                                                                .idiomasAtivos +
+                                                                idioma
+                                                        } else {
+                                                            estado
+                                                                .idiomasAtivos -
+                                                                idioma
+                                                        },
+                                                    )
+                                            },
                                         )
-                                        Text(
-                                            text = stringResource(
-                                                MR.strings
-                                                    .ink_extensoes_qtd,
-                                                total.toString(),
-                                            ),
-                                            style = MaterialTheme
-                                                .typography.bodySmall,
-                                            color = MaterialTheme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                        )
-                                    }
-                                    Switch(
-                                        checked = idioma in
-                                            estado.idiomasAtivos,
-                                        onCheckedChange = { ligado ->
-                                            estado
-                                                .definirIdiomasAtivos(
-                                                    context,
-                                                    if (ligado) {
-                                                        estado
-                                                            .idiomasAtivos +
+                                        TextButton(
+                                            onClick = {
+                                                idiomasExpandidos =
+                                                    if (
+                                                        idioma in
+                                                        idiomasExpandidos
+                                                    ) {
+                                                        idiomasExpandidos -
                                                             idioma
                                                     } else {
-                                                        estado
-                                                            .idiomasAtivos -
+                                                        idiomasExpandidos +
                                                             idioma
-                                                    },
+                                                    }
+                                            },
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    MR.strings.ink_fontes,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    if (idioma in idiomasExpandidos) {
+                                        fontesPorIdioma[idioma]
+                                            .orEmpty()
+                                            .forEach { fonte ->
+                                                Text(
+                                                    text = fonte,
+                                                    style = MaterialTheme
+                                                        .typography
+                                                        .bodySmall,
+                                                    color = MaterialTheme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .padding(
+                                                            start = 16.dp,
+                                                            top = 2.dp,
+                                                            bottom = 2.dp,
+                                                        ),
                                                 )
-                                        },
-                                    )
+                                            }
+                                    }
                                 }
                             }
                         }
@@ -387,11 +530,28 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
             )
         }
         estado.erro?.let { erro ->
-            Text(
-                text = erro,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            // INKVERSE pacote 296: loja que nao leu
+            // nao some em silencio atras das
+            // instaladas; aviso com tentar de novo.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text = erro,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 8.dp),
+                )
+                TextButton(
+                    onClick = { estado.atualizar(context, escopo) },
+                ) {
+                    Text(
+                        stringResource(MR.strings.ink_tentar_de_novo),
+                    )
+                }
+            }
         }
         when {
             estado.carregando -> {

@@ -93,6 +93,7 @@ class GetExtensionsByType(
                 hiddenLanguages = hiddenLanguages,
                 hiddenByContentWarning = hiddenByContentWarning,
                 hiddenAvailable = hiddenAvailable,
+                catalogoTotal = _available.size,
             )
         }
     }

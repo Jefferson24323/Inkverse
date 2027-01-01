@@ -140,6 +140,7 @@ fun ExtensionScreen(
                     onClickUpdateAll = onClickUpdateAll,
                     onShowHiddenByLanguage = onShowHiddenByLanguage,
                     onShowHiddenByContentWarning = onShowHiddenByContentWarning,
+                    onRefresh = onRefresh,
                 )
             }
         }
@@ -161,6 +162,7 @@ private fun ExtensionContent(
     onClickUpdateAll: () -> Unit,
     onShowHiddenByLanguage: () -> Unit,
     onShowHiddenByContentWarning: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
     var notLoadedState by remember { mutableStateOf<Extension.NotLoaded?>(null) }
@@ -172,6 +174,33 @@ private fun ExtensionContent(
         // INKVERSE pacote 250: aviso discreto do que
         // esta escondido por escolha dele, com Mostrar
         // pra cada motivo. Nada esconde por padrao.
+        // INKVERSE pacote 296: catalogo das lojas
+        // nao carregou; avisa com tentar de novo
+        // em vez de so mostrar as instaladas.
+        if (state.semCatalogo) {
+            item(key = "sem-catalogo") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_catalogo_lojas_vazio,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRefresh) {
+                        Text(
+                            stringResource(
+                                MR.strings.ink_tentar_de_novo,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
         if (state.hiddenByLanguage > 0) {
             item(key = "escondidas-idioma") {
                 LinhaEscondida(

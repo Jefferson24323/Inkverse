@@ -1830,6 +1830,8 @@
     <string name="ink_tempo_da_contagem">Tempo da contagem</string>
     <string name="ink_temporizador_pra_dormir">Temporizador pra dormir</string>
     <string name="ink_tentar_de_novo">Tentar de novo</string>
+    <string name="ink_catalogo_lojas_vazio">O catálogo das lojas não carregou, então só estão aparecendo as extensões instaladas. Confira a internet e as lojas e tente de novo.</string>
+    <string name="ink_idioma_da_fonte">Idioma da fonte</string>
     <string name="ink_tirar_do_continuar_assistindo">Tirar do continuar assistindo</string>
     <string name="ink_tirar_das_atualizacoes">Tirar das atualizações</string>
     <string name="ink_titulo_pra_buscar">Título pra buscar</string>

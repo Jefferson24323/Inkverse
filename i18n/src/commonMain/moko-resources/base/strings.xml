@@ -2023,6 +2023,8 @@
     <string name="ink_tempo_da_contagem">Countdown time</string>
     <string name="ink_temporizador_pra_dormir">Sleep timer</string>
     <string name="ink_tentar_de_novo">Try again</string>
+    <string name="ink_catalogo_lojas_vazio">The store catalog did not load, so only installed extensions are showing. Check your connection and stores, then try again.</string>
+    <string name="ink_idioma_da_fonte">Source language</string>
     <string name="ink_tirar_do_continuar_assistindo">Remove from continue watching</string>
     <string name="ink_tirar_das_atualizacoes">Remove from updates</string>
     <string name="ink_titulo_pra_buscar">Title to search for</string>

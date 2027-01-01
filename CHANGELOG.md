@@ -3636,3 +3636,20 @@ texto novo, sem NOVIDADES, sem migracao.
   "Contagem de lidos" e a de animes ganha
   "Contagem de assistidos", com contagens
   que as consultas ja trazem.
+
+## INKVERSE pacote 296
+- Relato do Jefferson: pesquisar fonte pra
+  instalar so achava a que ele ja tinha, e
+  a folha Filtrar nao mostrava as fontes
+  de cada idioma nem todos os idiomas.
+  Causa no anime: copias de mesmo nome e
+  idioma de outra loja eram descartadas
+  ao montar o catalogo quando uma ja
+  estava instalada. Agora a busca usa o
+  catalogo inteiro por pacote; catalogo
+  que nao carregou ganha aviso fixo com
+  Tentar de novo nos dois lados; a folha
+  Filtrar lista todo idioma das lojas
+  cadastradas com contagem e expansivel
+  mostrando as fontes do idioma,
+  instaladas marcadas.

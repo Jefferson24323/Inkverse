@@ -236,6 +236,9 @@ internal fun idGeradoFonteAnime(
 }
 
 internal fun rotuloIdioma(idioma: String): String = when (idioma) {
+    // INKVERSE pacote 296: codigo vazio tinha
+    // nome vazio e o idioma sumia da folha.
+    "" -> "Idioma da fonte"
     "all" -> "Múltiplos"
     "pt-BR" -> "Português (Brasil)"
     "pt" -> "Português"

@@ -125,7 +125,7 @@ class ExtensionsViewModel(
             (if (buscando) 0 else extensions.hiddenByLanguage) to
                 extensions.hiddenLanguages,
             if (buscando) 0 else extensions.hiddenByContentWarning,
-        )
+        ) to (extensions.catalogoTotal == 0)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
@@ -140,13 +140,14 @@ class ExtensionsViewModel(
         State(
             isLoading = items == null,
             isRefreshing = isRefreshing,
-            items = items?.first.orEmpty(),
+            items = items?.first?.first.orEmpty(),
             updates = updates,
             installer = installer,
             searchQuery = searchQuery,
-            hiddenByLanguage = items?.second?.first ?: 0,
-            hiddenLanguages = items?.second?.second.orEmpty(),
-            hiddenByContentWarning = items?.third ?: 0,
+            hiddenByLanguage = items?.first?.second?.first ?: 0,
+            hiddenLanguages = items?.first?.second?.second.orEmpty(),
+            hiddenByContentWarning = items?.first?.third ?: 0,
+            semCatalogo = items?.second ?: false,
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
@@ -325,6 +326,10 @@ class ExtensionsViewModel(
         val hiddenByLanguage: Int = 0,
         val hiddenLanguages: Set<String> = emptySet(),
         val hiddenByContentWarning: Int = 0,
+        // INKVERSE pacote 296: catalogo das lojas
+        // nao carregou; a tela avisa com tentar
+        // de novo em vez de so mostrar instalada.
+        val semCatalogo: Boolean = false,
     ) {
         val isEmpty = items.isEmpty()
     }

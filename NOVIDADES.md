@@ -20,6 +20,8 @@
 
 ## Português
 
+- Pesquisar fonte pra instalar agora acha tambem a copia de outra loja, mesmo ja tendo uma instalada com o mesmo nome. Se o catalogo das lojas nao carregar, a tela avisa e oferece tentar de novo. Na folha Filtrar, todo idioma das suas lojas aparece com a quantidade, e tocando em Fontes voce ve quais sao as fontes daquele idioma.
+
 - Agora da pra ordenar a biblioteca por quantos
   capitulos voce ja leu e, na de animes, por quantos
   episodios ja assistiu, na folha Ordenar.
@@ -143,6 +145,8 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Searching for a source to install now also finds the copy from another store, even if you already have one installed with the same name. If the store catalog fails to load, the screen says so and offers a retry. In the Filter sheet, every language from your stores shows with its count, and tapping Sources lists that language's sources.
 
 - You can now sort the library by how many chapters
   you have read and, in the anime library, by how

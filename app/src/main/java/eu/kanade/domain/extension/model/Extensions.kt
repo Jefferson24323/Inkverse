@@ -17,4 +17,9 @@ data class Extensions(
     // 18+ guardadas a parte, so pra busca explicita
     // achar. Sem busca, fora da lista como antes.
     val hiddenAvailable: List<Extension.Available> = emptyList(),
+    // INKVERSE pacote 296: tamanho bruto do
+    // catalogo das lojas, antes de tirar as ja
+    // instaladas. Zero e catalogo que nao
+    // carregou, nao "tudo ja instalado".
+    val catalogoTotal: Int = 0,
 )
