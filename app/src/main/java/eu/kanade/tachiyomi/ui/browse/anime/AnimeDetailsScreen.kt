@@ -779,22 +779,46 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 // baixar; o toque direto continua
                 // esperando a lista final pra entrar
                 // na maior qualidade (pacote 259).
-                val encontrados =
-                    buscarVideosEpisodioProgressivo(
-                        atual,
-                        animeAtual,
-                        episodio,
-                    ) { parciais ->
+                val aoChegarParciais:
+                    (List<VideoEscolhivel>) -> Unit = { parciais ->
                         if (minhaGeracao == geracaoVideos &&
                             modoFolhaBaixar
                         ) {
                             videos = parciais
                         }
                     }
+                var resultado =
+                    buscarVideosEpisodioProgressivoDetalhado(
+                        atual,
+                        animeAtual,
+                        episodio,
+                        aoChegarParciais,
+                    )
                 if (minhaGeracao != geracaoVideos) return@launch
+                // INKVERSE pacote 306: fonte que
+                // respondeu vazia ganha uma nova
+                // tentativa automatica; erro ou
+                // demora nao, pra nao dobrar a
+                // espera de quem ja esperou.
+                if (resultado.videos.isEmpty() &&
+                    resultado.podeTentarDeNovo
+                ) {
+                    resultado =
+                        buscarVideosEpisodioProgressivoDetalhado(
+                            atual,
+                            animeAtual,
+                            episodio,
+                            aoChegarParciais,
+                        )
+                    if (minhaGeracao != geracaoVideos) {
+                        return@launch
+                    }
+                }
+                val encontrados = resultado.videos
                 videos = encontrados
                 if (encontrados.isEmpty()) {
-                    erroVideos = "Nenhum servidor devolveu vídeo pra este episódio."
+                    erroVideos = resultado.motivoSemVideo
+                        ?: "Nenhum servidor devolveu vídeo pra este episódio."
                 } else if (!baixar) {
                     // INKVERSE pacote 259: toque normal
                     // entra direto no play, maior
@@ -824,7 +848,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         tocar(direto)
                         return@launch
                     }
-                    erroVideos = "Nenhum servidor devolveu vídeo pra este episódio."
+                    erroVideos = resultado.motivoSemVideo
+                        ?: "Nenhum servidor devolveu vídeo pra este episódio."
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -3574,6 +3599,96 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
+                        // INKVERSE pacote 306: sem
+                        // servidor nao e beco sem
+                        // saida: tentar de novo, abrir
+                        // a pagina na WebView (login
+                        // ou trava da fonte se resolve
+                        // la) ou procurar o titulo em
+                        // outra fonte instalada.
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement =
+                            Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    episodioEscolhido?.let {
+                                        buscarVideos(
+                                            it,
+                                            modoFolhaBaixar,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_tentar_de_novo,
+                                    ),
+                                )
+                            }
+                            val fonteHttp =
+                                carregada?.fonte as? AnimeHttpSource
+                            val atual = anime
+                            if (fonteHttp != null && atual != null) {
+                                TextButton(
+                                    onClick = {
+                                        val urlWeb = urlWebDoAnime(
+                                            fonteHttp,
+                                            atual,
+                                        )
+                                        if (urlWeb == null) {
+                                            context.toast(
+                                                "Esta fonte não deu o " +
+                                                    "endereço da página " +
+                                                    "deste anime.",
+                                            )
+                                        } else {
+                                            episodioEscolhido = null
+                                            modoFolhaBaixar = false
+                                            navigator.push(
+                                                WebViewRoute(
+                                                    url = urlWeb,
+                                                    initialTitle =
+                                                    atual.title,
+                                                    animeSourceId = fonteId,
+                                                ),
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            MR.strings
+                                                .action_open_in_web_view,
+                                        ),
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    val tituloBusca =
+                                        anime?.title.orEmpty()
+                                    episodioEscolhido = null
+                                    modoFolhaBaixar = false
+                                    navigator.popToRoot()
+                                    resultEventBus
+                                        .sendResult<TabEvent>(
+                                            TabEvent
+                                                .AnimeSearchQuery(
+                                                    tituloBusca,
+                                                ),
+                                        )
+                                },
+                            ) {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_procurar_outra_fonte,
+                                    ),
+                                )
+                            }
+                        }
                     }
                     else -> {
                         // INKVERSE pacote 291: ja da pra

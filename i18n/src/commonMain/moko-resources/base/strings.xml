@@ -2026,6 +2026,7 @@
     <string name="ink_tempo_da_contagem">Countdown time</string>
     <string name="ink_temporizador_pra_dormir">Sleep timer</string>
     <string name="ink_tentar_de_novo">Try again</string>
+    <string name="ink_procurar_outra_fonte">Search another source</string>
     <string name="ink_servidor_preferido_desta_fonte">Preferred server for this source</string>
     <string name="ink_servidor_preferido_resumo">Your choice wins when you tap an episode. Automatic enters the highest quality.</string>
     <string name="ink_servidor_automatico_maior_qualidade">Automatic (highest quality)</string>

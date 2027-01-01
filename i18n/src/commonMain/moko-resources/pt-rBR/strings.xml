@@ -1833,6 +1833,7 @@
     <string name="ink_tempo_da_contagem">Tempo da contagem</string>
     <string name="ink_temporizador_pra_dormir">Temporizador pra dormir</string>
     <string name="ink_tentar_de_novo">Tentar de novo</string>
+    <string name="ink_procurar_outra_fonte">Procurar em outra fonte</string>
     <string name="ink_servidor_preferido_desta_fonte">Servidor preferido desta fonte</string>
     <string name="ink_servidor_preferido_resumo">Sua escolha manda ao tocar no episódio. Automático entra na maior qualidade.</string>
     <string name="ink_servidor_automatico_maior_qualidade">Automático (maior qualidade)</string>

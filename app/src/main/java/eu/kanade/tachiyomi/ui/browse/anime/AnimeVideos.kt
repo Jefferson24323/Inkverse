@@ -30,6 +30,106 @@ data class VideoEscolhivel(
     val headers: Map<String, String>,
 )
 
+// INKVERSE pacote 306: resultado da busca de
+// servidores com o motivo quando nao vem
+// video. Antes o erro de cada servidor era
+// engolido em silencio e tudo virava o mesmo
+// "nenhum servidor devolveu video", sem dizer
+// se a fonte nao listou servidor, se nenhum
+// respondeu (timeout, Cloudflare, login), se
+// respondeu sem video ou se listou servidor
+// sem link tocavel. podeTentarDeNovo marca o
+// caso em que a fonte respondeu rapido e
+// vazia: ai vale uma nova tentativa automatica
+// sem dobrar espera de erro/demora.
+data class ResultadoBuscaVideos(
+    val videos: List<VideoEscolhivel>,
+    val motivoSemVideo: String?,
+    val podeTentarDeNovo: Boolean,
+)
+
+// INKVERSE pacote 306: lista de servidores do
+// episodio, com a fonte antiga pre-hoster
+// caindo pros videos direto do episodio, igual
+// era nas duas buscas.
+private suspend fun hostersDoEpisodio306(
+    carregada: FonteAnimeCarregada,
+    anime: SAnime,
+    episodio: SEpisode,
+): List<Hoster> {
+    val fonte = carregada.fonte
+    return try {
+        chamarFonte { fonte.getHosterList(anime, episodio) }
+    } catch (e: IllegalStateException) {
+        listOf(
+            Hoster(
+                hosterName = carregada.nome,
+                videoList = chamarFonte {
+                    fonte.getVideoList(episodio)
+                },
+            ),
+        )
+    }
+}
+
+// INKVERSE pacote 306: fecha o resultado so
+// com video tocavel e, se nao sobrou nenhum,
+// o motivo de verdade em portugues.
+private fun fecharResultadoVideos306(
+    hosters: List<Hoster>,
+    resultados: List<Pair<List<VideoEscolhivel>, Throwable?>>,
+): ResultadoBuscaVideos {
+    val todos = resultados.flatMap { it.first }
+    val tocaveis = todos.filter {
+        urlTocavel(it.video.videoUrl)
+    }
+    if (tocaveis.isNotEmpty()) {
+        return ResultadoBuscaVideos(tocaveis, null, false)
+    }
+    if (todos.isNotEmpty()) {
+        return ResultadoBuscaVideos(
+            emptyList(),
+            "A fonte listou servidor, mas nenhum " +
+                "devolveu um link de vídeo tocável " +
+                "pra este episódio. Tente de novo, " +
+                "abra na WebView ou procure em " +
+                "outra fonte.",
+            true,
+        )
+    }
+    if (hosters.isEmpty()) {
+        return ResultadoBuscaVideos(
+            emptyList(),
+            "A fonte não listou nenhum servidor " +
+                "pra este episódio. Pode ser " +
+                "episódio removido, travado por " +
+                "conta ou pagamento na fonte, ou a " +
+                "fonte mudou. Tente de novo, abra " +
+                "na WebView ou procure em outra " +
+                "fonte.",
+            true,
+        )
+    }
+    val erros = resultados.mapNotNull { it.second }
+    if (erros.size == hosters.size && erros.isNotEmpty()) {
+        return ResultadoBuscaVideos(
+            emptyList(),
+            "Nenhum servidor respondeu pra este " +
+                "episódio.\n" +
+                mensagemErroFonte(erros.first()),
+            false,
+        )
+    }
+    return ResultadoBuscaVideos(
+        emptyList(),
+        "A fonte respondeu, mas não devolveu " +
+            "vídeo pra este episódio. Tente de " +
+            "novo, abra na WebView ou procure em " +
+            "outra fonte.",
+        true,
+    )
+}
+
 /**
  * Busca os servidores do episodio na fonte e resolve cada video
  * (resolveVideo quando a fonte pede), servidores em paralelo e
@@ -40,24 +140,31 @@ suspend fun buscarVideosEpisodio(
     carregada: FonteAnimeCarregada,
     anime: SAnime,
     episodio: SEpisode,
-): List<VideoEscolhivel> = withContext(Dispatchers.IO) {
-    val fonte = carregada.fonte
-    val hosters = try {
-        chamarFonte { fonte.getHosterList(anime, episodio) }
-    } catch (e: IllegalStateException) {
-        // Fonte antiga (pre-hoster): videos direto do episodio.
-        listOf(
-            Hoster(
-                hosterName = carregada.nome,
-                videoList = chamarFonte { fonte.getVideoList(episodio) },
-            ),
-        )
-    }
-    coroutineScope {
+): List<VideoEscolhivel> =
+    buscarVideosEpisodioDetalhado(
+        carregada,
+        anime,
+        episodio,
+    ).videos
+
+// INKVERSE pacote 306: mesma busca, devolvendo
+// tambem o motivo quando nao vem video.
+suspend fun buscarVideosEpisodioDetalhado(
+    carregada: FonteAnimeCarregada,
+    anime: SAnime,
+    episodio: SEpisode,
+): ResultadoBuscaVideos = withContext(Dispatchers.IO) {
+    val hosters = hostersDoEpisodio306(
+        carregada,
+        anime,
+        episodio,
+    )
+    val resultados = coroutineScope {
         hosters.map { hoster ->
             async { resolverVideosDoHoster291(carregada, hoster) }
-        }.awaitAll().flatten()
+        }.awaitAll()
     }
+    fecharResultadoVideos306(hosters, resultados)
 }
 
 // INKVERSE pacote 291: resolve os videos de um
@@ -68,8 +175,9 @@ suspend fun buscarVideosEpisodio(
 private suspend fun resolverVideosDoHoster291(
     carregada: FonteAnimeCarregada,
     hoster: Hoster,
-): List<VideoEscolhivel> {
+): Pair<List<VideoEscolhivel>, Throwable?> {
     val fonte = carregada.fonte
+    var erroHoster: Throwable? = null
     val doHoster = try {
         chamarFonte {
             hoster.videoList ?: fonte.getVideoList(hoster)
@@ -77,9 +185,13 @@ private suspend fun resolverVideosDoHoster291(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
+        // INKVERSE pacote 306: o erro deste
+        // servidor sobe junto pra folha poder
+        // dizer o motivo, em vez de sumir.
+        erroHoster = e
         emptyList()
     }
-    return doHoster.map { video ->
+    val videos = doHoster.map { video ->
         val resolvido = if (!video.initialized &&
             fonte is AnimeHttpSource
         ) {
@@ -108,6 +220,7 @@ private suspend fun resolverVideosDoHoster291(
             headers = headers,
         )
     }
+    return videos to erroHoster
 }
 
 // INKVERSE pacote 291: servidores chegando aos
@@ -125,22 +238,33 @@ suspend fun buscarVideosEpisodioProgressivo(
     anime: SAnime,
     episodio: SEpisode,
     aoChegar: (List<VideoEscolhivel>) -> Unit,
-): List<VideoEscolhivel> = withContext(Dispatchers.IO) {
-    val fonte = carregada.fonte
-    val hosters = try {
-        chamarFonte { fonte.getHosterList(anime, episodio) }
-    } catch (e: IllegalStateException) {
-        // Fonte antiga (pre-hoster): videos direto
-        // do episodio, igual a busca comum.
-        listOf(
-            Hoster(
-                hosterName = carregada.nome,
-                videoList = chamarFonte { fonte.getVideoList(episodio) },
-            ),
-        )
-    }
+): List<VideoEscolhivel> =
+    buscarVideosEpisodioProgressivoDetalhado(
+        carregada,
+        anime,
+        episodio,
+        aoChegar,
+    ).videos
+
+// INKVERSE pacote 306: progressiva devolvendo
+// tambem o motivo quando nao vem video, e
+// parcial so com video tocavel.
+suspend fun buscarVideosEpisodioProgressivoDetalhado(
+    carregada: FonteAnimeCarregada,
+    anime: SAnime,
+    episodio: SEpisode,
+    aoChegar: (List<VideoEscolhivel>) -> Unit,
+): ResultadoBuscaVideos = withContext(Dispatchers.IO) {
+    val hosters = hostersDoEpisodio306(
+        carregada,
+        anime,
+        episodio,
+    )
     coroutineScope {
-        val chegadas = Channel<List<VideoEscolhivel>>(hosters.size)
+        val chegadas =
+            Channel<Pair<List<VideoEscolhivel>, Throwable?>>(
+                hosters.size,
+            )
         hosters.forEach { hoster ->
             launch {
                 chegadas.send(
@@ -148,14 +272,18 @@ suspend fun buscarVideosEpisodioProgressivo(
                 )
             }
         }
-        val acumulados = mutableListOf<VideoEscolhivel>()
+        val resultados =
+            mutableListOf<Pair<List<VideoEscolhivel>, Throwable?>>()
         repeat(hosters.size) {
-            acumulados += chegadas.receive()
-            if (acumulados.isNotEmpty()) {
-                aoChegar(acumulados.toList())
+            resultados += chegadas.receive()
+            val parciais = resultados
+                .flatMap { it.first }
+                .filter { urlTocavel(it.video.videoUrl) }
+            if (parciais.isNotEmpty()) {
+                aoChegar(parciais)
             }
         }
-        acumulados.toList()
+        fecharResultadoVideos306(hosters, resultados)
     }
 }
 

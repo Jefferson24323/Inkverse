@@ -3770,3 +3770,21 @@ texto novo, sem NOVIDADES, sem migracao.
   categoria/genero/grupo pelo mesmo
   textoTraduzido e titulo original como
   descricao acessivel do traduzido.
+
+## INKVERSE pacote 306
+- Episodio sem servidor com motivo e saida:
+  prints dele de 2027-01-01 17:16 (Jav
+  Guru buscando, JavGG folha sem servidor
+  sem motivo nem caminho manual). Servidor
+  preferido (298) e qualidade preferida
+  (54) so ordenam, nao filtram; prazo ja
+  existia (chamarFonte 90s, paralelo). O
+  erro de cada servidor era engolido em
+  silencio e video sem link tocavel
+  contava como encontrado. Agora a busca
+  devolve o motivo em portugues, so video
+  tocavel entra, fonte que respondeu vazia
+  tenta de novo uma vez sozinha e a folha
+  oferece Tentar de novo, Abrir na
+  WebView e Procurar em outra fonte
+  (texto novo nos tres idiomas).
