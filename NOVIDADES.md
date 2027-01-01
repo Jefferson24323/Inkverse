@@ -20,6 +20,8 @@
 
 ## Português
 
+- Busca dentro da fonte que nao encontra nada nao aparece mais como erro: mostra que nao achou, e o app tenta outras formas do texto (com e sem hifen, sem acento) antes de desistir.
+
 - Pesquisar fonte pra instalar agora acha tambem a copia de outra loja, mesmo ja tendo uma instalada com o mesmo nome. Se o catalogo das lojas nao carregar, a tela avisa e oferece tentar de novo. Na folha Filtrar, todo idioma das suas lojas aparece com a quantidade, e tocando em Fontes voce ve quais sao as fontes daquele idioma.
 
 - Agora da pra ordenar a biblioteca por quantos
@@ -145,6 +147,8 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Searching inside a source and finding nothing no longer shows as an error: it says nothing was found, and the app tries other forms of the text (with and without hyphen, without accents) before giving up.
 
 - Searching for a source to install now also finds the copy from another store, even if you already have one installed with the same name. If the store catalog fails to load, the screen says so and offers a retry. In the Filter sheet, every language from your stores shows with its count, and tapping Sources lists that language's sources.
 

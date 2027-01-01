@@ -421,6 +421,14 @@ fun AnimeSourceScreen(
                     filtros = filtrosObtidos
                 }
                 val novos = sanitizarAnimes(resultado.animes)
+                if (!proxima && modo == ListagemAnime.BUSCA &&
+                    texto.isNotBlank() && novos.isEmpty()
+                ) {
+                    // INKVERSE pacote 297: lista vazia na
+                    // busca tenta as variantes igual a
+                    // excecao de sem resultados.
+                    throw Exception("No more results found")
+                }
                 val urlsAntes = animes.map { it.url }.toSet()
                 animes = if (proxima) {
                     (animes + novos).distinctBy { it.url }
@@ -444,7 +452,83 @@ fun AnimeSourceScreen(
                 throw e
             } catch (e: Throwable) {
                 if (minhaGeracao != geracao) return@launch
-                if (proxima) {
+                if (ehSemResultadosFonte(e)) {
+                    // INKVERSE pacote 297: sem resultados
+                    // nao e erro. Na busca, tenta as
+                    // variantes do texto e uma vez sem
+                    // os filtros padrao da fonte, que
+                    // podem esconder tudo; so desiste
+                    // se nenhuma trouxer titulo.
+                    var achou = false
+                    if (!proxima && modo == ListagemAnime.BUSCA &&
+                        texto.isNotBlank()
+                    ) {
+                        val tentativas =
+                            variantesBuscaFonte(texto)
+                                .map { it to true } +
+                                listOf(texto to false)
+                        for ((termo, comFiltros) in tentativas) {
+                            if (achou) break
+                            try {
+                                val resultado = chamarFonte {
+                                    withContext(Dispatchers.IO) {
+                                        val lista = if (comFiltros) {
+                                            filtrosAtuais
+                                                ?: atual.fonte
+                                                    .getFilterList()
+                                        } else {
+                                            AnimeFilterList()
+                                        }
+                                        val uteis = AnimeFilterList(
+                                            lista.filter {
+                                                it !is AnimeFilter.Header &&
+                                                    it !is
+                                                        AnimeFilter.Separator
+                                            },
+                                        )
+                                        atual.fonte.getSearchAnime(
+                                            1,
+                                            termo,
+                                            uteis,
+                                        )
+                                    }
+                                }
+                                if (minhaGeracao != geracao) {
+                                    return@launch
+                                }
+                                val novos =
+                                    sanitizarAnimes(resultado.animes)
+                                if (novos.isNotEmpty()) {
+                                    animes = novos
+                                    pagina = 1
+                                    temProxima = resultado.hasNextPage
+                                    erro = null
+                                    erroPaginacao = null
+                                    achou = true
+                                }
+                            } catch (e2: CancellationException) {
+                                throw e2
+                            } catch (e2: Throwable) {
+                                if (!ehSemResultadosFonte(e2)) {
+                                    if (minhaGeracao == geracao) {
+                                        animes = emptyList()
+                                        erro = mensagemErroFonte(e2)
+                                    }
+                                    achou = true
+                                }
+                            }
+                        }
+                    }
+                    if (!achou) {
+                        if (proxima) {
+                            temProxima = false
+                        } else {
+                            animes = emptyList()
+                            temProxima = false
+                            erro = null
+                        }
+                    }
+                } else if (proxima) {
                     // Erro de paginacao aparece, com tentar de novo,
                     // em vez de a lista simplesmente parar.
                     erroPaginacao = mensagemErroFonte(e)

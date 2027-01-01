@@ -436,12 +436,55 @@ private class CarregadorFilhoPrimeiro(
     }
 }
 
+// INKVERSE pacote 297: fonte que sinaliza "sem
+// resultados" lancando excecao nao quebrou; e o
+// jeito dela dizer que nao achou nada ou que a
+// lista acabou. Isso vira estado vazio, nunca
+// tela de erro com detalhe tecnico cru.
+fun ehSemResultadosFonte(e: Throwable): Boolean =
+    generateSequence(e) { it.cause }.any { causa ->
+        val nome = causa.javaClass.simpleName
+        val mensagem = (causa.message ?: "").lowercase()
+        nome.contains("NoResults") ||
+            nome.contains("NoResult") ||
+            mensagem.contains("no more results") ||
+            mensagem.contains("no results") ||
+            mensagem.contains("no result found") ||
+            mensagem.contains("sem resultados") ||
+            mensagem.contains("nenhum resultado")
+    }
+
+// INKVERSE pacote 297: outras formas do mesmo
+// texto pra tentar antes de desistir da busca:
+// sem acento, hifen/sublinhado virando espaco e
+// tudo junto (codigo "Open-0604" acha "Open 0604"
+// e "Open0604", e o contrario tambem).
+fun variantesBuscaFonte(texto: String): List<String> {
+    val semAcento = java.text.Normalizer.normalize(
+        texto,
+        java.text.Normalizer.Form.NFD,
+    ).replace(Regex("\\p{Mn}+"), "")
+    val comEspaco = semAcento
+        .replace('-', ' ')
+        .replace('_', ' ')
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    val junto = comEspaco.replace(" ", "")
+    return listOf(semAcento, comEspaco, junto)
+        .map { it.trim() }
+        .filter { it.isNotBlank() && it != texto }
+        .distinct()
+}
+
 /**
  * Mensagem em português pra erro vindo de dentro da fonte. A
  * mensagem principal nunca e o e.message cru (costuma vir em ingles
  * e tecnico); ele vai separado, como detalhe tecnico.
  */
 fun mensagemErroFonte(e: Throwable): String {
+    if (ehSemResultadosFonte(e)) {
+        return "Nenhum resultado encontrado nesta fonte."
+    }
     if (e is DeadTorrentException) {
         return "Este torrent está sem fontes (peers) no momento, " +
             "então não dá pra tocar agora. Tente de novo mais " +

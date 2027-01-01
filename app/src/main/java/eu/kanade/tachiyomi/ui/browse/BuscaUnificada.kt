@@ -70,6 +70,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.SeloNaBibliotecaAnime
 import eu.kanade.tachiyomi.ui.browse.anime.buscarAnimesAteVisivel
 import eu.kanade.tachiyomi.ui.browse.anime.carregarFixadas
 import eu.kanade.tachiyomi.ui.browse.anime.chamarFonte
+import eu.kanade.tachiyomi.ui.browse.anime.ehSemResultadosFonte
 import eu.kanade.tachiyomi.ui.browse.anime.mensagemErroFonte
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
 import eu.kanade.tachiyomi.ui.browse.anime.ocultarNaBibliotecaAnime
@@ -832,7 +833,13 @@ private suspend fun buscarNaFonteManga(
             // INKVERSE pacote 276: mesma mensagem
             // em portugues do lado anime, sem o
             // erro tecnico cru em ingles na tela.
-            erro = mensagemErroFonte(e).substringBefore("\n"),
+            // INKVERSE pacote 297: sem resultados
+            // e vazio, nao erro.
+            erro = if (ehSemResultadosFonte(e)) {
+                null
+            } else {
+                mensagemErroFonte(e).substringBefore("\n")
+            },
             carregando = false,
         )
     }

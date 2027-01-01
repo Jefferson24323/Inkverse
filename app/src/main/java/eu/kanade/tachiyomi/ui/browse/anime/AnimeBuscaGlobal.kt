@@ -353,8 +353,16 @@ fun AnimeBuscaGlobalContent(
                                 } catch (e: Throwable) {
                                     ResultadoBuscaGlobal(
                                         fonte = carregada,
-                                        erro = mensagemErroFonte(e)
-                                            .substringBefore("\n"),
+                                        // INKVERSE pacote 297: sem
+                                        // resultados e vazio, nao erro.
+                                        erro = if (
+                                            ehSemResultadosFonte(e)
+                                        ) {
+                                            null
+                                        } else {
+                                            mensagemErroFonte(e)
+                                                .substringBefore("\n")
+                                        },
                                         carregando = false,
                                     )
                                 }

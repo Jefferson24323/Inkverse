@@ -3653,3 +3653,17 @@ texto novo, sem NOVIDADES, sem migracao.
   cadastradas com contagem e expansivel
   mostrando as fontes do idioma,
   instaladas marcadas.
+
+## INKVERSE pacote 297
+- Busca na fonte sem resultados nao e erro:
+  fonte que sinaliza "sem resultados" por
+  excecao (ex.: "No more results found")
+  agora vira estado vazio claro nos dois
+  lados (tela da fonte, busca global e busca
+  unica de anime; fonte aberta de manga),
+  sem detalhe tecnico cru. A busca tenta
+  variantes do texto (sem acento, hifen
+  virando espaco, tudo junto) e uma vez sem
+  os filtros padrao da fonte antes de
+  desistir. Erro de verdade continua erro
+  com tentar de novo.
