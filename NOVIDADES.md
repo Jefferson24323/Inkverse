@@ -21,6 +21,8 @@
 
 ## Português
 
+- Textos que apareciam em inglês agora estão em português: backup de animes, desinstalar extensão, classificação de conteúdo, rolagem automática do leitor e filtros de imagem, entre outros.
+
 - A conta INKVERSE ganhou Sincronização: com a conta conectada, tocar nela grava o seu perfil na sua conta e lê de volta, só o seu. Nada da sua biblioteca sobe nesta etapa, e sem conta o app continua funcionando inteiro.
 
 - Criar conta com endereço de projeto que não existe agora diz isso na tela, em português, em vez de culpar sua internet: confira a URL salva letra por letra e se o projeto está ativo no painel do Supabase. O erro também fica escrito inteiro dentro da janela de entrar, sem cortar.
@@ -32,6 +34,8 @@
 - Pesquisar anime agora procura só nas fontes de anime instaladas, e pesquisar mangá só nas de mangá: o progresso não conta mais centenas de fontes do outro lado. No chip Todos continua procurando nos dois.
 
 ## English
+
+- Texts that showed in English are now in Portuguese: anime backup, uninstalling extensions, content rating, reader auto scroll and image filters, among others.
 
 - The INKVERSE account gained Synchronization: with the account connected, tapping it saves your profile to your account and reads it back, only yours. Nothing from your library is sent in this step, and without an account the app keeps working in full.
 

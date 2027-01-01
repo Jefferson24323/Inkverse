@@ -3825,3 +3825,17 @@ texto novo, sem NOVIDADES, sem migracao.
   tres idiomas). Proximas fatias:
   preferencias, listas, progresso em
   lotes, perfil editavel, Comunidade.
+
+## INKVERSE pacote 309
+- Traducoes que faltavam em portugues,
+  achadas lendo o zip que ele mandou em
+  2027-01-01 17:33: o zip era foto do
+  main no 305, atras do 306 (diferenca de
+  8 arquivos, todos do 306), nada novo
+  nele e nada subiu dele. No codigo
+  atual, 46 textos da base sem traducao
+  em pt-rBR e pt apareciam em ingles;
+  traduzidos os 46 nos dois portugueses,
+  sem mexer em codigo nem na base.
+  Registrado: pt com outros 84 textos
+  sem traducao que o pt-rBR ja tem.
