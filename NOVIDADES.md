@@ -21,4 +21,8 @@
 
 ## Português
 
+- Pesquisar anime agora procura só nas fontes de anime instaladas, e pesquisar mangá só nas de mangá: o progresso não conta mais centenas de fontes do outro lado. No chip Todos continua procurando nos dois.
+
 ## English
+
+- Searching anime now only searches installed anime sources, and searching manga only manga sources: progress no longer counts hundreds of sources from the other side. The All chip still searches both.

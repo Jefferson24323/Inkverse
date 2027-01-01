@@ -178,6 +178,8 @@ private class BuscaUnificadaEstado(
     val buscando = mutableStateOf(false)
     val carregandoFontes = mutableStateOf(true)
     val totalFontes = mutableIntStateOf(0)
+    val totalManga = mutableIntStateOf(0)
+    val totalAnime = mutableIntStateOf(0)
     val tarefa = mutableStateOf<Job?>(null)
     val geracao = mutableIntStateOf(0)
     val iniciado = mutableStateOf(false)
@@ -235,6 +237,8 @@ fun BuscaUnificadaScreen(
     var buscando by estadoBusca.buscando
     var carregandoFontes by estadoBusca.carregandoFontes
     var totalFontes by estadoBusca.totalFontes
+    var totalManga by estadoBusca.totalManga
+    var totalAnime by estadoBusca.totalAnime
     var tarefa by estadoBusca.tarefa
     var geracao by estadoBusca.geracao
 
@@ -283,7 +287,10 @@ fun BuscaUnificadaScreen(
         )
     }
 
-    fun executarBusca(textoAlvo: String) {
+    fun executarBusca(
+        textoAlvo: String,
+        midiaAlvo: Int = midia,
+    ) {
         val texto = textoAlvo.trim()
         if (texto.isBlank()) return
         geracao++
@@ -292,8 +299,22 @@ fun BuscaUnificadaScreen(
         termoBuscado = texto
         tarefa = escopo.launch {
             try {
-                val mangas = fontesManga()
-                val animes = fontesAnime()
+                // INKVERSE pacote 304: so o lado do
+                // chip e consultado e contado. Antes
+                // os dois lados buscavam sempre e o
+                // chip so escondia grupo na tela, entao
+                // pesquisar anime contava centenas de
+                // fontes de manga no progresso.
+                val mangas = if (midiaAlvo == MIDIA_ANIME) {
+                    emptyList()
+                } else {
+                    fontesManga()
+                }
+                val animes = if (midiaAlvo == MIDIA_MANGA) {
+                    emptyList()
+                } else {
+                    fontesAnime()
+                }
                 val iniciais = mangas.map { fonte ->
                     ResultadoBuscaUnificada(
                         midia = MIDIA_MANGA,
@@ -363,7 +384,13 @@ fun BuscaUnificadaScreen(
         if (AnimeFontes.fontes.isEmpty()) {
             AnimeFontes.carregar(context)
         }
-        totalFontes = fontesManga().size + fontesAnime().size
+        totalManga = fontesManga().size
+        totalAnime = fontesAnime().size
+        totalFontes = when (midia) {
+            MIDIA_MANGA -> totalManga
+            MIDIA_ANIME -> totalAnime
+            else -> totalManga + totalAnime
+        }
         carregandoFontes = false
         if (termoInicial.isNotBlank()) {
             executarBusca(termoInicial)
@@ -569,7 +596,20 @@ fun BuscaUnificadaScreen(
                 ).forEach { (valor, rotulo) ->
                     FilterChip(
                         selected = midia == valor,
-                        onClick = { midia = valor },
+                        onClick = {
+                            midia = valor
+                            totalFontes = when (valor) {
+                                MIDIA_MANGA -> totalManga
+                                MIDIA_ANIME -> totalAnime
+                                else -> totalManga + totalAnime
+                            }
+                            if (termoBuscado.isNotBlank()) {
+                                executarBusca(
+                                    termoBuscado,
+                                    valor,
+                                )
+                            }
+                        },
                         label = {
                             Text(stringResource(rotulo))
                         },

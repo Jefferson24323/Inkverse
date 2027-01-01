@@ -3739,3 +3739,17 @@ texto novo, sem NOVIDADES, sem migracao.
   do layout movida pro corpo da tela.
   Varredura da leva 276-302 pelo mesmo
   tipo nao achou outro caso no modulo app.
+
+## INKVERSE pacote 304
+- Busca unica so no lado do chip: print dele
+  de 2027-01-01 17:12 com progresso 41/559
+  pesquisando anime. Fonte nao instalada
+  nao entrava (manga das extensoes
+  carregadas, anime dos pacotes instalados;
+  catalogo do 296 ficou na aba Extensoes);
+  as 559 eram manga + anime somados, porque
+  a busca consultava os dois lados sempre e
+  o chip so escondia grupo. Agora consulta
+  e conta so o lado escolhido (Todos = os
+  dois), trocar o chip refaz a busca e o
+  total inicial e o do lado.
