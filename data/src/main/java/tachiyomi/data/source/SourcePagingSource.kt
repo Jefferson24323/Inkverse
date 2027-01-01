@@ -6,7 +6,9 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -84,8 +86,21 @@ abstract class BaseSourcePagingSource(
             while (temProxima &&
                 paginaAtual - page < MAX_PAGINAS_OCULTAS
             ) {
-                val mangasPage = withContext(Dispatchers.IO) {
-                    requestNextPage(source, paginaAtual.toInt())
+                // INKVERSE pacote 269: prazo por pagina,
+                // igual ao chamarFonte do anime. Fonte
+                // travada fora da rede vira erro com
+                // tentar de novo, nao carregando eterno.
+                val mangasPage = try {
+                    withTimeout(TIMEOUT_FONTE_MS) {
+                        withContext(Dispatchers.IO) {
+                            requestNextPage(source, paginaAtual.toInt())
+                        }
+                    }
+                } catch (e: TimeoutCancellationException) {
+                    throw java.util.concurrent.TimeoutException(
+                        "A fonte demorou demais pra responder. " +
+                            "Tente de novo.",
+                    )
                 }
                 if (mangasPage.mangas.isEmpty()) {
                     if (primeira) throw NoResultsException()
@@ -97,6 +112,15 @@ abstract class BaseSourcePagingSource(
                     .map { it.toDomainManga(source.id) }
                     .filter { seenManga.add(it.url) }
                     .let { networkToLocalManga(it) }
+                // INKVERSE pacote 269: pagina sem titulo
+                // novo e fonte repetindo a mesma pagina
+                // com hasNextPage verdadeiro; sem parar
+                // aqui, o Paging pede pagina vazia sem
+                // fim e a tela fica carregando.
+                if (manga.isEmpty()) {
+                    temProxima = false
+                    break
+                }
                 visiveis += if (hideInLibraryItems) {
                     manga.filter { !it.favorite }
                 } else {
@@ -137,3 +161,7 @@ class NoResultsException : Exception()
 // atras de titulo fora da biblioteca por
 // carregamento, igual ao lado anime.
 private const val MAX_PAGINAS_OCULTAS = 10L
+
+// INKVERSE pacote 269: prazo de uma pagina da
+// fonte, igual aos 90s do chamarFonte do anime.
+private const val TIMEOUT_FONTE_MS = 90_000L

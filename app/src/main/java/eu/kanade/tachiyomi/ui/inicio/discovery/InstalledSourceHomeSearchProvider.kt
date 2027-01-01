@@ -8,6 +8,7 @@ import app.inkverse.feature.read.domain.ReadContentClassifier
 import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import tachiyomi.domain.source.service.SourceManager
 
 /** Searches one installed online catalogue source and adapts its results to Home discovery. */
@@ -20,7 +21,13 @@ class InstalledSourceHomeSearchProvider(
     override suspend fun search(query: String): List<HomeCatalogSourceEntry> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
 
-        source.getSearchManga(1, query, source.getFilterList()).mangas.mapNotNull { manga ->
+        // INKVERSE pacote 269: prazo na fonte da
+        // descoberta; estourou, a secao segue sem
+        // esta fonte em vez de ficar carregando.
+        val pagina = withTimeoutOrNull(60_000) {
+            source.getSearchManga(1, query, source.getFilterList())
+        } ?: return@withContext emptyList()
+        pagina.mangas.mapNotNull { manga ->
             val title = manga.title.trim()
             val contentId = manga.url.trim()
             if (title.isEmpty() || contentId.isEmpty()) return@mapNotNull null

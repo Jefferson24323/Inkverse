@@ -3296,3 +3296,12 @@ texto novo, sem NOVIDADES, sem migracao.
   antiga, recusa Secret/service_role com motivo
   na tela e o dialogo de URL/chave explica
   quando o OK esta cinza.
+
+## INKVERSE pacote 269
+- Fonte nao fica carregando infinitamente: prazo
+  de 90s em todo carregamento de fonte do manga
+  (fonte aberta, busca global, detalhes/capitulos,
+  descoberta do Inicio), igual ao anime, virando
+  erro com tentar de novo; paginacao dos dois
+  lados para quando a fonte repete a pagina ou
+  devolve vazia com proxima pagina.

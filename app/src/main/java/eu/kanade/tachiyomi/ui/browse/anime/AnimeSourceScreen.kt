@@ -421,13 +421,23 @@ fun AnimeSourceScreen(
                     filtros = filtrosObtidos
                 }
                 val novos = sanitizarAnimes(resultado.animes)
+                val urlsAntes = animes.map { it.url }.toSet()
                 animes = if (proxima) {
                     (animes + novos).distinctBy { it.url }
                 } else {
                     novos
                 }
                 pagina = paginaAlvo
-                temProxima = resultado.hasNextPage && novos.isNotEmpty()
+                // INKVERSE pacote 269: fonte repetindo a
+                // mesma pagina com hasNextPage verdadeiro
+                // nao tem proxima de verdade; sem isto a
+                // paginacao pede pagina igual sem fim.
+                temProxima = resultado.hasNextPage &&
+                    if (proxima) {
+                        novos.any { it.url !in urlsAntes }
+                    } else {
+                        novos.isNotEmpty()
+                    }
                 erro = null
                 erroPaginacao = null
             } catch (e: CancellationException) {

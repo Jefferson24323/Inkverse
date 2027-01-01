@@ -757,8 +757,12 @@ private suspend fun buscarNaFonteManga(
                 context.appGraph.networkToLocalManga(obras)
             }
             val urlsVistas = acumuladas.map { it.url }.toSet()
-            acumuladas += locais.filter { it.url !in urlsVistas }
-            temProxima = pagina.hasNextPage && obras.isNotEmpty()
+            val novosLocais = locais.filter { it.url !in urlsVistas }
+            acumuladas += novosLocais
+            // INKVERSE pacote 269: pagina repetida ou
+            // vazia com hasNextPage verdadeiro para o
+            // laco, igual ao lado anime.
+            temProxima = pagina.hasNextPage && novosLocais.isNotEmpty()
             if (!ocultar ||
                 acumuladas.any { it.favoriteAt == null }
             ) {

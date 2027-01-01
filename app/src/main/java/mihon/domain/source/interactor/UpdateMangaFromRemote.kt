@@ -10,9 +10,11 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import logcat.LogPriority
 import mihon.domain.manga.model.toDomain
 import mihon.domain.source.models.RemoteMangaUpdate
@@ -68,12 +70,18 @@ class UpdateMangaFromRemote(
         try {
             val chapters = chapterRepository.getChapterByMangaId(manga.id)
                 .sortedBy { it.sourceOrder }
-            val update = source.getMangaUpdate(
-                manga = manga.toSManga(),
-                chapters = chapters.map(Chapter::toSChapter),
-                fetchDetails = true,
-                fetchChapters = updateChapters,
-            )
+            // INKVERSE pacote 269: prazo na chamada da
+            // fonte, igual ao anime; fonte travada vira
+            // falha com mensagem, nao carregando eterno
+            // nos detalhes.
+            val update = withTimeout(90_000) {
+                source.getMangaUpdate(
+                    manga = manga.toSManga(),
+                    chapters = chapters.map(Chapter::toSChapter),
+                    fetchDetails = true,
+                    fetchChapters = updateChapters,
+                )
+            }
             val newChapters = coroutineScope {
                 val sourceChapters = async { update.chapters() }
                 val fetchedManga = update.manga()
@@ -95,6 +103,12 @@ class UpdateMangaFromRemote(
             val updatedManga = mangaRepository.getMangaById(manga.id)
 
             Result.success(RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters))
+        } catch (e: TimeoutCancellationException) {
+            val erro = java.util.concurrent.TimeoutException(
+                "A fonte demorou demais pra responder. Tente de novo.",
+            )
+            logcat(LogPriority.ERROR, erro)
+            Result.failure(erro)
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             Result.failure(e)

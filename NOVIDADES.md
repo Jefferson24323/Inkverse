@@ -19,6 +19,12 @@
 
 ## Português
 
+- Algumas fontes ficavam carregando
+  infinitamente. Agora todo carregamento de
+  fonte tem prazo: se a fonte nao responder,
+  aparece o aviso de que demorou demais, com
+  tentar de novo, em vez de girar sem parar.
+
 - A tela da conta agora aceita a chave
   Publishable nova do Supabase, a que começa
   com sb_publishable_, além da anon antiga.
@@ -26,6 +32,12 @@
   a chave Secret continua recusada.
 
 ## English
+
+- Some sources kept loading forever. Now
+  every source load has a deadline: if the
+  source does not answer, you get the took-too-
+  long message with try again, instead of
+  spinning forever.
 
 - The account screen now accepts the new
   Supabase Publishable key, the one starting

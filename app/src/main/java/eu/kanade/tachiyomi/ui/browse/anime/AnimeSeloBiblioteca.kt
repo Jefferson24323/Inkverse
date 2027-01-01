@@ -177,6 +177,7 @@ suspend fun buscarAnimesAteVisivel(
     val ocultar = ocultarNaBibliotecaAnimeAgora(context)
     val acumulados = mutableListOf<SAnime>()
     var pagina = 1
+    var unicosAntes = 0
     while (true) {
         val resultado = buscarPagina(pagina)
         acumulados += sanitizarAnimes(resultado.animes)
@@ -194,12 +195,18 @@ suspend fun buscarAnimesAteVisivel(
             emptySet()
         }
         val visiveis = unicos.filter { it.url !in naBiblioteca }
+        // INKVERSE pacote 269: pagina repetida ou
+        // vazia com hasNextPage verdadeiro para aqui,
+        // sem gastar o teto de paginas no prazo de
+        // cada uma.
         if (visiveis.isNotEmpty() || !resultado.hasNextPage ||
-            pagina >= MAX_PAGINAS_OCULTAS_AUTOMATICAS
+            pagina >= MAX_PAGINAS_OCULTAS_AUTOMATICAS ||
+            unicos.size == unicosAntes
         ) {
             val ocultos = unicos.filter { it.url in naBiblioteca }
             return (visiveis + ocultos).take(limite)
         }
+        unicosAntes = unicos.size
         pagina++
     }
 }

@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.manga.interactor.GetManga
@@ -163,8 +165,24 @@ abstract class SearchViewModel(
                     }
 
                     try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query, source.getFilterList())
+                        // INKVERSE pacote 269: prazo por fonte,
+                        // igual ao anime; fonte travada vira
+                        // erro na fileira, nao carregando eterno.
+                        val page = try {
+                            withTimeout(90_000) {
+                                withContext(coroutineDispatcher) {
+                                    source.getSearchManga(
+                                        1,
+                                        query,
+                                        source.getFilterList(),
+                                    )
+                                }
+                            }
+                        } catch (e: TimeoutCancellationException) {
+                            throw java.util.concurrent.TimeoutException(
+                                "A fonte demorou demais pra responder. " +
+                                    "Tente de novo.",
+                            )
                         }
 
                         val titles = page.mangas
