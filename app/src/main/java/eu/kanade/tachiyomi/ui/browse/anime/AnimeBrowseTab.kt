@@ -627,7 +627,9 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
     val escopo = rememberCoroutineScope()
     return TabContent(
         titleRes = MR.strings.label_sources,
-        searchEnabled = true,
+        // INKVERSE pacote 275: sem icone de pesquisa
+        // na barra - a pesquisa de fonte salva e o
+        // campo da tela, igual ao manga e ao print.
         actions = listOf(
             // INKVERSE (auditoria 40): feed de buscas salvas
             // no topo de Fontes, ao lado da busca global. No

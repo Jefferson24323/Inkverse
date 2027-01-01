@@ -3357,3 +3357,14 @@ texto novo, sem NOVIDADES, sem migracao.
   pacote 271 usava mas nao criou (a guarda da
   criacao colidiu com o uso e pulou em
   silencio). Sem mudanca de comportamento.
+
+## INKVERSE pacote 275
+- Navegar de anime igual ao print dele e ao
+  lado manga: sem busca duplicada no topo da
+  aba Fontes, campo de pesquisa de fonte
+  salva em pilula com botao 18+ da mesma
+  altura, titulos de secao pelo idioma,
+  toque longo com Fixar/Desativar e, no
+  layout principal, cartao neon com Recentes
+  em pilula, alfinete em circulo e cartao
+  Fontes Disponiveis com a contagem.

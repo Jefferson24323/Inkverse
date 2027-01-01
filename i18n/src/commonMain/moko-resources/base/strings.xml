@@ -2365,4 +2365,6 @@
     <string name="ink_nenhuma_qualidade_encontrada">No other quality found for this episode.</string>
     <string name="ink_qualidade_atual">current</string>
     <string name="ink_tentando_outro_servidor">This server failed; trying the next one...</string>
+    <string name="ink_ativar">Enable</string>
+    <string name="ink_fontes_disponiveis_sub_anime">Explore your favorite anime sources</string>
 </resources>

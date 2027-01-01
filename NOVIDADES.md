@@ -20,6 +20,14 @@
 
 ## Português
 
+- O Navegar de animes ficou igual ao de
+  mangas: pesquisa de fonte salva em
+  pilula com o botao 18+ do lado, sem
+  busca duplicada no topo, toque longo
+  na fonte pra fixar ou desativar e, no
+  visual principal, cartao com a
+  contagem das fontes.
+
 - A conta ficou mais facil de ligar: o
   endereco do projeto e arrumado sozinho ao
   colar, da pra conferir o que ficou salvo
@@ -39,6 +47,13 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Anime Browse now matches manga Browse:
+  saved-source search in a pill with the
+  18+ button beside it, no duplicated
+  search at the top, long-press a source
+  to pin or disable it and, in the main
+  look, a card with the source count.
 
 - The account got easier to connect: the
   project address is fixed up automatically

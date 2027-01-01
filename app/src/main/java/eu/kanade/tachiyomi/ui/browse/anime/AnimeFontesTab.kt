@@ -4,7 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,27 +16,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,11 +53,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.theme.LocalAppLayout
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.RocketLaunch
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.Keep
@@ -146,6 +163,68 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
         if (!estado.iniciou) estado.atualizar(context, escopo)
     }
     ObservarInstalacoesAnime(estado)
+
+    // INKVERSE pacote 275: toque longo na fonte abre
+    // as opcoes, igual ao lado manga.
+    var fonteOpcoes by remember { mutableStateOf<FonteAnime?>(null) }
+    fonteOpcoes?.let { fonte ->
+        val fixadaOpcao = fonte.chaveFixada in estado.fixadas ||
+            fonte.pacote in estado.fixadas
+        val desativadaOpcao = fonte.chaveFixada in
+            estado.fontesDesativadas
+        AlertDialog(
+            onDismissRequest = { fonteOpcoes = null },
+            title = { Text(fonte.nome) },
+            text = {
+                Column {
+                    Text(
+                        text = stringResource(
+                            if (fixadaOpcao) {
+                                MR.strings.action_unpin
+                            } else {
+                                MR.strings.action_pin
+                            },
+                        ),
+                        modifier = Modifier
+                            .clickable {
+                                estado.alternarFixada(
+                                    context,
+                                    fonte.chaveFixada,
+                                )
+                                fonteOpcoes = null
+                            }
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (desativadaOpcao) {
+                                MR.strings.ink_ativar
+                            } else {
+                                MR.strings.action_disable
+                            },
+                        ),
+                        modifier = Modifier
+                            .clickable {
+                                estado.alternarFonteDesativada(
+                                    context,
+                                    fonte.chaveFixada,
+                                )
+                                fonteOpcoes = null
+                            }
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { fonteOpcoes = null }) {
+                    Text(stringResource(MR.strings.action_cancel))
+                }
+            },
+        )
+    }
 
     // Fase 2b: fontes carregadas de verdade (nome/idioma da propria
     // fonte) + extensoes que falharam, com o motivo.
@@ -291,7 +370,10 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            OutlinedTextField(
+            // INKVERSE pacote 275: campo preenchido em
+            // pilula e botao 18+ da mesma altura, igual
+            // ao print dele.
+            TextField(
                 value = estado.buscaFontes.orEmpty(),
                 onValueChange = { estado.buscaFontes = it },
                 singleLine = true,
@@ -309,17 +391,59 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                     )
                 },
                 shape = RoundedCornerShape(50),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme
+                        .colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme
+                        .colorScheme.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            FilterChip(
-                selected = estado.soAdultasFontes,
-                onClick = {
-                    estado.soAdultasFontes =
-                        !estado.soAdultasFontes
-                },
-                label = { Text("18+") },
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .then(
+                        if (estado.soAdultasFontes) {
+                            Modifier.background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                            )
+                        } else {
+                            Modifier.border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme
+                                    .outlineVariant,
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                        },
+                    )
+                    .clickable {
+                        estado.soAdultasFontes =
+                            !estado.soAdultasFontes
+                    }
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text = "18+",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (estado.soAdultasFontes) {
+                        Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
         }
         if (estado.carregandoFontes) {
             Text(
@@ -402,9 +526,95 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                         bottom = contentPadding.calculateBottomPadding() + 16.dp,
                     ),
                 ) {
+                    if (LocalAppLayout.current == AppLayout.INKVERSE) {
+                        item(key = "fontes-disponiveis-anime") {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme
+                                    .surfaceContainerLow,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF7C3AED),
+                                            Color(0xFF06B6D4),
+                                        ),
+                                    ),
+                                ),
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = 4.dp,
+                                ),
+                            ) {
+                                Row(
+                                    verticalAlignment =
+                                    Alignment.CenterVertically,
+                                    modifier = Modifier.padding(14.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbols
+                                            .Rounded.RocketLaunch,
+                                        contentDescription = null,
+                                        tint = Color(0xFF06B6D4),
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_fontes_disponiveis,
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_fontes_disponiveis_sub_anime,
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.bodySmall,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(
+                                                brush = Brush
+                                                    .horizontalGradient(
+                                                        listOf(
+                                                            Color(0xFF7C3AED),
+                                                            Color(0xFF06B6D4),
+                                                        ),
+                                                    ),
+                                            )
+                                            .padding(
+                                                horizontal = 12.dp,
+                                                vertical = 4.dp,
+                                            ),
+                                    ) {
+                                        Text(
+                                            text = fontes.size.toString(),
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme
+                                                .typography.labelLarge,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (ultimaUtilizada != null) {
                         item(key = "secao-ultima-utilizada") {
-                            TituloSecao("Última utilizada")
+                            TituloSecao(stringResource(MR.strings.last_used_source))
                         }
                         item(key = "ultima|" + ultimaUtilizada.chave) {
                             ItemFonteAnime(
@@ -422,11 +632,20 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                                 onRecentes = {
                                     abrirFonteRecentes(ultimaUtilizada)
                                 },
+                                onLongClick = {
+                                    fonteOpcoes = ultimaUtilizada
+                                },
                             )
                         }
                     }
                     if (fixadas.isNotEmpty()) {
-                        item(key = "secao-fixadas") { TituloSecao("Fixado") }
+                        item(key = "secao-fixadas") {
+                            TituloSecao(
+                                stringResource(
+                                    MR.strings.pinned_sources,
+                                ),
+                            )
+                        }
                         items(fixadas, key = { it.chave }) { fonte ->
                             ItemFonteAnime(
                                 fonte = fonte,
@@ -436,6 +655,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                                 },
                                 onClick = { abrirFonte(fonte) },
                                 onRecentes = { abrirFonteRecentes(fonte) },
+                                onLongClick = { fonteOpcoes = fonte },
                             )
                         }
                     }
@@ -452,6 +672,7 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                                 },
                                 onClick = { abrirFonte(fonte) },
                                 onRecentes = { abrirFonteRecentes(fonte) },
+                                onLongClick = { fonteOpcoes = fonte },
                             )
                         }
                     }
@@ -468,14 +689,26 @@ internal fun ItemFonteAnime(
     onFixar: () -> Unit,
     onClick: () -> Unit = {},
     onRecentes: () -> Unit = {},
+    onLongClick: () -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
+    val principal = LocalAppLayout.current == AppLayout.INKVERSE
     // INKVERSE pacote 203 (print dele): fonte em
     // cartao arredondado, igual a referencia, com
     // Recentes, engrenagem e pin dentro do cartao.
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(if (principal) 18.dp else 16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (principal) {
+            BorderStroke(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
+                ),
+            )
+        } else {
+            null
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -483,7 +716,10 @@ internal fun ItemFonteAnime(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -541,11 +777,58 @@ internal fun ItemFonteAnime(
                 }
             }
             if (fonte.erro == null && fonte.suportaRecentes) {
-                TextButton(onClick = onRecentes) {
-                    Text(
-                        text = stringResource(MR.strings.ink_recentes),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                if (principal) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF06B6D4),
+                                    ),
+                                ),
+                                shape = RoundedCornerShape(50),
+                            )
+                            .clickable(onClick = onRecentes)
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 6.dp,
+                            ),
+                    ) {
+                        Row(
+                            verticalAlignment =
+                            Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_recentes,
+                                ),
+                                style = MaterialTheme
+                                    .typography.labelLarge,
+                                color = MaterialTheme
+                                    .colorScheme.onSurface,
+                            )
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    TextButton(onClick = onRecentes) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_recentes,
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
             // INKVERSE (auditoria 54): engrenagem em toda fonte
@@ -568,24 +851,60 @@ internal fun ItemFonteAnime(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onFixar) {
-                Icon(
-                    imageVector = if (fixada) {
-                        MaterialSymbols.RoundedFilled.Keep
-                    } else {
-                        MaterialSymbols.Rounded.Keep
-                    },
-                    contentDescription = if (fixada) {
-                        stringResource(MR.strings.ink_desafixar)
-                    } else {
-                        stringResource(MR.strings.ink_fixar)
-                    },
-                    tint = if (fixada) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
+            if (principal) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFF7C3AED),
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IconButton(onClick = onFixar) {
+                        Icon(
+                            imageVector = if (fixada) {
+                                MaterialSymbols.RoundedFilled.Keep
+                            } else {
+                                MaterialSymbols.Rounded.Keep
+                            },
+                            contentDescription = if (fixada) {
+                                stringResource(MR.strings.ink_desafixar)
+                            } else {
+                                stringResource(MR.strings.ink_fixar)
+                            },
+                            tint = if (fixada) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme
+                                    .onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            } else {
+                IconButton(onClick = onFixar) {
+                    Icon(
+                        imageVector = if (fixada) {
+                            MaterialSymbols.RoundedFilled.Keep
+                        } else {
+                            MaterialSymbols.Rounded.Keep
+                        },
+                        contentDescription = if (fixada) {
+                            stringResource(MR.strings.ink_desafixar)
+                        } else {
+                            stringResource(MR.strings.ink_fixar)
+                        },
+                        tint = if (fixada) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
             }
         }
     }
