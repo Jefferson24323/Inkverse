@@ -3437,3 +3437,17 @@ texto novo, sem NOVIDADES, sem migracao.
   fonte e posicao, lendo as mesmas
   instancias de preferencia das opcoes.
   Fila das tres referencias no doc.
+
+## INKVERSE pacote 281
+- Primeira fatia do zip anikku-master.zip
+  conferido contra o app: Anikku e player
+  de anime baseado no Aniyomi, licenca
+  GPLv3 (corrige o registro Apache 2.0 de
+  2026-12-27), so comportamento com codigo
+  proprio. Quase tudo ja existia; TV, cor
+  pela capa e nuvem seguem fora/adiados.
+  Entra o filtro de tracking dele, que e
+  tambem paridade com o manga: Biblioteca
+  de animes filtra por "Com tracker
+  vinculado" em tres estados, lendo os
+  vinculos ja guardados no aparelho.

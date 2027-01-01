@@ -20,6 +20,12 @@
 
 ## Português
 
+- Da pra filtrar a Biblioteca de animes
+  por quem tem tracker vinculado: na
+  folha Filtrar, toque em Com tracker
+  vinculado pra ver so esses, toque de
+  novo pra esconder e de novo pra voltar.
+
 - Agora da pra ver a previa ao vivo da
   legenda nas configuracoes do player:
   trocou tamanho, cor, borda, fundo,
@@ -79,6 +85,12 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can filter the Anime Library by
+  titles with a tracker linked: in the
+  Filter sheet, tap With tracker linked
+  to see only those, tap again to hide
+  them and again to go back.
 
 - You can now see a live subtitle preview
   in the player settings: change size,

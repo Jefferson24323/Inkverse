@@ -1993,6 +1993,7 @@
     <string name="ink_sincronizar_agora">Sync now</string>
     <string name="ink_so_audio_desligar_o_video">Audio only (turn off video)</string>
     <string name="ink_so_baixados">Downloaded only</string>
+    <string name="ink_com_tracker">With tracker linked</string>
     <string name="ink_software_pode_gastar_mais_bateria">Software (may use more battery)</string>
     <string name="ink_status_local_no_aparelho">Status (local, on this device)</string>
     <string name="ink_sua_biblioteca_de_animes_esta">Your anime library is empty.</string>

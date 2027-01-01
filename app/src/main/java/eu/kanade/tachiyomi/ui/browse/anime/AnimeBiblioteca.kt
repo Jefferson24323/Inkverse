@@ -151,6 +151,7 @@ private data class ConfigBibliotecaAnimes(
     val concluidos: Int = 0,
     val emAndamento: Int = 0,
     val soBaixados: Int = 0,
+    val comTracker: Int = 0,
     val audio: Int = 0,
     val fonteId: Long = -1L,
     val ordem: Int = 0,
@@ -202,6 +203,7 @@ private fun lerConfig(context: Context): ConfigBibliotecaAnimes {
         concluidos = lerTri(prefs, "bib_concluidos"),
         emAndamento = lerTri(prefs, "bib_em_andamento"),
         soBaixados = lerTri(prefs, "bib_so_baixados"),
+        comTracker = lerTri(prefs, "bib_com_tracker"),
         audio = prefs.getInt("bib_audio", 0).coerceIn(0, 2),
         fonteId = prefs.getLong("bib_fonte", -1L),
         ordem = prefs.getInt("bib_ordem", 0),
@@ -240,6 +242,7 @@ private fun salvarConfig(context: Context, config: ConfigBibliotecaAnimes) {
         .putInt("bib_concluidos_tri", config.concluidos)
         .putInt("bib_em_andamento_tri", config.emAndamento)
         .putInt("bib_so_baixados_tri", config.soBaixados)
+        .putInt("bib_com_tracker_tri", config.comTracker)
         .putInt("bib_audio", config.audio)
         .putLong("bib_fonte", config.fonteId)
         .putInt("bib_ordem", config.ordem)
@@ -592,6 +595,7 @@ private fun BibliotecaAnimesContent() {
                 concluidos = 0,
                 emAndamento = 0,
                 soBaixados = 0,
+                comTracker = 0,
                 audio = 0,
                 fonteId = -1L,
             ),
@@ -881,6 +885,21 @@ private fun BibliotecaAnimesContent() {
                     FiltroAudioAnime.corresponde(config.audio, it.titulo)
                 }
             }
+            // INKVERSE pacote 281: com tracker
+            // vinculado, igual ao filtro de
+            // tracking do manga. So le as chaves
+            // de vinculo quando o filtro esta
+            // ligado; nada sai do aparelho.
+            if (config.comTracker != 0) {
+                val vinculados =
+                    AnimeTrackers.chavesVinculadas(context)
+                lista = lista.filter {
+                    passaTri(
+                        config.comTracker,
+                        (it.fonteId to it.url) in vinculados,
+                    )
+                }
+            }
             if (config.fonteId >= 0) lista = lista.filter { it.fonteId == config.fonteId }
             val ordenada = when (config.ordem) {
                 1 -> lista.sortedBy { it.totalEpisodios }
@@ -910,6 +929,7 @@ private fun BibliotecaAnimesContent() {
         config.iniciados != 0 || config.continuar != 0 ||
         config.concluidos != 0 || config.emAndamento != 0 ||
         config.soBaixados != 0 ||
+        config.comTracker != 0 ||
         somenteOffline ||
         config.audio != FiltroAudioAnime.TODOS ||
         config.fonteId >= 0 || busca.isNotBlank() ||
@@ -2302,6 +2322,12 @@ private fun FolhaConfigBiblioteca(
                         config.soBaixados,
                     ) {
                         onMudar(config.copy(soBaixados = it))
+                    }
+                    LinhaTriEstado(
+                        stringResource(MR.strings.ink_com_tracker),
+                        config.comTracker,
+                    ) {
+                        onMudar(config.copy(comTracker = it))
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(

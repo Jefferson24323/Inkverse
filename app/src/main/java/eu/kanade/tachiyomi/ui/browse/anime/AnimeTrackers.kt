@@ -193,6 +193,32 @@ object AnimeTrackers {
         )
     }
 
+    // INKVERSE pacote 281: animes com vinculo em
+    // algum tracker (fonte + endereco), so das
+    // chaves ja guardadas no aparelho. Token,
+    // usuario e titulo nao saem daqui; serve pro
+    // filtro da Biblioteca de animes.
+    fun chavesVinculadas(
+        context: Context,
+    ): Set<Pair<Long, String>> {
+        val vinculadas = mutableSetOf<Pair<Long, String>>()
+        for (chave in prefs(context).all.keys) {
+            if (!chave.startsWith("vinculo:") ||
+                chave.endsWith(":titulo")
+            ) {
+                continue
+            }
+            val resto = chave.removePrefix("vinculo:")
+            val anime = resto.substringAfter(':', "")
+            val fonteId = anime.substringBefore('|')
+                .toLongOrNull() ?: continue
+            val url = anime.substringAfter('|', "")
+            if (url.isBlank()) continue
+            vinculadas += fonteId to url
+        }
+        return vinculadas
+    }
+
     fun nomeServico(servico: String): String {
         return when (servico) {
             ANILIST -> "AniList"

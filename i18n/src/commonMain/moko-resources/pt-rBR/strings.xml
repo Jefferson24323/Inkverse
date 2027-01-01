@@ -1800,6 +1800,7 @@
     <string name="ink_sincronizar_agora">Sincronizar agora</string>
     <string name="ink_so_audio_desligar_o_video">Só áudio (desligar o vídeo)</string>
     <string name="ink_so_baixados">Só baixados</string>
+    <string name="ink_com_tracker">Com tracker vinculado</string>
     <string name="ink_software_pode_gastar_mais_bateria">Software (pode gastar mais bateria)</string>
     <string name="ink_status_local_no_aparelho">Status (local, no aparelho)</string>
     <string name="ink_sua_biblioteca_de_animes_esta">Sua biblioteca de animes está vazia.</string>
