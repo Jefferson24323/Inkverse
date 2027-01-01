@@ -988,13 +988,17 @@ private fun GrupoFeed(
             animesVisiveis.isEmpty() -> {
                 Text(
                     text = resultado.aviso
-                        ?: stringResource(
-                            if (resultado.animes.isNotEmpty()) {
-                                MR.strings.ink_todos_ocultos_na_biblioteca
-                            } else {
-                                MR.strings.ink_nenhum_anime_nesta_busca_agora
-                            },
-                        ),
+                        ?: if (resultado.animes.isNotEmpty()) {
+                            stringResource(
+                                MR.strings.ink_todos_ocultos_contagem,
+                                resultado.animes.size,
+                            )
+                        } else {
+                            stringResource(
+                                MR.strings
+                                    .ink_nenhum_anime_nesta_busca_agora,
+                            )
+                        },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

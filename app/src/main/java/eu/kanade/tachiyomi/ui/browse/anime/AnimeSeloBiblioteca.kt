@@ -148,11 +148,12 @@ fun ocultarNaBibliotecaAnime(): Boolean {
     return ocultar
 }
 
-// INKVERSE pacote 265: teto de paginas seguidas que
-// o app busca sozinho atras de titulo fora da
-// biblioteca, pra nao girar pra sempre numa fonte
-// que so tem titulo ja salvo.
-const val MAX_PAGINAS_OCULTAS_AUTOMATICAS = 10
+// INKVERSE pacote 318: sem teto de paginas. O
+// teto de 10 do pacote 265 fazia a tela parar no
+// meio da fonte e avisar que todos ja estavam na
+// biblioteca sem ter conferido o resto. Agora
+// procura ate achar titulo de fora ou a fonte
+// acabar; pagina repetida ou vazia para (269).
 
 // Leitura fora de composable, pra quem busca pagina
 // decidir se continua procurando.
@@ -164,10 +165,13 @@ fun ocultarNaBibliotecaAnimeAgora(context: Context): Boolean {
 // INKVERSE pacote 265: com ocultar ligado, pagina
 // toda ja salva nao para a busca: carrega as
 // proximas paginas ate achar titulo fora da
-// biblioteca, bater no teto ou a fonte acabar.
-// Devolve os de fora primeiro, pra fileira mostrar
-// o que ele ainda nao colocou na biblioteca. Com
-// ocultar desligado, e a primeira pagina so.
+// biblioteca ou a fonte acabar (pacote 318, sem
+// teto). Devolve os de fora primeiro, pra fileira
+// mostrar o que ele ainda nao colocou na
+// biblioteca; se nao achou nenhum, devolve todos
+// os ocultos, pra contagem do aviso ser a de
+// verdade. Com ocultar desligado, e a primeira
+// pagina so.
 suspend fun buscarAnimesAteVisivel(
     context: Context,
     fonteId: Long,
@@ -200,11 +204,14 @@ suspend fun buscarAnimesAteVisivel(
         // sem gastar o teto de paginas no prazo de
         // cada uma.
         if (visiveis.isNotEmpty() || !resultado.hasNextPage ||
-            pagina >= MAX_PAGINAS_OCULTAS_AUTOMATICAS ||
             unicos.size == unicosAntes
         ) {
             val ocultos = unicos.filter { it.url in naBiblioteca }
-            return (visiveis + ocultos).take(limite)
+            return if (visiveis.isEmpty()) {
+                ocultos
+            } else {
+                (visiveis + ocultos).take(limite)
+            }
         }
         unicosAntes = unicos.size
         pagina++

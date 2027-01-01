@@ -858,16 +858,19 @@ private fun GrupoBuscaGlobal(
             }
             animesVisiveis.isEmpty() -> {
                 Text(
-                    text = stringResource(
-                        when {
-                            resultado.ocultosAudio > 0 ->
-                                MR.strings.ink_nada_audio_nesta_fonte
-                            resultado.animes.isNotEmpty() ->
-                                MR.strings.ink_todos_ocultos_na_biblioteca
-                            else ->
-                                MR.strings.ink_nenhum_resultado_nesta_fonte
-                        },
-                    ),
+                    text = when {
+                        resultado.ocultosAudio > 0 -> stringResource(
+                            MR.strings.ink_nada_audio_nesta_fonte,
+                        )
+                        resultado.animes.isNotEmpty() ->
+                            stringResource(
+                                MR.strings.ink_todos_ocultos_contagem,
+                                resultado.animes.size,
+                            )
+                        else -> stringResource(
+                            MR.strings.ink_nenhum_resultado_nesta_fonte,
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

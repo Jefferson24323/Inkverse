@@ -179,7 +179,8 @@ private class AnimeFonteEstado(
     val buscasSalvasFonte = mutableStateOf(buscasSalvas)
     val versaoSelo = mutableStateOf(0)
     val mostrarOcultosBiblioteca = mutableStateOf(false)
-    val paginasAutomaticasOcultas = mutableStateOf(0)
+    // INKVERSE pacote 318: sem contador de teto de
+    // paginas automaticas; procura ate o fim.
 }
 
 private class AnimeFonteEstadoViewModel(
@@ -266,11 +267,9 @@ fun AnimeSourceScreen(
     // oculta vale so nesta listagem; listagem nova
     // volta a ocultar, sem desligar a opcao.
     var mostrarOcultosBiblioteca by estado.mostrarOcultosBiblioteca
-    // INKVERSE pacote 265: paginas seguidas que a
-    // tela ja buscou sozinha atras de titulo fora
-    // da biblioteca nesta listagem; zera em
-    // listagem nova e no Carregar mais na mao.
-    var paginasAutomaticasOcultas by estado.paginasAutomaticasOcultas
+    // INKVERSE pacote 318: a busca automatica por
+    // titulo fora da biblioteca nao tem mais teto
+    // de paginas; vai ate achar ou a fonte acabar.
     val urlsBiblioteca = urlsNaBibliotecaAnime(
         fonteId = fonteId,
         animes = animes,
@@ -376,7 +375,6 @@ fun AnimeSourceScreen(
             tarefa?.cancel()
             selecionados = emptySet()
             mostrarOcultosBiblioteca = false
-            paginasAutomaticasOcultas = 0
             carregando = true
             erro = null
             erroPaginacao = null
@@ -731,10 +729,10 @@ fun AnimeSourceScreen(
 
     // INKVERSE pacote 265: pagina inteira ja na
     // biblioteca nao para no aviso; carrega a
-    // proxima sozinho ate achar titulo de fora,
-    // bater no teto, a fonte acabar ou dar erro de
-    // paginacao. O aviso com Mostrar/Carregar mais
-    // so aparece depois disso.
+    // proxima sozinho ate achar titulo de fora, a
+    // fonte acabar ou dar erro de paginacao.
+    // Pacote 318: sem teto de paginas, pra o aviso
+    // de todos ocultos so sair quando for verdade.
     LaunchedEffect(
         animesVisiveis.isEmpty(),
         animes.isEmpty(),
@@ -745,16 +743,12 @@ fun AnimeSourceScreen(
         erroPaginacao,
         ocultarNaBiblioteca,
         mostrarOcultosBiblioteca,
-        paginasAutomaticasOcultas,
     ) {
         if (ocultarNaBiblioteca && !mostrarOcultosBiblioteca &&
             animes.isNotEmpty() && animesVisiveis.isEmpty() &&
             temProxima && !carregando && !carregandoMais &&
-            erroPaginacao == null &&
-            paginasAutomaticasOcultas <
-            MAX_PAGINAS_OCULTAS_AUTOMATICAS
+            erroPaginacao == null
         ) {
-            paginasAutomaticasOcultas++
             carregarPagina(proxima = true)
         }
     }
@@ -1168,15 +1162,20 @@ fun AnimeSourceScreen(
                         Spacer(Modifier.height(16.dp))
                     }
                     Text(
-                        text = stringResource(
-                            if (carregandoMais) {
+                        text = if (carregandoMais ||
+                            (temProxima && erroPaginacao == null)
+                        ) {
+                            stringResource(
                                 MR.strings
-                                    .ink_procurando_fora_biblioteca
-                            } else {
+                                    .ink_procurando_fora_biblioteca,
+                            )
+                        } else {
+                            stringResource(
                                 MR.strings
-                                    .ink_todos_ocultos_na_biblioteca
-                            },
-                        ),
+                                    .ink_todos_ocultos_contagem,
+                                animes.size,
+                            )
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1190,10 +1189,6 @@ fun AnimeSourceScreen(
                         Spacer(Modifier.height(16.dp))
                         Button(
                             onClick = {
-                                // Na mao procura outro
-                                // tanto: zera o teto das
-                                // paginas automaticas.
-                                paginasAutomaticasOcultas = 0
                                 carregarPagina(proxima = true)
                             },
                             enabled = !carregandoMais,

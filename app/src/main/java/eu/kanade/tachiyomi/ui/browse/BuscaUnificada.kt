@@ -65,7 +65,6 @@ import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.FiltroAudioAnime
 import eu.kanade.tachiyomi.ui.browse.anime.FonteAnimeCarregada
-import eu.kanade.tachiyomi.ui.browse.anime.MAX_PAGINAS_OCULTAS_AUTOMATICAS
 import eu.kanade.tachiyomi.ui.browse.anime.SeloNaBibliotecaAnime
 import eu.kanade.tachiyomi.ui.browse.anime.buscarAnimesAteVisivel
 import eu.kanade.tachiyomi.ui.browse.anime.carregarFixadas
@@ -796,7 +795,8 @@ private suspend fun buscarNaFonteManga(
     return try {
         // INKVERSE pacote 265: com ocultar ligado,
         // pagina toda ja salva carrega a proxima
-        // sozinha, com o mesmo teto do anime.
+        // sozinha ate achar titulo de fora ou a
+        // fonte acabar, igual ao anime (318).
         val ocultar = context.appGraph.sourcePreferences
             .hideInLibraryItems.get()
         val filtros = withContext(Dispatchers.IO) {
@@ -805,9 +805,7 @@ private suspend fun buscarNaFonteManga(
         val acumuladas = mutableListOf<Manga>()
         var paginaAlvo = 1
         var temProxima = true
-        while (temProxima &&
-            paginaAlvo <= MAX_PAGINAS_OCULTAS_AUTOMATICAS
-        ) {
+        while (temProxima) {
             val pagina = withTimeoutOrNull(60_000) {
                 withContext(Dispatchers.IO) {
                     fonte.getSearchManga(
@@ -854,7 +852,15 @@ private suspend fun buscarNaFonteManga(
         }
         base.copy(
             itens = ordenadas
-                .take(RESULTADOS_POR_FONTE_UNIFICADA)
+                .let { lista ->
+                    if (ocultar &&
+                        lista.none { it.favoriteAt == null }
+                    ) {
+                        lista
+                    } else {
+                        lista.take(RESULTADOS_POR_FONTE_UNIFICADA)
+                    }
+                }
                 .map { manga ->
                     ItemBuscaUnificada(
                         titulo = manga.title,
@@ -1052,16 +1058,19 @@ private fun GrupoBuscaUnificada(
             }
             itensVisiveis.isEmpty() -> {
                 Text(
-                    text = stringResource(
-                        when {
-                            resultado.ocultosAudio > 0 ->
-                                MR.strings.ink_nada_audio_nesta_fonte
-                            resultado.itens.isNotEmpty() ->
-                                MR.strings.ink_todos_ocultos_na_biblioteca
-                            else ->
-                                MR.strings.ink_nenhum_resultado_nesta_fonte
-                        },
-                    ),
+                    text = when {
+                        resultado.ocultosAudio > 0 -> stringResource(
+                            MR.strings.ink_nada_audio_nesta_fonte,
+                        )
+                        resultado.itens.isNotEmpty() ->
+                            stringResource(
+                                MR.strings.ink_todos_ocultos_contagem,
+                                resultado.itens.size,
+                            )
+                        else -> stringResource(
+                            MR.strings.ink_nenhum_resultado_nesta_fonte,
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

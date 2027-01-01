@@ -3991,3 +3991,19 @@ texto novo, sem NOVIDADES, sem migracao.
   continua pequena. Banner Em alta do
   layout INKVERSE ja decodifica no
   tamanho do cartao e nao muda.
+
+## INKVERSE pacote 318
+- Ocultar titulos da biblioteca sem mentir:
+  o teto de 10 paginas do pacote 265 fazia
+  a fonte parar no meio e avisar que todos
+  ja estavam na biblioteca sem conferir o
+  resto (print dele: depois do Mostrar,
+  titulo sem selo na grade). Sem teto na
+  fonte de anime, Feed, busca global, busca
+  unica e fonte de manga: procura ate achar
+  titulo de fora ou a fonte acabar, pagina
+  repetida/vazia para (269). Aviso de todos
+  ocultos so no fim, com contagem, texto
+  novo nos tres idiomas; enquanto procura,
+  diz que esta procurando. Consulta segue
+  fonte+url favorito, igual nos dois lados.

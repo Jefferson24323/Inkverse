@@ -22,6 +22,8 @@
 
 ## Português
 
+- O aviso de títulos já na biblioteca ficou honesto: com o ocultar ligado, o app procura nas próximas páginas até achar título fora da sua biblioteca ou a fonte acabar, e só avisa que está tudo oculto quando for verdade, dizendo quantos são.
+
 - O banner grande do Início ficou mais nítido: agora ele usa a maior imagem que a fonte tem, em vez da média esticada na tela cheia. Onde a fonte só tem imagem pequena, continua pequena, sem inventar resolução.
 
 - O torrent ganhou tela própria nas configurações: dá pra ligar e desligar o motor, escolher a porta e usar proxy, junto dos trackers extras. Do jeito que estava continua igual: motor ligado, porta automática e nenhum proxy.
@@ -33,6 +35,8 @@
 - Atualizar a biblioteca e fazer backup agora mostram o progresso na notificação: porcentagem, barra, os títulos passando e botão Cancelar, igual nos mangás, nos animes e no backup manual e automático. Dá pra acompanhar pela tela de bloqueio sem abrir o app.
 
 ## English
+
+- The already-in-library notice got honest: with hiding on, the app searches the next pages until it finds a title outside your library or the source ends, and only says everything is hidden when it is true, with the count.
 
 - The big Home banner got sharper: it now uses the largest image the source has, instead of the medium one stretched full screen. Where the source only has a small image, it stays small, with no invented resolution.
 

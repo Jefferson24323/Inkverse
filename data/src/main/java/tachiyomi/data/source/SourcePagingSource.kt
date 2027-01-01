@@ -111,15 +111,13 @@ abstract class BaseSourcePagingSource(
             // pagina inteira ja favorita nao vira tela
             // vazia: busca as proximas paginas dentro
             // deste carregamento ate achar titulo fora
-            // da biblioteca, com teto de paginas
-            // seguidas e respeitando o fim da fonte.
+            // da biblioteca ou a fonte acabar. Pacote
+            // 318: sem teto de paginas, igual ao anime.
             val visiveis = mutableListOf<Manga>()
             var paginaAtual = page
             var temProxima = true
             var primeira = true
-            while (temProxima &&
-                paginaAtual - page < MAX_PAGINAS_OCULTAS
-            ) {
+            while (temProxima) {
                 // INKVERSE pacote 269: prazo por pagina,
                 // igual ao chamarFonte do anime. Fonte
                 // travada fora da rede vira erro com
@@ -161,9 +159,7 @@ abstract class BaseSourcePagingSource(
                     manga
                 }
                 temProxima = mangasPage.hasNextPage
-                if (visiveis.isNotEmpty() || !temProxima ||
-                    paginaAtual - page + 1 >= MAX_PAGINAS_OCULTAS
-                ) {
+                if (visiveis.isNotEmpty() || !temProxima) {
                     break
                 }
                 paginaAtual++
@@ -240,10 +236,9 @@ private fun variantesBuscaManga(texto: String): List<String> {
         .distinct()
 }
 
-// INKVERSE pacote 265: teto de paginas seguidas
-// atras de titulo fora da biblioteca por
-// carregamento, igual ao lado anime.
-private const val MAX_PAGINAS_OCULTAS = 10L
+// INKVERSE pacote 318: sem teto de paginas
+// atras de titulo fora da biblioteca, igual ao
+// lado anime; pagina repetida continua parando.
 
 // INKVERSE pacote 269: prazo de uma pagina da
 // fonte, igual aos 90s do chamarFonte do anime.
