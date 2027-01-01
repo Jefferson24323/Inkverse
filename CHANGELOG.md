@@ -3464,3 +3464,27 @@ texto novo, sem NOVIDADES, sem migracao.
   Configuracoes -> Player, modos
   oversample/mitchell/catmull-rom, valendo
   na proxima abertura do episodio.
+
+## INKVERSE pacote 283
+- Registro da conferencia do link do Anikku
+  (github.com/komikku-app/anikku) mandado em
+  2027-01-01: e o mesmo Anikku do zip
+  conferido no pacote 281, sem nada novo.
+  Licenca GPLv3, so comportamento com codigo
+  proprio. Sem codigo novo; a fila do Anikku
+  segue no doc do 281. Este registro destrava
+  o gate do pacote 284, que abortou sem
+  escrever por falta desta secao.
+
+## INKVERSE pacote 284
+- Primeira fatia do link do Animetail
+  conferido contra o app: player e leitor
+  baseado no Mihon/Aniyomi, licenca
+  Apache 2.0, adaptar com credito. Quase
+  tudo ja existia; TV e cor dinamica seguem
+  fora/adiados. Entra a ideia do changelog
+  atual dele, que e tambem paridade com o
+  manga: na atualizacao da Biblioteca de
+  animes, as fontes com mais animes da
+  pagina comecam primeiro, pra maior nao
+  segurar a rodada inteira no fim.

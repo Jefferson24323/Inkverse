@@ -20,6 +20,11 @@
 
 ## Português
 
+- Atualizar a Biblioteca de animes ficou
+  mais esperto: as fontes com mais animes comecam primeiro,
+  entao a rodada nao fica esperando uma
+  fonte grande so no final.
+
 - O player ganhou interpolacao de
   movimento pra deixar o video mais
   liso em tela rapida: fica em
@@ -92,6 +97,11 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Updating the Anime Library got
+  smarter: sources with more anime
+  start first, so the round does not
+  wait on one big source at the end.
 
 - The player gained motion interpolation
   to make video smoother on fast

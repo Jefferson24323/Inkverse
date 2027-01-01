@@ -405,81 +405,89 @@ object AnimeAtualizador {
                 selecionadosTotal += devidos.size
                 if (devidos.isEmpty()) continue
                 coroutineScope {
-                    devidos.groupBy { it.fonteId }.entries.map { entrada ->
-                        async {
-                            permissoes.withPermit {
-                                val carregada = AnimeFontes.fonte(entrada.key)
-                                if (carregada == null) {
-                                    pulados.addAndGet(entrada.value.size)
-                                    feitos.addAndGet(entrada.value.size)
-                                    publicar()
-                                    return@withPermit
-                                }
-                                var falhas = 0
-                                var primeiroErro: String? = null
-                                for (anime in entrada.value) {
-                                    ensureActive()
-                                    try {
-                                        val achados = atualizarUm(
-                                            context,
-                                            carregada,
-                                            anime,
-                                        )
-                                        novos.addAndGet(achados.size)
-                                        if (achados.isNotEmpty()) {
-                                            val protegida =
-                                                bloqueadas.isNotEmpty() &&
-                                                    runCatching {
-                                                        AnimeBanco
-                                                            .categoriasDoAnime(
-                                                                context,
-                                                                anime.id,
-                                                            )
-                                                    }.getOrDefault(emptySet())
-                                                        .any { it in bloqueadas }
-                                            if (!protegida) {
-                                                novosVisiveis.addAndGet(
-                                                    achados.size,
-                                                )
-                                                obrasVisiveis.add(
-                                                    ObraNovaAnime(
-                                                        animeId = anime.id,
-                                                        fonteId = anime.fonteId,
-                                                        animeUrl = anime.url,
-                                                        titulo = anime.titulo,
-                                                        episodioIds = achados,
-                                                    ),
-                                                )
-                                                idsVisiveis.addAll(achados)
+                    // INKVERSE pacote 284: fontes com
+                    // mais animes primeiro, igual a
+                    // atualizacao do manga. Com 3 fontes
+                    // ao mesmo tempo, a maior comeca logo
+                    // e nao fica pro fim segurando a
+                    // rodada inteira sozinha.
+                    devidos.groupBy { it.fonteId }.entries
+                        .sortedByDescending { it.value.size }
+                        .map { entrada ->
+                            async {
+                                permissoes.withPermit {
+                                    val carregada = AnimeFontes.fonte(entrada.key)
+                                    if (carregada == null) {
+                                        pulados.addAndGet(entrada.value.size)
+                                        feitos.addAndGet(entrada.value.size)
+                                        publicar()
+                                        return@withPermit
+                                    }
+                                    var falhas = 0
+                                    var primeiroErro: String? = null
+                                    for (anime in entrada.value) {
+                                        ensureActive()
+                                        try {
+                                            val achados = atualizarUm(
+                                                context,
+                                                carregada,
+                                                anime,
+                                            )
+                                            novos.addAndGet(achados.size)
+                                            if (achados.isNotEmpty()) {
+                                                val protegida =
+                                                    bloqueadas.isNotEmpty() &&
+                                                        runCatching {
+                                                            AnimeBanco
+                                                                .categoriasDoAnime(
+                                                                    context,
+                                                                    anime.id,
+                                                                )
+                                                        }.getOrDefault(emptySet())
+                                                            .any { it in bloqueadas }
+                                                if (!protegida) {
+                                                    novosVisiveis.addAndGet(
+                                                        achados.size,
+                                                    )
+                                                    obrasVisiveis.add(
+                                                        ObraNovaAnime(
+                                                            animeId = anime.id,
+                                                            fonteId = anime.fonteId,
+                                                            animeUrl = anime.url,
+                                                            titulo = anime.titulo,
+                                                            episodioIds = achados,
+                                                        ),
+                                                    )
+                                                    idsVisiveis.addAll(achados)
+                                                }
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Throwable) {
+                                            falhas++
+                                            if (primeiroErro == null) {
+                                                primeiroErro = mensagemErroFonte(e)
                                             }
                                         }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Throwable) {
-                                        falhas++
-                                        if (primeiroErro == null) {
-                                            primeiroErro = mensagemErroFonte(e)
-                                        }
+                                        registrarVerificacaoAnime(
+                                            context,
+                                            anime.fonteId,
+                                            anime.url,
+                                        )
+                                        feitos.incrementAndGet()
+                                        publicar()
                                     }
-                                    registrarVerificacaoAnime(
-                                        context,
-                                        anime.fonteId,
-                                        anime.url,
-                                    )
-                                    feitos.incrementAndGet()
-                                    publicar()
-                                }
-                                if (falhas > 0) {
-                                    erros.add(
-                                        carregada.nome + ": " + falhas +
-                                            " anime(s) não atualizaram. " +
-                                            (primeiroErro ?: ""),
-                                    )
-                                    publicar()
+                                    if (falhas > 0) {
+                                        erros.add(
+                                            carregada.nome + ": " + falhas +
+                                                " anime(s) não atualizaram. " +
+                                                (primeiroErro ?: ""),
+                                        )
+                                        publicar()
+                                    }
                                 }
                             }
-                        }
-                    }.awaitAll()
+                        }.awaitAll()
                 }
             }
             if (selecionadosTotal == 0) {
