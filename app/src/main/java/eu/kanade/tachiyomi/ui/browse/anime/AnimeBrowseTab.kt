@@ -38,6 +38,19 @@ import tachiyomi.presentation.core.i18n.stringResource
  * episódios, vídeos) entra na fase 2b. As extensões são de
  * terceiros; o INKVERSE não hospeda nem distribui nenhum conteúdo.
  */
+// INKVERSE pacote 271, correcao 274: resultado
+// da leitura de uma loja do catalogo, pra ler
+// todas em paralelo e juntar na ordem de
+// cadastro. A criacao tinha sido pulada porque
+// a guarda colidiu com o uso.
+private data class LeituraLoja(
+    val repositorio: RepositorioAnime,
+    val oculta: Boolean,
+    val meta: MetaRepositorio,
+    val extensoes: List<ExtensaoAnime>,
+    val falha: String?,
+)
+
 /** Estado compartilhado entre as abas Fontes e Extensões de anime. */
 class AnimeCatalogoState {
     var carregando by mutableStateOf(true)

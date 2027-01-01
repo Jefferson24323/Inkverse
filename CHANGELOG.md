@@ -3350,3 +3350,10 @@ texto novo, sem NOVIDADES, sem migracao.
   tentativa com DNS seguro quando o DNS do
   aparelho nao resolve e erro em portugues
   dizendo o que conferir.
+
+## INKVERSE pacote 274
+- Correcao de compilacao do Montar de
+  2027-01-01: cria a classe LeituraLoja que o
+  pacote 271 usava mas nao criou (a guarda da
+  criacao colidiu com o uso e pulou em
+  silencio). Sem mudanca de comportamento.
