@@ -2,6 +2,7 @@ package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +74,9 @@ data object SettingsContaScreen : SearchableSettings {
             stringResource(MR.strings.ink_conta_confirmar_email)
         val textoErroRedeHost =
             stringResource(MR.strings.ink_conta_erro_rede_host)
+        val textoErroProjetoInexistente = stringResource(
+            MR.strings.ink_conta_erro_projeto_inexistente,
+        )
         val textoErroRede =
             stringResource(MR.strings.ink_conta_erro_rede)
         val textoErroTempo =
@@ -96,6 +100,10 @@ data object SettingsContaScreen : SearchableSettings {
         var email by remember { mutableStateOf("") }
         var senha by remember { mutableStateOf("") }
         var ocupado by remember { mutableStateOf(false) }
+        // INKVERSE pacote 307: erro fica escrito
+        // no dialogo, inteiro, em vez de so no
+        // aviso que cortava o endereco.
+        var erroDialogo by remember { mutableStateOf("") }
 
         if (mostrarDialogo) {
             AlertDialog(
@@ -133,6 +141,13 @@ data object SettingsContaScreen : SearchableSettings {
                             visualTransformation =
                             PasswordVisualTransformation(),
                         )
+                        if (erroDialogo.isNotEmpty()) {
+                            Text(
+                                text = erroDialogo,
+                                color = MaterialTheme
+                                    .colorScheme.error,
+                            )
+                        }
                     }
                 },
                 dismissButton = {
@@ -162,12 +177,23 @@ data object SettingsContaScreen : SearchableSettings {
                                     },
                                     onFailure = { erro ->
                                         val motivo = erro.message.orEmpty()
-                                        context.toast(
+                                        val mensagemErro =
                                             when {
                                                 motivo ==
                                                     ContaSupabaseAuth
                                                         .ERRO_CONFIRMAR_EMAIL ->
                                                     textoConfirmarEmail
+                                                motivo.startsWith(
+                                                    ContaSupabaseAuth
+                                                        .ERRO_PROJETO_INEXISTENTE,
+                                                ) ->
+                                                    textoErroProjetoInexistente +
+                                                        " " +
+                                                        motivo
+                                                            .substringAfter(
+                                                                "|",
+                                                                "",
+                                                            )
                                                 motivo.startsWith(
                                                     ContaSupabaseAuth
                                                         .ERRO_REDE_HOST,
@@ -205,8 +231,9 @@ data object SettingsContaScreen : SearchableSettings {
                                                     textoErroMuitasTentativas
                                                 else ->
                                                     textoErro + " " + motivo
-                                            },
-                                        )
+                                            }
+                                        erroDialogo = mensagemErro
+                                        context.toast(mensagemErro)
                                     },
                                 )
                             }
@@ -343,6 +370,7 @@ data object SettingsContaScreen : SearchableSettings {
                         title = textoEntrar,
                         onClick = {
                             criandoConta = false
+                            erroDialogo = ""
                             mostrarDialogo = true
                         },
                     ),
@@ -350,6 +378,7 @@ data object SettingsContaScreen : SearchableSettings {
                         title = textoCriar,
                         onClick = {
                             criandoConta = true
+                            erroDialogo = ""
                             mostrarDialogo = true
                         },
                     ),

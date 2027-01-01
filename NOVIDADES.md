@@ -21,6 +21,8 @@
 
 ## Português
 
+- Criar conta com endereço de projeto que não existe agora diz isso na tela, em português, em vez de culpar sua internet: confira a URL salva letra por letra e se o projeto está ativo no painel do Supabase. O erro também fica escrito inteiro dentro da janela de entrar, sem cortar.
+
 - Episódio sem servidor agora diz o motivo na tela, em português: se a fonte não listou servidor, se nenhum respondeu, se respondeu sem vídeo ou se o link veio vazio. A folha também ganhou Tentar de novo, Abrir na WebView e Procurar em outra fonte, em vez de só mostrar o erro.
 
 - A Biblioteca agora traduz os títulos em lote ao abrir, nos mangás e nos animes: rolar a biblioteca mostra o título já traduzido, sem esperar um por um, e nome de categoria e gênero também traduzem. O título original continua guardado e a busca continua achando por ele. Dá pra desligar em Configurações, em Navegar.
@@ -28,6 +30,8 @@
 - Pesquisar anime agora procura só nas fontes de anime instaladas, e pesquisar mangá só nas de mangá: o progresso não conta mais centenas de fontes do outro lado. No chip Todos continua procurando nos dois.
 
 ## English
+
+- Creating an account with a project address that does not exist now says so on screen instead of blaming your internet: check the saved URL letter by letter and whether the project is active in the Supabase dashboard. The error also stays written in full inside the sign-in dialog, without being cut off.
 
 - An episode with no server now says why on screen: whether the source listed no server, none answered, it answered with no video, or the link came back empty. The sheet also gained Try again, Open in WebView and Search another source, instead of only showing the error.
 

@@ -199,8 +199,22 @@ class ContaSupabaseAuth(
             try {
                 executar(clienteDnsSeguro, pedido)
             } catch (e2: UnknownHostException) {
+                // INKVERSE pacote 307: nem o DNS do
+                // aparelho nem o seguro acharam o
+                // host. Antes de culpar a internet,
+                // pergunta ao DNS publico se esse
+                // endereco de projeto existe:
+                // NXDOMAIN e URL diferente da do
+                // painel, projeto pausado ou
+                // apagado, e a tela diz isso.
+                val host = hostDe(url)
+                if (projetoInexistente(host)) {
+                    throw IllegalStateException(
+                        ERRO_PROJETO_INEXISTENTE + "|" + host,
+                    )
+                }
                 throw IllegalStateException(
-                    ERRO_REDE_HOST + "|" + hostDe(url),
+                    ERRO_REDE_HOST + "|" + host,
                 )
             } catch (e2: SocketTimeoutException) {
                 throw IllegalStateException(ERRO_REDE_TEMPO)
@@ -231,6 +245,44 @@ class ContaSupabaseAuth(
             }
             return json
         }
+    }
+
+    // INKVERSE pacote 307: consulta publica de
+    // DNS (Cloudflare, reserva Google) so com o
+    // host do projeto, sem chave e sem dado
+    // pessoal. Status 3 e NXDOMAIN: o endereco
+    // nao existe. Qualquer falha da consulta
+    // devolve false e o erro continua sendo o
+    // de rede de antes.
+    private fun projetoInexistente(host: String): Boolean {
+        val consultas = listOf(
+            "https://cloudflare-dns.com/dns-query" +
+                "?name=" + host + "&type=A",
+            "https://dns.google/resolve" +
+                "?name=" + host + "&type=A",
+        )
+        for (consulta in consultas) {
+            val status = runCatching {
+                val pedido = Request.Builder()
+                    .url(consulta)
+                    .header("accept", "application/dns-json")
+                    .get()
+                    .build()
+                clienteDnsSeguro.newBuilder()
+                    .callTimeout(10, TimeUnit.SECONDS)
+                    .build()
+                    .newCall(pedido)
+                    .execute()
+                    .use { resposta ->
+                        JSONObject(
+                            resposta.body?.string().orEmpty(),
+                        ).optInt("Status", -1)
+                    }
+            }.getOrDefault(-1)
+            if (status == 3) return true
+            if (status == 0) return false
+        }
+        return false
     }
 
     private fun hostDe(url: String): String {
@@ -265,6 +317,8 @@ class ContaSupabaseAuth(
         const val ERRO_SEM_CONFIGURACAO = "conta_sem_configuracao"
         const val ERRO_CONFIRMAR_EMAIL = "conta_confirmar_email"
         const val ERRO_REDE_HOST = "conta_erro_rede_host"
+        const val ERRO_PROJETO_INEXISTENTE =
+            "conta_erro_projeto_inexistente"
         const val ERRO_REDE = "conta_erro_rede"
         const val ERRO_REDE_TEMPO = "conta_erro_rede_tempo"
         const val ERRO_CREDENCIAIS = "conta_erro_credenciais"

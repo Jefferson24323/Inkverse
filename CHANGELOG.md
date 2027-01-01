@@ -3788,3 +3788,21 @@ texto novo, sem NOVIDADES, sem migracao.
   oferece Tentar de novo, Abrir na
   WebView e Procurar em outra fonte
   (texto novo nos tres idiomas).
+
+## INKVERSE pacote 307
+- Conta, projeto inexistente no DNS: print
+  dele de 2027-01-01 17:18, Criar conta
+  com "Nao achei o endereco do projeto"
+  cortado. Codigo conferido: URL
+  normalizada ao usar (273), DNS seguro
+  tentado, erro de verdade. Fora do app,
+  o host responde NXDOMAIN no DNS publico
+  da Cloudflare e do Google (A, AAAA e
+  CNAME): endereco nao existe - URL
+  diferente da do painel, projeto pausado
+  no FREE ou apagado; quem resolve e o
+  painel do Supabase. Agora o app
+  consulta o DNS publico (so o host, sem
+  chave nem dado pessoal) e diz isso em
+  portugues, com o erro inteiro dentro do
+  dialogo (texto novo nos tres idiomas).

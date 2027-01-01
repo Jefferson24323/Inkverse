@@ -1659,6 +1659,7 @@
     <string name="ink_conta_chave_dica">Publishable key (sb_publishable_) or old anon key. Never the Secret key.</string>
     <string name="ink_conta_estado_conectada">Connected as</string>
     <string name="ink_conta_erro_rede_host">Could not find the project address. Check the saved URL and your internet:</string>
+    <string name="ink_conta_erro_projeto_inexistente">This project address does not exist in DNS: check the saved URL letter by letter against the Supabase dashboard and see whether the project is active there (a paused or deleted project disappears from DNS). Address that was not found:</string>
     <string name="ink_conta_erro_rede">No connection to the project. Check your internet and try again.</string>
     <string name="ink_conta_erro_tempo">The project took too long to answer. Try again.</string>
     <string name="ink_conta_erro_credenciais">Wrong email or password.</string>
