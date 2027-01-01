@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -81,6 +82,9 @@ class ExtensionInstallActivity : Activity() {
             RESULT_CANCELED -> InstallStep.Idle
             else -> {
                 logcat(LogPriority.INFO) { "The installer reported a failure ($resultCode)" }
+                // INKVERSE pacote 255: recusa do instalador
+                // aparece na tela, nao so no log.
+                toast(MR.strings.ink_extensao_instalador_recusou)
                 InstallStep.Error
             }
         }

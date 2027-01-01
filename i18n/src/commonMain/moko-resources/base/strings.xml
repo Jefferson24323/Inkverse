@@ -1564,6 +1564,12 @@
     <string name="ink_sem_repositorio_procurando">Looking for it in the known stores…</string>
     <string name="ink_sem_repositorio_encontrada">It is in the %1$s store. Tap Register store and it will be matched again, with updates.</string>
     <string name="ink_cadastrar_loja">Register store</string>
+    <string name="ink_extensao_permitir_instalar">Allow INKVERSE to install unknown apps, then tap the extension again.</string>
+    <string name="ink_extensao_assinatura_diferente">The extension is not signed with the %1$s store key, so it was not installed.</string>
+    <string name="ink_extensao_baixar_erro">Could not download the extension. Check your connection and try again.</string>
+    <string name="ink_extensao_instalar_erro">Could not install the extension: %1$s</string>
+    <string name="ink_extensao_erro_desconhecido">unknown error</string>
+    <string name="ink_extensao_instalador_recusou">The Android installer refused the extension. Check the install unknown apps permission and try again.</string>
     <string name="ink_fontes">Sources</string>
     <string name="ink_forca_das_cores_do_video">Strength of the video colors: %s</string>
     <string name="ink_forca_o_formato_de_cor_yuv420p_ajuda">Forces the YUV420P color format (helps on some devices)</string>

@@ -13,6 +13,9 @@
     <cache-path
         name="cache_anime_extensions"
         path="anime-extensions/" />
+    <cache-path
+        name="cache_manga_extensions"
+        path="manga-extensions/" />
     <external-cache-path
         name="ext_cache_compartilhado"
         path="compartilhado/" />

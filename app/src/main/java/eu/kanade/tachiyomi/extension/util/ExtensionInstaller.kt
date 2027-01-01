@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.extension.util
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.os.Build
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
@@ -15,8 +17,10 @@ import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -25,11 +29,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -70,7 +77,13 @@ class ExtensionInstaller(
         activeSteps[downloadId] = step
 
         val job = scope.launch {
-            val tmpFile = File(context.cacheDir, "extension_${extension.pkgName}.apk")
+            // INKVERSE pacote 255: o APK nasce na subpasta
+            // propria do cache. Na raiz do cache ele ficou
+            // fora do FileProvider estreito do pacote 245 e
+            // o instalador nem abria, sem aviso nenhum.
+            val pastaExtensoes = File(context.cacheDir, "manga-extensions")
+            pastaExtensoes.mkdirs()
+            val tmpFile = File(pastaExtensoes, "extension_${extension.pkgName}.apk")
             try {
                 // INKVERSE pacote 244 (Etapa 11): APK de extensao
                 // de manga so por https, igual ao anime e as lojas
@@ -91,7 +104,9 @@ class ExtensionInstaller(
                         "O download do APK saiu do https e foi cancelado por segurança."
                     }
                     if (!response.isSuccessful) {
-                        throw Exception("Failed to download extension")
+                        throw Exception(
+                            stringResource(MR.strings.ink_extensao_baixar_erro),
+                        )
                     }
                     // Interruptible so cancelInstall stops the body read too
                     runInterruptible {
@@ -108,7 +123,12 @@ class ExtensionInstaller(
                     ?.takeIf { extension.store.signingKey in ExtensionLoader.getSignatures(it).orEmpty() }
                 if (packageInfo == null) {
                     tmpFile.delete()
-                    throw Exception("Extension isn't signed with the key of ${extension.store.name}")
+                    throw Exception(
+                        stringResource(
+                            MR.strings.ink_extensao_assinatura_diferente,
+                            extension.store.name,
+                        ),
+                    )
                 }
 
                 ensureActive()
@@ -118,6 +138,16 @@ class ExtensionInstaller(
                 if (e is CancellationException) throw e
                 logcat(LogPriority.INFO, e)
                 step.value = InstallStep.Error
+                // INKVERSE pacote 255: falha nao e mais calada;
+                // o motivo aparece na tela (https recusado,
+                // assinatura diferente, download ou instalador).
+                val motivo = e.message?.takeIf { it.isNotBlank() }
+                    ?: stringResource(MR.strings.ink_extensao_erro_desconhecido)
+                withContext(Dispatchers.Main) {
+                    context.toast(
+                        stringResource(MR.strings.ink_extensao_instalar_erro, motivo),
+                    )
+                }
             }
         }
 
@@ -149,7 +179,30 @@ class ExtensionInstaller(
             return
         }
 
-        when (val installer = extensionInstaller.get()) {
+        val installer = extensionInstaller.get()
+        // INKVERSE pacote 255: sem a permissao de instalar
+        // apps desconhecidos o instalador nem abre e nada
+        // avisava. Agora avisa e abre a tela da permissao.
+        if ((
+                installer == BasePreferences.ExtensionInstaller.LEGACY ||
+                    installer == BasePreferences.ExtensionInstaller.PACKAGEINSTALLER
+                ) &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            scope.launch(Dispatchers.Main) {
+                context.toast(MR.strings.ink_extensao_permitir_instalar)
+                val permissao = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    "package:${context.packageName}".toUri(),
+                ).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivityOrToast(permissao)
+            }
+            updateInstallStep(downloadId, InstallStep.Error)
+            return
+        }
+
+        when (installer) {
             BasePreferences.ExtensionInstaller.LEGACY -> {
                 val intent = Intent(context, ExtensionInstallActivity::class.java)
                     .setDataAndType(tempFile.getUriCompat(context), APK_MIME)

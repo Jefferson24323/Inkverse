@@ -2857,6 +2857,20 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 255
+
+Instalar extensao de manga volta a abrir o instalador
+(relatos dele de 2026-12-31 22:39-22:42: "Baixa mas
+nao instala"). Causa: o APK de manga baixava pra raiz
+do cache e o FileProvider estreito do pacote 245
+tirou a raiz dos caminhos, entao getUriForFile falhava
+e a excecao virava so erro no log. Agora o APK nasce
+em cache/manga-extensions/, so essa subpasta entra no
+FileProvider, https continua, e falha mostra o motivo
+na tela; sem a permissao de instalar apps
+desconhecidos, avisa e abre a tela da permissao.
+Textos novos nos tres idiomas. NOVIDADES pt+en.
+
 ## INKVERSE pacote 254
 
 Selo "Sem repositorio" oferecendo cadastrar a loja

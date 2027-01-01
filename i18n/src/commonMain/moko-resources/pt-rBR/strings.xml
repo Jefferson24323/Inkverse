@@ -1371,6 +1371,12 @@
     <string name="ink_sem_repositorio_procurando">Procurando nas lojas conhecidas…</string>
     <string name="ink_sem_repositorio_encontrada">Ela está na loja %1$s. Toque em Cadastrar loja que ela volta a casar, com atualização.</string>
     <string name="ink_cadastrar_loja">Cadastrar loja</string>
+    <string name="ink_extensao_permitir_instalar">Permita o INKVERSE instalar apps desconhecidos e toque de novo na extensão.</string>
+    <string name="ink_extensao_assinatura_diferente">A extensão não é assinada com a chave da loja %1$s, então não foi instalada.</string>
+    <string name="ink_extensao_baixar_erro">Não deu pra baixar a extensão. Confira a internet e tente de novo.</string>
+    <string name="ink_extensao_instalar_erro">Não deu pra instalar a extensão: %1$s</string>
+    <string name="ink_extensao_erro_desconhecido">erro desconhecido</string>
+    <string name="ink_extensao_instalador_recusou">O instalador do Android recusou a extensão. Confira a permissão de instalar apps desconhecidos e tente de novo.</string>
     <string name="ink_fontes">Fontes</string>
     <string name="ink_forca_das_cores_do_video">Força das cores do vídeo: %s</string>
     <string name="ink_forca_o_formato_de_cor_yuv420p_ajuda">Força o formato de cor YUV420P (ajuda em alguns aparelhos)</string>

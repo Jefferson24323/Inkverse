@@ -15,4 +15,8 @@
 
 ## Português
 
+- Instalar fonte de mangá voltou a funcionar: ela baixava mas o instalador não abria. Agora abre normal e, se algo der errado, o motivo aparece na tela.
+
 ## English
+
+- Installing a manga source works again: it downloaded but the installer never opened. Now it opens as it should and, if something goes wrong, the reason shows on screen.
