@@ -2863,6 +2863,15 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             titulo = anime?.title.orEmpty(),
                         )
                     }
+                    // INKVERSE pacote 287: aberturas e
+                    // encerramentos (AnimeThemes).
+                    item(key = "temas-anime") {
+                        SecaoTemasAnime(
+                            fonteId = fonteId,
+                            animeUrl = animeUrl,
+                            titulo = anime?.title.orEmpty(),
+                        )
+                    }
                 }
             }
         }

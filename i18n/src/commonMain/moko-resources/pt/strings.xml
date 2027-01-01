@@ -2102,4 +2102,10 @@
     <string name="ink_tentando_outro_servidor">Este servidor falhou; a tentar o próximo...</string>
     <string name="ink_ativar">Ativar</string>
     <string name="ink_fontes_disponiveis_sub_anime">Explore as suas fontes favoritas de animes</string>
+    <string name="ink_temas_titulo">Aberturas e encerramentos</string>
+    <string name="ink_temas_dica">Músicas do AnimeThemes · toque pra assistir</string>
+    <string name="ink_temas_buscando">Buscando as músicas…</string>
+    <string name="ink_temas_erro">Não consegui carregar as músicas. Confira a internet e tente de novo.</string>
+    <string name="ink_temas_abertura">Abertura </string>
+    <string name="ink_temas_encerramento">Encerramento </string>
 </resources>

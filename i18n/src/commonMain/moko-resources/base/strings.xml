@@ -2210,6 +2210,12 @@
     <string name="ink_elenco_principal">Main</string>
     <string name="ink_elenco_apoio">Supporting</string>
     <string name="ink_elenco_fundo">Background</string>
+    <string name="ink_temas_titulo">Openings and endings</string>
+    <string name="ink_temas_dica">Songs from AnimeThemes · tap to watch</string>
+    <string name="ink_temas_buscando">Finding the songs…</string>
+    <string name="ink_temas_erro">Could not load the songs. Check your connection and try again.</string>
+    <string name="ink_temas_abertura">Opening </string>
+    <string name="ink_temas_encerramento">Ending </string>
     <string name="ink_ver_sinopse_original">View original synopsis</string>
     <string name="ink_ver_sinopse_traduzida">View translated synopsis</string>
     <string name="ink_dublado">Dubbed</string>

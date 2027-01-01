@@ -20,6 +20,11 @@
 
 ## Português
 
+- Nos detalhes do anime agora aparecem as
+  aberturas e encerramentos do anime, com
+  musica e artista. Toque numa pra
+  assistir.
+
 - No player, arrastar o brilho pra baixo
   agora escurece alem do minimo do
   celular, pra assistir no escuro sem
@@ -107,6 +112,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Anime details now show the openings and
+  endings, with song and artist. Tap one
+  to watch it.
 
 - In the player, dragging brightness down
   now dims below your phone minimum, for

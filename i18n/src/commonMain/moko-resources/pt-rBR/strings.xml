@@ -2017,6 +2017,12 @@
     <string name="ink_elenco_principal">Principal</string>
     <string name="ink_elenco_apoio">Apoio</string>
     <string name="ink_elenco_fundo">Fundo</string>
+    <string name="ink_temas_titulo">Aberturas e encerramentos</string>
+    <string name="ink_temas_dica">Músicas do AnimeThemes · toque pra assistir</string>
+    <string name="ink_temas_buscando">Buscando as músicas…</string>
+    <string name="ink_temas_erro">Não consegui carregar as músicas. Confira a internet e tente de novo.</string>
+    <string name="ink_temas_abertura">Abertura </string>
+    <string name="ink_temas_encerramento">Encerramento </string>
     <string name="ink_ver_sinopse_original">Ver sinopse original</string>
     <string name="ink_ver_sinopse_traduzida">Ver sinopse traduzida</string>
     <string name="ink_dublado">Dublado</string>

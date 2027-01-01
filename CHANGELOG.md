@@ -3516,3 +3516,16 @@ texto novo, sem NOVIDADES, sem migracao.
   brilho desce ate -70% com camada preta sobre
   o video, controles legiveis por cima e o
   valor lembrado guarda o escurecimento.
+
+## INKVERSE pacote 287
+- Primeira fatia do AnymeX (MIT) conferido:
+  trackers em todos os vinculados, continuar
+  assistindo, elenco/trailer/ordem, downloads
+  e calendario ja existiam; fonte propria e
+  presenca no Discord ficam na fila. Entra a
+  secao de aberturas e encerramentos nos
+  detalhes do anime (musica, artista e
+  episodios, tocar abre o video), casando no
+  AniList igual ao elenco e buscando na base
+  publica do AnimeThemes, com cache no
+  aparelho e falha macia.
