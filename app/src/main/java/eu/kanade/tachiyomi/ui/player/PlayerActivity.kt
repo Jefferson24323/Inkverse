@@ -365,6 +365,13 @@ internal fun PlayerInkverse(
     // INKVERSE (auditoria 44): se a abertura anterior
     // fechou o app carregando, avisa que esta vai de
     // software pra nao repetir o fechamento.
+    // INKVERSE pacote 286: escurecimento alem do
+    // minimo (brilho negativo do Aniyomi, codigo
+    // proprio). 0 = sem camada; ate 0.7 de preto
+    // sobre o video, controles por cima.
+    var escurecimento286 by remember {
+        mutableFloatStateOf(0f)
+    }
     var aviso by remember {
         mutableStateOf<String?>(
             if (runCatching {
@@ -3267,11 +3274,19 @@ internal fun PlayerInkverse(
                     "brilho_lembrado",
                     -1f,
                 )
-                if (brilho in 0.01f..1f) {
+                if (brilho in -0.7f..1f) {
+                    // INKVERSE pacote 286: lembrado abaixo
+                    // do minimo volta como escurecimento.
+                    escurecimento286 = if (brilho < 0.01f) {
+                        0.01f - brilho
+                    } else {
+                        0f
+                    }
                     activity?.window?.let { janela ->
                         janela.attributes =
                             janela.attributes.apply {
-                                screenBrightness = brilho
+                                screenBrightness =
+                                    brilho.coerceAtLeast(0.01f)
                             }
                     }
                 }
@@ -3410,12 +3425,20 @@ internal fun PlayerInkverse(
                         val atual = janela.attributes.screenBrightness
                             .takeIf { it >= 0f } ?: 0.5f
                         val fator = configPlayer.sensibilidadeArrasto / 100f
+                        // INKVERSE pacote 286: efetivo abaixo
+                        // de 1% vira escurecimento (ate -70%).
+                        val efetivoAtual = atual - escurecimento286
                         val novo = (
-                            atual - arrasto * fator /
+                            efetivoAtual - arrasto * fator /
                                 size.height
-                            ).coerceIn(0.01f, 1f)
+                            ).coerceIn(-0.7f, 1f)
+                        escurecimento286 = if (novo < 0.01f) {
+                            0.01f - novo
+                        } else {
+                            0f
+                        }
                         janela.attributes = janela.attributes.apply {
-                            screenBrightness = novo
+                            screenBrightness = novo.coerceAtLeast(0.01f)
                         }
                         aviso = "Brilho ${(novo * 100).toInt()}%"
                         // INKVERSE (auditoria 48): lembra o
@@ -3527,6 +3550,21 @@ internal fun PlayerInkverse(
                     scaleY = zoomVideo
                 },
         )
+
+        // INKVERSE pacote 286: camada do escurecimento
+        // sobre o video; nao consome toque e os
+        // controles desenhados depois ficam legiveis.
+        if (escurecimento286 > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Color.Black.copy(
+                            alpha = escurecimento286,
+                        ),
+                    ),
+            )
+        }
 
         // INKVERSE (auditoria 48): relogio no canto com os
         // controles abertos, igual aos prints.

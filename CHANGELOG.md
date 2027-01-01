@@ -3502,3 +3502,17 @@ texto novo, sem NOVIDADES, sem migracao.
   padrao; ligada, a janela do player fica
   fora da area do recorte (pode criar
   tarja preta).
+
+## INKVERSE pacote 286
+- Primeira fatia do Aniyomi (Apache 2.0,
+  referencia desde 2026-12-28) conferido no
+  estado atual v0.18.2.1: torrent, previa,
+  hosters/temporadas e servidor HTTP da fonte
+  ja existiam; extensions-lib v17 e entradas
+  relacionadas ficam na fila, conferidas
+  contra as lojas reais antes de mexer. Entra
+  o escurecer alem do minimo (brilho negativo
+  do Aniyomi, codigo proprio): o gesto de
+  brilho desce ate -70% com camada preta sobre
+  o video, controles legiveis por cima e o
+  valor lembrado guarda o escurecimento.

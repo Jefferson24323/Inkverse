@@ -20,6 +20,12 @@
 
 ## Português
 
+- No player, arrastar o brilho pra baixo
+  agora escurece alem do minimo do
+  celular, pra assistir no escuro sem
+  incomodar. Os controles continuam
+  legiveis.
+
 - Nas Configurações do Player, evitar o recorte da câmera
   não deixa o vídeo passar sobre o recorte da tela.
   Vem desligado; ligado, pode criar tarja preta na borda.
@@ -101,6 +107,11 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- In the player, dragging brightness down
+  now dims below your phone minimum, for
+  watching in the dark without the glare.
+  Controls stay readable.
 
 - In Player settings, avoid the display cutout keeps
   the video out of the camera cutout area. It starts
