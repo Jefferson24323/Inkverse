@@ -9,6 +9,24 @@ import java.util.Base64
 // configuracao colada pelo dono, o estado e
 // NAO_CONFIGURADA e o app continua local.
 
+// INKVERSE pacote 313: conta pronta pra todo
+// mundo, sem colar nada (escolha dele em
+// 2027-01-01). O endereco do projeto INKVERSE
+// vem dentro do app e a chave publica
+// (Publishable) dele entra na constante abaixo:
+// quem instala so cria a conta com e-mail e
+// senha. A Publishable pode ir dentro do app -
+// ela so deixa cada conta ver o que e dela, com
+// as regras de acesso no servidor. A Secret e a
+// service_role nunca entram, em lugar nenhum.
+// FALTA: ele mandar a Publishable uma vez pra
+// preencher esta constante; ate la ela fica
+// vazia e aparelho novo sem nada salvo segue
+// nao configurado, sem quebrar.
+const val CONTA_URL_PADRAO =
+    "https://ckrqrdqxcyzjjebcjqo.supabase.co"
+const val CONTA_CHAVE_PUBLICA_PADRAO = ""
+
 enum class EstadoConta {
     NAO_CONFIGURADA,
     DESCONECTADA,
@@ -35,8 +53,12 @@ class ContaLocalRepositorio(
 
     override fun configuracao(): ConfiguracaoConta {
         return ConfiguracaoConta(
-            url = preferencias.supabaseUrl.get().trim(),
-            chavePublica = preferencias.supabaseChavePublica.get().trim(),
+            url = urlContaEfetiva(
+                preferencias.supabaseUrl.get(),
+            ),
+            chavePublica = chaveContaEfetiva(
+                preferencias.supabaseChavePublica.get(),
+            ),
         )
     }
 
@@ -161,4 +183,29 @@ fun chavePublicaValida(chave: String): Boolean {
         val payload = Base64.getUrlDecoder().decode(partes[1])
         String(payload, Charsets.UTF_8).contains("\"anon\"")
     }.getOrDefault(false)
+}
+
+// INKVERSE pacote 313: valor salvo no aparelho
+// manda por cima do padrao (trocar o projeto
+// continua possivel); sem valor salvo valido,
+// vale o projeto INKVERSE que vem no app.
+// Apagar o valor salvo volta pro padrao.
+fun urlContaEfetiva(salva: String): String {
+    val limpa = normalizarUrlConta(salva)
+    return if (limpa.isNotEmpty() && urlContaValida(limpa)) {
+        limpa
+    } else {
+        CONTA_URL_PADRAO
+    }
+}
+
+fun chaveContaEfetiva(salva: String): String {
+    val limpa = limparValorConta(salva)
+    return if (limpa.isNotEmpty() &&
+        chavePublicaValida(limpa)
+    ) {
+        limpa
+    } else {
+        limparValorConta(CONTA_CHAVE_PUBLICA_PADRAO)
+    }
 }

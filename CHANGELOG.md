@@ -3899,3 +3899,20 @@ texto novo, sem NOVIDADES, sem migracao.
   a conta vence o padrao. Sem SQL novo.
   Proximas: listas, progresso em lotes,
   perfil editavel, Comunidade.
+
+## INKVERSE pacote 313
+- Conta pronta pra todo mundo, sem colar
+  nada: ele escolheu em 2027-01-01 19:22.
+  O endereco do projeto INKVERSE vem no
+  app (CONTA_URL_PADRAO) e a Publishable
+  dele entra em CONTA_CHAVE_PUBLICA_PADRAO;
+  quem instala so cria a conta com e-mail
+  e senha. Valor salvo no aparelho manda
+  por cima do padrao e apagar volta pro
+  padrao, sem apagar sessao. Secret/
+  service_role nunca no app. FALTA ele
+  mandar a Publishable uma vez: a
+  constante nasce vazia e marcada, e ate
+  la aparelho novo segue nao configurado.
+  Contas de todo mundo ficam no projeto
+  dele, no limite do plano gratuito.

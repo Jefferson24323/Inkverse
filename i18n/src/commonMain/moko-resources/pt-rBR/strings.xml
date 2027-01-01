@@ -1444,11 +1444,11 @@
     <string name="ink_conta_resumo">Conta e sincronização</string>
     <string name="ink_conta_grupo">Conta e sincronização</string>
     <string name="ink_conta_estado_nao_configurada">Conta não configurada. O app continua funcionando local, sem login.</string>
-    <string name="ink_conta_estado_desconectada">Configuração salva neste aparelho. Entre ou crie uma conta abaixo.</string>
+    <string name="ink_conta_estado_desconectada">Entre ou crie uma conta com seu e-mail e senha.</string>
     <string name="ink_conta_url">URL do projeto Supabase</string>
     <string name="ink_conta_url_resumo">Guardada só neste aparelho</string>
     <string name="ink_conta_chave_publica">Chave pública (Publishable)</string>
-    <string name="ink_conta_chave_resumo">Guardada só neste aparelho. Cole a Publishable (sb_publishable_); nunca a Secret.</string>
+    <string name="ink_conta_chave_resumo">Só mude pra usar outro projeto. Cole a Publishable (sb_publishable_); nunca a Secret.</string>
     <string name="ink_conta_valor_invalido">Valor inválido — confira e tente de novo</string>
     <string name="ink_conta_info">A conta é opcional: leitura, biblioteca e player funcionam sem ela. A chave Secret (sb_secret_) nunca entra no aplicativo.</string>
     <string name="ink_conta_confirmar_email">Conta criada. Confirme seu e-mail e depois entre.</string>
@@ -1477,6 +1477,7 @@
     <string name="ink_conta_erro_email_cadastrado">Este e-mail já tem conta. Toque em Entrar.</string>
     <string name="ink_conta_erro_senha_fraca">Senha fraca demais. Use uma maior.</string>
     <string name="ink_conta_erro_muitas_tentativas">Muitas tentativas. Espere um pouco e tente de novo.</string>
+        <string name="ink_conta_projeto_padrao">projeto INKVERSE (padrão)</string>
     <string name="ink_conta_url_sera_salva">Vai ficar salvo:</string>
     <string name="ink_layout_desc_inkverse">App inteiro no visual INKVERSE, pílula flutuante roxo/ciano</string>
     <string name="ink_layout_desc_netflix">App inteiro escuro de streaming, destaque vermelho e cantos quase quadrados</string>

@@ -19,10 +19,12 @@ import eu.kanade.domain.account.ContaLocalRepositorio
 import eu.kanade.domain.account.ContaSincronizacao
 import eu.kanade.domain.account.ContaSupabaseAuth
 import eu.kanade.domain.account.EstadoConta
+import eu.kanade.domain.account.chaveContaEfetiva
 import eu.kanade.domain.account.chavePareceServiceRole
 import eu.kanade.domain.account.chavePublicaValida
 import eu.kanade.domain.account.limparValorConta
 import eu.kanade.domain.account.normalizarUrlConta
+import eu.kanade.domain.account.urlContaEfetiva
 import eu.kanade.domain.account.urlContaValida
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.toast
@@ -456,11 +458,15 @@ data object SettingsContaScreen : SearchableSettings {
                 ) + itensConta + listOf(
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(MR.strings.ink_conta_url),
-                        subtitle = url.ifBlank {
-                            stringResource(
-                                MR.strings.ink_conta_url_resumo,
-                            )
-                        },
+                        subtitle = urlContaEfetiva(url) +
+                            if (url.isBlank()) {
+                                " — " + stringResource(
+                                    MR.strings
+                                        .ink_conta_projeto_padrao,
+                                )
+                            } else {
+                                ""
+                            },
                         onClick = {
                             textoCampo = url
                             editandoCampo = 1
@@ -470,13 +476,26 @@ data object SettingsContaScreen : SearchableSettings {
                         title = stringResource(
                             MR.strings.ink_conta_chave_publica,
                         ),
-                        subtitle = if (chave.length > 24) {
-                            chave.take(15) + "…" + chave.takeLast(4)
-                        } else {
-                            stringResource(
-                                MR.strings.ink_conta_chave_resumo,
-                            )
-                        },
+                        subtitle = chaveContaEfetiva(chave)
+                            .let { efetiva ->
+                                if (efetiva.length > 24) {
+                                    efetiva.take(15) + "…" +
+                                        efetiva.takeLast(4) +
+                                        if (chave.isBlank()) {
+                                            " — " + stringResource(
+                                                MR.strings
+                                                    .ink_conta_projeto_padrao,
+                                            )
+                                        } else {
+                                            ""
+                                        }
+                                } else {
+                                    stringResource(
+                                        MR.strings
+                                            .ink_conta_chave_resumo,
+                                    )
+                                }
+                            },
                         onClick = {
                             textoCampo = chave
                             editandoCampo = 2

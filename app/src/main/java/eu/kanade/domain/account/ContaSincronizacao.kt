@@ -422,8 +422,10 @@ class ContaSincronizacao(
         )
 
     private fun configuracao(): Pair<String, String>? {
-        val url = normalizarUrlConta(preferencias.supabaseUrl.get())
-        val chave = limparValorConta(
+        val url = urlContaEfetiva(
+            preferencias.supabaseUrl.get(),
+        )
+        val chave = chaveContaEfetiva(
             preferencias.supabaseChavePublica.get(),
         )
         if (!urlContaValida(url) || url.isEmpty() || chave.isEmpty()) {

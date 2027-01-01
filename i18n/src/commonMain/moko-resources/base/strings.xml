@@ -1637,11 +1637,11 @@
     <string name="ink_conta_resumo">Account and sync</string>
     <string name="ink_conta_grupo">Account and sync</string>
     <string name="ink_conta_estado_nao_configurada">Account not set up. The app keeps working locally, without login.</string>
-    <string name="ink_conta_estado_desconectada">Setup saved on this device. Sign in or create an account below.</string>
+    <string name="ink_conta_estado_desconectada">Sign in or create an account with your e-mail and password.</string>
     <string name="ink_conta_url">Supabase project URL</string>
     <string name="ink_conta_url_resumo">Stored only on this device</string>
     <string name="ink_conta_chave_publica">Public key (Publishable)</string>
-    <string name="ink_conta_chave_resumo">Stored only on this device. Paste the Publishable key (sb_publishable_); never the Secret key.</string>
+    <string name="ink_conta_chave_resumo">Only change this to use your own project. Paste the Publishable key (sb_publishable_); never the Secret key.</string>
     <string name="ink_conta_valor_invalido">Invalid value — check it and try again</string>
     <string name="ink_conta_info">The account is optional: reading, library and player work without it. The Secret key (sb_secret_) never goes into the app.</string>
     <string name="ink_conta_confirmar_email">Account created. Confirm your email, then sign in.</string>
@@ -1670,6 +1670,7 @@
     <string name="ink_conta_erro_email_cadastrado">This email already has an account. Sign in instead.</string>
     <string name="ink_conta_erro_senha_fraca">Password too weak. Use a longer one.</string>
     <string name="ink_conta_erro_muitas_tentativas">Too many tries. Wait a bit and try again.</string>
+        <string name="ink_conta_projeto_padrao">INKVERSE project (default)</string>
     <string name="ink_conta_url_sera_salva">Will be saved as:</string>
     <string name="ink_layout_desc_inkverse">Whole app in the INKVERSE look, floating purple/cyan pill</string>
     <string name="ink_layout_desc_netflix">Whole app dark like streaming, red accent, near-square corners</string>
