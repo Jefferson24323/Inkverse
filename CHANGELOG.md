@@ -3559,3 +3559,16 @@ texto novo, sem NOVIDADES, sem migracao.
   abertura/encerramento: com tempo
   conhecido, o rotulo mostra os segundos
   que faltam pro fim do trecho.
+
+## INKVERSE pacote 290
+- Registro da conferencia do Hikari
+  (github.com/codegeasse1/hikari) mandado em
+  2027-01-01: combina em parte, um app so com
+  varios ecossistemas de fonte cadastrada,
+  mas plugins Stremio/Nuvio/CloudStream ja
+  estao na fila do Zangetsu (278). Licenca
+  GPLv3, so comportamento com codigo proprio;
+  o player Media3 dele nao entra, o MPV fica.
+  Sem codigo novo; fila registrada no doc.
+  Este registro destrava o gate do pacote
+  291, igual o 283 destravou o 284.
