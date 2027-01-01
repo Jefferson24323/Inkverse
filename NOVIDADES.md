@@ -20,6 +20,12 @@
 
 ## Português
 
+- Agora da pra pesquisar falando: com a
+  pesquisa aberta, toca no microfone e
+  falar o nome do manga ou do anime.
+  Vale na biblioteca, no historico, nas
+  fontes e na busca em todas as fontes.
+
 - Desmarcar um episodio nao baixa mais o
   progresso nos servicos de monitoramento
   vinculados: a sincronizacao automatica
@@ -62,6 +68,12 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now search by voice: with search
+  open, tap the microphone and say the
+  name of the manga or anime. It works in
+  the library, history, sources and the
+  search across all sources.
 
 - Unmarking an episode no longer lowers
   your progress on linked tracking

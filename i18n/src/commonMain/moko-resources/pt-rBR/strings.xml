@@ -20,6 +20,7 @@
     <string name="action_sort_total">Total de capítulos</string>
     <string name="action_sort_last_read">Último lido</string>
     <string name="action_search">Pesquisar</string>
+    <string name="ink_busca_por_voz">Pesquisar por voz</string>
     <string name="action_select_all">Selecionar tudo</string>
     <string name="action_mark_as_read">Marcar como lido</string>
     <string name="action_mark_as_unread">Marcar como não lido</string>

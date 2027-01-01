@@ -1,5 +1,10 @@
 package eu.kanade.presentation.components
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -57,6 +62,7 @@ import kotlinx.coroutines.flow.drop
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Mic
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
@@ -287,6 +293,27 @@ fun SearchToolbar(
     val currentOnChangeSearchQuery by rememberUpdatedState(onChangeSearchQuery)
     val searchOpen by rememberUpdatedState(searchQuery != null)
 
+    // INKVERSE pacote 278 (Zangetsu): busca por
+    // voz pelo reconhecimento do proprio
+    // Android, sem permissao nova. O texto
+    // falado entra no campo e busca igual ao
+    // digitado, nos dois lados.
+    val promptVoz = stringResource(MR.strings.ink_busca_por_voz)
+    val currentOnSearch by rememberUpdatedState(onSearch)
+    val launcherVoz = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { resultado ->
+        val falado = resultado.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+            .orEmpty()
+        if (resultado.resultCode == Activity.RESULT_OK && falado.isNotEmpty()) {
+            searchFieldState.setTextAndPlaceCursorAtEnd(falado)
+            currentOnSearch(falado)
+        }
+    }
+
     LaunchedEffect(searchFieldState) {
         snapshotFlow { searchFieldState.text.toString() }
             .drop(1)
@@ -409,6 +436,51 @@ fun SearchToolbar(
                             Icon(
                                 MaterialSymbols.Rounded.Close,
                                 contentDescription = stringResource(MR.strings.action_reset),
+                            )
+                        }
+                    }
+                }
+            }
+
+            key("voice") {
+                if (searchQuery != null) {
+                    TooltipBox(
+                        positionProvider = rememberTooltipPositionProvider(
+                            TooltipAnchorPosition.Above,
+                        ),
+                        tooltip = {
+                            PlainTooltip {
+                                Text(promptVoz)
+                            }
+                        },
+                        state = rememberTooltipState(),
+                        focusable = false,
+                    ) {
+                        IconButton(
+                            onClick = {
+                                // Sem reconhecimento de fala
+                                // no aparelho, nao faz nada.
+                                runCatching {
+                                    launcherVoz.launch(
+                                        Intent(
+                                            RecognizerIntent.ACTION_RECOGNIZE_SPEECH,
+                                        ).apply {
+                                            putExtra(
+                                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                            )
+                                            putExtra(
+                                                RecognizerIntent.EXTRA_PROMPT,
+                                                promptVoz,
+                                            )
+                                        },
+                                    )
+                                }
+                            },
+                        ) {
+                            Icon(
+                                MaterialSymbols.Rounded.Mic,
+                                contentDescription = promptVoz,
                             )
                         }
                     }

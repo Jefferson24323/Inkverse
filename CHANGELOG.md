@@ -3397,3 +3397,17 @@ texto novo, sem NOVIDADES, sem migracao.
   Editor manual continua mandando o valor
   escolhido. Fila do Yugen registrada no
   doc INKVERSE-YUGEN-PROGRESSO-TRACKER-277.
+
+## INKVERSE pacote 278
+- Primeira fatia do Zangetsu (zip dele de
+  2027-01-01, GPL-3.0, so comportamento):
+  busca por voz na barra de pesquisa
+  compartilhada, valendo na biblioteca,
+  historico, fonte aberta, busca global e
+  busca unica, manga e anime. Usa o
+  reconhecimento do proprio Android, sem
+  permissao nova; sem reconhecimento no
+  aparelho, falha macia. Icone mic novo na
+  colecao rounded. Fila do Zangetsu
+  registrada no doc
+  INKVERSE-ZANGETSU-BUSCA-VOZ-278.
