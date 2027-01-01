@@ -1526,6 +1526,11 @@
     <string name="ink_estereo_2_canais">Stereo (2 channels)</string>
     <string name="ink_esticar_deforma_a_imagem">Stretch (distorts the image)</string>
     <string name="ink_estilo_das_telas">Screen style</string>
+    <string name="ink_forma_da_capa">Cover shape</string>
+    <string name="ink_forma_capa_padrao">From the layout</string>
+    <string name="ink_forma_capa_reta">Square</string>
+    <string name="ink_forma_capa_suave">Soft</string>
+    <string name="ink_forma_capa_redonda">Round</string>
     <string name="ink_excluir">Delete</string>
     <string name="ink_excluir_busca_salva">Delete saved search?</string>
     <string name="ink_excluir_categoria">Delete category</string>

@@ -20,6 +20,11 @@
 
 ## Português
 
+- Agora da pra escolher a forma da
+  capa em Configuracoes, Aparencia:
+  do layout, reta, suave ou redonda.
+  Vale na hora, em mangas e animes.
+
 - Nos detalhes do anime agora aparecem as
   aberturas e encerramentos do anime, com
   musica e artista. Toque numa pra
@@ -112,6 +117,12 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now choose the cover shape
+  in Settings, Appearance: from the
+  layout, square, soft or round. It
+  applies right away, for manga and
+  anime.
 
 - Anime details now show the openings and
   endings, with song and artist. Tap one

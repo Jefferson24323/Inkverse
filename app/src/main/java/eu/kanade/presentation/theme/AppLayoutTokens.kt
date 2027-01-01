@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -11,11 +12,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.FormaCapa
 
 // Layout escolhido, disponivel pra qualquer tela sem passar parametro.
 // Quem fornece e o TachiyomiTheme, lendo a preferencia: trocar em
 // Configuracoes -> Aparencia muda na hora, sem reiniciar o app.
 val LocalAppLayout = compositionLocalOf { AppLayout.INKVERSE }
+
+// INKVERSE pacote 288 (editotsu): forma da
+// capa escolhida, disponivel pra qualquer
+// tela sem passar parametro. Quem fornece
+// e o TachiyomiTheme, lendo a preferencia.
+val LocalFormaCapa = compositionLocalOf { FormaCapa.PADRAO }
 
 // Paleta completa de cada layout: e ela que pinta o app inteiro
 // (fundo, superficies, cartoes, destaque, texto e bordas) pelo tema
@@ -333,7 +341,22 @@ val AppLayout.bordaCapa: Color?
 
 // Cantos de cada layout. As cores continuam vindo do tema de cor
 // escolhido (pacote 72) onde o layout nao define as dele.
+// INKVERSE pacote 288 (editotsu): a forma da
+// capa escolhida vale por cima do layout em
+// toda capa; PADRAO mantem o canto do layout.
+val FormaCapa.cantoFixo: Dp?
+    get() = when (this) {
+        FormaCapa.PADRAO -> null
+        FormaCapa.RETA -> 0.dp
+        FormaCapa.SUAVE -> 6.dp
+        FormaCapa.REDONDA -> 20.dp
+    }
+
 val AppLayout.cantoCapa: Dp
+    @Composable
+    get() = LocalFormaCapa.current.cantoFixo ?: cantoDoLayout
+
+val AppLayout.cantoDoLayout: Dp
     get() = when (this) {
         AppLayout.INKVERSE -> 12.dp
         AppLayout.NETFLIX -> 4.dp

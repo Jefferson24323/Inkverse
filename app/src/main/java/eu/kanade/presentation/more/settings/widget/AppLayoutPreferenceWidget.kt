@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.barraFlutuante
-import eu.kanade.presentation.theme.cantoCapa
+import eu.kanade.presentation.theme.cantoDoLayout
 import eu.kanade.presentation.theme.gradienteDestaque
 import eu.kanade.presentation.theme.paletaLayout
 import tachiyomi.i18n.MR
@@ -144,7 +144,7 @@ private fun PreviaLayout(
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(layout.cantoCapa))
+                        .clip(RoundedCornerShape(layout.cantoDoLayout))
                         .background(cartaoAlto),
                 )
             }
@@ -158,7 +158,7 @@ private fun PreviaLayout(
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(layout.cantoCapa))
+                        .clip(RoundedCornerShape(layout.cantoDoLayout))
                         .background(cartao),
                 )
             }

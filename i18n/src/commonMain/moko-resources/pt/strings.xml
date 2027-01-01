@@ -1250,6 +1250,11 @@
     <string name="ink_estereo_2_canais">Estéreo (2 canais)</string>
     <string name="ink_esticar_deforma_a_imagem">Esticar (deforma a imagem)</string>
     <string name="ink_estilo_das_telas">Estilo das telas</string>
+    <string name="ink_forma_da_capa">Forma da capa</string>
+    <string name="ink_forma_capa_padrao">Do layout</string>
+    <string name="ink_forma_capa_reta">Reta</string>
+    <string name="ink_forma_capa_suave">Suave</string>
+    <string name="ink_forma_capa_redonda">Redonda</string>
     <string name="ink_excluir">Excluir</string>
     <string name="ink_excluir_busca_salva">Excluir busca salva?</string>
     <string name="ink_excluir_categoria">Excluir categoria</string>

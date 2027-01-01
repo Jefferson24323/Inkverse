@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.HomeConfig
 import eu.kanade.domain.ui.MenuConfig
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.FormaCapa
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.TimeFormat
@@ -140,6 +141,26 @@ data object SettingsAppearanceScreen : SearchableSettings {
                         onItemClick = { appLayoutPref.set(it) },
                     )
                 },
+                // INKVERSE pacote 288 (editotsu):
+                // forma da capa por cima do layout.
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.formaCapa,
+                    entries = mapOf(
+                        FormaCapa.PADRAO to stringResource(
+                            MR.strings.ink_forma_capa_padrao,
+                        ),
+                        FormaCapa.RETA to stringResource(
+                            MR.strings.ink_forma_capa_reta,
+                        ),
+                        FormaCapa.SUAVE to stringResource(
+                            MR.strings.ink_forma_capa_suave,
+                        ),
+                        FormaCapa.REDONDA to stringResource(
+                            MR.strings.ink_forma_capa_redonda,
+                        ),
+                    ),
+                    title = stringResource(MR.strings.ink_forma_da_capa),
+                ),
             ),
         )
     }

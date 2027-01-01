@@ -48,6 +48,9 @@ fun TachiyomiTheme(
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
     val appLayout by uiPreferences.appLayout.collectAsState()
+    // INKVERSE pacote 288 (editotsu): forma da
+    // capa reativa, igual ao layout.
+    val formaCapa by uiPreferences.formaCapa.collectAsState()
     // INKVERSE pacote 239: preto absoluto reativo,
     // igual ao layout; ligar/desligar muda na hora.
     val pretoAbsolutoPref by uiPreferences
@@ -63,7 +66,10 @@ fun TachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme.get(),
         isAmoled = amoled ?: pretoAbsolutoPref,
         content = {
-            CompositionLocalProvider(LocalAppLayout provides appLayout) {
+            CompositionLocalProvider(
+                LocalAppLayout provides appLayout,
+                LocalFormaCapa provides formaCapa,
+            ) {
                 // Layout pinta o app inteiro: paleta e tipografia dele
                 // sobre o tema de cor escolhido, em todas as telas.
                 val esquemaBase = MaterialTheme.colorScheme

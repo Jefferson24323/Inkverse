@@ -3529,3 +3529,20 @@ texto novo, sem NOVIDADES, sem migracao.
   AniList igual ao elenco e buscando na base
   publica do AnimeThemes, com cache no
   aparelho e falha macia.
+
+## INKVERSE pacote 288
+- Primeira fatia do editotsu (link dele de
+  2027-01-01; fork do Dantotsu, licenca UPL
+  baseada na GPLv3: so comportamento,
+  codigo proprio). Quase tudo ja existia:
+  layouts, Inicio e menu configuraveis,
+  player MPV com legenda e pular abertura,
+  trackers, calendario e widgets. Entra a
+  forma da capa escolhivel: Configuracoes
+  -> Aparencia -> Layout do app ganha Forma
+  da capa (do layout, reta, suave, redonda),
+  valendo na hora em manga e anime pelo
+  canto unico das capas; padrao continua o
+  canto de cada layout e a previa do
+  seletor mostra o canto proprio dele.
+  Fila do editotsu no doc.
