@@ -226,12 +226,24 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
         }
         (carregadas + comErro + naoCarregadas).sortedBy { it.nome.lowercase() }
     }
+    // INKVERSE pacote 263: buscando pelo nome, fonte
+    // desativada e so-18+ nao escondem o resultado;
+    // comparacao sem acento, caixa nem espaco.
+    val consultaFontes =
+        normalizarBuscaAnime(estado.buscaFontes.orEmpty().trim())
     val visiveis = fontes.filter { fonte ->
-        fonte.chaveFixada !in estado.fontesDesativadas &&
-            (!estado.soAdultasFontes || fonte.adulta) &&
+        (
+            consultaFontes.isNotEmpty() ||
+                fonte.chaveFixada !in estado.fontesDesativadas
+            ) &&
             (
-                estado.buscaFontes.isNullOrBlank() ||
-                    fonte.nome.contains(estado.buscaFontes.orEmpty(), ignoreCase = true)
+                consultaFontes.isNotEmpty() ||
+                    !estado.soAdultasFontes || fonte.adulta
+                ) &&
+            (
+                consultaFontes.isEmpty() ||
+                    combinaCampoBuscaAnime(fonte.nome, consultaFontes) ||
+                    combinaCampoBuscaAnime(fonte.pacote, consultaFontes)
                 )
     }
     // Ultima utilizada (igual ao manga): secao no topo com a

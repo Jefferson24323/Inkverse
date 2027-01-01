@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.domain.extension.model.ContentWarning
 import tachiyomi.i18n.MR
+import java.text.Normalizer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -73,10 +74,15 @@ class ExtensionsViewModel(
         searchQuery
             // No query is the common case on every open, so don't delay it
             .debounce { if (it.isNullOrEmpty()) Duration.ZERO else 0.25.seconds }
-            .map { searchQueryPredicate(it ?: "") },
+            .map { (it ?: "") to searchQueryPredicate(it ?: "") },
         currentDownloads,
         getExtensions.subscribe(),
-    ) { predicate, downloads, extensions ->
+    ) { consultaEPredicado, downloads, extensions ->
+        val (consulta, predicate) = consultaEPredicado
+        // INKVERSE pacote 263: buscando, o catalogo
+        // inteiro entra, inclusive o escondido por
+        // idioma/18+; sem busca, lista como antes.
+        val buscando = consulta.isNotBlank()
         val (_updates, _loaded, _available, _notLoaded) = extensions
         val grupos = buildMap {
             val updates = _updates.filter(predicate).map(extensionMapper(downloads))
@@ -94,7 +100,13 @@ class ExtensionsViewModel(
                 put(ExtensionUiModel.Header.Resource(MR.strings.ext_installed), loaded)
             }
 
-            val languagesWithExtensions = _available
+            val catalogo = if (buscando) {
+                (_available + extensions.hiddenAvailable)
+                    .distinctBy { it.store.indexUrl + "|" + it.pkgName }
+            } else {
+                _available
+            }
+            val languagesWithExtensions = catalogo
                 .filter(predicate)
                 .groupBy { it.lang }
                 .toSortedMap(LocaleHelper.comparator)
@@ -108,8 +120,11 @@ class ExtensionsViewModel(
         }
         Triple(
             grupos,
-            extensions.hiddenByLanguage to extensions.hiddenLanguages,
-            extensions.hiddenByContentWarning,
+            // Buscando, o escondido aparece no resultado;
+            // o aviso do pacote 250 so sem busca.
+            (if (buscando) 0 else extensions.hiddenByLanguage) to
+                extensions.hiddenLanguages,
+            if (buscando) 0 else extensions.hiddenByContentWarning,
         )
     }
         .flowOn(Dispatchers.Default)
@@ -141,27 +156,71 @@ class ExtensionsViewModel(
         viewModelScope.launch(Dispatchers.IO) { findAvailableExtensions() }
     }
 
+    // INKVERSE pacote 263: sem acento nem caixa, e
+    // espaco nao importa ("manga livre" acha
+    // "MangaLivre"). Casa nome, pacote, idioma, loja
+    // e fonte, instalada e catalogo.
+    private fun normalizarBuscaExtensao(texto: String): String {
+        val semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        return semAcento.lowercase()
+    }
+
+    private fun combinaBuscaExtensao(
+        campo: String,
+        consulta: String,
+    ): Boolean {
+        val campoNormal = normalizarBuscaExtensao(campo)
+        if (campoNormal.contains(consulta)) return true
+        val campoJunto = campoNormal.replace(Regex("[^a-z0-9]"), "")
+        val consultaJunta = consulta.replace(Regex("[^a-z0-9]"), "")
+        return consultaJunta.isNotEmpty() &&
+            campoJunto.contains(consultaJunta)
+    }
+
     fun searchQueryPredicate(query: String): (Extension) -> Boolean {
         val subqueries = query.split(",")
-            .map { it.trim() }
+            .map { normalizarBuscaExtensao(it.trim()) }
             .filterNot { it.isBlank() }
 
         if (subqueries.isEmpty()) return { true }
 
         return { extension ->
             subqueries.any { subquery ->
-                if (extension.name.contains(subquery, ignoreCase = true)) return@any true
+                if (combinaBuscaExtensao(extension.name, subquery)) {
+                    return@any true
+                }
+                if (combinaBuscaExtensao(extension.pkgName, subquery)) {
+                    return@any true
+                }
+                if (combinaBuscaExtensao(extension.lang.orEmpty(), subquery)) {
+                    return@any true
+                }
+                val loja = when (extension) {
+                    is Extension.Available -> extension.store
+                    is Extension.Installed -> extension.store
+                }
+                if (loja != null &&
+                    (
+                        combinaBuscaExtensao(loja.name, subquery) ||
+                            combinaBuscaExtensao(loja.badgeLabel, subquery)
+                        )
+                ) {
+                    return@any true
+                }
 
                 when (extension) {
                     is Extension.Loaded -> extension.sources.any { source ->
-                        source.name.contains(subquery, ignoreCase = true) ||
-                            (source as? HttpSource)?.getHomeUrl()?.contains(subquery, ignoreCase = true) == true ||
+                        combinaBuscaExtensao(source.name, subquery) ||
+                            (source as? HttpSource)?.getHomeUrl()?.let {
+                                combinaBuscaExtensao(it, subquery)
+                            } == true ||
                             source.id == subquery.toLongOrNull()
                     }
 
                     is Extension.Available -> extension.sources.any {
-                        it.name.contains(subquery, ignoreCase = true) ||
-                            it.baseUrl.contains(subquery, ignoreCase = true) ||
+                        combinaBuscaExtensao(it.name, subquery) ||
+                            combinaBuscaExtensao(it.baseUrl, subquery) ||
                             it.id == subquery.toLongOrNull()
                     }
 

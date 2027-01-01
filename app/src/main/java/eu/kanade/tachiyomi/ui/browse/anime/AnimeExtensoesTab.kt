@@ -57,6 +57,7 @@ import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
+import java.text.Normalizer
 
 @Composable
 internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: PaddingValues) {
@@ -78,40 +79,38 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
         return
     }
 
+    // INKVERSE pacote 263: sem acento, caixa nem
+    // espaco, igual ao lado manga.
     fun combinaBusca(extensao: ExtensaoAnime): Boolean {
         val consultas = estado.busca.orEmpty()
             .split(",")
-            .map { it.trim() }
+            .map { normalizarBuscaAnime(it.trim()) }
             .filter { it.isNotBlank() }
         if (consultas.isEmpty()) return true
         val carregadas = estado.fontesCarregadas.filter {
             it.pacote == extensao.pacote
         }
         return consultas.any { consulta ->
-            extensao.nome.contains(consulta, ignoreCase = true) ||
-                extensao.pacote.contains(consulta, ignoreCase = true) ||
-                extensao.repositorio.contains(
+            combinaCampoBuscaAnime(extensao.nome, consulta) ||
+                combinaCampoBuscaAnime(extensao.pacote, consulta) ||
+                combinaCampoBuscaAnime(extensao.repositorio, consulta) ||
+                combinaCampoBuscaAnime(
+                    extensao.seloRepositorio,
                     consulta,
-                    ignoreCase = true,
                 ) ||
-                extensao.seloRepositorio.contains(
+                combinaCampoBuscaAnime(
+                    rotuloIdioma(extensao.idioma),
                     consulta,
-                    ignoreCase = true,
                 ) ||
-                rotuloIdioma(extensao.idioma).contains(
-                    consulta,
-                    ignoreCase = true,
-                ) ||
-                extensao.siteUrl?.contains(
-                    consulta,
-                    ignoreCase = true,
-                ) == true ||
+                extensao.siteUrl?.let {
+                    combinaCampoBuscaAnime(it, consulta)
+                } == true ||
                 extensao.fontesDoCatalogo.any { fonte ->
-                    fonte.nome.contains(consulta, ignoreCase = true) ||
+                    combinaCampoBuscaAnime(fonte.nome, consulta) ||
                         fonte.id == consulta.toLongOrNull()
                 } ||
                 carregadas.any { fonte ->
-                    fonte.nome.contains(consulta, ignoreCase = true) ||
+                    combinaCampoBuscaAnime(fonte.nome, consulta) ||
                         fonte.id == consulta.toLongOrNull()
                 }
         }
@@ -137,12 +136,15 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                 siteUrl = null,
             )
         }
+    // INKVERSE pacote 263: buscando, idioma, 18+ e
+    // loja oculta nao escondem o resultado.
+    val buscando = !estado.busca.isNullOrBlank()
     val instaladasVisiveis = (
         estado.extensoes.filter { extensao ->
             extensao.pacote in estado.instaladas
         } + instaladasForaDoCatalogo
         ).filter { extensao ->
-        (estado.mostrarAdultas || !extensao.adulta) &&
+        (buscando || estado.mostrarAdultas || !extensao.adulta) &&
             combinaBusca(extensao)
     }.sortedBy { it.nome.lowercase() }
     // INKVERSE pacote 199: atualizacoes pendentes em
@@ -157,10 +159,17 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     val instaladasSemPendentes = instaladasVisiveis.filter {
         it !in pendentesVisiveis
     }
-    val demais = estado.extensoes.filter { extensao ->
+    val demais = (
+        if (buscando) {
+            (estado.extensoes + estado.extensoesLojaOculta)
+                .distinctBy { it.repositorio + "|" + it.pacote }
+        } else {
+            estado.extensoes
+        }
+        ).filter { extensao ->
         extensao.pacote !in estado.instaladas &&
-            (estado.mostrarAdultas || !extensao.adulta) &&
-            extensao.idioma in estado.idiomasAtivos &&
+            (buscando || estado.mostrarAdultas || !extensao.adulta) &&
+            (buscando || extensao.idioma in estado.idiomasAtivos) &&
             combinaBusca(extensao)
     }.groupBy { it.idioma }
         .entries
@@ -169,13 +178,17 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     // escondidas por escolha dele, por motivo. Nada
     // esconde por padrao (pacote 176); o aviso so
     // aparece quando ele mesmo escondeu algo.
-    val escondidasIdioma = estado.extensoes.count { extensao ->
-        extensao.pacote !in estado.instaladas &&
-            (estado.mostrarAdultas || !extensao.adulta) &&
-            extensao.idioma !in estado.idiomasAtivos &&
-            combinaBusca(extensao)
+    val escondidasIdioma = if (buscando) {
+        0
+    } else {
+        estado.extensoes.count { extensao ->
+            extensao.pacote !in estado.instaladas &&
+                (estado.mostrarAdultas || !extensao.adulta) &&
+                extensao.idioma !in estado.idiomasAtivos &&
+                combinaBusca(extensao)
+        }
     }
-    val escondidas18 = if (estado.mostrarAdultas) {
+    val escondidas18 = if (buscando || estado.mostrarAdultas) {
         0
     } else {
         (estado.extensoes + instaladasForaDoCatalogo)
@@ -414,13 +427,18 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                         // INKVERSE pacote 250: aviso discreto
                         // do que esta escondido por escolha
                         // dele, com Mostrar pra cada motivo.
-                        if (estado.escondidasLojaOculta > 0 ||
+                        if ((
+                                !buscando &&
+                                    estado.escondidasLojaOculta > 0
+                                ) ||
                             escondidasIdioma > 0 ||
                             escondidas18 > 0
                         ) {
                             item(key = "escondidas") {
                                 Column {
-                                    if (estado.escondidasLojaOculta > 0) {
+                                    if (!buscando &&
+                                        estado.escondidasLojaOculta > 0
+                                    ) {
                                         LinhaEscondidaAnime(
                                             texto = stringResource(
                                                 MR.strings
@@ -592,6 +610,28 @@ internal fun LinhaEscondidaAnime(
             Text(stringResource(MR.strings.ink_mostrar))
         }
     }
+}
+
+// INKVERSE pacote 263: comparacao de busca sem
+// acento, caixa nem espaco, reusada nas telas de
+// extensoes e fontes de anime.
+internal fun normalizarBuscaAnime(texto: String): String {
+    val semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+    return semAcento.lowercase()
+}
+
+internal fun combinaCampoBuscaAnime(
+    campo: String,
+    consultaNormalizada: String,
+): Boolean {
+    val campoNormal = normalizarBuscaAnime(campo)
+    if (campoNormal.contains(consultaNormalizada)) return true
+    val campoJunto = campoNormal.replace(Regex("[^a-z0-9]"), "")
+    val consultaJunta =
+        consultaNormalizada.replace(Regex("[^a-z0-9]"), "")
+    return consultaJunta.isNotEmpty() &&
+        campoJunto.contains(consultaJunta)
 }
 
 @Composable

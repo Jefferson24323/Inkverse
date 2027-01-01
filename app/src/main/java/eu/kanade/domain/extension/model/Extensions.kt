@@ -13,4 +13,8 @@ data class Extensions(
     val hiddenByLanguage: Int = 0,
     val hiddenLanguages: Set<String> = emptySet(),
     val hiddenByContentWarning: Int = 0,
+    // INKVERSE pacote 263: escondidas por idioma ou
+    // 18+ guardadas a parte, so pra busca explicita
+    // achar. Sem busca, fora da lista como antes.
+    val hiddenAvailable: List<Extension.Available> = emptyList(),
 )

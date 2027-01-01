@@ -18,4 +18,14 @@
 
 ## Português
 
+- Pesquisar extensões agora acha: a busca procura
+  em todas as lojas e idiomas, mesmo nas que estão
+  escondidas pelos filtros, e ignora acento e
+  espaço no nome.
+
 ## English
+
+- Searching extensions now finds them: search
+  looks across every store and language, even the
+  ones hidden by filters, and ignores accents and
+  spaces in the name.

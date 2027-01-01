@@ -79,6 +79,13 @@ class AnimeCatalogoState {
     // de loja oculta, fora da lista por escolha dele.
     // A tela avisa quantas sao, com botao Mostrar.
     var escondidasLojaOculta by mutableStateOf(0)
+
+    // INKVERSE pacote 263: catalogo de loja oculta
+    // guardado a parte, so pra busca explicita achar.
+    // Sem busca, fora da lista como no pacote 249.
+    var extensoesLojaOculta by mutableStateOf<List<ExtensaoAnime>>(
+        emptyList(),
+    )
     var fixadas by mutableStateOf<Set<String>>(emptySet())
     var ultimaFonteId by mutableStateOf<Long?>(null)
     var fontesDesativadas by mutableStateOf<Set<String>>(emptySet())
@@ -298,6 +305,7 @@ class AnimeCatalogoState {
             // INKVERSE pacote 250: quantas extensoes de
             // loja oculta ficaram fora da lista (as ja
             // instaladas entraram acima, pacote 249).
+            extensoesLojaOculta = listaOcultas
             escondidasLojaOculta = listaOcultas
                 .map { it.pacote }
                 .distinct()

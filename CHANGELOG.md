@@ -3192,3 +3192,19 @@ INKVERSE-CONTA-LOGIN-261.md, NOVIDADES anotado
 pt+en. Sem migracao. Falta ele criar o projeto no
 Supabase e colar URL e chave anon public; tabelas,
 RLS, sincronizacao e Comunidade vem atras.
+
+## INKVERSE pacote 263
+
+Pesquisar extensoes acha, relato dele de
+2027-01-01. Causa: a busca so comparava com o que
+ja tinha passado pelos filtros de idioma/18+
+(manga removia do catalogo antes da busca; anime
+tirava idioma, 18+, loja oculta e fonte desativada
+da lista) e comparava com acento/espaco exatos.
+Agora busca explicita atravessa idioma, 18+, loja
+oculta e fonte desativada nos dois lados, pra
+instalada e catalogo, comparando sem acento, caixa
+nem espaco e casando pacote, idioma, loja e fonte.
+Sem busca, lista e aviso de escondidas do 250
+iguais. Doc novo INKVERSE-PESQUISA-EXTENSOES-263.md,
+NOVIDADES anotado pt+en. Sem migracao.

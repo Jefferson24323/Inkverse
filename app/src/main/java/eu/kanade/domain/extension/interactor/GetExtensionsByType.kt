@@ -66,6 +66,24 @@ class GetExtensionsByType(
                         .thenBy { it.store.signingKey },
                 )
 
+            // INKVERSE pacote 263: o que idioma/18+
+            // escondem, no mesmo formato da lista, so
+            // pra busca explicita atravessar o filtro.
+            val hiddenAvailable = notInstalled
+                .flatMap { ext ->
+                    ext.sources.filter { fonte ->
+                        ext.contentWarning !in enabledContentWarnings ||
+                            fonte.lang !in enabledLanguages
+                    }.map { fonte ->
+                        ext.copy(
+                            name = fonte.name,
+                            lang = fonte.lang,
+                            pkgName = "${ext.pkgName}-${fonte.id}",
+                            sources = listOf(fonte),
+                        )
+                    }
+                }
+
             Extensions(
                 updates = updates,
                 loaded = loaded.sortedWith(compareBy<Extension.Loaded> { !it.isObsolete }.then(byName)),
@@ -74,6 +92,7 @@ class GetExtensionsByType(
                 hiddenByLanguage = hiddenByLanguage,
                 hiddenLanguages = hiddenLanguages,
                 hiddenByContentWarning = hiddenByContentWarning,
+                hiddenAvailable = hiddenAvailable,
             )
         }
     }
