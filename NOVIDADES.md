@@ -22,6 +22,8 @@
 
 ## Português
 
+- O banner grande do Início ficou mais nítido: agora ele usa a maior imagem que a fonte tem, em vez da média esticada na tela cheia. Onde a fonte só tem imagem pequena, continua pequena, sem inventar resolução.
+
 - O torrent ganhou tela própria nas configurações: dá pra ligar e desligar o motor, escolher a porta e usar proxy, junto dos trackers extras. Do jeito que estava continua igual: motor ligado, porta automática e nenhum proxy.
 
 - A comunidade do INKVERSE vai viver no Discord: a tela Mais ganhou a entrada Comunidade. Por enquanto ela avisa que abre em breve; quando o convite estiver pronto, tocar nela abre o servidor. Sem conta no app.
@@ -31,6 +33,8 @@
 - Atualizar a biblioteca e fazer backup agora mostram o progresso na notificação: porcentagem, barra, os títulos passando e botão Cancelar, igual nos mangás, nos animes e no backup manual e automático. Dá pra acompanhar pela tela de bloqueio sem abrir o app.
 
 ## English
+
+- The big Home banner got sharper: it now uses the largest image the source has, instead of the medium one stretched full screen. Where the source only has a small image, it stays small, with no invented resolution.
 
 - Torrent gained its own settings: you can turn the engine on or off, choose the port and use a proxy, next to the extra trackers. As it was stays the same: engine on, automatic port and no proxy.
 

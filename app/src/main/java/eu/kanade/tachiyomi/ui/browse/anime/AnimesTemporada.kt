@@ -78,6 +78,9 @@ data class AnimeTemporada(
     val titulo: String,
     val tituloBusca: String,
     val capa: String?,
+    // INKVERSE pacote 317: imagem larga do
+    // AniList pros cartoes paisagem do Inicio.
+    val banner: String? = null,
     val formato: String?,
     val episodios: Int,
     val sinopse: String? = null,
@@ -142,6 +145,7 @@ object TemporadaAnime {
             prefs?.getLong("quando", 0L) ?: 0L
         }.getOrDefault(0L)
         if (!forcar && guardado != null &&
+            guardado.contains("extraLarge") &&
             System.currentTimeMillis() - quando < VALIDADE_MS
         ) {
             interpretar(guardado)?.let { return it }
@@ -171,7 +175,8 @@ object TemporadaAnime {
             "format_not_in: [MUSIC], " +
             "sort: POPULARITY_DESC) { " +
             "title { romaji english } " +
-            "coverImage { large } format episodes " +
+            "coverImage { extraLarge large } " +
+            "bannerImage format episodes " +
             "description(asHtml: false) genres } } }"
         val corpo = JSONObject()
             .put("query", consulta)
@@ -223,8 +228,21 @@ object TemporadaAnime {
                     titulo = titulo,
                     tituloBusca = romaji.ifBlank { ingles },
                     capa = midia.optJSONObject("coverImage")
-                        ?.optString("large")
-                        ?.takeIf { it.isNotBlank() },
+                        ?.let { capas ->
+                            capas.optString("extraLarge")
+                                .takeIf {
+                                    it.isNotBlank() && it != "null"
+                                }
+                                ?: capas.optString("large")
+                                    .takeIf {
+                                        it.isNotBlank() &&
+                                            it != "null"
+                                    }
+                        },
+                    banner = midia.optString("bannerImage")
+                        .takeIf {
+                            it.isNotBlank() && it != "null"
+                        },
                     formato = midia.optString("format")
                         .takeIf { it.isNotBlank() },
                     episodios = midia.optInt("episodes", 0),

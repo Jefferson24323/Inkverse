@@ -60,6 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.inkverse.domain.progress.ProgressMediaType
 import app.inkverse.domain.progress.UnifiedProgressEntry
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.cantoCapa
@@ -293,6 +295,29 @@ fun InicioStreaming(
     }
 }
 
+// INKVERSE pacote 317: pedido da imagem do
+// banner com tamanho de tela cheia e precisao
+// exata, pra decodificar na maior resolucao
+// que a fonte tem, sem reduzir por baixo.
+// So o banner pede grande; o resto da tela
+// continua no tamanho do cartao, com o cache
+// do Coil guardando a imagem ja baixada.
+@Composable
+private fun lembrarPedidoImagemBanner(
+    url: String?,
+    largura: Int,
+    altura: Int,
+): ImageRequest {
+    val contexto = LocalContext.current
+    return remember(url, largura, altura) {
+        ImageRequest.Builder(contexto)
+            .data(url)
+            .size(largura, altura)
+            .precision(Precision.EXACT)
+            .build()
+    }
+}
+
 @Composable
 private fun HeroiStreaming(
     layout: AppLayout,
@@ -321,7 +346,11 @@ private fun HeroiStreaming(
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (!anime.capa.isNullOrBlank()) {
                         AsyncImage(
-                            model = anime.capa,
+                            model = lembrarPedidoImagemBanner(
+                                anime.capa,
+                                1080,
+                                1920,
+                            ),
                             contentDescription = anime.titulo,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -561,9 +590,18 @@ private fun FileiraTemporadaStreaming(
                             .clickable { onBuscar(anime.tituloBusca) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!anime.capa.isNullOrBlank()) {
+                        val imagemCartao = if (paisagem) {
+                            anime.banner ?: anime.capa
+                        } else {
+                            anime.capa
+                        }
+                        if (!imagemCartao.isNullOrBlank()) {
                             AsyncImage(
-                                model = anime.capa,
+                                model = lembrarPedidoImagemBanner(
+                                    imagemCartao,
+                                    if (paisagem) 1280 else 720,
+                                    if (paisagem) 720 else 1080,
+                                ),
                                 contentDescription = anime.titulo,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),

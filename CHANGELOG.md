@@ -3971,3 +3971,23 @@ texto novo, sem NOVIDADES, sem migracao.
   fica na fila sem botao morto. Porta e
   proxy reaplicam sem torrent tocando.
   Textos novos nos tres idiomas.
+
+## INKVERSE pacote 317
+- Banner do Inicio em resolucao mais alta:
+  a temporada do AniList pedia so a capa
+  media (large) pro heroi de tela cheia
+  dos layouts de streaming. Agora pede a
+  maior (extraLarge, large de reserva) e
+  a imagem larga (bannerImage), usada
+  nos cartoes paisagem; cache antigo sem
+  a capa maior busca de novo, com o
+  antigo de reserva. Heroi e cartoes
+  pedem ao Coil com tamanho de tela e
+  precisao exata, so o banner pede
+  grande, com cache. Limite honesto: a
+  maior capa do AniList ainda e menor
+  que a tela cheia, melhora sem virar
+  Full HD de verdade; fonte pequena
+  continua pequena. Banner Em alta do
+  layout INKVERSE ja decodifica no
+  tamanho do cartao e nao muda.
