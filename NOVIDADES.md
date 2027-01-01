@@ -20,6 +20,10 @@
 
 ## Português
 
+- Nos detalhes de um anime da pra ligar baixar
+  automaticamente os proximos 3 episodios so daquele anime,
+  mesmo com o automatico geral desligado.
+
 - Agora da pra usar teclado ou controle de jogo no player:
   espaco ou botao A pausa e retoma, e as setas ou L1/R1
   pulam 10 segundos pra tras ou pra frente.
@@ -135,6 +139,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- On an anime's details you can turn on automatically
+  downloading the next 3 episodes for that anime only,
+  even with the general automatic download off.
 
 - You can now use a keyboard or game controller in the
   player: space or the A button pauses and resumes, and

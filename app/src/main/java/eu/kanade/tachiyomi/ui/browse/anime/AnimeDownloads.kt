@@ -900,6 +900,40 @@ object AnimeDownloads {
         return conjuntoLongs(context, "apagar_pastas_protegidas")
     }
 
+    // INKVERSE pacote 294: automacao por obra,
+    // ideia do Moku (Apache 2.0, codigo
+    // proprio). Conjunto de animes em que ele
+    // ligou baixar os proximos episodios so
+    // daquele anime, nos detalhes. Nasce vazio:
+    // nenhum anime baixa sozinho sem ele ligar.
+    fun automacaoBaixarAnime(
+        context: Context,
+        animeId: Long,
+    ): Boolean {
+        if (animeId <= 0) return false
+        return animeId in conjuntoLongs(
+            context,
+            "automacao_baixar_animes",
+        )
+    }
+
+    fun definirAutomacaoBaixarAnime(
+        context: Context,
+        animeId: Long,
+        ligado: Boolean,
+    ) {
+        if (animeId <= 0) return
+        val atuais = conjuntoLongs(
+            context,
+            "automacao_baixar_animes",
+        )
+        definirConjuntoLongs(
+            context,
+            "automacao_baixar_animes",
+            if (ligado) atuais + animeId else atuais - animeId,
+        )
+    }
+
     fun definirApagarPastasProtegidas(
         context: Context,
         valor: Set<Long>,

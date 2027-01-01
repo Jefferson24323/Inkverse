@@ -31,7 +31,20 @@ suspend fun baixarProximosTresAutomatico(
     // INKVERSE pacote 204: baixar adiantado com numero a
     // escolha, igual ao manga (0 desliga; quem tinha os
     // proximos 3 ligados continua com 3).
-    val quantidade = AnimeDownloads.baixarAdiantadoQuantidade(app)
+    val quantidadeGeral =
+        AnimeDownloads.baixarAdiantadoQuantidade(app)
+    // INKVERSE pacote 294: automacao por obra
+    // do Moku. Com o geral desligado, o anime
+    // que ele ligou nos detalhes baixa os
+    // proximos 3; com o geral ligado, vale o
+    // numero geral, como antes.
+    val quantidade = if (quantidadeGeral > 0) {
+        quantidadeGeral
+    } else if (AnimeDownloads.automacaoBaixarAnime(app, animeId)) {
+        3
+    } else {
+        0
+    }
     if (quantidade <= 0) return 0
     if (!AnimeDownloads.podeBaixarAutomaticoAgora(app)) return 0
     if (fonteId < 0 || animeUrl.isBlank()) return 0

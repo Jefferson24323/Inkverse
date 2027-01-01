@@ -3611,3 +3611,16 @@ texto novo, sem NOVIDADES, sem migracao.
   direcional e botao A pausam e retomam;
   setas, L1/R1 e voltar/avancar pulam
   10 segundos, pelas mesmas funcoes da tela.
+
+## INKVERSE pacote 294
+- Primeira fatia do link do Moku conferido
+  contra o app: leitor de computador
+  (Tauri) de manga/novel/anime com fontes
+  cadastradas, licenca Apache 2.0, adaptar
+  com credito. Quase tudo ja existia;
+  sincronizar pela rede de casa e o backup
+  na nuvem adiado. Entra a automacao por
+  obra dele: nos detalhes do anime, baixar
+  automaticamente os proximos 3 episodios
+  so daquele anime, mesmo com o automatico
+  geral desligado, nascendo desligado.

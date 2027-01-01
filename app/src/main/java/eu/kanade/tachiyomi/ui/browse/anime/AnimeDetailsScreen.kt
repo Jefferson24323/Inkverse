@@ -1388,6 +1388,19 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 modifier = Modifier.weight(1f),
             )
             var menuDetalhesAberto by remember { mutableStateOf(false) }
+            // INKVERSE pacote 294: automacao por
+            // obra do Moku, ligada nos detalhes
+            // so pra este anime.
+            var automacaoBaixarAnime by remember(animeIdSalvo) {
+                mutableStateOf(
+                    animeIdSalvo?.let {
+                        AnimeDownloads.automacaoBaixarAnime(
+                            context,
+                            it,
+                        )
+                    } ?: false,
+                )
+            }
             Box {
                 IconButton(onClick = { menuDetalhesAberto = true }) {
                     Icon(
@@ -1578,6 +1591,50 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                             mostrarMonitoramento = true
                         },
                     )
+                    // INKVERSE pacote 294: automacao
+                    // por obra do Moku. So aparece com
+                    // o anime salvo; ligar aqui nao
+                    // liga o automatico geral.
+                    if (animeIdSalvo != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        MR.strings
+                                            .ink_baixar_proximos_3_automatico,
+                                    ),
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (
+                                        automacaoBaixarAnime
+                                    ) {
+                                        MaterialSymbols
+                                            .Rounded.Check
+                                    } else {
+                                        MaterialSymbols
+                                            .Rounded.Download
+                                    },
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuDetalhesAberto = false
+                                val id = animeIdSalvo
+                                if (id != null) {
+                                    automacaoBaixarAnime =
+                                        !automacaoBaixarAnime
+                                    AnimeDownloads
+                                        .definirAutomacaoBaixarAnime(
+                                            context,
+                                            id,
+                                            automacaoBaixarAnime,
+                                        )
+                                }
+                            },
+                        )
+                    }
                     // INKVERSE (auditoria 54): configuracoes
                     // sempre no menu, com tela do INKVERSE
                     // quando a fonte nao tem a propria.
