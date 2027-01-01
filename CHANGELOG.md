@@ -3368,3 +3368,19 @@ texto novo, sem NOVIDADES, sem migracao.
   layout principal, cartao neon com Recentes
   em pilula, alfinete em circulo e cartao
   Fontes Disponiveis com a contagem.
+
+## INKVERSE pacote 276
+- Busca global de anime e busca unica no
+  formato da busca de manga (prints dele):
+  barra de pesquisa do manga no topo, linha
+  de progresso prontas/total com Cancelar,
+  chips Fixado/Todas/Ha resultados logo
+  abaixo com divisor, grupo da fonte com
+  seta, carregando no centro e erro com
+  icone. Erro do lado manga da busca unica
+  nao sai mais cru em ingles: mesma mensagem
+  em portugues do lado anime. Estado das
+  duas buscas segurado pelo ViewModel da
+  entrada (padrao 266): voltar dos detalhes
+  mantem busca, filtros, resultados e
+  posicao.

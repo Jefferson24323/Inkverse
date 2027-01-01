@@ -18,47 +18,46 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.inkverse.feature.watch.PlayCapability
 import app.inkverse.feature.watch.PlaySourceCapabilities
 import app.inkverse.feature.watch.WatchContentType
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -79,12 +78,11 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
-import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.rounded.DoneAll
+import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
-import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -123,6 +121,38 @@ private const val RESULTADOS_POR_FONTE = 30
 // aberta pela lupa de Fontes, pelo atalho do icone e ao tocar num
 // anime da temporada (ja com o titulo, buscando). Sem o cabecalho
 // e as abas do Navegar por cima, como a busca global de manga.
+// INKVERSE pacote 276: estado da busca global
+// fora do composable, segurado pelo ViewModel
+// da entrada de navegacao (padrao do 266 e do
+// manga): abrir um anime e voltar mantem busca,
+// filtros, resultados e posicao, e a busca
+// continua rodando nos detalhes.
+private class AnimeBuscaGlobalEstado(
+    termoInicial: String,
+    filtroAudioInicial: Int,
+    somenteFixadasInicial: Boolean,
+    somenteComResultadoInicial: Boolean,
+) {
+    val busca = mutableStateOf(termoInicial)
+    val termoBuscado = mutableStateOf("")
+    val filtroAudio = mutableStateOf(filtroAudioInicial)
+    val somenteFixadas = mutableStateOf(somenteFixadasInicial)
+    val somenteComResultado =
+        mutableStateOf(somenteComResultadoInicial)
+    val tipoPlay = mutableStateOf<WatchContentType?>(null)
+    val resultados =
+        mutableStateOf<List<ResultadoBuscaGlobal>>(emptyList())
+    val buscando = mutableStateOf(false)
+    val tarefa = mutableStateOf<Job?>(null)
+    val geracao = mutableStateOf(0)
+    val iniciado = mutableStateOf(false)
+    val lista = LazyListState()
+}
+
+private class AnimeBuscaGlobalEstadoViewModel(
+    val estado: AnimeBuscaGlobalEstado,
+) : ViewModel()
+
 @Composable
 fun AnimeBuscaGlobalScreen(termoInicial: String = "") {
     val context = LocalContext.current
@@ -154,49 +184,50 @@ fun AnimeBuscaGlobalContent(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val escopo = rememberCoroutineScope()
-    val focoBusca = remember { FocusRequester() }
+    // INKVERSE pacote 276: estado segurado pelo
+    // ViewModel da entrada; o escopo e o dele,
+    // pra busca nao cancelar ao abrir detalhes.
+    val estadoVm: AnimeBuscaGlobalEstadoViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val appContext = context.applicationContext
+                AnimeBuscaGlobalEstadoViewModel(
+                    AnimeBuscaGlobalEstado(
+                        termoInicial = estado
+                            .termoBuscaGlobalPendente.orEmpty(),
+                        filtroAudioInicial =
+                        FiltroAudioAnime.ler(appContext),
+                        somenteFixadasInicial =
+                        BuscaAnimePreferencias
+                            .somenteFixadas(appContext),
+                        somenteComResultadoInicial =
+                        appContext.appGraph
+                            .sourcePreferences
+                            .globalSearchFilterState.get(),
+                    ),
+                )
+            }
+        },
+    )
+    val estadoBusca = estadoVm.estado
+    val escopo = estadoVm.viewModelScope
 
-    var busca by remember {
-        mutableStateOf(estado.termoBuscaGlobalPendente.orEmpty())
-    }
-    var termoBuscado by remember { mutableStateOf("") }
+    var busca by estadoBusca.busca
+    var termoBuscado by estadoBusca.termoBuscado
     // INKVERSE pacote 163: o interruptor saiu daqui e foi pra
     // Configuracoes -> Navegar, ja ativado; a busca so le a
     // preferencia guardada.
     val incluirAdultas = remember {
         BuscaAnimePreferencias.incluirFontes18(context)
     }
-    // INKVERSE pacote 103: mesma escolha guardada
-    // da Biblioteca de animes.
-    var filtroAudio by remember {
-        mutableStateOf(FiltroAudioAnime.ler(context))
-    }
-    // INKVERSE pacote 201: controles da busca global de
-    // manga tambem aqui: Fixadas/Todas (escolha guardada)
-    // e Com resultado (a mesma preferencia do manga,
-    // globalSearchFilterState, sem interruptor duplicado).
-    var somenteFixadas by remember {
-        mutableStateOf(BuscaAnimePreferencias.somenteFixadas(context))
-    }
-    var somenteComResultado by remember {
-        mutableStateOf(
-            context.appGraph.sourcePreferences
-                .globalSearchFilterState.get(),
-        )
-    }
-    // INKVERSE pacote 228 (Etapa 5): categoria do
-    // Play escolhida na pesquisa unificada; null
-    // e todas as categorias que a fonte declara.
-    var tipoPlay by remember {
-        mutableStateOf<WatchContentType?>(null)
-    }
-    var resultados by remember {
-        mutableStateOf<List<ResultadoBuscaGlobal>>(emptyList())
-    }
-    var buscando by remember { mutableStateOf(false) }
-    var tarefa by remember { mutableStateOf<Job?>(null) }
-    var geracao by remember { mutableStateOf(0) }
+    var filtroAudio by estadoBusca.filtroAudio
+    var somenteFixadas by estadoBusca.somenteFixadas
+    var somenteComResultado by estadoBusca.somenteComResultado
+    var tipoPlay by estadoBusca.tipoPlay
+    var resultados by estadoBusca.resultados
+    var buscando by estadoBusca.buscando
+    var tarefa by estadoBusca.tarefa
+    var geracao by estadoBusca.geracao
 
     fun voltar() {
         tarefa?.cancel()
@@ -351,7 +382,10 @@ fun AnimeBuscaGlobalContent(
     }
 
     LaunchedEffect(Unit) {
-        focoBusca.requestFocus()
+        if (estadoBusca.iniciado.value) {
+            return@LaunchedEffect
+        }
+        estadoBusca.iniciado.value = true
         if (estado.fontesCarregadas.isEmpty()) {
             estado.carregandoFontes = true
             AnimeFontes.carregar(context)
@@ -369,11 +403,9 @@ fun AnimeBuscaGlobalContent(
         }
     }
 
-    // Sair da tela cancela a busca: nada continua pedindo rede
-    // por uma tela que ja fechou.
-    DisposableEffect(Unit) {
-        onDispose { tarefa?.cancel() }
-    }
+    // INKVERSE pacote 276: sair pros detalhes nao
+    // cancela mais a busca; ela cancela ao voltar
+    // de vez (voltar) ou no Cancelar do progresso.
 
     BackHandler { voltar() }
 
@@ -417,83 +449,119 @@ fun AnimeBuscaGlobalContent(
             .padding(top = contentPadding.calculateTopPadding())
             .padding(horizontal = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { voltar() }) {
-                Icon(
-                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = stringResource(MR.strings.ink_voltar),
+        // INKVERSE pacote 276: topo igual ao da
+        // busca de manga, reusando a mesma barra
+        // de pesquisa dele (print dele).
+        SearchToolbar(
+            searchQuery = busca,
+            onChangeSearchQuery = { busca = it.orEmpty() },
+            onSearch = { executarBusca(it, incluirAdultas) },
+            onClickCloseSearch = { voltar() },
+            navigateUp = { voltar() },
+        )
+        if (buscando && resultados.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                LinearProgressIndicator(
+                    progress = {
+                        prontas / resultados.size.toFloat()
+                    },
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            Column(modifier = Modifier.weight(1f)) {
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(MR.strings.ink_busca_global),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(MR.strings.ink_em_todas_fontes_anime_instaladas),
+                    text = prontas.toString() + " / " +
+                        resultados.size.toString(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                    MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                TextButton(
+                    onClick = {
+                        geracao++
+                        tarefa?.cancel()
+                        buscando = false
+                        resultados = resultados.map {
+                            if (it.carregando) {
+                                it.copy(
+                                    carregando = false,
+                                    erro = "Busca cancelada.",
+                                )
+                            } else {
+                                it
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = busca,
-                onValueChange = { busca = it },
-                placeholder = { Text(stringResource(MR.strings.ink_nome_do_anime)) },
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            FilterChip(
+                selected = somenteFixadas,
+                onClick = {
+                    somenteFixadas = true
+                    BuscaAnimePreferencias
+                        .definirSomenteFixadas(context, true)
+                    if (termoBuscado.isNotBlank()) {
+                        executarBusca(termoBuscado, incluirAdultas)
+                    }
+                },
+                label = { Text(stringResource(MR.strings.pinned_sources)) },
                 leadingIcon = {
                     Icon(
-                        imageVector = MaterialSymbols.Rounded.Search,
+                        imageVector = MaterialSymbols.Rounded.Keep,
                         contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                     )
                 },
-                trailingIcon = if (busca.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { busca = "" }) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Close,
-                                contentDescription = stringResource(MR.strings.ink_limpar),
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Search,
-                ),
-                keyboardActions = KeyboardActions(
-                    onSearch = { executarBusca(busca, incluirAdultas) },
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(focoBusca),
             )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = { executarBusca(busca, incluirAdultas) },
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
-                ),
-                modifier = Modifier.background(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                    ),
-                    shape = RoundedCornerShape(50),
-                ),
-            ) {
-                Text(text = stringResource(MR.strings.ink_buscar), color = Color.White)
-            }
+            FilterChip(
+                selected = !somenteFixadas,
+                onClick = {
+                    somenteFixadas = false
+                    BuscaAnimePreferencias
+                        .definirSomenteFixadas(context, false)
+                    if (termoBuscado.isNotBlank()) {
+                        executarBusca(termoBuscado, incluirAdultas)
+                    }
+                },
+                label = { Text(stringResource(MR.strings.all)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector =
+                        MaterialSymbols.Rounded.DoneAll,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
+            FilterChip(
+                selected = somenteComResultado,
+                onClick = {
+                    somenteComResultado = !somenteComResultado
+                    context.appGraph.sourcePreferences
+                        .globalSearchFilterState
+                        .set(somenteComResultado)
+                },
+                label = { Text(stringResource(MR.strings.has_results)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector =
+                        MaterialSymbols.Rounded.FilterList,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
         }
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
         // INKVERSE pacote 228 (Etapa 5): chips de
         // categoria do Play; trocar a categoria
         // refaz a busca so nas fontes compativeis.
@@ -568,67 +636,6 @@ fun AnimeBuscaGlobalContent(
                 )
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = somenteFixadas,
-                onClick = {
-                    somenteFixadas = true
-                    BuscaAnimePreferencias
-                        .definirSomenteFixadas(context, true)
-                    if (termoBuscado.isNotBlank()) {
-                        executarBusca(termoBuscado, incluirAdultas)
-                    }
-                },
-                label = { Text(stringResource(MR.strings.pinned_sources)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Keep,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-            FilterChip(
-                selected = !somenteFixadas,
-                onClick = {
-                    somenteFixadas = false
-                    BuscaAnimePreferencias
-                        .definirSomenteFixadas(context, false)
-                    if (termoBuscado.isNotBlank()) {
-                        executarBusca(termoBuscado, incluirAdultas)
-                    }
-                },
-                label = { Text(stringResource(MR.strings.all)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector =
-                        MaterialSymbols.Rounded.DoneAll,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-            FilterChip(
-                selected = somenteComResultado,
-                onClick = {
-                    somenteComResultado = !somenteComResultado
-                    context.appGraph.sourcePreferences
-                        .globalSearchFilterState
-                        .set(somenteComResultado)
-                },
-                label = { Text(stringResource(MR.strings.has_results)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector =
-                        MaterialSymbols.Rounded.FilterList,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-        }
         Text(
             text = stringResource(
                 MR.strings.ink_filtro_audio_explicacao,
@@ -695,46 +702,21 @@ fun AnimeBuscaGlobalContent(
                 )
             }
             else -> {
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!buscando) {
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (buscando) {
-                            "Buscando \"" + termoBuscado + "\" em " +
-                                resultados.size.toString() +
-                                " fonte(s)... " + prontas.toString() +
-                                " pronta(s)"
-                        } else {
-                            "\"" + termoBuscado + "\": resultado em " +
-                                comResultado.toString() + " de " +
-                                resultados.size.toString() + " fonte(s)"
-                        },
+                        text = "\"" + termoBuscado +
+                            "\": resultado em " +
+                            comResultado.toString() + " de " +
+                            resultados.size.toString() +
+                            " fonte(s)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
                     )
-                    if (buscando) {
-                        TextButton(
-                            onClick = {
-                                geracao++
-                                tarefa?.cancel()
-                                buscando = false
-                                resultados = resultados.map {
-                                    if (it.carregando) {
-                                        it.copy(
-                                            carregando = false,
-                                            erro = "Busca cancelada.",
-                                        )
-                                    } else {
-                                        it
-                                    }
-                                }
-                            },
-                        ) {
-                            Text(stringResource(MR.strings.ink_cancelar))
-                        }
-                    }
                 }
                 LazyColumn(
+                    state = estadoBusca.lista,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         bottom = contentPadding
@@ -824,30 +806,47 @@ private fun GrupoBuscaGlobal(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onAbrirFonte) {
-                Text(stringResource(MR.strings.ink_abrir_fonte))
+            IconButton(onClick = onAbrirFonte) {
+                Icon(
+                    imageVector =
+                    MaterialSymbols.AutoMirroredRounded
+                        .ArrowForward,
+                    contentDescription =
+                    stringResource(MR.strings.ink_abrir_fonte),
+                )
             }
         }
         when {
             resultado.carregando -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(MR.strings.ink_buscando_nesta_fonte),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
             resultado.erro != null -> {
-                Text(
-                    text = resultado.erro,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Error,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = resultado.erro,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             animesVisiveis.isEmpty() -> {
                 Text(

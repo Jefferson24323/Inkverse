@@ -18,46 +18,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -95,9 +94,11 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.domain.manga.model.toDomainManga
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
-import mihon.icons.materialsymbols.rounded.Close
-import mihon.icons.materialsymbols.rounded.Search
+import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
+import mihon.icons.materialsymbols.rounded.DoneAll
+import mihon.icons.materialsymbols.rounded.Error
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Keep
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.i18n.MR
@@ -152,6 +153,40 @@ private data class ResultadoBuscaUnificada(
     val ocultosAudio: Int = 0,
 )
 
+// INKVERSE pacote 276: estado da busca unica
+// fora do composable, segurado pelo ViewModel
+// da entrada (padrao do 266): voltar dos
+// detalhes mantem busca, filtros, resultados e
+// posicao, igual a busca global de anime.
+private class BuscaUnificadaEstado(
+    termoInicial: String,
+    midiaInicial: Int,
+    filtroAudioInicial: Int,
+    somenteFixadasInicial: Boolean,
+    somenteComResultadoInicial: Boolean,
+) {
+    val busca = mutableStateOf(termoInicial)
+    val termoBuscado = mutableStateOf("")
+    val midia = mutableIntStateOf(midiaInicial)
+    val filtroAudio = mutableIntStateOf(filtroAudioInicial)
+    val somenteFixadas = mutableStateOf(somenteFixadasInicial)
+    val somenteComResultado =
+        mutableStateOf(somenteComResultadoInicial)
+    val resultados =
+        mutableStateOf<List<ResultadoBuscaUnificada>>(emptyList())
+    val buscando = mutableStateOf(false)
+    val carregandoFontes = mutableStateOf(true)
+    val totalFontes = mutableIntStateOf(0)
+    val tarefa = mutableStateOf<Job?>(null)
+    val geracao = mutableIntStateOf(0)
+    val iniciado = mutableStateOf(false)
+    val lista = LazyListState()
+}
+
+private class BuscaUnificadaEstadoViewModel(
+    val estado: BuscaUnificadaEstado,
+) : ViewModel()
+
 @Composable
 fun BuscaUnificadaScreen(
     termoInicial: String = "",
@@ -159,39 +194,48 @@ fun BuscaUnificadaScreen(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val escopo = rememberCoroutineScope()
-    val focoBusca = remember { FocusRequester() }
+    // INKVERSE pacote 276: estado segurado pelo
+    // ViewModel da entrada; o escopo e o dele.
+    val estadoVm: BuscaUnificadaEstadoViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val appContext = context.applicationContext
+                BuscaUnificadaEstadoViewModel(
+                    BuscaUnificadaEstado(
+                        termoInicial = termoInicial,
+                        midiaInicial = midiaInicial,
+                        filtroAudioInicial =
+                        FiltroAudioAnime.ler(appContext),
+                        somenteFixadasInicial =
+                        BuscaAnimePreferencias
+                            .somenteFixadas(appContext),
+                        somenteComResultadoInicial =
+                        appContext.appGraph
+                            .sourcePreferences
+                            .globalSearchFilterState.get(),
+                    ),
+                )
+            }
+        },
+    )
+    val estadoBusca = estadoVm.estado
+    val escopo = estadoVm.viewModelScope
 
-    var busca by remember { mutableStateOf(termoInicial) }
-    var termoBuscado by remember { mutableStateOf("") }
-    var midia by remember { mutableIntStateOf(midiaInicial) }
+    var busca by estadoBusca.busca
+    var termoBuscado by estadoBusca.termoBuscado
+    var midia by estadoBusca.midia
     val incluirAdultas = remember {
         BuscaAnimePreferencias.incluirFontes18(context)
     }
-    var filtroAudio by remember {
-        mutableIntStateOf(FiltroAudioAnime.ler(context))
-    }
-    // INKVERSE pacote 201: controles da busca global de
-    // manga tambem na busca unica: Fixadas/Todas valendo
-    // pros dois lados (escolha guardada) e Com resultado
-    // na mesma preferencia do manga.
-    var somenteFixadas by remember {
-        mutableStateOf(BuscaAnimePreferencias.somenteFixadas(context))
-    }
-    var somenteComResultado by remember {
-        mutableStateOf(
-            context.appGraph.sourcePreferences
-                .globalSearchFilterState.get(),
-        )
-    }
-    var resultados by remember {
-        mutableStateOf<List<ResultadoBuscaUnificada>>(emptyList())
-    }
-    var buscando by remember { mutableStateOf(false) }
-    var carregandoFontes by remember { mutableStateOf(true) }
-    var totalFontes by remember { mutableIntStateOf(0) }
-    var tarefa by remember { mutableStateOf<Job?>(null) }
-    var geracao by remember { mutableIntStateOf(0) }
+    var filtroAudio by estadoBusca.filtroAudio
+    var somenteFixadas by estadoBusca.somenteFixadas
+    var somenteComResultado by estadoBusca.somenteComResultado
+    var resultados by estadoBusca.resultados
+    var buscando by estadoBusca.buscando
+    var carregandoFontes by estadoBusca.carregandoFontes
+    var totalFontes by estadoBusca.totalFontes
+    var tarefa by estadoBusca.tarefa
+    var geracao by estadoBusca.geracao
 
     suspend fun fontesManga(): List<Source> {
         val preferencias = context.appGraph.sourcePreferences
@@ -311,7 +355,10 @@ fun BuscaUnificadaScreen(
     }
 
     LaunchedEffect(Unit) {
-        focoBusca.requestFocus()
+        if (estadoBusca.iniciado.value) {
+            return@LaunchedEffect
+        }
+        estadoBusca.iniciado.value = true
         if (AnimeFontes.fontes.isEmpty()) {
             AnimeFontes.carregar(context)
         }
@@ -322,9 +369,9 @@ fun BuscaUnificadaScreen(
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { tarefa?.cancel() }
-    }
+    // INKVERSE pacote 276: sair pros detalhes nao
+    // cancela a busca; cancela ao voltar de vez
+    // ou no Cancelar do progresso.
 
     BackHandler {
         tarefa?.cancel()
@@ -372,115 +419,66 @@ fun BuscaUnificadaScreen(
                 .padding(top = contentPadding.calculateTopPadding())
                 .padding(horizontal = 16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = {
-                        tarefa?.cancel()
-                        navigator.pop()
-                    },
+            // INKVERSE pacote 276: topo igual ao
+            // da busca de manga (print dele).
+            SearchToolbar(
+                searchQuery = busca,
+                onChangeSearchQuery = { busca = it.orEmpty() },
+                onSearch = { executarBusca(it) },
+                onClickCloseSearch = {
+                    tarefa?.cancel()
+                    navigator.pop()
+                },
+                navigateUp = {
+                    tarefa?.cancel()
+                    navigator.pop()
+                },
+            )
+            if (buscando && resultados.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    Icon(
-                        imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                        contentDescription = stringResource(MR.strings.ink_voltar),
+                    LinearProgressIndicator(
+                        progress = {
+                            prontas / resultados.size.toFloat()
+                        },
+                        modifier = Modifier.weight(1f),
                     )
-                }
-                Column(modifier = Modifier.weight(1f)) {
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = stringResource(MR.strings.ink_busca_unica),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(
-                            MR.strings.ink_em_todas_fontes_manga_anime,
-                        ),
+                        text = prontas.toString() + " / " +
+                            resultados.size.toString(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
                     )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = busca,
-                    onValueChange = { busca = it },
-                    placeholder = {
-                        Text(stringResource(MR.strings.ink_nome_da_obra))
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Search,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingIcon = if (busca.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { busca = "" }) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Close,
-                                    contentDescription = stringResource(
-                                        MR.strings.ink_limpar,
-                                    ),
-                                )
+                    TextButton(
+                        onClick = {
+                            geracao++
+                            tarefa?.cancel()
+                            buscando = false
+                            resultados = resultados.map {
+                                if (it.carregando) {
+                                    it.copy(
+                                        carregando = false,
+                                        erro = "Busca cancelada.",
+                                    )
+                                } else {
+                                    it
+                                }
                             }
-                        }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(50),
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Search,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onSearch = { executarBusca(busca) },
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focoBusca),
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { executarBusca(busca) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                    ),
-                    modifier = Modifier.background(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
-                        ),
-                        shape = RoundedCornerShape(50),
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.ink_buscar),
-                        color = Color.White,
-                    )
+                        },
+                    ) {
+                        Text(
+                            stringResource(MR.strings.ink_cancelar),
+                        )
+                    }
                 }
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 4.dp),
-            ) {
-                listOf(
-                    MIDIA_TODOS to MR.strings.ink_todos,
-                    MIDIA_MANGA to MR.strings.ink_mangas,
-                    MIDIA_ANIME to MR.strings.ink_animes,
-                ).forEach { (valor, rotulo) ->
-                    FilterChip(
-                        selected = midia == valor,
-                        onClick = { midia = valor },
-                        label = { Text(stringResource(rotulo)) },
-                    )
-                }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
                     selected = somenteFixadas,
@@ -493,7 +491,19 @@ fun BuscaUnificadaScreen(
                         }
                     },
                     label = {
-                        Text(stringResource(MR.strings.pinned_sources))
+                        Text(
+                            stringResource(
+                                MR.strings.pinned_sources,
+                            ),
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector =
+                            MaterialSymbols.Rounded.Keep,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
                     },
                 )
                 FilterChip(
@@ -506,24 +516,69 @@ fun BuscaUnificadaScreen(
                             executarBusca(termoBuscado)
                         }
                     },
-                    label = { Text(stringResource(MR.strings.all)) },
+                    label = {
+                        Text(stringResource(MR.strings.all))
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector =
+                            MaterialSymbols.Rounded.DoneAll,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
                 )
                 FilterChip(
                     selected = somenteComResultado,
                     onClick = {
-                        somenteComResultado = !somenteComResultado
+                        somenteComResultado =
+                            !somenteComResultado
                         context.appGraph.sourcePreferences
                             .globalSearchFilterState
                             .set(somenteComResultado)
                     },
                     label = {
-                        Text(stringResource(MR.strings.has_results))
+                        Text(
+                            stringResource(
+                                MR.strings.has_results,
+                            ),
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector =
+                            MaterialSymbols.Rounded.FilterList,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
                     },
                 )
             }
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                listOf(
+                    MIDIA_TODOS to MR.strings.ink_todos,
+                    MIDIA_MANGA to MR.strings.ink_mangas,
+                    MIDIA_ANIME to MR.strings.ink_animes,
+                ).forEach { (valor, rotulo) ->
+                    FilterChip(
+                        selected = midia == valor,
+                        onClick = { midia = valor },
+                        label = {
+                            Text(stringResource(rotulo))
+                        },
+                    )
+                }
+            }
             if (midia != MIDIA_MANGA) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement =
+                    Arrangement.spacedBy(8.dp),
                 ) {
                     listOf(
                         MR.strings.ink_todos,
@@ -534,9 +589,12 @@ fun BuscaUnificadaScreen(
                             selected = filtroAudio == indice,
                             onClick = {
                                 filtroAudio = indice
-                                FiltroAudioAnime.salvar(context, indice)
+                                FiltroAudioAnime
+                                    .salvar(context, indice)
                             },
-                            label = { Text(stringResource(rotulo)) },
+                            label = {
+                                Text(stringResource(rotulo))
+                            },
                         )
                     }
                 }
@@ -545,7 +603,8 @@ fun BuscaUnificadaScreen(
                         MR.strings.ink_filtro_audio_explicacao,
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme
+                        .onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -601,47 +660,23 @@ fun BuscaUnificadaScreen(
                     )
                 }
                 else -> {
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!buscando) {
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (buscando) {
-                                "Buscando \"" + termoBuscado + "\" em " +
-                                    resultados.size.toString() +
-                                    " fonte(s)... " + prontas.toString() +
-                                    " pronta(s)"
-                            } else {
-                                "\"" + termoBuscado + "\": resultado em " +
-                                    comResultado.toString() + " de " +
-                                    resultadosFiltrados.size.toString() +
-                                    " fonte(s)"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
+                            text = "\"" + termoBuscado +
+                                "\": resultado em " +
+                                comResultado.toString() +
+                                " de " +
+                                resultadosFiltrados.size
+                                    .toString() + " fonte(s)",
+                            style = MaterialTheme.typography
+                                .bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
                         )
-                        if (buscando) {
-                            TextButton(
-                                onClick = {
-                                    geracao++
-                                    tarefa?.cancel()
-                                    buscando = false
-                                    resultados = resultados.map {
-                                        if (it.carregando) {
-                                            it.copy(
-                                                carregando = false,
-                                                erro = "Busca cancelada.",
-                                            )
-                                        } else {
-                                            it
-                                        }
-                                    }
-                                },
-                            ) {
-                                Text(stringResource(MR.strings.ink_cancelar))
-                            }
-                        }
                     }
                     LazyColumn(
+                        state = estadoBusca.lista,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             bottom = contentPadding
@@ -794,8 +829,10 @@ private suspend fun buscarNaFonteManga(
         throw e
     } catch (e: Throwable) {
         base.copy(
-            erro = (e.message ?: "Erro ao buscar nesta fonte.")
-                .substringBefore("\n"),
+            // INKVERSE pacote 276: mesma mensagem
+            // em portugues do lado anime, sem o
+            // erro tecnico cru em ingles na tela.
+            erro = mensagemErroFonte(e).substringBefore("\n"),
             carregando = false,
         )
     }
@@ -924,32 +961,47 @@ private fun GrupoBuscaUnificada(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onAbrirFonte) {
-                Text(stringResource(MR.strings.ink_abrir_fonte))
+            IconButton(onClick = onAbrirFonte) {
+                Icon(
+                    imageVector =
+                    MaterialSymbols.AutoMirroredRounded
+                        .ArrowForward,
+                    contentDescription =
+                    stringResource(MR.strings.ink_abrir_fonte),
+                )
             }
         }
         when {
             resultado.carregando -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(
-                            MR.strings.ink_buscando_nesta_fonte,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
             resultado.erro != null -> {
-                Text(
-                    text = resultado.erro,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Error,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = resultado.erro,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             itensVisiveis.isEmpty() -> {
                 Text(

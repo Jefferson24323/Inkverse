@@ -20,6 +20,14 @@
 
 ## Português
 
+- A busca de animes ficou igual a de
+  mangas: campo Pesquisar no topo, chips
+  Fixado, Todas e Ha resultados, progresso
+  da busca e seta pra abrir a fonte. Erro
+  de fonte agora vem explicado em
+  portugues, e voltar de um anime mantem
+  a busca, os filtros e a posicao.
+
 - O Navegar de animes ficou igual ao de
   mangas: pesquisa de fonte salva em
   pilula com o botao 18+ do lado, sem
@@ -47,6 +55,14 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- Anime search now matches manga search:
+  search field at the top, Pinned, All and
+  Has results chips, search progress and
+  an arrow to open the source. Source
+  errors are now explained in plain
+  language, and coming back from an anime
+  keeps your search, filters and position.
 
 - Anime Browse now matches manga Browse:
   saved-source search in a pill with the
