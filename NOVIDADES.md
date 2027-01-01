@@ -20,6 +20,10 @@
 
 ## Português
 
+- O botao de pular abertura mostra quantos segundos faltam
+  pro fim da abertura ou do encerramento, contando
+  conforme o episodio toca, quando esse tempo e conhecido.
+
 - Agora da pra escolher a forma da
   capa em Configuracoes, Aparencia:
   do layout, reta, suave ou redonda.
@@ -117,6 +121,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- The skip opening button shows how many seconds are left
+  until the opening or ending ends, counting down as the
+  episode plays, when that timing is known.
 
 - You can now choose the cover shape
   in Settings, Appearance: from the

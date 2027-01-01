@@ -3546,3 +3546,16 @@ texto novo, sem NOVIDADES, sem migracao.
   canto de cada layout e a previa do
   seletor mostra o canto proprio dele.
   Fila do editotsu no doc.
+
+## INKVERSE pacote 289
+- Primeira fatia do link do Foxlations
+  conferido contra o app: leitor Flutter
+  de manga/novel/video com fontes
+  cadastradas, licenca Apache 2.0,
+  adaptar com credito. Quase tudo ja
+  existia; traducao por IA segue na
+  Etapa 3 atras da conta. Entra a
+  contagem ao vivo dele no botao Pular
+  abertura/encerramento: com tempo
+  conhecido, o rotulo mostra os segundos
+  que faltam pro fim do trecho.

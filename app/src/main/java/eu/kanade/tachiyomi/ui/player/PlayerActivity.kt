@@ -2646,40 +2646,40 @@ internal fun PlayerInkverse(
     }
 
     fun rotuloPuloAbertura(): String {
-        val destinoAniSkip = AniSkip.destino(
+        val posicaoSeg = posicaoMs / 1000.0
+        val duracaoSeg = duracaoMs / 1000.0
+        val destino = AniSkip.destino(
             intervalosAniSkip,
-            posicaoMs / 1000.0,
-            duracaoMs / 1000.0,
-        )
-        if (destinoAniSkip != null) {
-            return if (destinoAniSkip.second == "encerramento") {
-                "Pular encerramento"
-            } else {
-                "Pular abertura"
-            }
-        }
-        val destinoFonte = destinoPuloTimestamps(
+            posicaoSeg,
+            duracaoSeg,
+        ) ?: destinoPuloTimestamps(
             timestamps,
-            posicaoMs / 1000.0,
-            duracaoMs / 1000.0,
-        )
-        if (destinoFonte != null) {
-            return if (destinoFonte.second == "encerramento") {
-                "Pular encerramento"
-            } else {
-                "Pular abertura"
-            }
-        }
-        val destino = destinoPuloCapitulo(
+            posicaoSeg,
+            duracaoSeg,
+        ) ?: destinoPuloCapitulo(
             capitulos,
-            posicaoMs / 1000.0,
-            duracaoMs / 1000.0,
+            posicaoSeg,
+            duracaoSeg,
         )
         if (destino != null) {
-            return if (destino.second == "encerramento") {
+            val rotulo = if (destino.second == "encerramento") {
                 "Pular encerramento"
             } else {
                 "Pular abertura"
+            }
+            // INKVERSE pacote 289: contagem ao vivo
+            // no botao de pular, ideia do Foxlations
+            // (Apache 2.0, codigo proprio). So com
+            // fim de trecho conhecido e faltando ate
+            // 3 min; estimativa nao ganha contagem
+            // inventada.
+            val restanteSeg = kotlin.math.ceil(
+                destino.first - posicaoSeg,
+            ).toInt()
+            return if (restanteSeg in 1..180) {
+                rotulo + " \u00b7 " + restanteSeg + "s"
+            } else {
+                rotulo
             }
         }
         return janelaPulo() ?: "Pular abertura"
