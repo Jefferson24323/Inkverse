@@ -884,6 +884,82 @@ object PlayerPreferencias {
         return prefTexto(context, "input_conf", "")
     }
 
+    // INKVERSE pacote 316: tela Torrent. Padroes
+    // sao o comportamento de hoje: motor ligado,
+    // porta automatica e nenhum proxy. O motor le
+    // estas chaves direto, igual aos trackers.
+    fun prefTorrentMotorLigado(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "torrent_motor_ligado",
+            true,
+        )
+    }
+
+    fun prefTorrentProxyModo(
+        context: Context,
+    ): Preference<String> {
+        return prefTexto(context, "torrent_proxy_modo", "nenhum")
+    }
+
+    // Porta vazia = automatica. Numero fora da
+    // faixa nao grava e a tela mostra o motivo.
+    fun salvarTorrentPorta(
+        context: Context,
+        texto: String,
+    ): String? {
+        val limpo = texto.trim()
+        if (limpo.isEmpty()) {
+            prefs(context).edit()
+                .putString("torrent_porta", "")
+                .apply()
+            return null
+        }
+        val porta = limpo.toIntOrNull()
+        if (porta == null || porta !in 1024..65535) {
+            return "Porta invalida: use um numero " +
+                "entre 1024 e 65535, ou deixe vazio " +
+                "pra automatica."
+        }
+        prefs(context).edit()
+            .putString("torrent_porta", porta.toString())
+            .apply()
+        return null
+    }
+
+    // Endereco do proxy: socks5:// ou http(s)://
+    // com servidor e porta. Vazio apaga. Usuario
+    // e senha, se houver, ficam so no aparelho.
+    fun salvarTorrentProxy(
+        context: Context,
+        texto: String,
+    ): String? {
+        val limpo = texto.trim()
+        if (limpo.isEmpty()) {
+            prefs(context).edit()
+                .putString("torrent_proxy_endereco", "")
+                .apply()
+            return null
+        }
+        val valido = Regex(
+            "^(socks5|https?)://[^\\s/:@]+(:[^\\s/@]+)?@" +
+                "[^\\s/:]+:[0-9]{1,5}$|" +
+                "^(socks5|https?)://[^\\s/:]+:[0-9]{1,5}$",
+        ).matches(limpo)
+        if (!valido) {
+            return "Endereco de proxy invalido: use " +
+                "socks5://servidor:porta ou " +
+                "http://servidor:porta, ou deixe " +
+                "vazio pra nenhum."
+        }
+        prefs(context).edit()
+            .putString("torrent_proxy_endereco", limpo)
+            .apply()
+        return null
+    }
+
     // INKVERSE (auditoria 49): salva o input.conf
     // validando com a mesma regra do player.
     fun salvarInputConf(context: Context, texto: String): String? {

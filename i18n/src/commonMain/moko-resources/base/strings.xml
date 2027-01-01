@@ -1999,6 +1999,17 @@
     <string name="ink_servidor_automatico_maior_qualidade">Automatic (highest quality)</string>
     <string name="ink_servidores_aparecem_apos_episodio">The servers of this source appear here after you open an episode from it.</string>
     <string name="ink_torrent">Torrent</string>
+    <string name="ink_torrent_proxy_guardado">Address saved</string>
+    <string name="ink_torrent_proxy_endereco_ajuda">socks5://server:port or http://server:port. Empty means none. It applies when no torrent is playing.</string>
+    <string name="ink_torrent_proxy_endereco">Proxy address</string>
+    <string name="ink_torrent_proxy_resumo">The engine has a single proxy address for everything; it does not separate trackers from peers.</string>
+    <string name="ink_torrent_proxy_completo">Full (everything through the proxy)</string>
+    <string name="ink_torrent_proxy_nenhum">None</string>
+    <string name="ink_torrent_proxy">Torrent proxy</string>
+    <string name="ink_torrent_porta_ajuda">Empty means automatic. A fixed port (1024 to 65535) helps when you opened it on the router. It applies when no torrent is playing.</string>
+    <string name="ink_torrent_porta">Torrent port</string>
+    <string name="ink_torrent_motor_resumo">Off, torrent episodes do not play and the engine stops. Other servers keep working.</string>
+    <string name="ink_torrent_motor">Torrent engine</string>
     <string name="ink_catalogo_lojas_vazio">The store catalog did not load, so only installed extensions are showing. Check your connection and stores, then try again.</string>
     <string name="ink_idioma_da_fonte">Source language</string>
     <string name="ink_tirar_do_continuar_assistindo">Remove from continue watching</string>

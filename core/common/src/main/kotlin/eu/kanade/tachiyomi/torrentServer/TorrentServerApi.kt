@@ -129,6 +129,58 @@ object TorrentServerApi {
     @Volatile
     private var envioAplicado = -1
 
+    // INKVERSE pacote 316: assinatura dos ajustes
+    // que o usuario escolheu na tela Torrent
+    // (envio, porta e proxy). Mudou a assinatura
+    // e o motor esta sem torrent, reaplica.
+    @Volatile
+    private var assinaturaAplicada = ""
+
+    private fun prefsTorrent() = contextoApp
+        ?.getSharedPreferences("inkverse_player", 0)
+
+    /** Motor ligado na tela Torrent (padrao: ligado). */
+    fun motorLigado(): Boolean {
+        return prefsTorrent()
+            ?.getBoolean("torrent_motor_ligado", true)
+            ?: true
+    }
+
+    private fun portaTorrent(): Int {
+        val porta = prefsTorrent()
+            ?.getString("torrent_porta", "")
+            ?.trim()
+            ?.toIntOrNull()
+        return if (porta != null && porta in 1024..65535) {
+            porta
+        } else {
+            0
+        }
+    }
+
+    // Proxy efetivo: so no modo Completo e com
+    // endereco valido. O motor tem um ProxyURL
+    // so, valendo pra tudo; nao separa tracker
+    // de peers.
+    private fun proxyTorrent(): String {
+        val prefs = prefsTorrent() ?: return ""
+        if (prefs.getString("torrent_proxy_modo", "nenhum") !=
+            "completo"
+        ) {
+            return ""
+        }
+        val endereco = prefs
+            .getString("torrent_proxy_endereco", "")
+            .orEmpty()
+            .trim()
+        val valido = Regex(
+            "^(socks5|https?)://[^\\s/:@]+(:[^\\s/@]+)?@" +
+                "[^\\s/:]+:[0-9]{1,5}$|" +
+                "^(socks5|https?)://[^\\s/:]+:[0-9]{1,5}$",
+        ).matches(endereco)
+        return if (valido) endereco else ""
+    }
+
     // INKVERSE pacote 272: memoria (em MB) pro
     // cache do torrent, conforme o aparelho.
     // Aparelho fraco nao segura 256 MB de pecas
@@ -218,8 +270,17 @@ object TorrentServerApi {
     // aqui nao impede o torrent de tocar.
     private fun aplicarAjustesRapidos() {
         val envio = limiteEnvioKb()
+        // INKVERSE pacote 316: porta e proxy da
+        // tela Torrent entram na assinatura; mudar
+        // qualquer um reaplica quando nao ha
+        // torrent tocando, sem derrubar episodio.
+        val assinatura = "$envio|${portaTorrent()}|" +
+            proxyTorrent()
         if (ajustesRapidosAplicados &&
-            (envio == envioAplicado || !semTorrentAtivo())
+            (
+                assinatura == assinaturaAplicada ||
+                    !semTorrentAtivo()
+                )
         ) {
             return
         }
@@ -291,6 +352,18 @@ object TorrentServerApi {
             novos["DisableTCP"] = JsonPrimitive(false)
             novos["DisableUTP"] = JsonPrimitive(false)
             novos["RetrackersMode"] = JsonPrimitive(1)
+            // INKVERSE pacote 316: porta e proxy da
+            // tela Torrent, so nos campos que esta
+            // versao do motor conhece. Porta 0 =
+            // automatica, como era antes.
+            if (sets.containsKey("PeersListenPort")) {
+                novos["PeersListenPort"] =
+                    JsonPrimitive(portaTorrent())
+            }
+            if (sets.containsKey("ProxyURL")) {
+                novos["ProxyURL"] =
+                    JsonPrimitive(proxyTorrent())
+            }
             // Baixar sem teto; enviar com limite,
             // menor ainda em dados moveis (272).
             novos["DownloadRateLimit"] = JsonPrimitive(0)
@@ -310,6 +383,7 @@ object TorrentServerApi {
         if (aplicou) {
             ajustesRapidosAplicados = true
             envioAplicado = envio
+            assinaturaAplicada = assinatura
         }
     }
 
@@ -320,6 +394,21 @@ object TorrentServerApi {
      */
     @Synchronized
     fun garantirMotor(): Boolean {
+        // INKVERSE pacote 316: motor desligado na
+        // tela Torrent nao sobe; se ja estava no
+        // ar sem torrent, para de verdade. Com
+        // torrent tocando, nao derruba o episodio:
+        // o desligar vale na proxima abertura.
+        if (!motorLigado()) {
+            if (echo().isNotBlank() && semTorrentAtivo()) {
+                runCatching {
+                    torrServer.TorrServer.stopTorrentServer()
+                }
+                ajustesRapidosAplicados = false
+                assinaturaAplicada = ""
+            }
+            return false
+        }
         if (echo().isNotBlank()) {
             aplicarAjustesRapidos()
             return true

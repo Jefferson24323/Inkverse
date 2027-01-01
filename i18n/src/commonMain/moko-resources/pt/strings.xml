@@ -1723,6 +1723,17 @@
     <string name="ink_servidor_automatico_maior_qualidade">Automático (maior qualidade)</string>
     <string name="ink_servidores_aparecem_apos_episodio">Os servidores desta fonte aparecem aqui depois de abrir um episódio dela.</string>
     <string name="ink_torrent">Torrent</string>
+    <string name="ink_torrent_proxy_guardado">Endereço guardado</string>
+    <string name="ink_torrent_proxy_endereco_ajuda">socks5://servidor:porta ou http://servidor:porta. Vazio é nenhum. Vale quando nenhum torrent estiver a tocar.</string>
+    <string name="ink_torrent_proxy_endereco">Endereço do proxy</string>
+    <string name="ink_torrent_proxy_resumo">O motor tem um endereço de proxy só para tudo; não separa tracker de peers.</string>
+    <string name="ink_torrent_proxy_completo">Completo (tudo pelo proxy)</string>
+    <string name="ink_torrent_proxy_nenhum">Nenhum</string>
+    <string name="ink_torrent_proxy">Proxy do torrent</string>
+    <string name="ink_torrent_porta_ajuda">Vazio é automática. Porta fixa (1024 a 65535) ajuda quando abriu a porta no router. Vale quando nenhum torrent estiver a tocar.</string>
+    <string name="ink_torrent_porta">Porta do torrent</string>
+    <string name="ink_torrent_motor_resumo">Desligado, episódio de torrent não toca e o motor para. Os outros servidores continuam.</string>
+    <string name="ink_torrent_motor">Motor de torrent</string>
     <string name="ink_catalogo_lojas_vazio">O catálogo das lojas não carregou, então só estão aparecendo as extensões instaladas. Confira a internet e as lojas e tente de novo.</string>
     <string name="ink_idioma_da_fonte">Idioma da fonte</string>
     <string name="ink_tirar_do_continuar_assistindo">Tirar do continuar assistindo</string>

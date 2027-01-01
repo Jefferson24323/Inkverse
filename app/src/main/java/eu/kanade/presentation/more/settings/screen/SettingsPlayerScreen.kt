@@ -1,6 +1,7 @@
 
 package eu.kanade.presentation.more.settings.screen
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -886,6 +887,78 @@ data object SettingsPlayerScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.ink_torrent),
                 preferenceItems = listOf(
+                    // INKVERSE pacote 316: tela Torrent
+                    // completa no grupo que ja existia.
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefTorrentMotorLigado(context),
+                        title = stringResource(
+                            MR.strings.ink_torrent_motor,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_torrent_motor_resumo,
+                        ),
+                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = stringResource(
+                            MR.strings.ink_torrent_porta,
+                        ),
+                    ) {
+                        EditorTorrentTexto(
+                            titulo = stringResource(
+                                MR.strings.ink_torrent_porta,
+                            ),
+                            chave = "torrent_porta",
+                            ajuda = stringResource(
+                                MR.strings.ink_torrent_porta_ajuda,
+                            ),
+                            mostrarValor = true,
+                            salvar = { ctx, texto ->
+                                PlayerPreferencias
+                                    .salvarTorrentPorta(ctx, texto)
+                            },
+                        )
+                    },
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefTorrentProxyModo(context),
+                        entries = mapOf(
+                            "nenhum" to stringResource(
+                                MR.strings.ink_torrent_proxy_nenhum,
+                            ),
+                            "completo" to stringResource(
+                                MR.strings.ink_torrent_proxy_completo,
+                            ),
+                        ),
+                        title = stringResource(
+                            MR.strings.ink_torrent_proxy,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_torrent_proxy_resumo,
+                        ),
+                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = stringResource(
+                            MR.strings.ink_torrent_proxy_endereco,
+                        ),
+                    ) {
+                        EditorTorrentTexto(
+                            titulo = stringResource(
+                                MR.strings
+                                    .ink_torrent_proxy_endereco,
+                            ),
+                            chave = "torrent_proxy_endereco",
+                            ajuda = stringResource(
+                                MR.strings
+                                    .ink_torrent_proxy_endereco_ajuda,
+                            ),
+                            mostrarValor = false,
+                            salvar = { ctx, texto ->
+                                PlayerPreferencias
+                                    .salvarTorrentProxy(ctx, texto)
+                            },
+                        )
+                    },
                     Preference.PreferenceItem.CustomPreference(
                         title = stringResource(MR.strings.ink_trackers_extras_do_torrent),
                     ) {
@@ -1324,6 +1397,99 @@ private fun EditorOpenSubtitles() {
                             MR.strings.ink_cancelar,
                         ),
                     )
+                }
+            },
+        )
+    }
+}
+
+// INKVERSE pacote 316: editor de uma linha da
+// tela Torrent (porta e endereco do proxy).
+// mostrarValor falso nao expoe o endereco, que
+// pode ter usuario e senha, no resumo da lista.
+@Composable
+private fun EditorTorrentTexto(
+    titulo: String,
+    chave: String,
+    ajuda: String,
+    mostrarValor: Boolean,
+    salvar: (Context, String) -> String?,
+) {
+    val context = LocalContext.current
+    var atual by remember {
+        mutableStateOf(PlayerPreferencias.textoLivre(context, chave))
+    }
+    var aberto by remember { mutableStateOf(false) }
+    var texto by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf<String?>(null) }
+    TextPreferenceWidget(
+        title = titulo,
+        subtitle = when {
+            atual.isBlank() -> stringResource(MR.strings.ink_vazio)
+            mostrarValor -> atual
+            else -> stringResource(
+                MR.strings.ink_torrent_proxy_guardado,
+            )
+        },
+        onPreferenceClick = {
+            texto = atual
+            erro = null
+            aberto = true
+        },
+    )
+    if (aberto) {
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            title = { Text(text = titulo) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = texto,
+                        onValueChange = {
+                            texto = it
+                            erro = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        isError = erro != null,
+                        supportingText = erro?.let { mensagem ->
+                            { Text(text = mensagem) }
+                        },
+                    )
+                    Text(
+                        text = ajuda,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            texto = ""
+                            erro = null
+                        },
+                    ) {
+                        Text(text = stringResource(MR.strings.ink_limpar))
+                    }
+                    TextButton(
+                        onClick = {
+                            val problema = salvar(context, texto)
+                            if (problema == null) {
+                                atual = texto.trim()
+                                aberto = false
+                            } else {
+                                erro = problema
+                            }
+                        },
+                    ) {
+                        Text(text = stringResource(MR.strings.ink_salvar))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { aberto = false }) {
+                    Text(text = stringResource(MR.strings.ink_cancelar))
                 }
             },
         )

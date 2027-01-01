@@ -3953,3 +3953,21 @@ texto novo, sem NOVIDADES, sem migracao.
   O Discord do Mihon que ja existia ficou
   como estava. Textos novos nos tres
   idiomas.
+
+## INKVERSE pacote 316
+- Tela Torrent completa, primeira fatia da
+  fila do 298: o grupo Torrent em
+  Configuracoes -> Player ganhou motor
+  ligado/desligado (padrao ligado;
+  desligado para o motor e o player diz o
+  motivo), porta (vazia = automatica,
+  fixa 1024-65535 validada) e proxy
+  Nenhum/Completo com endereco socks5 ou
+  http validado, junto dos trackers
+  extras. Conferido na biblioteca real do
+  motor: API com start/stop e ajustes com
+  PeersListenPort e ProxyURL; proxy
+  separado tracker/peers o motor nao tem,
+  fica na fila sem botao morto. Porta e
+  proxy reaplicam sem torrent tocando.
+  Textos novos nos tres idiomas.

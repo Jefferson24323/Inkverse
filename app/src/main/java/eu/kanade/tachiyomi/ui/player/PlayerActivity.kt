@@ -1406,9 +1406,18 @@ internal fun PlayerInkverse(
                 throw e
             } catch (e: Throwable) {
                 preparando = null
-                erroPlayer = "Não consegui conectar neste torrent. " +
-                    "Ele pode estar sem fontes (peers) agora. " +
-                    "Tente de novo mais tarde ou escolha outro servidor."
+                // INKVERSE pacote 316: motor desligado
+                // na tela Torrent diz isso, em vez de
+                // parecer torrent sem fontes.
+                erroPlayer = if (!TorrentServerApi.motorLigado()) {
+                    "O motor de torrent esta desligado. " +
+                        "Ligue em Configuracoes, Player, " +
+                        "Torrent, ou escolha outro servidor."
+                } else {
+                    "Não consegui conectar neste torrent. " +
+                        "Ele pode estar sem fontes (peers) agora. " +
+                        "Tente de novo mais tarde ou escolha outro servidor."
+                }
                 return@LaunchedEffect
             }
         }
