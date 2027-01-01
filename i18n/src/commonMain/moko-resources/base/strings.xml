@@ -1569,7 +1569,10 @@
     <string name="ink_extensao_baixar_erro">Could not download the extension. Check your connection and try again.</string>
     <string name="ink_extensao_instalar_erro">Could not install the extension: %1$s</string>
     <string name="ink_extensao_erro_desconhecido">unknown error</string>
-    <string name="ink_extensao_instalador_recusou">The Android installer refused the extension. Check the install unknown apps permission and try again.</string>
+    <string name="ink_extensao_outra_loja">This extension is already installed with another store's signature. Uninstall the current one first or install it from the same store as before (this one is %1$s).</string>
+    <string name="ink_extensao_versao_antiga">The store version is older than the installed one, and Android does not allow downgrading.</string>
+    <string name="ink_extensao_pacote_diferente">The downloaded file is not the chosen extension, so it was not installed.</string>
+    <string name="ink_extensao_instalador_recusou">The Android installer refused the extension. If it is already installed from another store, uninstall it first or update it from the same store.</string>
     <string name="ink_fontes">Sources</string>
     <string name="ink_forca_das_cores_do_video">Strength of the video colors: %s</string>
     <string name="ink_forca_o_formato_de_cor_yuv420p_ajuda">Forces the YUV420P color format (helps on some devices)</string>

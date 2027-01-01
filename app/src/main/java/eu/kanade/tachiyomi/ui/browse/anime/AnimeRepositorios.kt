@@ -807,6 +807,7 @@ internal fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".provider", arquivo)
     val intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, "application/vnd.android.package-archive")
+        clipData = ClipData.newUri(context.contentResolver, "extension", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

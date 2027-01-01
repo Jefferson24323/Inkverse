@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.extension.util
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.extension.ExtensionManager
@@ -36,6 +39,35 @@ class ExtensionInstallActivity : Activity() {
             .setDataAndType(intent.data, intent.type)
             .putExtra(Intent.EXTRA_RETURN_RESULT, true)
             .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        // INKVERSE pacote 257: no Xiaomi o instalador e o
+        // legado e a permissao ja estava ligada; a recusa
+        // podia ser a leitura da URI se perdendo no repasse
+        // do instalador da MIUI. ClipData na intent e
+        // concessao explicita a quem pode abrir o
+        // instalador, sem abrir o FileProvider.
+        intent.data?.let { uri ->
+            installIntent.clipData = ClipData.newUri(contentResolver, "extension", uri)
+            val resolvedores = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.queryIntentActivities(
+                    installIntent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(
+                    installIntent,
+                    PackageManager.MATCH_DEFAULT_ONLY,
+                )
+            }
+            resolvedores.forEach { info ->
+                grantUriPermission(
+                    info.activityInfo.packageName,
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
 
         if (hasMiuiPackageInstaller) {
             ignoreResult = true

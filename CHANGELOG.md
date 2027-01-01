@@ -2857,6 +2857,22 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 257
+
+Instalar extensao de manga: motivo real da recusa
+(prints dele de 2026-12-31 23:17-23:20, permissao de
+instalar apps desconhecidos ja ligada no Xiaomi e a
+extensao recusando mesmo assim). No Xiaomi o instalador
+e o legado (ACTION_INSTALL_PACKAGE); a intent nao
+levava ClipData nem concessao explicita de leitura ao
+instalador da MIUI, e conflito de assinatura de outra
+loja (Keiyoushi x Project Nox Manga) ou versao mais
+antiga recusava sem motivo. Agora a conferencia antes
+de instalar diz o motivo real, o caminho legado leva
+ClipData e concessao explicita (anime tambem, paridade)
+e o aviso de recusa nao culpa mais a permissao.
+Protecoes dos pacotes 243-247 intactas.
+
 ## INKVERSE pacote 256
 
 Correcao da compilacao do Montar (log dele de

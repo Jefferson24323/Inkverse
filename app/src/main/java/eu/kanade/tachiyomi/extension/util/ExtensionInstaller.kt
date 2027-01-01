@@ -1,11 +1,14 @@
 package eu.kanade.tachiyomi.extension.util
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
@@ -131,6 +134,16 @@ class ExtensionInstaller(
                     )
                 }
 
+                if (
+                    !isUpdateForPrivatelyInstalled &&
+                    extensionInstaller.get() != BasePreferences.ExtensionInstaller.PRIVATE
+                ) {
+                    conferirConflitoInstalado(extension, packageInfo)?.let { motivo ->
+                        tmpFile.delete()
+                        throw Exception(motivo)
+                    }
+                }
+
                 ensureActive()
                 step.value = InstallStep.Installing
                 installApk(downloadId, tmpFile, packageInfo, isUpdateForPrivatelyInstalled)
@@ -159,6 +172,54 @@ class ExtensionInstaller(
                 activeSteps.remove(downloadId)
                 job.cancel()
             }
+    }
+
+    // INKVERSE pacote 257: o Android recusa atualizar por
+    // cima quando a ja instalada tem assinatura de outra
+    // loja ou e mais nova que a da loja, e a recusa vinha
+    // sem motivo (o aviso mandava conferir a permissao de
+    // instalar apps desconhecidos, que ja estava ligada).
+    // Conferir antes e dizer o motivo real.
+    private fun conferirConflitoInstalado(
+        extension: Extension.Available,
+        packageInfo: PackageInfo,
+    ): String? {
+        if (packageInfo.packageName != extension.pkgName) {
+            return context.stringResource(MR.strings.ink_extensao_pacote_diferente)
+        }
+        @Suppress("DEPRECATION")
+        val flags = PackageManager.GET_SIGNATURES or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                0
+            }
+        val instalado = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    packageInfo.packageName,
+                    PackageManager.PackageInfoFlags.of(flags.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(packageInfo.packageName, flags)
+            }
+        }.getOrNull() ?: return null
+        val assinaturasNovas = ExtensionLoader.getSignatures(packageInfo).orEmpty()
+        val assinaturasAtuais = ExtensionLoader.getSignatures(instalado).orEmpty()
+        if (assinaturasAtuais.isNotEmpty() && !assinaturasNovas.containsAll(assinaturasAtuais)) {
+            return context.stringResource(
+                MR.strings.ink_extensao_outra_loja,
+                extension.store.name,
+            )
+        }
+        if (
+            PackageInfoCompat.getLongVersionCode(packageInfo) <
+            PackageInfoCompat.getLongVersionCode(instalado)
+        ) {
+            return context.stringResource(MR.strings.ink_extensao_versao_antiga)
+        }
+        return null
     }
 
     /**
@@ -204,10 +265,12 @@ class ExtensionInstaller(
 
         when (installer) {
             BasePreferences.ExtensionInstaller.LEGACY -> {
+                val uri = tempFile.getUriCompat(context)
                 val intent = Intent(context, ExtensionInstallActivity::class.java)
-                    .setDataAndType(tempFile.getUriCompat(context), APK_MIME)
+                    .setDataAndType(uri, APK_MIME)
                     .putExtra(EXTRA_DOWNLOAD_ID, downloadId)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                intent.clipData = ClipData.newUri(context.contentResolver, "extension", uri)
 
                 context.startActivity(intent)
             }

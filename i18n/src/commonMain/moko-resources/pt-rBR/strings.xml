@@ -1376,7 +1376,10 @@
     <string name="ink_extensao_baixar_erro">Não deu pra baixar a extensão. Confira a internet e tente de novo.</string>
     <string name="ink_extensao_instalar_erro">Não deu pra instalar a extensão: %1$s</string>
     <string name="ink_extensao_erro_desconhecido">erro desconhecido</string>
-    <string name="ink_extensao_instalador_recusou">O instalador do Android recusou a extensão. Confira a permissão de instalar apps desconhecidos e tente de novo.</string>
+    <string name="ink_extensao_outra_loja">Esta extensão já está instalada com a assinatura de outra loja. Desinstale a atual antes ou instale pela mesma loja de antes (esta é a %1$s).</string>
+    <string name="ink_extensao_versao_antiga">A versão da loja é mais antiga que a já instalada, e o Android não deixa voltar versão.</string>
+    <string name="ink_extensao_pacote_diferente">O arquivo baixado não é a extensão escolhida, então não foi instalado.</string>
+    <string name="ink_extensao_instalador_recusou">O instalador do Android recusou a extensão. Se ela já estiver instalada de outra loja, desinstale antes ou atualize pela mesma loja.</string>
     <string name="ink_fontes">Fontes</string>
     <string name="ink_forca_das_cores_do_video">Força das cores do vídeo: %s</string>
     <string name="ink_forca_o_formato_de_cor_yuv420p_ajuda">Força o formato de cor YUV420P (ajuda em alguns aparelhos)</string>

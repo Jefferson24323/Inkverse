@@ -16,4 +16,12 @@
 
 ## Português
 
+- Instalar extensão ficou mais claro: se ela já estiver
+  instalada de outra loja ou a versão da loja for mais
+  antiga, o app diz o motivo em vez de só recusar.
+
 ## English
+
+- Installing an extension got clearer: if it is already
+  installed from another store or the store version is
+  older, the app says why instead of just refusing.
