@@ -47,3 +47,14 @@ plano SuperApp do pacote 214.
   listas/favoritos e progresso, com IDs estaveis,
   updatedAt, tombstones e resolucao de conflitos
   (ver `ACCOUNT-SYNC-DESIGN.md`).
+
+## Decisao nova (pacote 261, 2027-01-01)
+
+O Jefferson decidiu comecar a conta agora pra
+destravar a Comunidade, substituindo o "deixa a
+conta por ultimo" de 2026-12-31. Login por e-mail
+e senha no Supabase Auth entrou no pacote 261,
+sobre esta fundacao; tabelas, RLS e sincronizacao
+continuam dependendo do projeto dele criado e
+validadas antes de ligar, e a Comunidade (Etapa 4)
+vem atras da conta.

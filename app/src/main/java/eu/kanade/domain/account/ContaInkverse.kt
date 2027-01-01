@@ -40,6 +40,11 @@ class ContaLocalRepositorio(
     }
 
     override fun estado(): EstadoConta {
+        if (preferencias.sessaoTokenAcesso.get().isNotBlank() &&
+            preferencias.sessaoEmail.get().isNotBlank()
+        ) {
+            return EstadoConta.CONECTADA
+        }
         return if (configuracao().configurada) {
             EstadoConta.DESCONECTADA
         } else {

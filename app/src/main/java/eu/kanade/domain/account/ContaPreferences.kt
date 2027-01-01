@@ -23,4 +23,18 @@ class ContaPreferences(
 
     val supabaseChavePublica: Preference<String> =
         preferenceStore.getString("pref_conta_supabase_chave_publica", "")
+
+    // Sessao do pacote 261: so neste aparelho, senha
+    // nunca guardada.
+    val sessaoEmail: Preference<String> =
+        preferenceStore.getString("pref_conta_sessao_email", "")
+
+    val sessaoTokenAcesso: Preference<String> =
+        preferenceStore.getString("pref_conta_sessao_token_acesso", "")
+
+    val sessaoTokenRenovacao: Preference<String> =
+        preferenceStore.getString("pref_conta_sessao_token_renovacao", "")
+
+    val sessaoExpiraEm: Preference<Long> =
+        preferenceStore.getLong("pref_conta_sessao_expira_em", 0L)
 }

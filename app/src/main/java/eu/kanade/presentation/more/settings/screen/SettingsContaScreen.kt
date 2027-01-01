@@ -1,27 +1,39 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import eu.kanade.domain.account.ContaLocalRepositorio
+import eu.kanade.domain.account.ContaSupabaseAuth
 import eu.kanade.domain.account.EstadoConta
 import eu.kanade.domain.account.chavePareceServiceRole
 import eu.kanade.domain.account.urlContaValida
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
-// INKVERSE pacote 220 (Etapa 2): secao da conta.
-// Mostra o estado real (nao configurada ou
-// desconectada) e guarda a URL e a chave publica que
-// o dono colar, so neste aparelho. Sem tela falsa de
-// login: entrar e sincronizar ainda nao existem.
+// INKVERSE pacote 261 (Etapa 2): login de verdade na
+// conta, sobre a fundacao do pacote 220. Entrar e
+// criar conta por e-mail e senha no Supabase Auth,
+// sessao guardada so neste aparelho e sair da conta.
+// A conta continua opcional: sem login o app funciona
+// inteiro local, nada trava esperando conta.
 @Serializable
 data object SettingsContaScreen : SearchableSettings {
 
@@ -32,23 +44,163 @@ data object SettingsContaScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val scope = rememberCoroutineScope()
         val preferencias = remember { context.appGraph.contaPreferences }
         val repositorio = remember { ContaLocalRepositorio(preferencias) }
+        val auth = remember { ContaSupabaseAuth(preferencias) }
         val url by preferencias.supabaseUrl.collectAsState()
         val chave by preferencias.supabaseChavePublica.collectAsState()
-        val estado = remember(url, chave) { repositorio.estado() }
+        val emailSessao by preferencias.sessaoEmail.collectAsState()
+        val estado = remember(url, chave, emailSessao) { repositorio.estado() }
         val textoEstado = when (estado) {
             EstadoConta.NAO_CONFIGURADA ->
                 stringResource(MR.strings.ink_conta_estado_nao_configurada)
             EstadoConta.DESCONECTADA ->
                 stringResource(MR.strings.ink_conta_estado_desconectada)
+            EstadoConta.CONECTADA ->
+                stringResource(MR.strings.ink_conta_estado_conectada) +
+                    " " + emailSessao
         }
+        val textoEntrar = stringResource(MR.strings.ink_conta_entrar)
+        val textoCriar = stringResource(MR.strings.ink_conta_criar)
+        val textoSair = stringResource(MR.strings.ink_conta_sair)
+        val textoSucesso = stringResource(MR.strings.ink_conta_sucesso)
+        val textoErro = stringResource(MR.strings.ink_conta_erro)
+        val textoConfirmarEmail =
+            stringResource(MR.strings.ink_conta_confirmar_email)
+
+        var mostrarDialogo by remember { mutableStateOf(false) }
+        var criandoConta by remember { mutableStateOf(false) }
+        var email by remember { mutableStateOf("") }
+        var senha by remember { mutableStateOf("") }
+        var ocupado by remember { mutableStateOf(false) }
+
+        if (mostrarDialogo) {
+            AlertDialog(
+                onDismissRequest = { if (!ocupado) mostrarDialogo = false },
+                title = {
+                    Text(
+                        text = if (criandoConta) textoCriar else textoEntrar,
+                    )
+                },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it },
+                            label = {
+                                Text(
+                                    text = stringResource(
+                                        MR.strings.ink_conta_email,
+                                    ),
+                                )
+                            },
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = senha,
+                            onValueChange = { senha = it },
+                            label = {
+                                Text(
+                                    text = stringResource(
+                                        MR.strings.ink_conta_senha,
+                                    ),
+                                )
+                            },
+                            singleLine = true,
+                            visualTransformation =
+                            PasswordVisualTransformation(),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { mostrarDialogo = false },
+                        enabled = !ocupado,
+                    ) {
+                        Text(text = stringResource(MR.strings.action_cancel))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            ocupado = true
+                            scope.launch {
+                                val resultado = if (criandoConta) {
+                                    auth.criarConta(email, senha)
+                                } else {
+                                    auth.entrar(email, senha)
+                                }
+                                ocupado = false
+                                resultado.fold(
+                                    onSuccess = {
+                                        mostrarDialogo = false
+                                        senha = ""
+                                        context.toast(textoSucesso)
+                                    },
+                                    onFailure = { erro ->
+                                        val motivo = erro.message.orEmpty()
+                                        context.toast(
+                                            if (
+                                                motivo ==
+                                                ContaSupabaseAuth
+                                                    .ERRO_CONFIRMAR_EMAIL
+                                            ) {
+                                                textoConfirmarEmail
+                                            } else {
+                                                textoErro + " " + motivo
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                        enabled = !ocupado &&
+                            email.isNotBlank() && senha.isNotBlank(),
+                    ) {
+                        Text(
+                            text = if (criandoConta) textoCriar else textoEntrar,
+                        )
+                    }
+                },
+            )
+        }
+
+        val itensConta: List<Preference.PreferenceItem<out Any, out Any>> =
+            when (estado) {
+                EstadoConta.CONECTADA -> listOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = textoSair,
+                        onClick = {
+                            scope.launch { auth.sair() }
+                        },
+                    ),
+                )
+                EstadoConta.DESCONECTADA -> listOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = textoEntrar,
+                        onClick = {
+                            criandoConta = false
+                            mostrarDialogo = true
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = textoCriar,
+                        onClick = {
+                            criandoConta = true
+                            mostrarDialogo = true
+                        },
+                    ),
+                )
+                EstadoConta.NAO_CONFIGURADA -> emptyList()
+            }
 
         return listOf(
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.ink_conta_grupo),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.InfoPreference(textoEstado),
+                ) + itensConta + listOf(
                     Preference.PreferenceItem.EditTextPreference(
                         preference = preferencias.supabaseUrl,
                         title = stringResource(MR.strings.ink_conta_url),

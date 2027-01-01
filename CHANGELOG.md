@@ -3174,3 +3174,21 @@ valendo pra video. Doc novo
 `docs/architecture/INKVERSE-TORRENT-RAPIDO-251.md`,
 NOVIDADES anotado pt+en. Limite honesto: torrent
 sem fontes nao tem conserto por pacote.
+
+## INKVERSE pacote 261
+
+Conta comecando agora por decisao dele de 2027-01-01
+("Comecar a conta agora, pra destravar a
+Comunidade"), substituindo o "deixa a conta por
+ultimo" de 2026-12-31. Primeira fatia sobre a
+fundacao do 220: login e criar conta por e-mail e
+senha no Supabase Auth por REST com OkHttp, sem SDK
+novo, so com a URL e a chave publica coladas no
+aparelho, sessao so no aparelho com renovacao e
+sair da conta, estado conectado de verdade.
+Local-first intacto, nenhuma chave privada no
+codigo. Textos novos nos tres idiomas, doc novo
+INKVERSE-CONTA-LOGIN-261.md, NOVIDADES anotado
+pt+en. Sem migracao. Falta ele criar o projeto no
+Supabase e colar URL e chave anon public; tabelas,
+RLS, sincronizacao e Comunidade vem atras.
