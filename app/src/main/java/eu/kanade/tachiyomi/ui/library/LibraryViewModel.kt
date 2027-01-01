@@ -360,6 +360,10 @@ class LibraryViewModel(
                 LibrarySort.Type.DateAdded -> {
                     compareValues(manga1.libraryManga.manga.favoriteAt, manga2.libraryManga.manga.favoriteAt)
                 }
+                LibrarySort.Type.ReadCount -> {
+                    manga1.libraryManga.readCount
+                        .compareTo(manga2.libraryManga.readCount)
+                }
                 LibrarySort.Type.TrackerMean -> {
                     val item1Score = trackerScores[manga1.id] ?: defaultTrackerScoreSortValue
                     val item2Score = trackerScores[manga2.id] ?: defaultTrackerScoreSortValue

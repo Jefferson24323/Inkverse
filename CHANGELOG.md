@@ -3624,3 +3624,15 @@ texto novo, sem NOVIDADES, sem migracao.
   automaticamente os proximos 3 episodios
   so daquele anime, mesmo com o automatico
   geral desligado, nascendo desligado.
+
+## INKVERSE pacote 295
+- Primeira fatia do link do Nekoyomi
+  conferido contra o app: player de anime
+  e leitor de manga baseado no Aniyomi,
+  licenca Apache 2.0, adaptar com credito.
+  Quase tudo ja existia. Entra o destaque
+  dele de ordenar por vezes lido e
+  assistido: Biblioteca de mangas ganha
+  "Contagem de lidos" e a de animes ganha
+  "Contagem de assistidos", com contagens
+  que as consultas ja trazem.

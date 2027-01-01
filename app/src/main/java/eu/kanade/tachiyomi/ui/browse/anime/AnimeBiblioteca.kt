@@ -908,6 +908,7 @@ private fun BibliotecaAnimesContent() {
                 4 -> lista.sortedBy { it.ultimoEpisodioEm }
                 5 -> lista.sortedBy { it.incluidoEm }
                 6 -> lista.shuffled(Random(sementeAleatoria))
+                7 -> lista.sortedBy { it.assistidos }
                 else -> lista.sortedBy { it.titulo.lowercase() }
             }
             if (config.ordem != 6 && !config.crescente) {
@@ -2406,6 +2407,9 @@ private fun FolhaConfigBiblioteca(
                         stringResource(MR.strings.ink_ultimo_episodio),
                         stringResource(MR.strings.ink_data_de_inclusao),
                         stringResource(MR.strings.ink_aleatorio),
+                        stringResource(
+                            MR.strings.ink_contagem_de_assistidos,
+                        ),
                     )
                     ordens.forEachIndexed { indice, rotulo ->
                         Row(

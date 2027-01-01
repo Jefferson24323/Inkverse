@@ -542,6 +542,7 @@
     <string name="error_saving_picture">Erro ao guardar a imagem</string>
     <string name="action_sort_last_manga_update">Última verificação da atualização</string>
     <string name="action_sort_unread_count">Contagem de não lidos</string>
+    <string name="action_sort_read_count">Contagem de lidos</string>
     <string name="empty_screen">Bem, isto é estranho</string>
     <string name="pref_reset_viewer_flags_error">Não foi possível repor as definições do leitor</string>
     <string name="pref_reset_viewer_flags_success">Todas as definições do leitor reiniciadas</string>
@@ -1123,6 +1124,7 @@
     <string name="ink_configuracoes_da_fonte">Configurações da fonte</string>
     <string name="ink_confirmar_migracao">Confirmar migração</string>
     <string name="ink_contagem_de_nao_vistos">Contagem de não vistos</string>
+    <string name="ink_contagem_de_assistidos">Contagem de assistidos</string>
     <string name="ink_continuar">Continuar</string>
     <string name="ink_continuar_assistindo">Continuar assistindo</string>
     <string name="ink_continuar_de_onde_parou">Continuar de onde parou</string>

@@ -20,6 +20,10 @@
 
 ## Português
 
+- Agora da pra ordenar a biblioteca por quantos
+  capitulos voce ja leu e, na de animes, por quantos
+  episodios ja assistiu, na folha Ordenar.
+
 - Nos detalhes de um anime da pra ligar baixar
   automaticamente os proximos 3 episodios so daquele anime,
   mesmo com o automatico geral desligado.
@@ -139,6 +143,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now sort the library by how many chapters
+  you have read and, in the anime library, by how
+  many episodes you have watched, in the Sort sheet.
 
 - On an anime's details you can turn on automatically
   downloading the next 3 episodes for that anime only,

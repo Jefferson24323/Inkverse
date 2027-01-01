@@ -69,6 +69,7 @@
     <string name="action_sort_last_read">Last read</string>
     <string name="action_sort_last_manga_update">Last update check</string>
     <string name="action_sort_unread_count">Unread count</string>
+    <string name="action_sort_read_count">Read count</string>
     <string name="action_sort_latest_chapter">Latest chapter</string>
     <string name="action_sort_chapter_fetch_date">Chapter fetch date</string>
     <string name="action_sort_date_added">Date added</string>
@@ -1399,6 +1400,7 @@
     <string name="ink_configuracoes_da_fonte">Source settings</string>
     <string name="ink_confirmar_migracao">Confirm migration</string>
     <string name="ink_contagem_de_nao_vistos">Unwatched count</string>
+    <string name="ink_contagem_de_assistidos">Watched count</string>
     <string name="ink_continuar">Continue</string>
     <string name="ink_continuar_assistindo">Continue watching</string>
     <string name="ink_continuar_de_onde_parou">Continue where you left off</string>
