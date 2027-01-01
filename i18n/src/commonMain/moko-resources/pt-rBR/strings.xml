@@ -2191,6 +2191,7 @@
     <string name="ink_vertical_desligado">Desligado, nunca gira sozinho</string>
     <string name="ink_qualidades">Qualidades</string>
     <string name="ink_buscando_qualidades">Buscando qualidades...</string>
+    <string name="ink_buscando_mais_servidores">Buscando mais servidores...</string>
     <string name="ink_nenhuma_qualidade_encontrada">Nenhuma outra qualidade encontrada pra este episódio.</string>
     <string name="ink_qualidade_atual">atual</string>
     <string name="ink_tentando_outro_servidor">Este servidor falhou; tentando o próximo...</string>

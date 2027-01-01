@@ -763,8 +763,23 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             try {
                 // O rotulo "no_hoster_list" ja vira o nome
                 // da fonte dentro do resolver compartilhado.
+                // INKVERSE pacote 291: servidores
+                // chegando aos poucos na folha de
+                // baixar; o toque direto continua
+                // esperando a lista final pra entrar
+                // na maior qualidade (pacote 259).
                 val encontrados =
-                    buscarVideosEpisodio(atual, animeAtual, episodio)
+                    buscarVideosEpisodioProgressivo(
+                        atual,
+                        animeAtual,
+                        episodio,
+                    ) { parciais ->
+                        if (minhaGeracao == geracaoVideos &&
+                            modoFolhaBaixar
+                        ) {
+                            videos = parciais
+                        }
+                    }
                 if (minhaGeracao != geracaoVideos) return@launch
                 videos = encontrados
                 if (encontrados.isEmpty()) {
@@ -3458,7 +3473,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 )
                 Spacer(Modifier.height(12.dp))
                 when {
-                    carregandoVideos -> {
+                    carregandoVideos && videos.isEmpty() -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3476,6 +3491,33 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         )
                     }
                     else -> {
+                        // INKVERSE pacote 291: ja da pra
+                        // escolher; o resto continua
+                        // chegando em segundo plano.
+                        if (carregandoVideos) {
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_buscando_mais_servidores,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.bodySmall,
+                                    color = MaterialTheme
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
                         erroVideos?.let {
                             Text(
                                 text = it,

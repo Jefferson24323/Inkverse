@@ -10,7 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,47 +55,107 @@ suspend fun buscarVideosEpisodio(
     }
     coroutineScope {
         hosters.map { hoster ->
-            async {
-                val doHoster = try {
-                    chamarFonte {
-                        hoster.videoList ?: fonte.getVideoList(hoster)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    emptyList()
-                }
-                doHoster.map { video ->
-                    val resolvido = if (!video.initialized &&
-                        fonte is AnimeHttpSource
-                    ) {
-                        try {
-                            chamarFonte { fonte.resolveVideo(video) } ?: video
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Throwable) {
-                            video
-                        }
-                    } else {
-                        video
-                    }
-                    val headers = mutableMapOf<String, String>()
-                    val brutos = resolvido.headers
-                        ?: (fonte as? AnimeHttpSource)?.headers
-                    brutos?.forEach { (nome, valor) ->
-                        if (nome !in headers) headers[nome] = valor
-                    }
-                    VideoEscolhivel(
-                        servidor = hoster.hosterName
-                            .takeIf {
-                                it.isNotBlank() && it != "no_hoster_list"
-                            } ?: carregada.nome,
-                        video = resolvido,
-                        headers = headers,
-                    )
-                }
-            }
+            async { resolverVideosDoHoster291(carregada, hoster) }
         }.awaitAll().flatten()
+    }
+}
+
+// INKVERSE pacote 291: resolve os videos de um
+// servidor so, com prazo e erro isolados: um
+// servidor lento ou quebrado nao trava os
+// outros. Compartilhado entre a busca comum e
+// a progressiva.
+private suspend fun resolverVideosDoHoster291(
+    carregada: FonteAnimeCarregada,
+    hoster: Hoster,
+): List<VideoEscolhivel> {
+    val fonte = carregada.fonte
+    val doHoster = try {
+        chamarFonte {
+            hoster.videoList ?: fonte.getVideoList(hoster)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        emptyList()
+    }
+    return doHoster.map { video ->
+        val resolvido = if (!video.initialized &&
+            fonte is AnimeHttpSource
+        ) {
+            try {
+                chamarFonte { fonte.resolveVideo(video) } ?: video
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                video
+            }
+        } else {
+            video
+        }
+        val headers = mutableMapOf<String, String>()
+        val brutos = resolvido.headers
+            ?: (fonte as? AnimeHttpSource)?.headers
+        brutos?.forEach { (nome, valor) ->
+            if (nome !in headers) headers[nome] = valor
+        }
+        VideoEscolhivel(
+            servidor = hoster.hosterName
+                .takeIf {
+                    it.isNotBlank() && it != "no_hoster_list"
+                } ?: carregada.nome,
+            video = resolvido,
+            headers = headers,
+        )
+    }
+}
+
+// INKVERSE pacote 291: servidores chegando aos
+// poucos (carregamento progressivo do Kiroku,
+// codigo proprio): cada servidor entra na
+// lista assim que responde, do mais rapido pro
+// mais lento, e aoChegar recebe a lista parcial
+// a cada chegada. A lista final devolvida e a
+// mesma da busca comum; quem chama decide se
+// espera tudo (toque direto na maior qualidade,
+// pacote 259) ou ja mostra o que chegou (folha
+// de baixar/manual).
+suspend fun buscarVideosEpisodioProgressivo(
+    carregada: FonteAnimeCarregada,
+    anime: SAnime,
+    episodio: SEpisode,
+    aoChegar: (List<VideoEscolhivel>) -> Unit,
+): List<VideoEscolhivel> = withContext(Dispatchers.IO) {
+    val fonte = carregada.fonte
+    val hosters = try {
+        chamarFonte { fonte.getHosterList(anime, episodio) }
+    } catch (e: IllegalStateException) {
+        // Fonte antiga (pre-hoster): videos direto
+        // do episodio, igual a busca comum.
+        listOf(
+            Hoster(
+                hosterName = carregada.nome,
+                videoList = chamarFonte { fonte.getVideoList(episodio) },
+            ),
+        )
+    }
+    coroutineScope {
+        val chegadas = Channel<List<VideoEscolhivel>>(hosters.size)
+        hosters.forEach { hoster ->
+            launch {
+                chegadas.send(
+                    resolverVideosDoHoster291(carregada, hoster),
+                )
+            }
+        }
+        val acumulados = mutableListOf<VideoEscolhivel>()
+        repeat(hosters.size) {
+            acumulados += chegadas.receive()
+            if (acumulados.isNotEmpty()) {
+                aoChegar(acumulados.toList())
+            }
+        }
+        acumulados.toList()
     }
 }
 

@@ -3572,3 +3572,19 @@ texto novo, sem NOVIDADES, sem migracao.
   Sem codigo novo; fila registrada no doc.
   Este registro destrava o gate do pacote
   291, igual o 283 destravou o 284.
+
+## INKVERSE pacote 291
+- Primeira fatia do Kiroku (fork do
+  Dantotsu, licenca UPL/GPLv3: so
+  comportamento, codigo proprio) conferido
+  contra o app: fontes cadastradas, trackers
+  sem andar pra tras, pular offline e toque
+  direto na maior qualidade ja existiam;
+  presenca no Discord e desfoque visual ficam
+  na fila. Entra o carregamento progressivo
+  de servidores: na folha de baixar, cada
+  servidor aparece assim que responde, do
+  mais rapido pro mais lento, com aviso de
+  que o resto continua buscando, sem esperar
+  o servidor pior. O toque direto continua
+  esperando todos pra maior qualidade (259).

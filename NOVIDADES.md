@@ -20,6 +20,12 @@
 
 ## Português
 
+- Na folha de baixar um episodio, os
+  servidores vao aparecendo conforme
+  respondem, do mais rapido pro mais
+  lento, sem esperar o servidor pior
+  pra escolher.
+
 - O botao de pular abertura mostra quantos segundos faltam
   pro fim da abertura ou do encerramento, contando
   conforme o episodio toca, quando esse tempo e conhecido.
@@ -121,6 +127,11 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- In the episode download sheet, servers
+  now appear as they respond, fastest
+  first, without waiting for the slowest
+  one before you can pick.
 
 - The skip opening button shows how many seconds are left
   until the opening or ending ends, counting down as the

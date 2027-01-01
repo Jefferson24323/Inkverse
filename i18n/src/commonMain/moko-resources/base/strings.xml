@@ -2384,6 +2384,7 @@
     <string name="ink_vertical_desligado">Off, never rotates on its own</string>
     <string name="ink_qualidades">Qualities</string>
     <string name="ink_buscando_qualidades">Looking for qualities...</string>
+    <string name="ink_buscando_mais_servidores">Still looking for more servers...</string>
     <string name="ink_nenhuma_qualidade_encontrada">No other quality found for this episode.</string>
     <string name="ink_qualidade_atual">current</string>
     <string name="ink_tentando_outro_servidor">This server failed; trying the next one...</string>
