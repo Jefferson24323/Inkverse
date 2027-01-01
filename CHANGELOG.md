@@ -2857,6 +2857,23 @@ tema claro); INKVERSE com tema claro continua claro.
 NOVIDADES anotado pt+en. Sem migracao, sem apagar
 dado, conta por ultimo.
 
+## INKVERSE pacote 258
+
+Recentes da fonte de anime vazio com motivo claro
+(print dele de 2027-01-01 02:45, AniBunker em
+Recentes vazia; "So Recentes vem vazio", Popular e
+busca funcionando). Conferencia: chip so com
+supportsLatest e chamada getLatestUpdates(1) certa;
+quem devolveu vazio foi a extensao/site da fonte, e
+pagina toda oculta ja tinha aviso do pacote 192.
+Agora Recentes vazio diz o motivo provavel com
+Tentar de novo e Ver Popular, fonte sem suporte a
+recentes tem mensagem propria e pagina toda oculta
+ganha Mostrar so nesta listagem, ao lado do
+Carregar mais. Textos novos nos tres idiomas, doc
+novo INKVERSE-RECENTES-FONTE-258.md, NOVIDADES
+anotado pt+en. Sem migracao, nada apagado.
+
 ## INKVERSE pacote 257
 
 Instalar extensao de manga: motivo real da recusa

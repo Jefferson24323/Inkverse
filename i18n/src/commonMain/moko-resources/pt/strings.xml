@@ -879,6 +879,8 @@
     <string name="ink_90_segundos">90 segundos</string>
     <string name="ink_95_assistido" formatted="false">95% assistido</string>
     <string name="ink_a_fonte_nao_devolveu_nenhum">A fonte não devolveu nenhum anime.</string>
+    <string name="ink_fonte_sem_recentes">Esta fonte não oferece lista de Recentes. Use o Popular ou a busca.</string>
+    <string name="ink_recentes_vazio_fonte">Esta fonte não devolveu nenhum recente agora. Pode ser o site dela ou a extensão desatualizada. Tente de novo, atualize a extensão ou veja o Popular.</string>
     <string name="ink_a_fonte_nao_listou_nenhum">A fonte não listou nenhum episódio.</string>
     <string name="ink_a_tela_nao_apaga_enquanto_o_episodio">A tela não apaga enquanto o episódio toca</string>
     <string name="ink_abra_fonte_salvar_no_feed">Abra uma fonte, monte a listagem que você quer acompanhar (Popular, Recentes ou uma busca com filtros) e toque em Salvar no Feed no menu da fonte, ou no ícone de salvar da folha de filtros. As novidades de cada busca salva aparecem aqui.</string>

@@ -203,6 +203,12 @@ fun AnimeSourceScreen(
     // capas, igual ao manga. versaoSelo sobe depois de
     // salvar a selecao, pra o selo aparecer na hora.
     var versaoSelo by remember { mutableStateOf(0) }
+    // INKVERSE pacote 258: Mostrar da pagina toda
+    // oculta vale so nesta listagem; listagem nova
+    // volta a ocultar, sem desligar a opcao.
+    var mostrarOcultosBiblioteca by remember {
+        mutableStateOf(false)
+    }
     val urlsBiblioteca = urlsNaBibliotecaAnime(
         fonteId = fonteId,
         animes = animes,
@@ -224,8 +230,9 @@ fun AnimeSourceScreen(
         animes,
         urlsBiblioteca,
         ocultarNaBiblioteca,
+        mostrarOcultosBiblioteca,
     ) {
-        if (ocultarNaBiblioteca) {
+        if (ocultarNaBiblioteca && !mostrarOcultosBiblioteca) {
             animes.filter { it.url !in urlsBiblioteca }
         } else {
             animes
@@ -306,6 +313,7 @@ fun AnimeSourceScreen(
             geracao++
             tarefa?.cancel()
             selecionados = emptySet()
+            mostrarOcultosBiblioteca = false
             carregando = true
             erro = null
             erroPaginacao = null
@@ -909,22 +917,54 @@ fun AnimeSourceScreen(
                 }
             }
             animes.isEmpty() -> {
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        text = if (listagem == ListagemAnime.BUSCA) {
-                            stringResource(MR.strings.ink_nenhum_anime_encontrado_com_essa)
-                        } else {
-                            stringResource(MR.strings.ink_a_fonte_nao_devolveu_nenhum)
-                        },
+                        text = stringResource(
+                            when {
+                                listagem == ListagemAnime.BUSCA ->
+                                    MR.strings.ink_nenhum_anime_encontrado_com_essa
+                                listagem == ListagemAnime.RECENTES &&
+                                    carregada?.suportaRecentes != true ->
+                                    MR.strings.ink_fonte_sem_recentes
+                                listagem == ListagemAnime.RECENTES ->
+                                    MR.strings.ink_recentes_vazio_fonte
+                                else ->
+                                    MR.strings.ink_a_fonte_nao_devolveu_nenhum
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
                     )
+                    if (listagem != ListagemAnime.BUSCA) {
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = { carregarPagina(proxima = false) },
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_tentar_de_novo,
+                                ),
+                            )
+                        }
+                    }
+                    if (listagem == ListagemAnime.RECENTES) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                listagem = ListagemAnime.POPULARES
+                                carregarPagina(proxima = false)
+                            },
+                        ) {
+                            Text(stringResource(MR.strings.ink_popular))
+                        }
+                    }
                 }
             }
             animesVisiveis.isEmpty() -> {
@@ -943,6 +983,12 @@ fun AnimeSourceScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { mostrarOcultosBiblioteca = true },
+                    ) {
+                        Text(stringResource(MR.strings.ink_mostrar))
+                    }
                     if (temProxima) {
                         Spacer(Modifier.height(16.dp))
                         Button(
