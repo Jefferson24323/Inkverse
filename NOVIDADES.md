@@ -20,6 +20,10 @@
 
 ## Português
 
+- Nas Configurações do Player, evitar o recorte da câmera
+  não deixa o vídeo passar sobre o recorte da tela.
+  Vem desligado; ligado, pode criar tarja preta na borda.
+
 - Atualizar a Biblioteca de animes ficou
   mais esperto: as fontes com mais animes comecam primeiro,
   entao a rodada nao fica esperando uma
@@ -97,6 +101,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- In Player settings, avoid the display cutout keeps
+  the video out of the camera cutout area. It starts
+  off; turned on, it may add a black bar at the edge.
 
 - Updating the Anime Library got
   smarter: sources with more anime

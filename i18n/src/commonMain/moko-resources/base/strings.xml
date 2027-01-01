@@ -2366,6 +2366,8 @@
     <string name="ink_historico_beta">Beta channel</string>
     <string name="ink_video_vertical">Vertical video (9:16)</string>
     <string name="ink_video_vertical_sub">Plays upright automatically; the rotate button still wins</string>
+    <string name="ink_evitar_recorte_tela">Avoid display cutout</string>
+    <string name="ink_evitar_recorte_tela_sub">Keeps the video out of the camera cutout area; may add black bars</string>
     <string name="ink_vertical_sem_cortar_padrao">Upright, no cropping (default)</string>
     <string name="ink_vertical_tela_cheia">Upright, full screen (crops a little)</string>
     <string name="ink_vertical_desligado">Off, never rotates on its own</string>

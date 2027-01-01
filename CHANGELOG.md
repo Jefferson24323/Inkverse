@@ -3488,3 +3488,17 @@ texto novo, sem NOVIDADES, sem migracao.
   animes, as fontes com mais animes da
   pagina comecam primeiro, pra maior nao
   segurar a rodada inteira no fim.
+
+## INKVERSE pacote 285
+- Primeira fatia do link do Animiru
+  conferido contra o app: fork do
+  Mihon/Aniyomi, licenca GPLv3, so
+  comportamento com codigo proprio. Quase
+  tudo ja existia; nuvem e TV seguem
+  adiados. Entra a opcao dele de nao
+  mostrar o video sobre o recorte da
+  tela: "Evitar recorte da camera" em
+  Configuracoes -> Player, desligada por
+  padrao; ligada, a janela do player fica
+  fora da area do recorte (pode criar
+  tarja preta).

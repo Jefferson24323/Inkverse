@@ -12,6 +12,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -149,6 +150,20 @@ class PlayerActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        // INKVERSE pacote 285: com a opcao ligada, a
+        // janela fica fora da area do recorte da
+        // camera e o video nao passa sobre ele (pode
+        // criar tarja preta na borda). Desligada, nao
+        // mexe na janela: abertura igual a antes.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            PlayerPreferencias.evitarRecorteTela(this)
+        ) {
+            val atributos = window.attributes
+            atributos.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams
+                    .LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+            window.attributes = atributos
         }
         val uriInicial = intent?.getStringExtra(EXTRA_URI)?.toUri()
         val tituloInicial = intent?.getStringExtra(EXTRA_TITULO)

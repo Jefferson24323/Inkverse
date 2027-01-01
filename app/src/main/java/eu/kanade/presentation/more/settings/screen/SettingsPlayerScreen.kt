@@ -461,6 +461,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_video_vertical_sub),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefEvitarRecorteTela(context),
+                        title = stringResource(
+                            MR.strings.ink_evitar_recorte_tela,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_evitar_recorte_tela_sub,
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias.prefPipAutomatico(context),
                         title = stringResource(MR.strings.ink_pip_automatico_ao_sair),
                         subtitle = stringResource(MR.strings.ink_sair_do_app_com_o_episodio_tocando),

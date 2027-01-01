@@ -155,6 +155,11 @@ data class ConfigPlayer(
     // inteiro; "tela_cheia" preenche cortando um pouco;
     // "desligado" nao gira sozinho.
     val videoVertical: String = "sem_cortar",
+    // INKVERSE pacote 285: evitar o recorte da
+    // camera no player. Desligado (padrao), a
+    // janela abre igual a antes; ligado, o video
+    // nao passa sobre o recorte da tela.
+    val evitarRecorteTela: Boolean = false,
 )
 
 object PlayerPreferencias {
@@ -328,6 +333,10 @@ object PlayerPreferencias {
                 guardado.getString("video_vertical", "sem_cortar")
                     ?: "sem_cortar"
                 ).takeIf { it in VIDEOS_VERTICAIS } ?: "sem_cortar",
+            evitarRecorteTela = guardado.getBoolean(
+                "evitar_recorte_tela",
+                false,
+            ),
         )
     }
 
@@ -337,6 +346,15 @@ object PlayerPreferencias {
 
     fun pipAutomatico(context: Context): Boolean {
         return prefs(context).getBoolean("pip_automatico", false)
+    }
+
+    // INKVERSE pacote 285: leitura direta pra
+    // abertura do player, igual a pipAutomatico.
+    fun evitarRecorteTela(context: Context): Boolean {
+        return prefs(context).getBoolean(
+            "evitar_recorte_tela",
+            false,
+        )
     }
 
     fun prefVelocidadePadrao(context: Context): Preference<String> {
@@ -627,6 +645,16 @@ object PlayerPreferencias {
 
     fun prefVideoVertical(context: Context): Preference<String> {
         return prefTexto(context, "video_vertical", "sem_cortar")
+    }
+
+    fun prefEvitarRecorteTela(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "evitar_recorte_tela",
+            false,
+        )
     }
 
     // Botao de proporcao no player grava direto, pra lembrar
