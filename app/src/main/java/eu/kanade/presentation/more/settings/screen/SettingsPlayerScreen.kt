@@ -498,6 +498,17 @@ data object SettingsPlayerScreen : SearchableSettings {
                         subtitle = stringResource(MR.strings.ink_amplia_e_limpa_a_imagem_com_shaders),
                     ),
                     Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefInterpolacaoMovimento(context),
+                        entries = mapOf(
+                            "desligado" to stringResource(MR.strings.ink_desligado_padrao),
+                            "oversample" to stringResource(MR.strings.ink_interpolacao_oversample),
+                            "mitchell" to stringResource(MR.strings.ink_interpolacao_mitchell),
+                            "catmull_rom" to stringResource(MR.strings.ink_interpolacao_catmull),
+                        ),
+                        title = stringResource(MR.strings.ink_interpolacao_movimento),
+                        subtitle = stringResource(MR.strings.ink_interpolacao_movimento_sub),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefBrilhoImagem(context),
                         entries = mapOf(
                             -50 to stringResource(MR.strings.ink_menos50_bem_mais_escuro),

@@ -20,6 +20,13 @@
 
 ## Português
 
+- O player ganhou interpolacao de
+  movimento pra deixar o video mais
+  liso em tela rapida: fica em
+  Configuracoes, Player, desligada por
+  padrao. Se travar ou esquentar,
+  desligue la mesmo.
+
 - Da pra filtrar a Biblioteca de animes
   por quem tem tracker vinculado: na
   folha Filtrar, toque em Com tracker
@@ -85,6 +92,12 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- The player gained motion interpolation
+  to make video smoother on fast
+  screens: find it in Settings, Player,
+  off by default. If it stutters or
+  heats up, turn it off right there.
 
 - You can filter the Anime Library by
   titles with a tracker linked: in the

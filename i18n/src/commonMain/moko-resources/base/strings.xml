@@ -1189,6 +1189,11 @@
     <string name="ink_amplia_e_limpa_a_imagem_com_shaders">Upscales and cleans up the image with Anime4K shaders: %s. Uses more battery and may heat up; if the video stutters or goes black, turn it off here or in the player\'s More options, without restarting</string>
     <string name="ink_anime">Anime</string>
     <string name="ink_anime4k_melhorar_imagem">Anime4K (enhance image)</string>
+    <string name="ink_interpolacao_movimento">Motion interpolation (smoothness)</string>
+    <string name="ink_interpolacao_movimento_sub">Generates frames between the originals to match the screen refresh rate: %s. Uses more battery and may heat up; if the video stutters, turn it off here. Applies on the next episode opening</string>
+    <string name="ink_interpolacao_oversample">Oversample (light)</string>
+    <string name="ink_interpolacao_mitchell">Mitchell (balanced)</string>
+    <string name="ink_interpolacao_catmull">Catmull-Rom (smoothest)</string>
     <string name="ink_anime_antigo_so_sai_depois_gravado">The old anime only leaves your library after everything is saved at the destination. If an error happens before that, it stays as it is.</string>
     <string name="ink_anime_cuja_fonte_nao_esta">Anime whose source is not installed are skipped with a notice. You can cancel midway; whatever was already found stays saved.</string>
     <string name="ink_animes">Anime</string>

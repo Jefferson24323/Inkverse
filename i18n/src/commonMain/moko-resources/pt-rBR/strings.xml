@@ -996,6 +996,11 @@
     <string name="ink_amplia_e_limpa_a_imagem_com_shaders">Amplia e limpa a imagem com shaders Anime4K: %s. Usa mais bateria e pode esquentar; se o vídeo travar ou ficar preto, desligue aqui ou em Mais opções do player, sem reiniciar</string>
     <string name="ink_anime">Anime</string>
     <string name="ink_anime4k_melhorar_imagem">Anime4K (melhorar imagem)</string>
+    <string name="ink_interpolacao_movimento">Interpolação de movimento (fluidez)</string>
+    <string name="ink_interpolacao_movimento_sub">Gera quadros entre os originais pra acompanhar a taxa da tela: %s. Usa mais bateria e pode esquentar; se o vídeo travar, desligue aqui. Vale na próxima abertura do episódio</string>
+    <string name="ink_interpolacao_oversample">Oversample (leve)</string>
+    <string name="ink_interpolacao_mitchell">Mitchell (equilibrado)</string>
+    <string name="ink_interpolacao_catmull">Catmull-Rom (mais liso)</string>
     <string name="ink_anime_antigo_so_sai_depois_gravado">O anime antigo só sai da biblioteca depois que tudo estiver gravado no destino. Se der erro antes, ele continua como está.</string>
     <string name="ink_anime_cuja_fonte_nao_esta">Anime cuja fonte não está instalada e pulado com aviso. Da pra cancelar no meio; o que já foi encontrado fica salvo.</string>
     <string name="ink_animes">Animes</string>

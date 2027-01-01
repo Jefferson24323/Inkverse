@@ -3451,3 +3451,16 @@ texto novo, sem NOVIDADES, sem migracao.
   de animes filtra por "Com tracker
   vinculado" em tres estados, lendo os
   vinculos ja guardados no aparelho.
+
+## INKVERSE pacote 282
+- Primeira fatia do link do AniZen
+  conferido contra o app: referencia
+  principal de anime desde 2026-12-27,
+  licenca Apache 2.0, adaptar com credito.
+  Quase tudo ja existia; cor pela capa e
+  assistente de IA seguem fora/adiados.
+  Entra a interpolacao de movimento dele:
+  opcao desligada por padrao em
+  Configuracoes -> Player, modos
+  oversample/mitchell/catmull-rom, valendo
+  na proxima abertura do episodio.

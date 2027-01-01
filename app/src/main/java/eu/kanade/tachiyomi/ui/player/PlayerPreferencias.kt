@@ -107,6 +107,11 @@ data class ConfigPlayer(
     // padrao; rapido/equilibrado/qualidade ligam a
     // cadeia de shaders do modo (Anime4k.kt).
     val anime4k: String = "desligado",
+    // INKVERSE pacote 282: interpolacao de
+    // movimento do AniZen, desligada por
+    // padrao; oversample/mitchell/
+    // catmull_rom ligam no MPV.
+    val interpolacaoMovimento: String = "desligado",
     // INKVERSE (auditoria 70): botao Pular abertura
     // so aparece na janela da abertura/encerramento,
     // ligado por padrao; desligado, aparece sempre.
@@ -275,6 +280,12 @@ object PlayerPreferencias {
             miniaturaArrasto = guardado.getBoolean("miniatura_arrasto", true),
             anime4k = (guardado.getString("anime4k", "desligado") ?: "desligado")
                 .takeIf { it in Anime4k.MODOS } ?: "desligado",
+            interpolacaoMovimento = (
+                guardado.getString("interpolacao_movimento", "desligado")
+                    ?: "desligado"
+                ).takeIf {
+                it in setOf("oversample", "mitchell", "catmull_rom")
+            } ?: "desligado",
             pularInteligente = guardado.getBoolean(
                 "pular_inteligente",
                 true,
@@ -529,6 +540,12 @@ object PlayerPreferencias {
 
     fun prefAnime4k(context: Context): Preference<String> {
         return prefTexto(context, "anime4k", "desligado")
+    }
+
+    fun prefInterpolacaoMovimento(
+        context: Context,
+    ): Preference<String> {
+        return prefTexto(context, "interpolacao_movimento", "desligado")
     }
 
     // INKVERSE (auditoria 66): o atalho em Mais opcoes

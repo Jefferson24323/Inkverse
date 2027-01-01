@@ -1412,6 +1412,18 @@ internal fun PlayerInkverse(
             legendasEfetivas.forEach { (urlLegenda, _) ->
                 opcoes += "sub-files-append" to urlLegenda
             }
+            // INKVERSE pacote 282: interpolacao de
+            // movimento do AniZen, so com o modo
+            // ligado. Gera quadros entre os
+            // originais pra acompanhar a taxa da
+            // tela; desligado nao manda nada e as
+            // opcoes da fonte e do mpv.conf valem depois.
+            if (configPlayer.interpolacaoMovimento != "desligado") {
+                opcoes += "video-sync" to "display-resample"
+                opcoes += "interpolation" to "yes"
+                opcoes += "tscale" to configPlayer.interpolacaoMovimento
+                opcoes += "interpolation-threshold" to "-1"
+            }
             // INKVERSE (auditoria 52): audio externo separado
             // da fonte (sem isso o episodio tocava sem som) e
             // opcoes do MPV que a propria fonte pede
