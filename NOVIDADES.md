@@ -20,6 +20,10 @@
 
 ## Português
 
+- Agora da pra filtrar os animes da temporada por genero
+  no Inicio: toque num genero acima da fileira e so
+  ficam os daquele genero, sem esperar carregar de novo.
+
 - Na folha de baixar um episodio, os
   servidores vao aparecendo conforme
   respondem, do mais rapido pro mais
@@ -127,6 +131,10 @@
   e o Inicio ficou mais leve.
 
 ## English
+
+- You can now filter this season's anime by genre on
+  Home: tap a genre above the row and only titles of
+  that genre stay, with no waiting for a reload.
 
 - In the episode download sheet, servers
   now appear as they respond, fastest

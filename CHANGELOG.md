@@ -3588,3 +3588,14 @@ texto novo, sem NOVIDADES, sem migracao.
   que o resto continua buscando, sem esperar
   o servidor pior. O toque direto continua
   esperando todos pra maior qualidade (259).
+
+## INKVERSE pacote 292
+- Primeira fatia do link do Kitsu X conferido
+  contra o app: continuacao do Aniyomi com
+  visual proprio, licenca Apache 2.0, adaptar
+  com credito. Quase tudo ja existia. Entra o
+  filtro por genero do Descobrir dele na
+  fileira de animes da temporada/recomendados
+  do Inicio: chips Todos + generos da lista
+  filtram na hora, sem buscar de novo, com a
+  posicao do ranking original mantida.

@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -258,6 +260,9 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
         mutableStateOf<List<AnimeTemporada>>(emptyList())
     }
     var erro by remember { mutableStateOf(false) }
+    var generoSelecionado by remember {
+        mutableStateOf<String?>(null)
+    }
 
     fun carregar(forcar: Boolean) {
         if (carregando && forcar) return
@@ -285,6 +290,30 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
         "SPRING" -> stringResource(MR.strings.ink_temporada_primavera)
         "SUMMER" -> stringResource(MR.strings.ink_temporada_verao)
         else -> stringResource(MR.strings.ink_temporada_outono)
+    }
+
+    // INKVERSE pacote 292: filtro por genero na
+    // fileira da temporada, ideia do Descobrir
+    // do Kitsu X (Apache 2.0, codigo proprio).
+    // Os generos ja vem na resposta do AniList;
+    // filtrar e local, sem buscar de novo.
+    val generosDisponiveis = remember(animes) {
+        animes.flatMap { it.generos }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, Int>> {
+                    it.value
+                }.thenBy { it.key },
+            )
+            .map { it.key }
+    }
+    val generoAtivo = generoSelecionado?.takeIf {
+        it in generosDisponiveis
+    }
+    val animesVisiveis = animes.withIndex().filter { item ->
+        generoAtivo == null || generoAtivo in item.value.generos
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -376,15 +405,56 @@ fun SecaoAnimesTemporada(onBuscar: (String) -> Unit) {
                 }
             }
             else -> {
+                if (generosDisponiveis.size > 1) {
+                    LazyRow(
+                        horizontalArrangement =
+                        Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = generoAtivo == null,
+                                onClick = {
+                                    generoSelecionado = null
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            MR.strings.ink_todos,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                        items(
+                            generosDisponiveis,
+                            key = { genero -> genero },
+                        ) { genero ->
+                            FilterChip(
+                                selected = generoAtivo == genero,
+                                onClick = {
+                                    generoSelecionado =
+                                        if (generoAtivo == genero) {
+                                            null
+                                        } else {
+                                            genero
+                                        }
+                                },
+                                label = { Text(genero) },
+                            )
+                        }
+                    }
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(
-                        animes,
-                        key = { _, anime -> anime.tituloBusca },
-                    ) { indice, anime ->
+                        animesVisiveis,
+                        key = { _, item -> item.value.tituloBusca },
+                    ) { _, item ->
                         CartaoAnimeTemporada(
-                            anime = anime,
-                            posicao = indice + 1,
-                            onClick = { onBuscar(anime.tituloBusca) },
+                            anime = item.value,
+                            posicao = item.index + 1,
+                            onClick = {
+                                onBuscar(item.value.tituloBusca)
+                            },
                         )
                     }
                 }
