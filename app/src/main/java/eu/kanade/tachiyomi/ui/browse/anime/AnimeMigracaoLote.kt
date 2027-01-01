@@ -168,8 +168,15 @@ internal fun DialogoMigracaoLoteAnime(
                 )
             }
         }
-        val destinoBuscado = sanitizarAnime(atualizacao.anime, base.url)
         val episodios = sanitizarEpisodios(atualizacao.episodes)
+        // INKVERSE pacote 301: destino sem titulo nos
+        // detalhes mantem o nome da busca.
+        val destinoBuscado = mesclarDetalhesAnime(
+            base,
+            atualizacao.anime,
+            base.url,
+            episodios,
+        )
         val tipoDestino = runCatching { destinoBuscado.fetch_type }
             .getOrDefault(FetchType.Episodes)
         if (tipoDestino == FetchType.Seasons && episodios.isEmpty()) {

@@ -3699,3 +3699,15 @@ texto novo, sem NOVIDADES, sem migracao.
   nos campos 501/502/505 do AniZen/Aniyomi.
   Restaurando aqui, o formato proprio manda
   e o espelho e ignorado, sem duplicar.
+
+## INKVERSE pacote 301
+- Print do Jefferson: detalhes com titulo so
+  "Anime", capa vazia e autor desconhecido
+  em fonte que nao preenche os detalhes.
+  A tela trocava o anime da lista pelo objeto
+  cru da fonte e o banco gravava o vazio por
+  cima do nome salvo. Agora os detalhes sao
+  mesclados com o que ja se sabia (nome do
+  episodio/sinopse como reserva) e o upsert
+  nunca apaga nome/capa/autor/estado salvos
+  por vazio/generico, igual ao manga.

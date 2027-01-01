@@ -183,13 +183,42 @@ INSERT INTO anime(
     :description, :genre, :status, :lastUpdate, :initialized
 )
 ON CONFLICT(source_id, url) DO UPDATE SET
-    title = excluded.title,
-    thumbnail_url = coalesce(excluded.thumbnail_url, anime.thumbnail_url),
-    author = coalesce(excluded.author, anime.author),
-    artist = coalesce(excluded.artist, anime.artist),
-    description = coalesce(excluded.description, anime.description),
-    genre = coalesce(excluded.genre, anime.genre),
-    status = excluded.status,
+    -- INKVERSE pacote 301: vazio/generico nao apaga
+    -- nome, capa, autor, sinopse, generos nem estado
+    -- ja salvos (fonte sem detalhes envenenava tudo).
+    title = CASE
+        WHEN excluded.title IS NULL
+            OR trim(excluded.title) = ''
+            OR lower(trim(excluded.title)) IN (
+                'anime', 'sem título', 'sem titulo'
+            )
+        THEN anime.title
+        ELSE excluded.title
+    END,
+    thumbnail_url = coalesce(
+        nullif(trim(excluded.thumbnail_url), ''),
+        anime.thumbnail_url
+    ),
+    author = coalesce(
+        nullif(trim(excluded.author), ''),
+        anime.author
+    ),
+    artist = coalesce(
+        nullif(trim(excluded.artist), ''),
+        anime.artist
+    ),
+    description = coalesce(
+        nullif(trim(excluded.description), ''),
+        anime.description
+    ),
+    genre = coalesce(
+        nullif(trim(excluded.genre), ''),
+        anime.genre
+    ),
+    status = CASE
+        WHEN excluded.status = 0 THEN anime.status
+        ELSE excluded.status
+    END,
     last_update = excluded.last_update,
     initialized = excluded.initialized;
 

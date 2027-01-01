@@ -483,10 +483,21 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         }
                     }
                 if (minhaGeracao != geracao) return@launch
-                anime = sanitizarAnime(resultado.first, animeUrl)
+                // INKVERSE pacote 301: detalhes em
+                // branco nao apagam nome/capa/autor/
+                // estado que a lista ja tinha.
+                anime = mesclarDetalhesAnime(
+                    base,
+                    resultado.first,
+                    animeUrl,
+                    resultado.second,
+                )
                 episodios = sanitizarEpisodios(resultado.second)
                 temporadas = sanitizarTemporadas(resultado.third)
-                AnimeFontes.lembrarAnime(fonteId, resultado.first)
+                AnimeFontes.lembrarAnime(
+                    fonteId,
+                    anime ?: resultado.first,
+                )
                 // Fase 3a: grava no banco (preserva favorito,
                 // assistidos e posições) pra biblioteca/histórico.
                 runCatching {

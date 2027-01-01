@@ -291,3 +291,16 @@
   Manga already restored in Mihon; the same file
   now carries anime in the format those apps read.
   The file gets a bit larger.
+
+- O nome do anime nao some mais nos detalhes.
+  Em algumas fontes a tela mostrava so "Anime"
+  com a capa vazia, mesmo tendo o nome de
+  verdade na lista. Agora o nome, a capa e o
+  autor que ja apareciam continuam nos
+  detalhes, na biblioteca e no historico.
+- Anime titles no longer vanish on the details screen.
+  Some sources showed only "Anime" with an
+  empty cover even though the list had the
+  real name. Now the name, cover and author
+  you already saw stay in details, library
+  and history.

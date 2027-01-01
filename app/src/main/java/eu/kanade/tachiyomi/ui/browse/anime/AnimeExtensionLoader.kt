@@ -536,6 +536,92 @@ fun sanitizarAnime(anime: SAnime, urlPadrao: String): SAnime {
     return anime
 }
 
+// INKVERSE pacote 301: titulo generico nao e nome.
+// Fonte que nao preenche o titulo nos detalhes (ex.:
+// torrent) fazia a tela mostrar so "Anime" e ainda
+// gravava o vazio por cima do nome salvo.
+fun tituloAnimeGenerico(titulo: String?): Boolean {
+    val limpo = titulo?.trim().orEmpty()
+    return limpo.isBlank() ||
+        limpo.equals("Anime", ignoreCase = true) ||
+        limpo.equals("Sem título", ignoreCase = true) ||
+        limpo.equals("Sem titulo", ignoreCase = true)
+}
+
+// INKVERSE pacote 301: detalhes da fonte mesclados
+// com o que ja se sabia (lista ou salvo). Campo que
+// veio em branco nao apaga o que existia: titulo,
+// capa, autor, artista, sinopse, generos e estado
+// so trocam quando a fonte manda valor de verdade,
+// igual ao manga. Sem nome em lugar nenhum, o nome
+// do episodio (limpo de extensao de arquivo) ou a
+// primeira linha curta da sinopse viram o titulo,
+// nunca o generico.
+fun mesclarDetalhesAnime(
+    anterior: SAnime?,
+    novo: SAnime,
+    urlPadrao: String,
+    episodios: List<SEpisode> = emptyList(),
+): SAnime {
+    sanitizarAnime(novo, urlPadrao)
+    if (anterior != null) {
+        sanitizarAnime(anterior, urlPadrao)
+        if (tituloAnimeGenerico(novo.title) &&
+            !tituloAnimeGenerico(anterior.title)
+        ) {
+            novo.title = anterior.title
+        }
+        if (novo.thumbnail_url.isNullOrBlank()) {
+            novo.thumbnail_url = anterior.thumbnail_url
+        }
+        if (novo.background_url.isNullOrBlank()) {
+            novo.background_url = anterior.background_url
+        }
+        if (novo.author.isNullOrBlank()) {
+            novo.author = anterior.author
+        }
+        if (novo.artist.isNullOrBlank()) {
+            novo.artist = anterior.artist
+        }
+        if (novo.description.isNullOrBlank()) {
+            novo.description = anterior.description
+        }
+        if (novo.genre.isNullOrBlank()) {
+            novo.genre = anterior.genre
+        }
+        if (novo.status == SAnime.UNKNOWN &&
+            anterior.status != SAnime.UNKNOWN
+        ) {
+            novo.status = anterior.status
+        }
+    }
+    if (tituloAnimeGenerico(novo.title)) {
+        val doEpisodio = episodios
+            .firstOrNull { !tituloAnimeGenerico(it.name) }
+            ?.name
+            ?.substringBefore("📂")
+            ?.replace(
+                Regex("(?i)\.(mp4|mkv|avi|webm|mov)$"),
+                "",
+            )
+            ?.trim()
+            ?.takeIf { !tituloAnimeGenerico(it) }
+        val daSinopse = novo.description
+            ?.lineSequence()
+            ?.firstOrNull { it.isNotBlank() }
+            ?.substringBefore("-Ano de lançamento")
+            ?.substringBefore("Ano de lançamento")
+            ?.trim()
+            ?.trimEnd('-', ' ')
+            ?.takeIf {
+                it.length in 1..120 &&
+                    !tituloAnimeGenerico(it)
+            }
+        novo.title = doEpisodio ?: daSinopse ?: novo.title
+    }
+    return novo
+}
+
 /** Descarta anime sem url, preenche titulo que falta e deduplica. */
 fun sanitizarAnimes(lista: List<SAnime>): List<SAnime> =
     lista.filter { anime ->
