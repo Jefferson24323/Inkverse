@@ -4754,3 +4754,13 @@ texto novo, sem NOVIDADES, sem migracao.
   e rotulo inativo dos detalhes legivel),
   sem mudar o visual de quem nao usa
   acessibilidade.
+
+## INKVERSE pacote 361
+- Versao propria pra Windows, fatia W0: plano
+  registrado (extensao APK nao roda no Windows;
+  nasce lendo o backup .tachibk, leitor e player
+  proprios, fontes depois por loja cadastrada
+  com regras declarativas, sem fonte embutida)
+  e pasta desktop/ fora do build Android, sem
+  mudar nada do app. Kotlin com Compose
+  Multiplatform no desktop, fatias W0 a W7.
