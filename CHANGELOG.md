@@ -4007,3 +4007,20 @@ texto novo, sem NOVIDADES, sem migracao.
   novo nos tres idiomas; enquanto procura,
   diz que esta procurando. Consulta segue
   fonte+url favorito, igual nos dois lados.
+
+## INKVERSE pacote 319
+- Fonte de anime carrega o resto: print dele
+  da MissAV com um titulo so na grade. Nao era
+  o teto do ocultar (318 so procura com zero
+  visivel): com poucos visiveis a grade nao
+  enche e o gatilho de rolagem com
+  distinctUntilChanged pedia uma pagina e
+  bloqueava as seguintes, sem erro nem aviso.
+  Gatilho da grade e da lista sem distinct,
+  reiniciando a cada pagina/visiveis, sem
+  repetir com erro de paginacao aberto;
+  pagina repetida/vazia para (269). Poucos
+  visiveis ganham Carregar mais e o fim da
+  fonte diz que a lista acabou, com Atualizar,
+  texto novo nos tres idiomas. Manga ja
+  pagina pelo Paging e nao muda.

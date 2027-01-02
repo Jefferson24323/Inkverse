@@ -1455,6 +1455,7 @@
     <string name="ink_todos_ocultos_contagem">Os %1$d títulos daqui já estão na sua biblioteca e estão ocultos pela sua configuração.</string>
     <string name="ink_procurando_fora_biblioteca">Procurando títulos fora da sua biblioteca...</string>
     <string name="ink_carregar_mais">Carregar mais</string>
+    <string name="ink_fim_da_fonte">Fim da lista desta fonte.</string>
     <string name="ink_nenhum_anime_nesta_busca_agora">Nenhum anime nesta busca agora.</string>
     <string name="ink_nenhum_anime_salvo_ainda_abra">Nenhum anime salvo ainda.\n\nAbra um anime numa fonte e toque em \"Salvar na biblioteca\" pra ele aparecer aqui.</string>
     <string name="ink_nenhum_capitulo_novo_por_aqui">Nenhum capítulo novo por aqui ainda. Quando sair capítulo das suas obras, ele aparece nesta tela.</string>

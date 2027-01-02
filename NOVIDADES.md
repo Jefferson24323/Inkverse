@@ -22,6 +22,8 @@
 
 ## Português
 
+- A fonte de anime não para mais num título só: com poucos títulos visíveis, ela continua carregando as próximas páginas até encher a tela ou a fonte acabar, e no fim diz que a lista acabou.
+
 - O aviso de títulos já na biblioteca ficou honesto: com o ocultar ligado, o app procura nas próximas páginas até achar título fora da sua biblioteca ou a fonte acabar, e só avisa que está tudo oculto quando for verdade, dizendo quantos são.
 
 - O banner grande do Início ficou mais nítido: agora ele usa a maior imagem que a fonte tem, em vez da média esticada na tela cheia. Onde a fonte só tem imagem pequena, continua pequena, sem inventar resolução.
@@ -35,6 +37,8 @@
 - Atualizar a biblioteca e fazer backup agora mostram o progresso na notificação: porcentagem, barra, os títulos passando e botão Cancelar, igual nos mangás, nos animes e no backup manual e automático. Dá pra acompanhar pela tela de bloqueio sem abrir o app.
 
 ## English
+
+- The anime source no longer stops at one title: with few visible titles it keeps loading the next pages until the screen fills or the source ends, and says when the list is over.
 
 - The already-in-library notice got honest: with hiding on, the app searches the next pages until it finds a title outside your library or the source ends, and only says everything is hidden when it is true, with the count.
 

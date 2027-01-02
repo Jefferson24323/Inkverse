@@ -96,7 +96,6 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.AnimeDetailsRoute
@@ -753,24 +752,56 @@ fun AnimeSourceScreen(
         }
     }
 
-    // Paginação ao chegar perto do fim da grade.
-    LaunchedEffect(grade, temProxima) {
+    // Paginacao ao chegar perto do fim da grade.
+    // INKVERSE pacote 319: sem distinctUntilChanged
+    // e reiniciando a cada pagina/visiveis. Com
+    // poucos titulos visiveis a tela nao enche,
+    // "perto do fim" fica verdadeiro direto e o
+    // distinct bloqueava as paginas seguintes: a
+    // fonte parava com um titulo so (print dele).
+    // Com erro de paginacao aberto nao pede de
+    // novo sozinho; o tentar de novo fica na tela.
+    LaunchedEffect(
+        grade,
+        temProxima,
+        pagina,
+        carregandoMais,
+        erroPaginacao,
+        animesVisiveis.size,
+    ) {
         snapshotFlow {
             val info = grade.layoutInfo
             val ultimo = info.visibleItemsInfo.lastOrNull()?.index ?: 0
             ultimo >= info.totalItemsCount - 6 && info.totalItemsCount > 0
-        }.distinctUntilChanged().collect { pertoDoFim ->
-            if (pertoDoFim && temProxima && !carregando) carregarPagina(proxima = true)
+        }.collect { pertoDoFim ->
+            if (pertoDoFim && temProxima && !carregando &&
+                !carregandoMais && erroPaginacao == null
+            ) {
+                carregarPagina(proxima = true)
+            }
         }
     }
 
-    LaunchedEffect(lista, temProxima) {
+    // INKVERSE pacote 319: mesmo gatilho da grade
+    // no modo lista, sem distinctUntilChanged.
+    LaunchedEffect(
+        lista,
+        temProxima,
+        pagina,
+        carregandoMais,
+        erroPaginacao,
+        animesVisiveis.size,
+    ) {
         snapshotFlow {
             val info = lista.layoutInfo
             val ultimo = info.visibleItemsInfo.lastOrNull()?.index ?: 0
             ultimo >= info.totalItemsCount - 4 && info.totalItemsCount > 0
-        }.distinctUntilChanged().collect { pertoDoFim ->
-            if (pertoDoFim && temProxima && !carregando) carregarPagina(proxima = true)
+        }.collect { pertoDoFim ->
+            if (pertoDoFim && temProxima && !carregando &&
+                !carregandoMais && erroPaginacao == null
+            ) {
+                carregarPagina(proxima = true)
+            }
         }
     }
 
@@ -1238,6 +1269,71 @@ fun AnimeSourceScreen(
                                 }
                             }
                         }
+                        // INKVERSE pacote 319: poucos
+                        // visiveis com proxima pagina ganham
+                        // Carregar mais na mao; fonte que
+                        // acabou diz que e o fim da lista.
+                        if (!carregandoMais &&
+                            erroPaginacao == null &&
+                            (
+                                !temProxima ||
+                                    animesVisiveis.size < 12
+                                )
+                        ) {
+                            item(key = "fim-ou-mais") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment =
+                                    Alignment.CenterHorizontally,
+                                ) {
+                                    if (temProxima) {
+                                        Button(
+                                            onClick = {
+                                                carregarPagina(
+                                                    proxima = true,
+                                                )
+                                            },
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    MR.strings
+                                                        .ink_carregar_mais,
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_fim_da_fonte,
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.bodySmall,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        TextButton(
+                                            onClick = {
+                                                carregarPagina(
+                                                    proxima = false,
+                                                )
+                                            },
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    MR.strings
+                                                        .ink_atualizar,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         erroPaginacao?.let { mensagem ->
                             item(key = "erro-paginacao") {
                                 Column(
@@ -1300,6 +1396,72 @@ fun AnimeSourceScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     CircularProgressIndicator()
+                                }
+                            }
+                        }
+                        // INKVERSE pacote 319: mesmo rodape
+                        // da lista, na grade.
+                        if (!carregandoMais &&
+                            erroPaginacao == null &&
+                            (
+                                !temProxima ||
+                                    animesVisiveis.size < 12
+                                )
+                        ) {
+                            item(
+                                key = "fim-ou-mais",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment =
+                                    Alignment.CenterHorizontally,
+                                ) {
+                                    if (temProxima) {
+                                        Button(
+                                            onClick = {
+                                                carregarPagina(
+                                                    proxima = true,
+                                                )
+                                            },
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    MR.strings
+                                                        .ink_carregar_mais,
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            text = stringResource(
+                                                MR.strings
+                                                    .ink_fim_da_fonte,
+                                            ),
+                                            style = MaterialTheme
+                                                .typography.bodySmall,
+                                            color = MaterialTheme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        TextButton(
+                                            onClick = {
+                                                carregarPagina(
+                                                    proxima = false,
+                                                )
+                                            },
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    MR.strings
+                                                        .ink_atualizar,
+                                                ),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
