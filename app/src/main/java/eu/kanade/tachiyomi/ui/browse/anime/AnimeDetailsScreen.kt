@@ -635,6 +635,10 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         episodio: SEpisode,
         escolhivel: VideoEscolhivel,
         lembrar: Boolean = true,
+        // INKVERSE pacote 348: so a folha de
+        // baixar um episodio passa true; lote
+        // continua na fila interna.
+        externoSeLigado: Boolean = false,
     ): String? {
         if (lembrar) {
             lembrarEscolhaVideo(
@@ -665,6 +669,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 animeId = animeIdSalvo ?: -1L,
                 episodioId = episodiosSalvos[episodio.url]?.id ?: -1L,
                 escolhivel = escolhivel,
+                manualExterno = externoSeLigado,
             )
         }.getOrElse {
             "Não deu pra colocar o episódio na fila de download."
@@ -3836,6 +3841,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                                             enfileirarEpisodio(
                                                                 episodio,
                                                                 escolhivel,
+                                                                externoSeLigado = true,
                                                             )
                                                         episodioEscolhido =
                                                             null

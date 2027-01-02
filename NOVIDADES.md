@@ -9,6 +9,8 @@
 
 ## Português
 
+- Downloads de anime ganhou gerenciador externo opcional (1DM ou ADM, desligado por padrão, só quando você baixa um episódio na mão), conferência de espaço antes de baixar com reserva de 200 MB, opção de baixar as legendas junto do episódio e pré-carregar o próximo episódio perto do fim, desligado por padrão, pra troca entrar mais rápido sem baixar nada.
+
 - O player ganhou matiz e nitidez nas Configurações, Anime4K adaptativo pra vídeo alto não travar, gesto de volume que pode passar do máximo do aparelho até 200% se você escolher, proporção fixa 16:9, 4:3 e 21:9 e os botões HQ e Transmitir do topo ligáveis e desligáveis.
 
 - O Feed agora tem capa larga: toque no botão de foto no topo do Feed e as capas cuja imagem é larga abrem bem mais largas, sem cortar as capas em pé. E na busca global agora dá pra segurar num resultado e selecionar vários, de fontes diferentes, pra adicionar tudo de uma vez na biblioteca, com categorias.
@@ -32,6 +34,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Anime downloads gained an optional external manager (1DM or ADM, off by default, only when you download an episode manually), a free-space check before downloading with a 200 MB reserve, an option to download subtitles with the episode, and preload next episode near the end, off by default, so switching starts faster without downloading anything.
 
 - The player gained hue and sharpness in Settings, adaptive Anime4K so tall videos do not stutter, a volume gesture that can go past the device maximum up to 200% if you choose, fixed 16:9, 4:3 and 21:9 aspect ratios, and the HQ and Cast buttons at the top can be turned on and off.
 

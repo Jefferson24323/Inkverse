@@ -102,6 +102,7 @@ import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.ContadorDadosMoveis
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
@@ -638,6 +639,18 @@ internal fun PlayerInkverse(
     }
     var trocandoEpisodio by remember { mutableStateOf(false) }
     var erroTroca by remember { mutableStateOf<String?>(null) }
+    // INKVERSE pacote 348: proximo episodio
+    // ja resolvido perto do fim, com a hora
+    // em que resolveu. So servidor e
+    // qualidade prontos: nada baixa, nada
+    // marca assistido e nada vai pro
+    // historico antes da troca.
+    var proximoPreCarregado348 by remember(uri) {
+        mutableStateOf<Pair<Long, VideoEscolhivel>?>(null)
+    }
+    var preCarregadoEm348 by remember(uri) {
+        mutableLongStateOf(0L)
+    }
     var contagemProximo by remember { mutableStateOf<Int?>(null) }
     // INKVERSE (sugestoes 7): episodios terminados em
     // sequencia avancando sozinho, nesta sessao do
@@ -948,6 +961,80 @@ internal fun PlayerInkverse(
             null
         }
 
+    // INKVERSE pacote 348: pre-carregar o
+    // proximo episodio igual ao AniZen,
+    // desligado por padrao. Nos ultimos
+    // 90 segundos, tocando e fora do modo
+    // anonimo, resolve servidor e qualidade
+    // do proximo em segundo plano pra troca
+    // entrar sem esperar a fonte. So no
+    // Wi-Fi respeita a rede sem limite.
+    // Falha fica silenciosa e a troca resolve
+    // do jeito de sempre.
+    val pertoDoFim348 = duracaoMs > 0 &&
+        posicaoMs >= duracaoMs - 90_000L
+    LaunchedEffect(
+        pertoDoFim348,
+        proximoEpisodio?.id,
+        pausado,
+        modoAnonimo,
+    ) {
+        val proximo = proximoEpisodio
+            ?: return@LaunchedEffect
+        val urlAnime = animeUrl
+        if (!pertoDoFim348 || pausado || modoAnonimo ||
+            destruido || trocandoEpisodio ||
+            urlAnime.isNullOrBlank()
+        ) {
+            return@LaunchedEffect
+        }
+        val modo = configPlayer.preCarregarProximoModo
+        if (modo == 0) return@LaunchedEffect
+        if (modo == 1 &&
+            !AnimeDownloads.emWifiOuCabo(context)
+        ) {
+            return@LaunchedEffect
+        }
+        if (proximoPreCarregado348?.first == proximo.id &&
+            System.currentTimeMillis() - preCarregadoEm348 <
+            600_000L
+        ) {
+            return@LaunchedEffect
+        }
+        try {
+            val escolhido = withContext(Dispatchers.IO) {
+                resolverEpisodioVizinho(
+                    context = context,
+                    fonteId = fonteId,
+                    animeUrl = urlAnime,
+                    animeTitulo = animeTitulo.orEmpty(),
+                    episodio = proximo,
+                    servidorPreferido = servidorPreferido,
+                    qualidadePreferida =
+                    qualidadeEfetivaPelaInternet(
+                        context = context,
+                        qualidadeManual = qualidadePreferida,
+                        qualidadePadrao =
+                        configPlayer.qualidadePreferidaPadrao
+                            .takeIf { it > 0 },
+                    ),
+                )
+            }
+            if (!destruido && escolhido != null) {
+                proximoPreCarregado348 =
+                    proximo.id to escolhido
+                preCarregadoEm348 =
+                    System.currentTimeMillis()
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Pre-carregar e so adiantar a
+            // resolucao: erro aqui nunca aparece
+            // nem trava o episodio tocando.
+        }
+    }
+
     // INKVERSE (auditoria 41): busca AniSkip uma vez por
     // episodio, quando a duracao e conhecida. Numero vem da
     // lista de episodios (inteiro) ou, sem ele, do titulo do
@@ -1080,26 +1167,37 @@ internal fun PlayerInkverse(
         salvar()
         escopoTroca.launch {
             try {
-                val escolhido = resolverEpisodioVizinho(
-                    context = context,
-                    fonteId = fonteId,
-                    animeUrl = urlAnime,
-                    animeTitulo = animeTitulo.orEmpty(),
-                    episodio = vizinho,
-                    servidorPreferido = servidorPreferido,
-                    // INKVERSE pacote 164: qualidade
-                    // automatica pela internet na
-                    // troca de episodio; a escolha
-                    // manual lembrada manda por cima.
-                    qualidadePreferida =
-                    qualidadeEfetivaPelaInternet(
+                // INKVERSE pacote 348: proximo ja
+                // resolvido perto do fim entra
+                // direto; velho ou de outro
+                // episodio, resolve como sempre.
+                val preCarregado = proximoPreCarregado348
+                    ?.takeIf {
+                        it.first == vizinho.id &&
+                            System.currentTimeMillis() -
+                            preCarregadoEm348 in 0L..600_000L
+                    }?.second
+                val escolhido = preCarregado
+                    ?: resolverEpisodioVizinho(
                         context = context,
-                        qualidadeManual = qualidadePreferida,
-                        qualidadePadrao =
-                        configPlayer.qualidadePreferidaPadrao
-                            .takeIf { it > 0 },
-                    ),
-                )
+                        fonteId = fonteId,
+                        animeUrl = urlAnime,
+                        animeTitulo = animeTitulo.orEmpty(),
+                        episodio = vizinho,
+                        servidorPreferido = servidorPreferido,
+                        // INKVERSE pacote 164: qualidade
+                        // automatica pela internet na
+                        // troca de episodio; a escolha
+                        // manual lembrada manda por cima.
+                        qualidadePreferida =
+                        qualidadeEfetivaPelaInternet(
+                            context = context,
+                            qualidadeManual = qualidadePreferida,
+                            qualidadePadrao =
+                            configPlayer.qualidadePreferidaPadrao
+                                .takeIf { it > 0 },
+                        ),
+                    )
                 if (escolhido == null) {
                     erroTroca = "Nenhum servidor devolveu vídeo pra " +
                         vizinho.nome.ifBlank { "este episódio" } +

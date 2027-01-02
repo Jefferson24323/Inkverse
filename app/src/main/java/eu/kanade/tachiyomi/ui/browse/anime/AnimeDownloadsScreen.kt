@@ -134,6 +134,23 @@ fun AnimeDownloadsScreen() {
     var baixarSoCarregando by remember {
         mutableStateOf(false)
     }
+    // INKVERSE pacote 348: gerenciador
+    // externo, app preferido e legenda
+    // junto nas opcoes de Downloads.
+    var usarGerenciadorExterno by remember {
+        mutableStateOf(false)
+    }
+    var pacoteGerenciadorExterno by remember {
+        mutableStateOf("")
+    }
+    var gerenciadoresExternos by remember {
+        mutableStateOf<List<GerenciadorExternoDownload>>(
+            emptyList(),
+        )
+    }
+    var baixarLegendasJunto by remember {
+        mutableStateOf(true)
+    }
     var espacoUsado by remember { mutableLongStateOf(0L) }
     var espacoLivre by remember { mutableLongStateOf(-1L) }
     var paraApagar by remember { mutableStateOf<DownloadAnimeItem?>(null) }
@@ -236,6 +253,21 @@ fun AnimeDownloadsScreen() {
         baixarSoCarregando = runCatching {
             AnimeDownloads.baixarSoCarregando(context)
         }.getOrDefault(false)
+        usarGerenciadorExterno = runCatching {
+            AnimeDownloads.usarGerenciadorExterno(context)
+        }.getOrDefault(false)
+        pacoteGerenciadorExterno = runCatching {
+            AnimeDownloads.pacoteGerenciadorExterno(context)
+        }.getOrDefault("")
+        gerenciadoresExternos = withContext(Dispatchers.IO) {
+            runCatching {
+                AnimeDownloads
+                    .gerenciadoresExternosInstalados(context)
+            }.getOrDefault(emptyList())
+        }
+        baixarLegendasJunto = runCatching {
+            AnimeDownloads.baixarLegendasJunto(context)
+        }.getOrDefault(true)
         // INKVERSE pacote 159: abrir a tela recoloca a
         // fila no estado certo do limite de espaco.
         runCatching {
@@ -1418,6 +1450,105 @@ fun AnimeDownloadsScreen() {
                 onMudar = { valor ->
                     baixarSoCarregando = valor
                     AnimeDownloads.definirBaixarSoCarregando(
+                        context,
+                        valor,
+                    )
+                },
+            )
+            // INKVERSE pacote 348: gerenciador
+            // externo igual ao AniZen, desligado
+            // por padrao; app preferido entre os
+            // instalados e legenda junto ligavel.
+            LinhaOpcaoDownload(
+                titulo = stringResource(
+                    MR.strings.ink_gerenciador_externo_download,
+                ),
+                subtitulo = stringResource(
+                    MR.strings.ink_gerenciador_externo_sub,
+                ),
+                marcado = usarGerenciadorExterno,
+                onMudar = { valor ->
+                    usarGerenciadorExterno = valor
+                    AnimeDownloads
+                        .definirUsarGerenciadorExterno(
+                            context,
+                            valor,
+                        )
+                },
+            )
+            if (usarGerenciadorExterno) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val opcoes = listOf("") +
+                                gerenciadoresExternos.map {
+                                    it.pacote
+                                }
+                            val indice = opcoes.indexOf(
+                                pacoteGerenciadorExterno,
+                            ).takeIf { it >= 0 } ?: 0
+                            val proximo = opcoes[
+                                (indice + 1) % opcoes.size,
+                            ]
+                            pacoteGerenciadorExterno = proximo
+                            AnimeDownloads
+                                .definirPacoteGerenciadorExterno(
+                                    context,
+                                    proximo,
+                                )
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_app_gerenciador_externo,
+                            ),
+                            style = MaterialTheme
+                                .typography.bodyLarge,
+                        )
+                        Text(
+                            text = if (
+                                gerenciadoresExternos.isEmpty()
+                            ) {
+                                stringResource(
+                                    MR.strings
+                                        .ink_gerenciador_externo_nenhum_sub,
+                                )
+                            } else {
+                                val nome = gerenciadoresExternos
+                                    .firstOrNull {
+                                        it.pacote ==
+                                            pacoteGerenciadorExterno
+                                    }?.nome ?: stringResource(
+                                    MR.strings.ink_automatico_padrao,
+                                )
+                                nome + " • " + stringResource(
+                                    MR.strings.ink_toque_pra_mudar,
+                                )
+                            },
+                            style = MaterialTheme
+                                .typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            LinhaOpcaoDownload(
+                titulo = stringResource(
+                    MR.strings.ink_baixar_legendas_junto,
+                ),
+                subtitulo = stringResource(
+                    MR.strings.ink_baixar_legendas_junto_sub,
+                ),
+                marcado = baixarLegendasJunto,
+                onMudar = { valor ->
+                    baixarLegendasJunto = valor
+                    AnimeDownloads.definirBaixarLegendasJunto(
                         context,
                         valor,
                     )

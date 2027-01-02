@@ -4540,3 +4540,30 @@ texto novo, sem NOVIDADES, sem migracao.
   21:9; botoes HQ e Transmitir ligaveis.
   Textos novos nos tres idiomas. MPV fica
   e nada automatico nasce ligado.
+
+## INKVERSE pacote 348
+- Downloads igual ao AniZen: gerenciador
+  externo, espaco antes de baixar,
+  legenda junto do episodio e pre-
+  carregar o proximo, proximo dele de
+  2027-01-02 continuando a fila do
+  AniZen (339). AniZen conferido
+  (Apache 2.0, credito): 1DM/ADM com
+  app preferido e handoff sem marcar
+  baixado, reserva de 200 MB, legenda
+  junto e pre-carregar com modos.
+  Aqui ja tinha fila completa, limite
+  de espaco, exportar e legenda junto
+  no interno; manga ja confere espaco
+  e pre-carrega capitulo. Entrou:
+  externo desligado por padrao so no
+  baixar manual, HLS avisado, legenda
+  nao vai junto dito na tela; reserva
+  de 200 MB antes de enfileirar e
+  comecar, fila aguardando sem apagar;
+  legenda junto ligavel sem repetida;
+  pre-carregar proximo desligado por
+  padrao resolvendo servidor e
+  qualidade perto do fim, sem baixar
+  arquivo nem marcar assistido.
+  Textos novos nos tres idiomas.

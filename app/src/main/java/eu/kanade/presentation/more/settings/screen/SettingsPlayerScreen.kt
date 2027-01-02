@@ -885,6 +885,33 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_pre_carregar_a_frente),
                         subtitle = stringResource(MR.strings.ink_baixar_a_frente_pra_nao_travar),
                     ),
+                    // INKVERSE pacote 348:
+                    // pre-carregar o proximo
+                    // episodio, desligado por
+                    // padrao, igual ao AniZen.
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefPreCarregarProximoModo(context),
+                        entries = mapOf(
+                            0 to stringResource(
+                                MR.strings.ink_desligado_padrao,
+                            ),
+                            1 to stringResource(
+                                MR.strings.ink_somente_wifi,
+                            ),
+                            2 to stringResource(
+                                MR.strings.ink_sempre,
+                            ),
+                        ),
+                        title = stringResource(
+                            MR.strings
+                                .ink_pre_carregar_proximo_episodio,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings
+                                .ink_pre_carregar_proximo_sub,
+                        ),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias
                             .prefQualidadePreferidaPadrao(context),

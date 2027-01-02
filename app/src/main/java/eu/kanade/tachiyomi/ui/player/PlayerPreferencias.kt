@@ -174,6 +174,14 @@ data class ConfigPlayer(
     val volumeMaximoGesto: Int = 100,
     val mostrarBotaoHq: Boolean = true,
     val mostrarBotaoTransmitir: Boolean = true,
+    // INKVERSE pacote 348: pre-carregar o
+    // proximo episodio igual ao AniZen.
+    // 0 = desligado (padrao), 1 = so no
+    // Wi-Fi, 2 = sempre. Perto do fim,
+    // resolve servidor e qualidade do
+    // proximo antes da troca, sem baixar
+    // arquivo nem marcar assistido.
+    val preCarregarProximoModo: Int = 0,
 )
 
 object PlayerPreferencias {
@@ -371,6 +379,11 @@ object PlayerPreferencias {
                 "mostrar_botao_transmitir",
                 true,
             ),
+            preCarregarProximoModo = guardado.getInt(
+                "pre_carregar_proximo_modo",
+                0,
+            ).takeIf { it in MODOS_PRE_CARREGAR_PROXIMO }
+                ?: 0,
         )
     }
 
@@ -899,6 +912,17 @@ object PlayerPreferencias {
         return prefInteiro(context, "preload_seg", 0)
     }
 
+    // INKVERSE pacote 348.
+    fun prefPreCarregarProximoModo(
+        context: Context,
+    ): Preference<Int> {
+        return prefInteiro(
+            context,
+            "pre_carregar_proximo_modo",
+            0,
+        )
+    }
+
     fun prefQualidadePreferidaPadrao(context: Context): Preference<Int> {
         return prefInteiro(context, "qualidade_preferida_padrao", 0)
     }
@@ -1094,6 +1118,7 @@ object PlayerPreferencias {
     private val PONTOS_VISTO = setOf(70, 80, 85, 90, 95)
     private val CACHES_MB = setOf(32, 64, 128, 256)
     private val PRELOADS_SEG = setOf(0, 30, 60, 120)
+    private val MODOS_PRE_CARREGAR_PROXIMO = setOf(0, 1, 2)
     private val QUALIDADES_PADRAO = setOf(0, 480, 720, 1080)
     private val TAMANHOS_CONTROLES =
         setOf("normal", "grande", "muito_grande")

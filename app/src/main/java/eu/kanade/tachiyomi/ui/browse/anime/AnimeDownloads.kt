@@ -2,15 +2,19 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.StatFs
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -152,6 +156,15 @@ data class BaixadosAssistidos(
     val bytes: Long,
 )
 
+// INKVERSE pacote 348: app gerenciador de
+// download externo instalado e aceito
+// (1DM/ADM, igual ao AniZen), com o nome
+// que o aparelho mostra pra ele.
+data class GerenciadorExternoDownload(
+    val pacote: String,
+    val nome: String,
+)
+
 // Registro interno: o item público mais o necessário pra baixar
 // (link, headers e legendas remotas), tudo persistido junto.
 private data class RegistroDownload(
@@ -185,6 +198,25 @@ object AnimeDownloads {
         "content-length",
         "host",
         "accept-encoding",
+    )
+
+    // INKVERSE pacote 348: reserva de espaco
+    // livre conferida antes de baixar, igual
+    // ao AniZen e ao manga daqui
+    // (MIN_DISK_SPACE de 200 MB). Abaixo
+    // dela a fila aguarda espaco em vez de
+    // comecar e encher o aparelho.
+    private const val RESERVA_ESPACO_BYTES =
+        200L * 1024 * 1024
+
+    // INKVERSE pacote 348: gerenciadores
+    // externos aceitos, os mesmos do AniZen.
+    private val GERENCIADORES_EXTERNOS = linkedMapOf(
+        "idm.internet.download.manager" to "1DM",
+        "idm.internet.download.manager.plus" to "1DM+",
+        "idm.internet.download.manager.adm.lite" to
+            "ADM Lite",
+        "com.dv.adm" to "ADM",
     )
 
     private val trava = Any()
@@ -278,6 +310,12 @@ object AnimeDownloads {
         animeId: Long,
         episodioId: Long,
         escolhivel: VideoEscolhivel,
+        // INKVERSE pacote 348: so o baixar
+        // manual de um episodio pode ir pro
+        // gerenciador externo; automatico,
+        // lote e atualizacoes nunca abrem
+        // outro app sozinhos.
+        manualExterno: Boolean = false,
     ): String? {
         val app = context.applicationContext
         inicializar(app)
@@ -303,6 +341,45 @@ object AnimeDownloads {
         val legendasRemotas = video.subtitleTracks
             .filter { it.url.isNotBlank() && !usaServidorLocal(it.url) }
             .map { it.url.trim() to it.lang }
+        // INKVERSE pacote 348: gerenciador
+        // externo ligado e baixar manual:
+        // manda pro app escolhido e nao entra
+        // na fila daqui nem marca baixado.
+        if (manualExterno && usarGerenciadorExterno(app)) {
+            if (ehHls(url, video.mimeType)) {
+                return app.stringResource(
+                    MR.strings.ink_gerenciador_externo_hls,
+                )
+            }
+            synchronized(trava) {
+                val existente = registros.firstOrNull {
+                    it.item.fonteId == fonteId &&
+                        it.item.animeUrl == animeUrl &&
+                        it.item.episodioUrl == episodioUrl
+                }
+                if (existente != null) {
+                    val item = existente.item
+                    val arquivoExiste = item.arquivo
+                        ?.let { File(it).exists() } == true
+                    when {
+                        item.estado ==
+                            EstadoDownloadAnime.CONCLUIDO &&
+                            arquivoExiste ->
+                            return "Este episódio já está baixado."
+                        pendente(item) ->
+                            return "Este episódio já está na " +
+                                "fila de downloads."
+                    }
+                }
+            }
+            return enviarGerenciadorExterno348(
+                context = app,
+                animeTitulo = animeTitulo,
+                episodioNome = episodioNome,
+                escolhivel = escolhivel,
+                url = url,
+            )
+        }
         val estadoInicial = estadoAoEnfileirar(app)
         val numeroSeguro = episodioNumero.takeIf { it.isFinite() } ?: 0.0
         var reativar: RegistroDownload? = null
@@ -420,6 +497,15 @@ object AnimeDownloads {
         if (estadoInicial ==
             EstadoDownloadAnime.AGUARDANDO_ESPACO
         ) {
+            // INKVERSE pacote 348: espaco livre
+            // abaixo da reserva e limite dos
+            // downloads sao motivos diferentes;
+            // o aviso diz o motivo de verdade.
+            if (espacoLivreInsuficiente(app)) {
+                return app.stringResource(
+                    MR.strings.ink_espaco_livre_reserva_fila,
+                )
+            }
             return "Entrou na fila, mas o limite de espaço " +
                 "dos downloads foi atingido. Ele só baixa " +
                 "quando liberar espaço em Mais, Downloads " +
@@ -983,7 +1069,7 @@ object AnimeDownloads {
                 !somenteWifi(context) ||
                     emWifiOuCabo(context)
                 ) &&
-            !limiteEspacoAtingido(context) &&
+            !espacoAguardando(context) &&
             (
                 !baixarSoCarregando(context) ||
                     carregando(context)
@@ -1154,7 +1240,7 @@ object AnimeDownloads {
     fun reaplicarLimiteEspaco(context: Context) {
         val app = context.applicationContext
         inicializar(app)
-        val atingido = limiteEspacoAtingido(app)
+        val atingido = espacoAguardando(app)
         var interromperAtual = false
         synchronized(trava) {
             registros = registros.map { registro ->
@@ -1213,6 +1299,243 @@ object AnimeDownloads {
             .putBoolean("baixar_so_carregando", valor)
             .apply()
         reaplicarCarregando(app)
+    }
+
+    // INKVERSE pacote 348: gerenciador de
+    // download externo igual ao AniZen.
+    // Nasce desligado; ligado, so o baixar
+    // manual de um episodio vai pro app
+    // escolhido, com o link e os cabecalhos
+    // que o servidor pede. Nao marca como
+    // baixado aqui e a legenda nao vai
+    // junto, porque quem baixa e o outro
+    // app, na pasta dele.
+    fun usarGerenciadorExterno(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("usar_gerenciador_externo", false)
+    }
+
+    fun definirUsarGerenciadorExterno(
+        context: Context,
+        valor: Boolean,
+    ) {
+        prefs(context).edit()
+            .putBoolean("usar_gerenciador_externo", valor)
+            .apply()
+    }
+
+    fun pacoteGerenciadorExterno(context: Context): String {
+        return prefs(context)
+            .getString("pacote_gerenciador_externo", "")
+            .orEmpty()
+            .takeIf { it in GERENCIADORES_EXTERNOS }
+            .orEmpty()
+    }
+
+    fun definirPacoteGerenciadorExterno(
+        context: Context,
+        pacote: String,
+    ) {
+        prefs(context).edit()
+            .putString(
+                "pacote_gerenciador_externo",
+                pacote.takeIf { it in GERENCIADORES_EXTERNOS }
+                    .orEmpty(),
+            )
+            .apply()
+    }
+
+    fun gerenciadoresExternosInstalados(
+        context: Context,
+    ): List<GerenciadorExternoDownload> {
+        val gerenciador = context.applicationContext
+            .packageManager
+        return GERENCIADORES_EXTERNOS.mapNotNull { (pacote, nomePadrao) ->
+            try {
+                val info = gerenciador.getPackageInfo(pacote, 0)
+                val nome = info.applicationInfo?.let { app ->
+                    gerenciador.getApplicationLabel(app)
+                        .toString()
+                } ?: nomePadrao
+                GerenciadorExternoDownload(pacote, nome)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun enviarGerenciadorExterno348(
+        context: Context,
+        animeTitulo: String,
+        episodioNome: String,
+        escolhivel: VideoEscolhivel,
+        url: String,
+    ): String {
+        val instalados = gerenciadoresExternosInstalados(context)
+        val escolhido = pacoteGerenciadorExterno(context)
+        val alvo = instalados.firstOrNull {
+            it.pacote == escolhido
+        } ?: instalados.firstOrNull()
+            ?: return context.stringResource(
+                MR.strings.ink_gerenciador_externo_nenhum_app,
+            )
+        val extensao = extensaoVideo(
+            url,
+            escolhivel.video.mimeType,
+        )
+        val nomeBase = listOf(animeTitulo, episodioNome)
+            .filter { it.isNotBlank() }
+            .joinToString(" - ")
+            .filter {
+                it.isLetterOrDigit() || it in " ._-()"
+            }
+            .trim()
+            .take(120)
+            .ifBlank { "episodio" }
+        val nomeArquivo = "$nomeBase.$extensao"
+        val cabecalhos = escolhivel.headers.filterKeys {
+            it.lowercase() !in HEADERS_IGNORADOS
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(url), "video/*")
+            setPackage(alvo.pacote)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("title", nomeBase)
+            putExtra("filename", nomeArquivo)
+            putExtra("extra_filename", nomeArquivo)
+            if (alvo.pacote.startsWith("com.dv.adm")) {
+                val pacoteCabecalhos = Bundle()
+                cabecalhos.forEach { (nome, valor) ->
+                    pacoteCabecalhos.putString(
+                        nome,
+                        valor.replace("http", "h_ttp"),
+                    )
+                }
+                putExtra(
+                    "com.dv.get.ACTION_LIST_ADD",
+                    "$url<info>$nomeArquivo",
+                )
+                putExtra(
+                    "android.media.intent.extra.HTTP_HEADERS",
+                    pacoteCabecalhos,
+                )
+            } else {
+                val pacoteCabecalhos = Bundle()
+                cabecalhos.forEach { (nome, valor) ->
+                    pacoteCabecalhos.putString(nome, valor)
+                }
+                putExtra("extra_headers", pacoteCabecalhos)
+                putExtra(
+                    "android.media.intent.extra.HTTP_HEADERS",
+                    pacoteCabecalhos,
+                )
+                putExtra(
+                    "headers",
+                    cabecalhos.map { (nome, valor) ->
+                        "$nome: $valor"
+                    }.toTypedArray(),
+                )
+            }
+        }
+        // Igual ao AniZen: procura a tela de
+        // adicionar download do app pra nao
+        // cair no seletor generico.
+        runCatching {
+            val opcoes = context.packageManager
+                .queryIntentActivities(
+                    intent,
+                    PackageManager.MATCH_DEFAULT_ONLY,
+                )
+            val melhor = opcoes.firstOrNull {
+                it.activityInfo.name.contains(
+                    "Editor",
+                    ignoreCase = true,
+                )
+            } ?: opcoes.firstOrNull {
+                it.activityInfo.name.contains(
+                    "Add",
+                    ignoreCase = true,
+                )
+            } ?: opcoes.firstOrNull {
+                it.activityInfo.name.contains(
+                    "Download",
+                    ignoreCase = true,
+                )
+            } ?: opcoes.firstOrNull()
+            if (melhor != null) {
+                intent.component = ComponentName(
+                    melhor.activityInfo.packageName,
+                    melhor.activityInfo.name,
+                )
+            }
+        }
+        val abriu = try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            intent.component = null
+            try {
+                context.startActivity(intent)
+                true
+            } catch (e2: Exception) {
+                false
+            }
+        }
+        return if (abriu) {
+            context.stringResource(
+                MR.strings.ink_gerenciador_externo_enviado,
+            )
+        } else {
+            context.stringResource(
+                MR.strings.ink_gerenciador_externo_falhou,
+            )
+        }
+    }
+
+    // INKVERSE pacote 348: legenda junto do
+    // episodio no download interno, como ja
+    // era, agora ligavel. Ligada por padrao
+    // pra nao mudar quem ja baixava com
+    // legenda; desligada, so o video baixa.
+    fun baixarLegendasJunto(context: Context): Boolean {
+        return prefs(context)
+            .getBoolean("baixar_legendas_junto", true)
+    }
+
+    fun definirBaixarLegendasJunto(
+        context: Context,
+        valor: Boolean,
+    ) {
+        prefs(context).edit()
+            .putBoolean("baixar_legendas_junto", valor)
+            .apply()
+    }
+
+    // INKVERSE pacote 348: espaco livre
+    // abaixo do necessario mais a reserva
+    // de 200 MB. Sem leitura do aparelho,
+    // nao trava o download.
+    fun espacoLivreInsuficiente(
+        context: Context,
+        necessarioBytes: Long = 0L,
+    ): Boolean {
+        return try {
+            val livre = StatFs(
+                pastaBase(context.applicationContext)
+                    .absolutePath,
+            ).availableBytes
+            livre < necessarioBytes + RESERVA_ESPACO_BYTES
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // Limite dos downloads ou espaco livre
+    // abaixo da reserva: nos dois casos a
+    // fila aguarda espaco, sem apagar nada.
+    private fun espacoAguardando(context: Context): Boolean {
+        return limiteEspacoAtingido(context) ||
+            espacoLivreInsuficiente(context)
     }
 
     // Plugado (tomada, USB ou sem fio) ou carregando/
@@ -1631,7 +1954,7 @@ object AnimeDownloads {
                     // apagar nada; liberar espaco
                     // recoloca quem aguardava na fila.
                     reaplicarLimiteEspaco(app)
-                    if (limiteEspacoAtingido(app)) {
+                    if (espacoAguardando(app)) {
                         break
                     }
                     // INKVERSE pacote 160: fora do
@@ -1696,6 +2019,21 @@ object AnimeDownloads {
 
     private suspend fun baixarUm(context: Context, registro: RegistroDownload) {
         val id = registro.item.id
+        // INKVERSE pacote 348: confere o
+        // espaco antes de comecar; abaixo da
+        // reserva aguarda espaco sem gastar
+        // rede nem apagar parcial.
+        if (espacoLivreInsuficiente(context)) {
+            synchronized(trava) {
+                atualizarLocked(context, id, salvar = true) {
+                    it.copy(
+                        estado =
+                        EstadoDownloadAnime.AGUARDANDO_ESPACO,
+                    )
+                }
+            }
+            return
+        }
         synchronized(trava) { idsBaixando += id }
         synchronized(trava) {
             atualizarLocked(context, id, salvar = true) {
@@ -1830,10 +2168,16 @@ object AnimeDownloads {
             }
             if (total > 0) {
                 val falta = total - inicio
-                if (falta > espacoLivreBytes(context)) {
+                // INKVERSE pacote 348: tamanho
+                // conhecido entra na conta com a
+                // reserva, igual ao AniZen, antes
+                // de baixar o primeiro pedaco.
+                if (espacoLivreInsuficiente(context, falta)) {
                     throw ErroDownloadException(
-                        "Espaço livre insuficiente para baixar este " +
-                            "episódio. Libere espaço e tente de novo.",
+                        context.stringResource(
+                            MR.strings
+                                .ink_espaco_livre_insuficiente_episodio,
+                        ),
                     )
                 }
             }
@@ -2312,30 +2656,38 @@ object AnimeDownloads {
         context: Context,
         registro: RegistroDownload,
     ): List<Pair<String, String>> {
+        // INKVERSE pacote 348: opcao desligada,
+        // so o video baixa; ligada, legenda
+        // repetida da fonte baixa uma vez so.
+        if (!baixarLegendasJunto(context)) {
+            return emptyList()
+        }
         val pasta = pastaItem(context, registro.item.id).apply { mkdirs() }
         val resultado = mutableListOf<Pair<String, String>>()
-        registro.legendasRemotas.forEachIndexed { indice, (url, idioma) ->
-            verificarParada(context, registro.item.id)
-            val extensao = extensaoDaUrl(url, "vtt")
-                .takeIf { it in setOf("vtt", "srt", "ass", "ssa", "ttml") }
-                ?: "vtt"
-            val destino = File(pasta, "legenda-$indice.$extensao")
-            val ok = if (destino.exists() && destino.length() > 0) {
-                true
-            } else {
-                try {
-                    baixarParaArquivo(context, registro, url, destino, null)
-                    destino.exists() && destino.length() > 0
-                } catch (e: ParadaDownloadException) {
-                    throw e
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    false
+        registro.legendasRemotas
+            .distinctBy { it.first }
+            .forEachIndexed { indice, (url, idioma) ->
+                verificarParada(context, registro.item.id)
+                val extensao = extensaoDaUrl(url, "vtt")
+                    .takeIf { it in setOf("vtt", "srt", "ass", "ssa", "ttml") }
+                    ?: "vtt"
+                val destino = File(pasta, "legenda-$indice.$extensao")
+                val ok = if (destino.exists() && destino.length() > 0) {
+                    true
+                } else {
+                    try {
+                        baixarParaArquivo(context, registro, url, destino, null)
+                        destino.exists() && destino.length() > 0
+                    } catch (e: ParadaDownloadException) {
+                        throw e
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        false
+                    }
                 }
+                if (ok) resultado += destino.absolutePath to idioma
             }
-            if (ok) resultado += destino.absolutePath to idioma
-        }
         return resultado
     }
 
@@ -2439,7 +2791,7 @@ object AnimeDownloads {
         // INKVERSE pacote 159: limite de espaco atingido
         // no meio do download; aguarda liberar espaco
         // sem perder o parcial e sem apagar nada sozinho.
-        if (limiteEspacoAtingido(context)) {
+        if (espacoAguardando(context)) {
             synchronized(trava) {
                 atualizarLocked(context, id, salvar = true) {
                     it.copy(
@@ -2474,10 +2826,11 @@ object AnimeDownloads {
         } catch (e: Exception) {
             return
         }
-        if (livre < 2L * 1024 * 1024) {
+        if (livre < RESERVA_ESPACO_BYTES) {
             throw ErroDownloadException(
-                "O espaço livre acabou durante o download. " +
-                    "Libere espaço e tente de novo para continuar.",
+                context.stringResource(
+                    MR.strings.ink_espaco_livre_acabou_download,
+                ),
             )
         }
     }
@@ -2887,7 +3240,7 @@ object AnimeDownloads {
 
     // ---- Rede e preferências ----
 
-    private fun emWifiOuCabo(context: Context): Boolean {
+    fun emWifiOuCabo(context: Context): Boolean {
         return try {
             val gerenciador = context.applicationContext
                 .getSystemService(Context.CONNECTIVITY_SERVICE)
@@ -2909,7 +3262,7 @@ object AnimeDownloads {
 
     private fun estadoAoEnfileirar(context: Context): EstadoDownloadAnime {
         return when {
-            limiteEspacoAtingido(context) ->
+            espacoAguardando(context) ->
                 EstadoDownloadAnime.AGUARDANDO_ESPACO
             !dentroDaJanela(context) ->
                 EstadoDownloadAnime.AGUARDANDO_HORARIO
