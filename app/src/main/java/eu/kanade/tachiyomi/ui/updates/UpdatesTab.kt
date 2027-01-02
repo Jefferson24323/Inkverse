@@ -8,12 +8,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -58,9 +59,16 @@ fun UpdatesTab() {
     // sem mandar pra outro lugar. Ver zera o
     // numero dos dois lados.
     val escopo = rememberCoroutineScope()
-    var animeItems by remember {
-        mutableStateOf<List<AtualizacaoAnimeSalva>>(emptyList())
-    }
+    // INKVERSE pacote 344: lista de anime
+    // guardada fora da tela. Trocar de
+    // chip destruia a lista, que voltava
+    // vazia e os cartoes altos entravam
+    // depois por cima das linhas de
+    // manga, piscando. Guardada, ela
+    // aparece na hora e a recarga so
+    // troca o conteudo no lugar.
+    val animeVm: AtualizacoesAnimeListaViewModel = viewModel()
+    var animeItems by animeVm.itens
     var recarregarAnime by remember { mutableIntStateOf(0) }
     LaunchedEffect(recarregarAnime) {
         animeItems = runCatching {
@@ -228,4 +236,13 @@ fun UpdatesTab() {
             viewModel.resetNewUpdatesCount()
         }
     }
+}
+
+// INKVERSE pacote 344: guarda a lista de
+// anime da tela de manga fora da
+// composicao, pra trocar de chip nao
+// voltar com a lista vazia e encher por
+// cima das linhas de manga.
+private class AtualizacoesAnimeListaViewModel : ViewModel() {
+    val itens = mutableStateOf<List<AtualizacaoAnimeSalva>>(emptyList())
 }

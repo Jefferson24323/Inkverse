@@ -54,7 +54,13 @@ internal fun LazyListScope.updatesLastUpdatedItem(
     item(key = "updates-lastUpdated") {
         UpdatesLastUpdatedHeader(
             lastUpdated = lastUpdated,
-            modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+            // INKVERSE pacote 344: sem animacao
+            // de posicao, igual ao AniZen
+            // (Apache 2.0, credito). Com os
+            // cartoes de anime na mesma lista,
+            // a linha deslizava por baixo
+            // deles a cada recarga.
+            modifier = Modifier,
         )
     }
 }
@@ -101,14 +107,14 @@ internal fun LazyListScope.updatesUiItems(
         when (item) {
             is UpdatesUiModel.Header -> {
                 ListGroupHeader(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier,
                     text = relativeDateText(item.date),
                 )
             }
             is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
                 UpdatesUiItem(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier,
                     update = updatesItem.update,
                     selected = updatesItem.selected,
                     readProgress = updatesItem.update.lastPageRead

@@ -61,7 +61,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.PermissionChecker
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
@@ -1229,6 +1231,21 @@ private fun notificacoesPermitidas(context: Context): Boolean {
         ) == PermissionChecker.PERMISSION_GRANTED
 }
 
+// INKVERSE pacote 344: guarda a lista
+// junta fora da tela, pra trocar de chip
+// e voltar mostrar a lista na hora, sem
+// voltar vazia e encher piscando por
+// cima do outro lado.
+private class AtualizacoesAnimesListaViewModel : ViewModel() {
+    val atualizacoes = mutableStateOf<List<AtualizacaoAnimeSalva>>(
+        emptyList(),
+    )
+    val atualizacoesMangas = mutableStateOf<List<UpdatesWithRelations>>(
+        emptyList(),
+    )
+    val carregou = mutableStateOf(false)
+}
+
 @Composable
 fun AtualizacoesAnimesContent(
     onVoltar: (() -> Unit)? = null,
@@ -1238,20 +1255,17 @@ fun AtualizacoesAnimesContent(
     val navigator = LocalNavigator.current
     val escopo = rememberCoroutineScope()
     val estado by AnimeAtualizador.estado.collectAsState()
-    var atualizações by remember {
-        mutableStateOf<List<AtualizacaoAnimeSalva>>(emptyList())
-    }
+    val listaVm: AtualizacoesAnimesListaViewModel = viewModel()
+    var atualizações by listaVm.atualizacoes
     // INKVERSE pacote 330: manga e anime na
     // mesma lista de Atualizacoes, igual dos
     // dois lados, sem mandar pra outro lugar.
-    var atualizacoesMangas by remember {
-        mutableStateOf<List<UpdatesWithRelations>>(emptyList())
-    }
+    var atualizacoesMangas by listaVm.atualizacoesMangas
     var baixadosMangasIds by remember {
         mutableStateOf<Set<Long>>(emptySet())
     }
     val updatesViewModel = metroViewModel<UpdatesViewModel>()
-    var carregou by remember { mutableStateOf(false) }
+    var carregou by listaVm.carregou
     var recarregar by remember { mutableIntStateOf(0) }
     var mostrarDialogo by remember { mutableStateOf(false) }
     var totalBiblioteca by remember { mutableIntStateOf(0) }
@@ -1335,20 +1349,26 @@ fun AtualizacoesAnimesContent(
         }
     }
     LaunchedEffect(recarregar, estado.rodando) {
+        // INKVERSE pacote 344: carrega tudo
+        // em variavel local e grava de uma
+        // vez so no fim. Gravando em
+        // pedacos, a lista redesenhava com
+        // dado parcial a cada achado novo
+        // da rodada, piscando.
         val lista = runCatching { AnimeBanco.atualizações(context) }
             .getOrDefault(emptyList())
-        atualizações = lista
-        totalReal = runCatching {
+        val totalRealNovo = runCatching {
             AnimeBanco.totalAtualizacoes(context)
         }.getOrDefault(lista.size.toLong())
         val bloqueadas = categoriasBloqueadas(context)
-        categorias = runCatching { AnimeBanco.categorias(context) }
-            .getOrDefault(emptyList())
+        val categoriasNovas = runCatching {
+            AnimeBanco.categorias(context)
+        }.getOrDefault(emptyList())
             .filter { it.id !in bloqueadas }
-        atribuicoes = runCatching {
+        val atribuicoesNovas = runCatching {
             AnimeBanco.atribuicoesBiblioteca(context)
         }.getOrDefault(emptyMap())
-        baixadosIds = withContext(Dispatchers.IO) {
+        val baixadosNovos = withContext(Dispatchers.IO) {
             lista.filter { item ->
                 AnimeDownloads.baixado(
                     context,
@@ -1376,8 +1396,7 @@ fun AtualizacoesAnimesContent(
                 excludedCategories = emptyList(),
             ).first()
         }.getOrDefault(emptyList())
-        atualizacoesMangas = mangasNovos
-        baixadosMangasIds = mangasNovos.filter { item ->
+        val baixadosMangasNovos = mangasNovos.filter { item ->
             context.appGraph.downloadManager
                 .isChapterDownloaded(
                     item.chapterName,
@@ -1387,6 +1406,13 @@ fun AtualizacoesAnimesContent(
                     item.sourceId,
                 )
         }.map { it.chapterId }.toSet()
+        atualizações = lista
+        totalReal = totalRealNovo
+        categorias = categoriasNovas
+        atribuicoes = atribuicoesNovas
+        baixadosIds = baixadosNovos
+        atualizacoesMangas = mangasNovos
+        baixadosMangasIds = baixadosMangasNovos
         carregou = true
     }
     val filtradas = remember(
@@ -1703,7 +1729,12 @@ fun AtualizacoesAnimesContent(
         AvisoNotificacoesDesligadas()
         Box(modifier = Modifier.weight(1f)) {
             PullRefresh(
-                refreshing = estado.rodando,
+                // INKVERSE pacote 344: sem
+                // rodinha girando por cima da
+                // lista a rodada inteira; a
+                // faixa de progresso ja mostra
+                // o andamento com Cancelar.
+                refreshing = false,
                 enabled = !estado.rodando,
                 onRefresh = {
                     AnimeAtualizador.iniciar(context, false)

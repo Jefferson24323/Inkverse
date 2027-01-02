@@ -9,6 +9,8 @@
 
 ## Português
 
+- A aba Atualizações não sobrepõe mais mangá e anime ao trocar entre Mangás e Animes: a lista aparece na hora, sem piscar nem misturar os dois lados, mesmo com a biblioteca atualizando.
+
 - O contador de adicionar em lote agora mostra só os títulos novos que vão entrar de verdade na biblioteca, sem contar os que você já tinha salvo: selecionar muitos títulos não promete mais adicionar todos de uma vez.
 
 - A tela da fonte não pisca mais ao procurar títulos fora da biblioteca, e selecionar tudo pega só o que está visível na tela: o aviso de adicionar em lote não conta mais os títulos escondidos que você nem viu.
@@ -24,6 +26,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- The Updates tab no longer overlaps manga and anime when switching between Manga and Anime: the list shows right away, without flickering or mixing both sides, even while the library is updating.
 
 - The batch-add counter now shows only the new titles that will really enter your library, without counting the ones you had already saved: selecting many titles no longer promises to add them all at once.
 

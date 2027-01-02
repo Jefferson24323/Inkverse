@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,12 +144,19 @@ fun AtualizacoesComAnimes() {
             },
         )
         Box(modifier = Modifier.weight(1f)) {
-            when {
-                calendario -> CalendarioLancamentosContent()
-                midia == 0 -> UpdatesTab()
-                else -> AtualizacoesAnimesContent(
-                    onCalendario = { calendario = true },
-                )
+            // INKVERSE pacote 344: chave por
+            // lado, um sai antes de o outro
+            // entrar. Sem isso os dois lados
+            // desenhavam juntos na troca de
+            // chip durante a atualizacao.
+            key(midia, calendario) {
+                when {
+                    calendario -> CalendarioLancamentosContent()
+                    midia == 0 -> UpdatesTab()
+                    else -> AtualizacoesAnimesContent(
+                        onCalendario = { calendario = true },
+                    )
+                }
             }
         }
     }

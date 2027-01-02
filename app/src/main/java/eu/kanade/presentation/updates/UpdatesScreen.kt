@@ -178,6 +178,7 @@ fun UpdateScreen(
                                 items(
                                     animeItems,
                                     key = { "anime-" + it.episodioId },
+                                    contentType = { "anime" },
                                 ) { item ->
                                     Column(
                                         modifier = Modifier.padding(

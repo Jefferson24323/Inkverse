@@ -4448,3 +4448,29 @@ texto novo, sem NOVIDADES, sem migracao.
   entraram. Textos novos nos tres
   idiomas. Manga sem selecao em lote
   na fonte, nao muda.
+
+## INKVERSE pacote 344
+- Atualizacoes sem sobrepor os lados,
+  video dele de 2027-01-02 trocando
+  de chip durante a atualizacao:
+  cartoes de anime por cima das
+  linhas de manga, tela piscando e
+  progresso aparecendo e sumindo.
+  AniZen conferido (Apache 2.0,
+  credito): lista unica, sem
+  animacao de posicao nos itens.
+  Causas: animateItem nas linhas de
+  manga com cartao alto de anime
+  entrando depois na mesma lista e
+  animacao recomecando a cada
+  recarga; lista do outro lado
+  voltando vazia ao trocar de chip;
+  recarga gravando em pedacos;
+  rodinha de puxar girando por cima
+  a rodada inteira. Entrou: sem
+  animacao de posicao, listas
+  guardadas fora da tela nos dois
+  lados, chave por lado, recarga de
+  uma vez so e progresso so na
+  faixa. Lista junta e contador
+  sumindo ao abrir nao mudam.
