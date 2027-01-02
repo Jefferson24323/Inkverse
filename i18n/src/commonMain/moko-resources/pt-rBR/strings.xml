@@ -1816,6 +1816,8 @@
     <string name="ink_recomendado">recomendado</string>
     <string name="ink_redefinir">Redefinir</string>
     <string name="ink_relacionados">Relacionados</string>
+    <string name="ink_buscando_relacionados">Procurando relacionados...</string>
+    <string name="ink_sem_relacionados">Esta fonte não devolveu relacionados pra este anime.</string>
     <string name="ink_remover_do_historico">Remover do histórico</string>
     <string name="ink_remover_repositorio">Remover repositório</string>
     <string name="ink_renderiza_a_legenda_na_faixa_preta_embaixo">Renderiza a legenda na faixa preta embaixo do vídeo, quando houver</string>

@@ -9,6 +9,8 @@
 
 ## Português
 
+- Os relacionados do anime agora ficam no menu dos detalhes: toque nos três pontos e em Relacionados pra ver as obras relacionadas sem rolar a lista de episódios inteira. Se a fonte não tiver relacionados, o app avisa na tela em vez de não mostrar nada.
+
 - Agora dá pra usar seu próprio mpv.conf e input.conf: deixe os arquivos na pasta mpv-config do app ou importe em Configurações → Player → Avançado. Eles são conferidos com a mesma regra dos editores, e arquivo inválido é ignorado com o motivo na tela, sem quebrar o player.
 
 - As capas dos animes agora carregam em todas as telas, não só na fonte aberta: biblioteca, detalhes, histórico, atualizações, downloads e o Continuar do Início buscam a capa do mesmo jeito, então fonte que protegia a imagem não deixa mais a capa vazia nessas telas.
@@ -46,6 +48,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Related titles are now in the anime details menu: tap the three dots and Related to see them without scrolling the whole episode list. If the source has no related titles, the app says so instead of showing nothing.
 
 - You can now use your own mpv.conf and input.conf: drop the files in the app mpv-config folder or import them in Settings → Player → Advanced. They are checked with the same rules as the editors, and an invalid file is ignored with the reason on screen, without breaking the player.
 

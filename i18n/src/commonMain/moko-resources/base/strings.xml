@@ -2009,6 +2009,8 @@
     <string name="ink_recomendado">recommended</string>
     <string name="ink_redefinir">Reset</string>
     <string name="ink_relacionados">Related</string>
+    <string name="ink_buscando_relacionados">Looking for related titles...</string>
+    <string name="ink_sem_relacionados">This source did not return related titles for this anime.</string>
     <string name="ink_remover_do_historico">Remove from history</string>
     <string name="ink_remover_repositorio">Remove repository</string>
     <string name="ink_renderiza_a_legenda_na_faixa_preta_embaixo">Renders subtitles in the black bar below the video, when there is one</string>

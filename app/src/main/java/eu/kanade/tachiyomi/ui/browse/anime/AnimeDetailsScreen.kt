@@ -204,6 +204,16 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         mutableStateOf<List<Pair<String, List<SAnime>>>>(emptyList())
     }
     var relacionadosBuscados by remember { mutableStateOf(false) }
+    // INKVERSE pacote 355: Relations no menu dos
+    // detalhes; folha propria com carregando e
+    // vazio dito na tela, reusando a mesma busca
+    // e os mesmos grupos da secao do fim (39).
+    var relacionadosCarregando by remember {
+        mutableStateOf(false)
+    }
+    var mostrarRelacionados by remember {
+        mutableStateOf(false)
+    }
     var geracaoRelacionados by remember { mutableStateOf(0) }
     var tarefaRelacionados by remember { mutableStateOf<Job?>(null) }
     var carregando by remember { mutableStateOf(true) }
@@ -548,6 +558,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         val atual = carregada ?: return
         val base = anime ?: return
         relacionadosBuscados = true
+        relacionadosCarregando = true
         geracaoRelacionados++
         tarefaRelacionados?.cancel()
         val minhaGeracao = geracaoRelacionados
@@ -561,6 +572,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             }
             if (minhaGeracao == geracaoRelacionados) {
                 relacionados = achados
+                relacionadosCarregando = false
             }
         }
     }
@@ -1711,6 +1723,34 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                         onClick = {
                             menuDetalhesAberto = false
                             mostrarMonitoramento = true
+                        },
+                    )
+                    // INKVERSE pacote 355: Relations no
+                    // menu, sem precisar rolar ate o fim
+                    // da lista de episodios pra achar a
+                    // secao de relacionados (39).
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_relacionados,
+                                ),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols
+                                    .AutoMirroredRounded
+                                    .FormatListBulleted,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuDetalhesAberto = false
+                            if (!relacionadosBuscados) {
+                                carregarRelacionados()
+                            }
+                            mostrarRelacionados = true
                         },
                     )
                     // INKVERSE pacote 294: automacao
@@ -3434,6 +3474,115 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 }
             },
         )
+    }
+
+    // INKVERSE pacote 355: folha do Relations do
+    // menu. Carregando e vazio sao ditos na tela;
+    // fonte sem relacionados nao e erro, e a
+    // folha oferece tentar de novo.
+    if (mostrarRelacionados) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                mostrarRelacionados = false
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_relacionados,
+                    ),
+                    style = MaterialTheme.typography
+                        .titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                    ),
+                )
+                when {
+                    relacionadosCarregando -> {
+                        Row(
+                            verticalAlignment = Alignment
+                                .CenterVertically,
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 16.dp,
+                            ),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(
+                                    MR.strings
+                                        .ink_buscando_relacionados,
+                                ),
+                                style = MaterialTheme
+                                    .typography.bodyMedium,
+                            )
+                        }
+                    }
+                    relacionados.isEmpty() -> {
+                        Text(
+                            text = stringResource(
+                                MR.strings
+                                    .ink_sem_relacionados,
+                            ),
+                            style = MaterialTheme.typography
+                                .bodyMedium,
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 12.dp,
+                            ),
+                        )
+                        Button(
+                            onClick = {
+                                carregarRelacionados()
+                            },
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp,
+                            ),
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings
+                                        .ink_tentar_de_novo,
+                                ),
+                            )
+                        }
+                    }
+                    else -> {
+                        relacionados.forEach { (nomeGrupo, itens) ->
+                            GrupoRelacionados(
+                                fonteId = fonteId,
+                                nome = nomeGrupo,
+                                itens = itens,
+                            ) { relacionado ->
+                                mostrarRelacionados = false
+                                AnimeFontes.lembrarAnime(
+                                    fonteId,
+                                    relacionado,
+                                )
+                                navigator.push(
+                                    AnimeDetailsRoute(
+                                        fonteId,
+                                        relacionado.url,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (mostrarFolhaEpisodios) {

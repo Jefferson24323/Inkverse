@@ -4691,3 +4691,14 @@ texto novo, sem NOVIDADES, sem migracao.
   antes de gravar. O mpv.conf do arquivo vale
   depois do editor; botoes do input.conf somam.
   Lua/script continuam fora por seguranca.
+
+## INKVERSE pacote 355
+- Relations no menu dos detalhes do anime:
+  item Relacionados no menu de tres pontos
+  abrindo folha com os mesmos grupos e capas
+  da secao do fim (39), sem rolar a lista de
+  episodios inteira. Abrir pelo menu busca na
+  hora se ainda nao buscou; carregando e fonte
+  sem relacionados sao ditos na tela, com
+  Tentar de novo. Manga sem equivalente: a API
+  de extensao de manga nao expoe relacionados.
