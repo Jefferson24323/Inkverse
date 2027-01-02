@@ -22,6 +22,8 @@
 
 ## Português
 
+- O contador da barra de baixo agora soma os capítulos e os episódios novos que você ainda não viu, com o número exato, e sobe durante a atualização.
+
 - O episódio começa a tocar bem mais rápido: tocar num episódio não espera mais todos os servidores responderem; entra no melhor que respondeu dentro de uma janela curta, e a tela diz o que está acontecendo enquanto carrega.
 
 - A fonte de anime não para mais num título só: com poucos títulos visíveis, ela continua carregando as próximas páginas até encher a tela ou a fonte acabar, e no fim diz que a lista acabou.
@@ -39,6 +41,8 @@
 - Atualizar a biblioteca e fazer backup agora mostram o progresso na notificação: porcentagem, barra, os títulos passando e botão Cancelar, igual nos mangás, nos animes e no backup manual e automático. Dá pra acompanhar pela tela de bloqueio sem abrir o app.
 
 ## English
+
+- The bottom bar counter now adds the new chapters and episodes you have not seen yet, with the exact number, and rises while the library updates.
 
 - The episode starts playing much faster: tapping an episode no longer waits for every server to answer; it starts with the best one that answered within a short window, and the loading screen says what is happening.
 

@@ -143,4 +143,8 @@
         <item quantity="one">%1$d non-library anime in database</item>
         <item quantity="other">%1$d non-library anime in database</item>
     </plurals>
+    <plurals name="ink_novidades_contagem">
+        <item quantity="one">%1$d new item</item>
+        <item quantity="other">%1$d new items</item>
+    </plurals>
 </resources>

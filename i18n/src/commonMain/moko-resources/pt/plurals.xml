@@ -114,4 +114,9 @@
         <item quantity="one">%1$d anime fora da biblioteca na base de dados</item>
         <item quantity="other">%1$d animes fora da biblioteca na base de dados</item>
     </plurals>
+    <plurals name="ink_novidades_contagem">
+        <item quantity="one">%1$d novo item</item>
+        <item quantity="many">%1$d novos itens</item>
+        <item quantity="other">%1$d novos itens</item>
+    </plurals>
 </resources>

@@ -136,6 +136,11 @@ object SeloAtualizacoesAnime {
     private val fluxo = MutableStateFlow(0)
     val contagem: StateFlow<Int> = fluxo
 
+    // INKVERSE pacote 321: a atualizacao acha
+    // episodio novo em paralelo; a trava evita
+    // duas somas ao mesmo tempo perderem conta.
+    private val trava = Any()
+
     fun carregar(context: Context) {
         fluxo.value = context
             .getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
@@ -145,12 +150,16 @@ object SeloAtualizacoesAnime {
 
     fun somar(context: Context, novos: Int) {
         if (novos <= 0) return
-        carregar(context)
-        gravar(context, fluxo.value + novos)
+        synchronized(trava) {
+            carregar(context)
+            gravar(context, fluxo.value + novos)
+        }
     }
 
     fun limpar(context: Context) {
-        gravar(context, 0)
+        synchronized(trava) {
+            gravar(context, 0)
+        }
     }
 
     private fun gravar(context: Context, valor: Int) {
@@ -557,6 +566,19 @@ object AnimeAtualizador {
                                                     novosVisiveis.addAndGet(
                                                         achados.size,
                                                     )
+                                                    // INKVERSE pacote 321: soma
+                                                    // no selo na hora, igual ao
+                                                    // manga, pro contador da
+                                                    // barra subir durante a
+                                                    // atualizacao. Anonimo nao
+                                                    // soma; protegido ja ficou
+                                                    // fora acima.
+                                                    if (!modoAnonimoAtivo(context)) {
+                                                        SeloAtualizacoesAnime.somar(
+                                                            context,
+                                                            achados.size,
+                                                        )
+                                                    }
                                                     obrasVisiveis.add(
                                                         ObraNovaAnime(
                                                             animeId = anime.id,
@@ -653,16 +675,13 @@ object AnimeAtualizador {
                 }
             }
             publicar(mensagemFinal = resumo, rodando = false)
-            // INKVERSE pacote 196: selo + notificacao com
-            // acoes, igual ao manga. Modo anonimo nao soma
-            // nem avisa; protegido ja ficou fora acima.
+            // INKVERSE pacote 196: notificacao com
+            // acoes, igual ao manga. Modo anonimo nao
+            // avisa; protegido ja ficou fora acima. O
+            // selo ja somou na hora (pacote 321).
             if (novosVisiveis.get() > 0 &&
                 !modoAnonimoAtivo(context)
             ) {
-                SeloAtualizacoesAnime.somar(
-                    context,
-                    novosVisiveis.get(),
-                )
                 AnimeAtualizacaoAutomatica.avisarEpisodiosNovos(
                     context,
                     novosVisiveis.get(),
@@ -1051,7 +1070,7 @@ internal fun ChipHistoricoAnime(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (selo > 99) "99+" else selo.toString(),
+                        text = if (selo > 999) "999+" else selo.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onError,

@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
+import eu.kanade.tachiyomi.ui.browse.anime.SeloAtualizacoesAnime
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.inicio.MiniContinuarFlutuante
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
@@ -250,7 +251,7 @@ fun HomeScreen() {
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
             abas.fastForEach {
-                NavigationSuiteItem(it, tabNavigator, navigationSuiteType)
+                NavigationSuiteItem(it, tabNavigator, navigationSuiteType, abas)
             }
         },
     ) {
@@ -416,6 +417,7 @@ private fun NavigationSuiteItem(
     tab: TopLevelRoute,
     tabNavigator: Navigator,
     navigationSuiteType: NavigationSuiteType,
+    abas: List<TopLevelRoute>,
 ) {
     val resultEventBus = LocalResultEventBus.current
     val selected = tabNavigator.current == tab
@@ -448,22 +450,38 @@ private fun NavigationSuiteItem(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        badge = tabBadge(tab),
+        badge = tabBadge(tab, abas),
     )
 }
 
 @Composable
-private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
+private fun tabBadge(
+    tab: TopLevelRoute,
+    abas: List<TopLevelRoute>,
+): (@Composable () -> Unit)? {
     val context = LocalContext.current
-    val count by produceState(initialValue = 0, tab) {
+    // INKVERSE pacote 321: o contador de coisas
+    // novas da barra soma capitulo novo de manga
+    // e episodio novo de anime, os dois nao
+    // vistos. Mora na aba Atualizacoes; layout
+    // sem essa aba mostra no Historico, onde as
+    // Atualizacoes ficam, sem duplicar.
+    val abaNovidades = if (TopLevelRoute.Updates in abas) {
+        TopLevelRoute.Updates
+    } else {
+        TopLevelRoute.History
+    }
+    val count by produceState(initialValue = 0, tab, abas) {
         val graph = context.appGraph
         when (tab) {
-            is TopLevelRoute.Updates -> {
+            abaNovidades -> {
+                SeloAtualizacoesAnime.carregar(context)
                 combine(
                     graph.libraryPreferences.newShowUpdatesCount.changes(),
                     graph.libraryPreferences.newUpdatesCount.changes(),
-                ) { show, count ->
-                    if (show) count else 0
+                    SeloAtualizacoesAnime.contagem,
+                ) { show, mangas, animes ->
+                    if (show) mangas + animes else 0
                 }
                     .collectLatest { value = it }
             }
@@ -480,8 +498,8 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
     return {
         Badge {
             val desc = when (tab) {
-                is TopLevelRoute.Updates -> pluralStringResource(
-                    MR.plurals.notification_chapters_generic,
+                abaNovidades -> pluralStringResource(
+                    MR.plurals.ink_novidades_contagem,
                     count = count,
                     count,
                 )
@@ -495,7 +513,7 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
                 else -> null
             }
             Text(
-                text = count.toString(),
+                text = if (count > 999) "999+" else count.toString(),
                 modifier = Modifier.semantics {
                     if (desc != null) contentDescription = desc
                 },
@@ -735,7 +753,7 @@ private fun BarraFlutuanteInkverse(
             abas.fastForEach { tab ->
                 val selected = tabNavigator.current == tab
                 val options = tab.options(selected)
-                val badge = tabBadge(tab)
+                val badge = tabBadge(tab, abas)
                 val corEscolhida = when (layout) {
                     AppLayout.INKVERSE, AppLayout.PRIME_VIDEO, AppLayout.DISNEY -> Color.White
                     AppLayout.NETFLIX -> Color.White

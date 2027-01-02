@@ -65,6 +65,7 @@ import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.UpcomingRoute
@@ -81,6 +82,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -135,6 +137,15 @@ fun HistoricoEAtualizacoesMangas() {
     }
     val navigator = LocalNavigator.current
     var aba by remember { mutableIntStateOf(0) }
+    // INKVERSE pacote 321: chip Atualizacoes do
+    // manga com o mesmo selo de novos que o lado
+    // de animes ja tinha, respeitando o
+    // interruptor de mostrar a contagem.
+    val context = LocalContext.current
+    val mostrarSelo by context.appGraph.libraryPreferences
+        .newShowUpdatesCount.collectAsState()
+    val seloMangas by context.appGraph.libraryPreferences
+        .newUpdatesCount.collectAsState()
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -152,6 +163,7 @@ fun HistoricoEAtualizacoesMangas() {
                 texto = stringResource(MR.strings.ink_atualizacoes),
                 icone = MaterialSymbols.Rounded.Notifications,
                 ativo = aba == 1,
+                selo = if (mostrarSelo) seloMangas else 0,
                 onClick = { aba = 1 },
             )
             ChipHistoricoAnime(

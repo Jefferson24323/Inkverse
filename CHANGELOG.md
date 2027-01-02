@@ -4041,3 +4041,20 @@ texto novo, sem NOVIDADES, sem migracao.
   novos nos tres idiomas. Folha HQ, posicao e
   baixar nao mudam. Fonte que nao responde
   continua dependendo dela e da internet.
+
+## INKVERSE pacote 321
+- Contador de coisas novas na barra de baixo:
+  o selo contava so capitulo novo de manga
+  nao visto e so na aba Atualizacoes;
+  episodio novo tinha selo so no chip do
+  Historico, somando no fim da atualizacao,
+  e layout sem aba Atualizacoes nao mostrava
+  contador. Agora soma os dois lados nao
+  vistos, respeitando o interruptor de
+  mostrar a contagem, em Atualizacoes ou no
+  Historico conforme a barra, sem duplicar,
+  exato ate 999 e 999+ depois. Episodio novo
+  soma na hora com trava; protegido e anonimo
+  fora. Chip do manga ganha o mesmo selo.
+  Dois numeros guardados, sem varrer a
+  biblioteca. Texto novo nos tres idiomas.
