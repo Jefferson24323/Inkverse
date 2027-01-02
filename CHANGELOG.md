@@ -4519,3 +4519,24 @@ texto novo, sem NOVIDADES, sem migracao.
   fonte, contador so dos novos (343).
   Textos novos nos tres idiomas. Manga
   sem Feed de buscas salvas, nao muda.
+
+## INKVERSE pacote 347
+- Player: filtros de imagem, Anime4K
+  adaptativo, volume ate 200%, proporcao
+  personalizada e botoes configuraveis,
+  proximo dele de 2027-01-02 continuando a
+  fila registrada do AniZen (339). AniZen
+  conferido (Apache 2.0, credito): matiz e
+  nitidez nos filtros, escala adaptativa,
+  boost acima do maximo do aparelho,
+  proporcoes salvas e botoes por regiao.
+  Aqui ja tinha brilho, contraste,
+  saturacao, gama, deband, Anime4K e
+  botoes extras. Entrou: matiz e nitidez;
+  adaptativo desligado por padrao com o
+  modo escolhido como teto; gesto de
+  volume ate 150/200% se ele escolher
+  (padrao 100%); proporcao 16:9, 4:3 e
+  21:9; botoes HQ e Transmitir ligaveis.
+  Textos novos nos tres idiomas. MPV fica
+  e nada automatico nasce ligado.

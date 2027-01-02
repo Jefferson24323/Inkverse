@@ -435,6 +435,24 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
                 opcao("keepaspect", "no")
                 opcao("panscan", "0")
             }
+            // INKVERSE pacote 347: proporcao fixa
+            // personalizada, igual as salvas do
+            // AniZen (video-aspect-override).
+            "16_9" -> {
+                opcao("keepaspect", "yes")
+                opcao("panscan", "0")
+                opcao("video-aspect-override", "1.7778")
+            }
+            "4_3" -> {
+                opcao("keepaspect", "yes")
+                opcao("panscan", "0")
+                opcao("video-aspect-override", "1.3333")
+            }
+            "21_9" -> {
+                opcao("keepaspect", "yes")
+                opcao("panscan", "0")
+                opcao("video-aspect-override", "2.3333")
+            }
             else -> {
                 opcao("keepaspect", "yes")
                 opcao("panscan", "0")
@@ -465,6 +483,12 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         if (config.gamaImagem != 0) {
             opcao("gamma", config.gamaImagem.toString())
         }
+        if (config.matizImagem != 0) {
+            opcao("hue", config.matizImagem.toString())
+        }
+        if (config.nitidezImagem != 0) {
+            opcao("sharpen", config.nitidezImagem.toString())
+        }
         // INKVERSE (auditoria 47): decodificador avancado,
         // audio e legenda dos prints do AniZen/Aniyomi.
         // Cada opcao em runCatching (opcao()): valor que o
@@ -489,8 +513,17 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
             "51" -> opcao("audio-channels", "5.1")
             else -> Unit
         }
+        // INKVERSE pacote 347: o teto de volume
+        // cobre o boost inicial e o gesto ate
+        // 200%, igual ao boost do AniZen.
+        val tetoVolume = maxOf(
+            100 + config.boostAudio,
+            config.volumeMaximoGesto,
+        )
+        if (tetoVolume > 100) {
+            opcao("volume-max", tetoVolume.toString())
+        }
         if (config.boostAudio > 0) {
-            opcao("volume-max", "250")
             opcao("volume", (100 + config.boostAudio).toString())
         }
         // INKVERSE (sugestoes 12): modo noite de
@@ -587,7 +620,18 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         if (config.anime4k != "desligado") {
             opcao("scale", "ewa_lanczossharp")
             opcao("cscale", "ewa_lanczossoft")
-            Anime4k.aplicar(motor, context, config.anime4k)
+            Anime4k.aplicar(
+                motor,
+                context,
+                if (config.anime4kAdaptativo) {
+                    Anime4k.modoAdaptativo(
+                        config.anime4k,
+                        motor.getPropertyInt("dheight") ?: 0,
+                    )
+                } else {
+                    config.anime4k
+                },
+            )
         }
     }
 }

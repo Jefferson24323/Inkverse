@@ -444,6 +444,9 @@ data object SettingsPlayerScreen : SearchableSettings {
                             "ajustar" to stringResource(MR.strings.ink_ajustar_padrao_sem_cortar),
                             "preencher" to stringResource(MR.strings.ink_preencher_corta_as_bordas),
                             "esticar" to stringResource(MR.strings.ink_esticar_deforma_a_imagem),
+                            "16_9" to "16:9",
+                            "4_3" to "4:3",
+                            "21_9" to "21:9",
                         ),
                         title = stringResource(MR.strings.ink_proporcao_da_tela),
                         subtitle = stringResource(MR.strings.ink_tambem_muda_no_botao_tela_do_player),
@@ -508,6 +511,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(MR.strings.ink_anime4k_melhorar_imagem),
                         subtitle = stringResource(MR.strings.ink_amplia_e_limpa_a_imagem_com_shaders),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefAnime4kAdaptativo(context),
+                        title = stringResource(
+                            MR.strings.ink_anime4k_adaptativo,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_anime4k_adaptativo_sub,
+                        ),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = PlayerPreferencias.prefInterpolacaoMovimento(context),
                         entries = mapOf(
@@ -566,6 +579,30 @@ data object SettingsPlayerScreen : SearchableSettings {
                         ),
                         title = stringResource(MR.strings.ink_gama_da_imagem),
                         subtitle = stringResource(MR.strings.ink_clareia_ou_escurece_as_sombras),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefMatizImagem(context),
+                        entries = mapOf(
+                            -50 to "-50",
+                            -25 to "-25",
+                            0 to stringResource(MR.strings.ink_normal_padrao),
+                            25 to "+25",
+                            50 to "+50",
+                        ),
+                        title = stringResource(MR.strings.ink_matiz_da_imagem),
+                        subtitle = stringResource(MR.strings.ink_matiz_sub),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias.prefNitidezImagem(context),
+                        entries = mapOf(
+                            -5 to "-5",
+                            -2 to "-2",
+                            0 to stringResource(MR.strings.ink_normal_padrao),
+                            2 to "+2",
+                            5 to "+5",
+                        ),
+                        title = stringResource(MR.strings.ink_nitidez_da_imagem),
+                        subtitle = stringResource(MR.strings.ink_nitidez_sub),
                     ),
                 ),
             ),
@@ -723,6 +760,21 @@ data object SettingsPlayerScreen : SearchableSettings {
                         ),
                         title = stringResource(MR.strings.ink_boost_de_volume),
                         subtitle = stringResource(MR.strings.ink_volume_inicial_acima_do_normal_pra_episodio),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = PlayerPreferencias
+                            .prefVolumeMaximoGesto(context),
+                        entries = mapOf(
+                            100 to "100%",
+                            150 to "150%",
+                            200 to "200%",
+                        ),
+                        title = stringResource(
+                            MR.strings.ink_volume_maximo_gesto,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_volume_maximo_gesto_sub,
+                        ),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = PlayerPreferencias
@@ -1032,6 +1084,26 @@ data object SettingsPlayerScreen : SearchableSettings {
                             .prefBotaoVelocidade(context),
                         title = stringResource(MR.strings.ink_botao_de_velocidade_em_mais_opcoes),
                         subtitle = stringResource(MR.strings.ink_alterna_1x_1_5x_2x),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefMostrarBotaoHq(context),
+                        title = stringResource(
+                            MR.strings.ink_botao_hq_no_player,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_botao_hq_sub,
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = PlayerPreferencias
+                            .prefMostrarBotaoTransmitir(context),
+                        title = stringResource(
+                            MR.strings.ink_botao_transmitir_no_player,
+                        ),
+                        subtitle = stringResource(
+                            MR.strings.ink_botao_transmitir_sub,
+                        ),
                     ),
                     Preference.PreferenceItem.CustomPreference(
                         title = stringResource(MR.strings.ink_editar_input_conf),

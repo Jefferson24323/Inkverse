@@ -29,6 +29,21 @@ internal object Anime4k {
         "qualidade",
     )
 
+    // INKVERSE pacote 347: adaptativo igual ao
+    // interruptor do AniZen, valendo de verdade:
+    // o modo escolhido e o teto e video alto
+    // desce pra modo mais leve. Altura zero
+    // (ainda carregando) mantem o escolhido.
+    fun modoAdaptativo(modo: String, alturaVideo: Int): String {
+        return when {
+            modo == "desligado" || alturaVideo <= 0 -> modo
+            alturaVideo >= 1080 -> "rapido"
+            alturaVideo >= 720 && modo == "qualidade" ->
+                "equilibrado"
+            else -> modo
+        }
+    }
+
     private val CADEIAS: Map<String, List<String>> = mapOf(
         "rapido" to listOf(
             "Anime4K_Clamp_Highlights.glsl",

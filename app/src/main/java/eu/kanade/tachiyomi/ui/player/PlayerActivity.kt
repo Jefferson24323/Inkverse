@@ -502,6 +502,12 @@ internal fun PlayerInkverse(
     var modoAnime4k by remember {
         mutableStateOf(configPlayer.anime4k)
     }
+    // INKVERSE pacote 347: guarda do adaptativo,
+    // pra reaplicar uma vez quando a altura do
+    // video chega.
+    var anime4kAdaptado347 by remember(uri) {
+        mutableStateOf(false)
+    }
     // INKVERSE (auditoria 67): Chromecast. castAtivo
     // ligado = o episodio toca na TV e os controles
     // daqui (play, pausa, pulo, barra) mandam nela;
@@ -1809,6 +1815,20 @@ internal fun PlayerInkverse(
                         dimensoesVideo = leitura.larguraVideo to
                             leitura.alturaVideo
                         PlayerActivity.dimensoesAgora = dimensoesVideo
+                        if (configPlayer.anime4kAdaptativo &&
+                            modoAnime4k != "desligado" &&
+                            !anime4kAdaptado347 && !destruido
+                        ) {
+                            anime4kAdaptado347 = true
+                            Anime4k.aplicar(
+                                motor,
+                                context,
+                                Anime4k.modoAdaptativo(
+                                    modoAnime4k,
+                                    leitura.alturaVideo,
+                                ),
+                            )
+                        }
                         val vertical = leitura.alturaVideo >
                             leitura.larguraVideo
                         if (vertical && !verticalAtivo &&
@@ -3558,14 +3578,55 @@ internal fun PlayerInkverse(
                             AudioManager.STREAM_MUSIC,
                         )
                         val passo = if (arrasto < 0) 1 else -1
-                        val novo = (atual + passo).coerceIn(0, maximo)
-                        audio.setStreamVolume(
+                        // INKVERSE pacote 347: no maximo do
+                        // aparelho, o gesto continua no
+                        // volume do MPV ate o teto das
+                        // Configuracoes (150/200%), igual
+                        // ao boost do AniZen. Descendo, o
+                        // boost sai antes do volume do
+                        // aparelho.
+                        val volumeMotor = runCatching {
+                            motor.getPropertyInt("volume") ?: 100
+                        }.getOrDefault(100)
+                        val tetoGesto = configPlayer.volumeMaximoGesto
+                        if (passo > 0 && atual >= maximo &&
+                            tetoGesto > 100
+                        ) {
+                            val novoMotor = (volumeMotor + 5)
+                                .coerceAtMost(tetoGesto)
+                            runCatching {
+                                motor.command(
+                                    "set",
+                                    "volume",
+                                    novoMotor.toString(),
+                                )
+                            }
+                            aviso = "Volume $novoMotor%"
+                        } else if (passo < 0 && volumeMotor > 100) {
+                            val novoMotor = (volumeMotor - 5)
+                                .coerceAtLeast(100)
+                            runCatching {
+                                motor.command(
+                                    "set",
+                                    "volume",
+                                    novoMotor.toString(),
+                                )
+                            }
+                            aviso = "Volume $novoMotor%"
+                        } else {
+                            val novo = (atual + passo)
+                                .coerceIn(0, maximo)
+                            audio.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                novo,
+                                0,
+                            )
+                            aviso = "Volume " +
+                                "${(novo * 100 / maximo.coerceAtLeast(1))}%"
+                        }
+                        val novo = audio.getStreamVolume(
                             AudioManager.STREAM_MUSIC,
-                            novo,
-                            0,
                         )
-                        aviso = "Volume " +
-                            "${(novo * 100 / maximo.coerceAtLeast(1))}%"
                         if (configPlayer.lembrarBrilhoVolume) {
                             runCatching {
                                 context.getSharedPreferences(
@@ -3965,11 +4026,15 @@ internal fun PlayerInkverse(
                             )
                         }
                     }
-                    BotaoTransmitirTv(controladorCast)
+                    if (configPlayer.mostrarBotaoTransmitir) {
+                        BotaoTransmitirTv(controladorCast)
+                    }
                     // INKVERSE pacote 259: botao HQ de
                     // servidores/qualidades, igual ao
                     // print dele.
-                    if (alternativas.isNotEmpty() || fonteId >= 0) {
+                    if (configPlayer.mostrarBotaoHq &&
+                        (alternativas.isNotEmpty() || fonteId >= 0)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(48.dp)

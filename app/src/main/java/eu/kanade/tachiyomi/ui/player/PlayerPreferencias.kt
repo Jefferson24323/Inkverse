@@ -55,6 +55,11 @@ data class ConfigPlayer(
     val contrasteImagem: Int,
     val saturacaoImagem: Int,
     val gamaImagem: Int,
+    // INKVERSE pacote 347: matiz e nitidez,
+    // completando os filtros do AniZen.
+    // Zero = imagem original.
+    val matizImagem: Int = 0,
+    val nitidezImagem: Int = 0,
     // INKVERSE (auditoria 42): texto do editor mpv.conf.
     // Vazio = nenhuma opcao do usuario, comportamento atual.
     val mpvConf: String,
@@ -160,6 +165,15 @@ data class ConfigPlayer(
     // janela abre igual a antes; ligado, o video
     // nao passa sobre o recorte da tela.
     val evitarRecorteTela: Boolean = false,
+    // INKVERSE pacote 347: Anime4K adaptativo
+    // (desligado por padrao), teto do gesto de
+    // volume (100 = maximo do aparelho, como
+    // hoje; 150/200 passam dele) e botoes HQ e
+    // Transmitir do topo ligaveis.
+    val anime4kAdaptativo: Boolean = false,
+    val volumeMaximoGesto: Int = 100,
+    val mostrarBotaoHq: Boolean = true,
+    val mostrarBotaoTransmitir: Boolean = true,
 )
 
 object PlayerPreferencias {
@@ -225,6 +239,10 @@ object PlayerPreferencias {
                 .takeIf { it in FILTROS_IMAGEM } ?: 0,
             gamaImagem = guardado.getInt("gama_imagem", 0)
                 .takeIf { it in FILTROS_IMAGEM } ?: 0,
+            matizImagem = guardado.getInt("matiz_imagem", 0)
+                .takeIf { it in FILTROS_IMAGEM } ?: 0,
+            nitidezImagem = guardado.getInt("nitidez_imagem", 0)
+                .takeIf { it in NITIDEZ_IMAGEM } ?: 0,
             // Texto guardado que nao valida mais (ex.: veio de
             // backup antigo) volta pra vazio, nunca quebra a
             // abertura do player.
@@ -336,6 +354,22 @@ object PlayerPreferencias {
             evitarRecorteTela = guardado.getBoolean(
                 "evitar_recorte_tela",
                 false,
+            ),
+            anime4kAdaptativo = guardado.getBoolean(
+                "anime4k_adaptativo",
+                false,
+            ),
+            volumeMaximoGesto = guardado.getInt(
+                "volume_maximo_gesto",
+                100,
+            ).takeIf { it in VOLUMES_MAXIMO_GESTO } ?: 100,
+            mostrarBotaoHq = guardado.getBoolean(
+                "mostrar_botao_hq",
+                true,
+            ),
+            mostrarBotaoTransmitir = guardado.getBoolean(
+                "mostrar_botao_transmitir",
+                true,
             ),
         )
     }
@@ -685,6 +719,46 @@ object PlayerPreferencias {
         return prefInteiro(context, "gama_imagem", 0)
     }
 
+    fun prefMatizImagem(context: Context): Preference<Int> {
+        return prefInteiro(context, "matiz_imagem", 0)
+    }
+
+    fun prefNitidezImagem(context: Context): Preference<Int> {
+        return prefInteiro(context, "nitidez_imagem", 0)
+    }
+
+    fun prefAnime4kAdaptativo(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "anime4k_adaptativo",
+            false,
+        )
+    }
+
+    fun prefVolumeMaximoGesto(
+        context: Context,
+    ): Preference<Int> {
+        return prefInteiro(context, "volume_maximo_gesto", 100)
+    }
+
+    fun prefMostrarBotaoHq(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(context, "mostrar_botao_hq", true)
+    }
+
+    fun prefMostrarBotaoTransmitir(
+        context: Context,
+    ): Preference<Boolean> {
+        return prefInterruptor(
+            context,
+            "mostrar_botao_transmitir",
+            true,
+        )
+    }
+
     fun prefMpvConf(context: Context): Preference<String> {
         return prefTexto(context, "mpv_conf", "")
     }
@@ -990,7 +1064,14 @@ object PlayerPreferencias {
     private val FUNDOS_LEGENDA = setOf("padrao", "sem", "fundo")
     private val FONTES_LEGENDA = setOf("padrao", "sans", "serif", "mono")
     private val POSICOES_LEGENDA = setOf(100, 95, 90, 85, 80)
-    private val PROPORCOES_TELA = setOf("ajustar", "preencher", "esticar")
+    private val PROPORCOES_TELA = setOf(
+        "ajustar",
+        "preencher",
+        "esticar",
+        "16_9",
+        "4_3",
+        "21_9",
+    )
     private val VIDEOS_VERTICAIS =
         setOf("sem_cortar", "tela_cheia", "desligado")
     private val DECODIFICADORES = setOf(
@@ -1000,6 +1081,8 @@ object PlayerPreferencias {
         "software",
     )
     private val FILTROS_IMAGEM = setOf(-50, -25, 0, 25, 50)
+    private val NITIDEZ_IMAGEM = setOf(-5, -2, 0, 2, 5)
+    private val VOLUMES_MAXIMO_GESTO = setOf(100, 150, 200)
 
     private val SENSIBILIDADES_ARRASTO = setOf(50, 100, 150, 200)
     private val SENSIBILIDADES_BUSCA = setOf(60, 120, 240, 480)

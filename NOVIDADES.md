@@ -9,6 +9,8 @@
 
 ## Português
 
+- O player ganhou matiz e nitidez nas Configurações, Anime4K adaptativo pra vídeo alto não travar, gesto de volume que pode passar do máximo do aparelho até 200% se você escolher, proporção fixa 16:9, 4:3 e 21:9 e os botões HQ e Transmitir do topo ligáveis e desligáveis.
+
 - O Feed agora tem capa larga: toque no botão de foto no topo do Feed e as capas cuja imagem é larga abrem bem mais largas, sem cortar as capas em pé. E na busca global agora dá pra segurar num resultado e selecionar vários, de fontes diferentes, pra adicionar tudo de uma vez na biblioteca, com categorias.
 
 - O Feed agora tem categorias, igual a organizar em pastas: crie categorias pras suas buscas salvas, mova cada busca pra categoria que quiser pelo menu dela e arraste pela alça pra deixar na ordem que preferir. Excluir uma categoria não apaga busca nenhuma.
@@ -30,6 +32,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- The player gained hue and sharpness in Settings, adaptive Anime4K so tall videos do not stutter, a volume gesture that can go past the device maximum up to 200% if you choose, fixed 16:9, 4:3 and 21:9 aspect ratios, and the HQ and Cast buttons at the top can be turned on and off.
 
 - The Feed now has wide covers: tap the photo button at the top of the Feed and covers whose image is wide open much wider, without cropping portrait covers. And in global search you can now long-press a result and select several, from different sources, to add them all to your library at once, with categories.
 

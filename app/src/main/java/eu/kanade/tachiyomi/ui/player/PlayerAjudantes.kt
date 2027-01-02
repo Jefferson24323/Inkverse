@@ -48,10 +48,33 @@ internal fun aplicarProporcao(motor: MPV, modo: String) {
             "esticar" -> {
                 motor.setPropertyString("keepaspect", "no")
                 motor.setPropertyDouble("panscan", 0.0)
+                motor.setPropertyDouble(
+                    "video-aspect-override",
+                    -1.0,
+                )
+            }
+            // INKVERSE pacote 347: proporcao fixa
+            // personalizada, igual as salvas do
+            // AniZen.
+            "16_9", "4_3", "21_9" -> {
+                motor.setPropertyString("keepaspect", "yes")
+                motor.setPropertyDouble("panscan", 0.0)
+                motor.setPropertyDouble(
+                    "video-aspect-override",
+                    when (modo) {
+                        "16_9" -> 16.0 / 9.0
+                        "4_3" -> 4.0 / 3.0
+                        else -> 21.0 / 9.0
+                    },
+                )
             }
             else -> {
                 motor.setPropertyString("keepaspect", "yes")
                 motor.setPropertyDouble("panscan", 0.0)
+                motor.setPropertyDouble(
+                    "video-aspect-override",
+                    -1.0,
+                )
             }
         }
     }
@@ -61,6 +84,9 @@ internal fun rotuloProporcao(modo: String): String {
     return when (modo) {
         "preencher" -> "Preencher"
         "esticar" -> "Esticar"
+        "16_9" -> "16:9"
+        "4_3" -> "4:3"
+        "21_9" -> "21:9"
         else -> "Ajustar"
     }
 }
