@@ -38,36 +38,107 @@ fun SeloNaBibliotecaAnime(modifier: Modifier = Modifier) {
     }
 }
 
+// INKVERSE pacote 342: quais urls ja foram
+// conferidas na biblioteca e quais estao
+// salvas, num estado so, atualizado de uma
+// vez. Antes titulo de pagina nova aparecia
+// na grade antes de a consulta voltar e
+// sumia quando ela voltava: a tela piscava
+// pagina a pagina (video dele na MissAV).
+// Com as conferidas, quem oculta so mostra
+// titulo ja conferido e fora da biblioteca.
+data class EstadoBibliotecaAnime(
+    val naBiblioteca: Set<String>,
+    val conferidas: Set<String>,
+)
+
 // Quais destes animes ja estao na biblioteca nesta fonte.
 // Consulta leve so das urls da tela (AnimeBanco), fora da
 // thread principal. Voltar dos detalhes, onde da pra
 // salvar ou remover, recarrega; versao forca recarregar
-// depois de salvar a selecao na tela da fonte.
+// depois de salvar a selecao na tela da fonte. Pagina
+// nova so consulta as urls pendentes, nao a lista
+// inteira de novo.
+@Composable
+fun estadoBibliotecaAnime(
+    fonteId: Long,
+    animes: List<SAnime>,
+    versao: Int = 0,
+): EstadoBibliotecaAnime {
+    val context = LocalContext.current
+    var estado by remember(fonteId) {
+        mutableStateOf(
+            EstadoBibliotecaAnime(emptySet(), emptySet()),
+        )
+    }
+    var retomada by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        retomada++
+    }
+    var versaoVista by remember(fonteId) {
+        mutableStateOf<Int?>(null)
+    }
+    var retomadaVista by remember(fonteId) {
+        mutableStateOf<Int?>(null)
+    }
+    val urls = remember(animes) { animes.map { it.url } }
+    LaunchedEffect(fonteId, urls, versao, retomada) {
+        val forcar = versaoVista != versao ||
+            retomadaVista != retomada
+        val pendentes = if (forcar) {
+            urls
+        } else {
+            urls.filter { it !in estado.conferidas }
+        }
+        if (pendentes.isEmpty()) {
+            versaoVista = versao
+            retomadaVista = retomada
+            return@LaunchedEffect
+        }
+        val achadas = try {
+            AnimeBanco.urlsNaBiblioteca(
+                context,
+                fonteId,
+                pendentes,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        versaoVista = versao
+        retomadaVista = retomada
+        estado = when {
+            // Falha na consulta mostra tudo, como
+            // antes, sem travar a procura.
+            achadas == null -> EstadoBibliotecaAnime(
+                emptySet(),
+                urls.toSet(),
+            )
+            forcar -> EstadoBibliotecaAnime(
+                achadas,
+                urls.toSet(),
+            )
+            else -> EstadoBibliotecaAnime(
+                estado.naBiblioteca + achadas,
+                estado.conferidas + pendentes,
+            )
+        }
+    }
+    return estado
+}
+
 @Composable
 fun urlsNaBibliotecaAnime(
     fonteId: Long,
     animes: List<SAnime>,
     versao: Int = 0,
 ): Set<String> {
-    val context = LocalContext.current
-    var resultado by remember(fonteId) {
-        mutableStateOf<Set<String>>(emptySet())
-    }
-    var retomada by remember { mutableStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        retomada++
-    }
-    val urls = remember(animes) { animes.map { it.url } }
-    LaunchedEffect(fonteId, urls, versao, retomada) {
-        resultado = try {
-            AnimeBanco.urlsNaBiblioteca(context, fonteId, urls)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptySet()
-        }
-    }
-    return resultado
+    return estadoBibliotecaAnime(
+        fonteId = fonteId,
+        animes = animes,
+        versao = versao,
+    ).naBiblioteca
 }
 
 // INKVERSE pacote 71: capa personalizada pra busca

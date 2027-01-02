@@ -773,10 +773,13 @@ private fun GrupoBuscaGlobal(
     onAbrirAnime: (SAnime) -> Unit,
 ) {
     val fonte = resultado.fonte
-    val urlsBiblioteca = urlsNaBibliotecaAnime(
+    // INKVERSE pacote 342: conferidas junto,
+    // pra nao piscar igual a fonte aberta.
+    val estadoBiblioteca = estadoBibliotecaAnime(
         fonteId = fonte.id,
         animes = resultado.animes,
     )
+    val urlsBiblioteca = estadoBiblioteca.naBiblioteca
     // INKVERSE pacote 192: ocultar o que ja esta na
     // biblioteca tambem na busca global, igual ao manga.
     val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
@@ -787,7 +790,10 @@ private fun GrupoBuscaGlobal(
         animes = resultado.animes,
     )
     val animesVisiveis = if (ocultarNaBiblioteca) {
-        resultado.animes.filter { it.url !in urlsBiblioteca }
+        resultado.animes.filter {
+            it.url in estadoBiblioteca.conferidas &&
+                it.url !in urlsBiblioteca
+        }
     } else {
         resultado.animes
     }

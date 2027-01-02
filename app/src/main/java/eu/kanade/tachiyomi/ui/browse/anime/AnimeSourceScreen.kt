@@ -339,11 +339,15 @@ fun AnimeSourceScreen(
     // INKVERSE pacote 318: a busca automatica por
     // titulo fora da biblioteca nao tem mais teto
     // de paginas; vai ate achar ou a fonte acabar.
-    val urlsBiblioteca = urlsNaBibliotecaAnime(
+    // INKVERSE pacote 342: estado com as urls
+    // conferidas, pra titulo nao conferido nao
+    // piscar na grade antes de sumir.
+    val estadoBiblioteca = estadoBibliotecaAnime(
         fonteId = fonteId,
         animes = animes,
         versao = versaoSelo,
     )
+    val urlsBiblioteca = estadoBiblioteca.naBiblioteca
     // INKVERSE pacote 192: com a opcao ligada, titulo que
     // ja esta na biblioteca some da listagem, igual ao
     // manga. A consulta e a mesma do selo (indice
@@ -358,12 +362,19 @@ fun AnimeSourceScreen(
     )
     val animesVisiveis = remember(
         animes,
-        urlsBiblioteca,
+        estadoBiblioteca,
         ocultarNaBiblioteca,
         mostrarOcultosBiblioteca,
     ) {
         if (ocultarNaBiblioteca && !mostrarOcultosBiblioteca) {
-            animes.filter { it.url !in urlsBiblioteca }
+            // INKVERSE pacote 342: so titulo ja
+            // conferido e fora da biblioteca
+            // aparece; o nao conferido espera a
+            // consulta em vez de aparecer e sumir.
+            animes.filter {
+                it.url in estadoBiblioteca.conferidas &&
+                    it.url !in urlsBiblioteca
+            }
         } else {
             animes
         }
@@ -810,9 +821,16 @@ fun AnimeSourceScreen(
         erroPaginacao,
         ocultarNaBiblioteca,
         mostrarOcultosBiblioteca,
+        estadoBiblioteca.conferidas.size,
     ) {
+        // INKVERSE pacote 342: a procura so pede
+        // a proxima pagina depois de conferir a
+        // atual na biblioteca; antes disparava
+        // com a consulta ainda andando e
+        // carregava pagina a mais a cada piscada.
         if (ocultarNaBiblioteca && !mostrarOcultosBiblioteca &&
             animes.isNotEmpty() && animesVisiveis.isEmpty() &&
+            animes.all { it.url in estadoBiblioteca.conferidas } &&
             temProxima && !carregando && !carregandoMais &&
             erroPaginacao == null
         ) {
@@ -928,8 +946,15 @@ fun AnimeSourceScreen(
                 if (modoSelecao) {
                     IconButton(
                         onClick = {
-                            // Seleciona o que ja carregou na tela.
-                            selecionados = animes.map { it.url }.toSet()
+                            // INKVERSE pacote 342: seleciona
+                            // so o que esta visivel na tela,
+                            // igual ao AniZen. Antes pegava
+                            // tambem os ocultos ja salvos
+                            // acumulados pela procura, e o
+                            // aviso dizia centenas ja na
+                            // biblioteca sem ele ver.
+                            selecionados = animesVisiveis
+                                .map { it.url }.toSet()
                         },
                     ) {
                         Icon(
@@ -941,7 +966,10 @@ fun AnimeSourceScreen(
                     }
                     IconButton(
                         onClick = {
-                            val todas = animes.map { it.url }.toSet()
+                            // INKVERSE pacote 342: inverter
+                            // tambem so nos visiveis.
+                            val todas = animesVisiveis
+                                .map { it.url }.toSet()
                             selecionados = todas - selecionados
                         },
                     ) {
@@ -1252,56 +1280,7 @@ fun AnimeSourceScreen(
                     }
                 }
             }
-            animesVisiveis.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    if (carregandoMais) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(16.dp))
-                    }
-                    Text(
-                        text = if (carregandoMais ||
-                            (temProxima && erroPaginacao == null)
-                        ) {
-                            stringResource(
-                                MR.strings
-                                    .ink_procurando_fora_biblioteca,
-                            )
-                        } else {
-                            stringResource(
-                                MR.strings
-                                    .ink_todos_ocultos_contagem,
-                                animes.size,
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = { mostrarOcultosBiblioteca = true },
-                    ) {
-                        Text(stringResource(MR.strings.ink_mostrar))
-                    }
-                    if (temProxima) {
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = {
-                                carregarPagina(proxima = true)
-                            },
-                            enabled = !carregandoMais,
-                        ) {
-                            Text(stringResource(MR.strings.ink_carregar_mais))
-                        }
-                    }
-                }
-            }
+            // INKVERSE pacote 342: procura dentro da grade.
             else -> {
                 if (modoLista) {
                     LazyColumn(
@@ -1317,6 +1296,22 @@ fun AnimeSourceScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
+                        if (animesVisiveis.isEmpty()) {
+                            item(key = "procurando-fora") {
+                                AvisoProcurandoForaBiblioteca(
+                                    procurando = carregandoMais ||
+                                        (
+                                            temProxima &&
+                                                erroPaginacao == null
+                                            ),
+                                    ocultos = animes.size,
+                                    onMostrar = {
+                                        mostrarOcultosBiblioteca =
+                                            true
+                                    },
+                                )
+                            }
+                        }
                         animesVisiveis.forEach { anime ->
                             item(key = anime.url) {
                                 ItemAnimeLista(
@@ -1450,6 +1445,25 @@ fun AnimeSourceScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
+                        if (animesVisiveis.isEmpty()) {
+                            item(
+                                key = "procurando-fora",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                AvisoProcurandoForaBiblioteca(
+                                    procurando = carregandoMais ||
+                                        (
+                                            temProxima &&
+                                                erroPaginacao == null
+                                            ),
+                                    ocultos = animes.size,
+                                    onMostrar = {
+                                        mostrarOcultosBiblioteca =
+                                            true
+                                    },
+                                )
+                            }
+                        }
                         items(animesVisiveis, key = { it.url }) { anime ->
                             ItemAnimeGrade(
                                 fonteId = fonteId,
@@ -1839,6 +1853,47 @@ private fun ChipListagemAnime(
         },
         label = { Text(rotulo) },
     )
+}
+
+// INKVERSE pacote 342: aviso de procura por
+// titulo fora da biblioteca dentro da grade,
+// sem a grade sumir por baixo (segundo video
+// dele). Mostrar continua a um toque.
+@Composable
+private fun AvisoProcurandoForaBiblioteca(
+    procurando: Boolean,
+    ocultos: Int,
+    onMostrar: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (procurando) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(16.dp))
+        }
+        Text(
+            text = if (procurando) {
+                stringResource(
+                    MR.strings.ink_procurando_fora_biblioteca,
+                )
+            } else {
+                stringResource(
+                    MR.strings.ink_todos_ocultos_contagem,
+                    ocultos,
+                )
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onMostrar) {
+            Text(stringResource(MR.strings.ink_mostrar))
+        }
+    }
 }
 
 /** Capa arredondada com o titulo por cima, sobre degrade. */

@@ -861,10 +861,13 @@ private fun GrupoFeed(
     onAbrirAnime: (SAnime) -> Unit,
 ) {
     var menuAberto by remember { mutableStateOf(false) }
-    val urlsBiblioteca = urlsNaBibliotecaAnime(
+    // INKVERSE pacote 342: conferidas junto,
+    // pra nao piscar igual a fonte aberta.
+    val estadoBiblioteca = estadoBibliotecaAnime(
         fonteId = salva.fonteId,
         animes = resultado?.animes ?: emptyList(),
     )
+    val urlsBiblioteca = estadoBiblioteca.naBiblioteca
     // INKVERSE pacote 192: ocultar o que ja esta na
     // biblioteca tambem no Feed, igual ao manga.
     val ocultarNaBiblioteca = ocultarNaBibliotecaAnime()
@@ -876,7 +879,10 @@ private fun GrupoFeed(
     )
     val animesVisiveis = if (ocultarNaBiblioteca) {
         (resultado?.animes ?: emptyList())
-            .filter { it.url !in urlsBiblioteca }
+            .filter {
+                it.url in estadoBiblioteca.conferidas &&
+                    it.url !in urlsBiblioteca
+            }
     } else {
         resultado?.animes ?: emptyList()
     }

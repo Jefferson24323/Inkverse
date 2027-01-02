@@ -4406,3 +4406,24 @@ texto novo, sem NOVIDADES, sem migracao.
   e rotulo e usa rotulo curto, sem tirar
   aba nem sobrepor vizinho. AniZen
   conferido, Apache 2.0 com credito.
+
+## INKVERSE pacote 342
+- Tela da fonte sem piscar e contagem
+  de adicionar em lote certa, video
+  dele de 2027-01-02 na MissAV:
+  selecionar 660 dizia 14 adicionados
+  e 646 ja na biblioteca. Causas: o
+  selecionar tudo pegava tambem os
+  ocultos ja salvos acumulados pela
+  procura, que ele nem via; e titulo
+  de pagina nova aparecia na grade
+  antes de a consulta da biblioteca
+  voltar e sumia depois, trocando a
+  grade pela tela de procura pagina a
+  pagina. Consulta devolve as urls
+  conferidas, so consulta as pendentes
+  e atualiza de uma vez; visivel so
+  depois de conferido; procura espera
+  conferir a pagina; selecionar tudo
+  e inverter so nos visiveis, igual
+  ao AniZen (Apache 2.0 com credito).
