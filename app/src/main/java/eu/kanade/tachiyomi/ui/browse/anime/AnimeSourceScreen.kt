@@ -136,8 +136,9 @@ private enum class ListagemAnime { POPULARES, RECENTES, BUSCA }
 // mora aqui, segurado pelo ViewModel da entrada de
 // navegacao, igual ao BrowseSourceViewModel do
 // manga: voltar mantem busca, filtros, paginas
-// carregadas e rolagem; sair da fonte de vez
-// descarta o estado.
+// carregadas e rolagem. Pacote 337: sair e
+// reabrir a mesma fonte continua de onde
+// estava (AnimeFonteEstadoGuardado).
 private class AnimeFonteEstado(
     fonteId: Long,
     recentesInicial: Boolean,
@@ -179,6 +180,72 @@ private class AnimeFonteEstadoViewModel(
     val estado: AnimeFonteEstado,
 ) : ViewModel()
 
+// INKVERSE pacote 337: estado guardado por
+// fonte fora da entrada de navegacao. Antes
+// sair da fonte descartava tudo: reabrir
+// voltava pra pagina 1 e, com ocultar na
+// biblioteca ligado, a tela "Procurando
+// titulos fora da sua biblioteca" revarria
+// as paginas ja adicionadas desde o comeco
+// (print dele de 2027-01-02). Agora reabrir
+// a mesma fonte continua de onde estava:
+// listagem, busca, filtros, paginas e
+// rolagem, e a procura retoma da pagina
+// carregada. Entrada com busca ou Recentes
+// pedidos so reusa se for o mesmo pedido;
+// pedido diferente comeca a listagem nova.
+// Guarda as ultimas fontes abertas, so em
+// memoria; fechar o app descarta.
+private object AnimeFonteEstadoGuardado {
+    private val estados =
+        LinkedHashMap<Long, AnimeFonteEstado>()
+
+    fun obter(
+        fonteId: Long,
+        recentesInicial: Boolean,
+        buscaInicial: String?,
+        generoInicial: Boolean,
+        criar: () -> AnimeFonteEstado,
+    ): AnimeFonteEstado {
+        val guardado = estados[fonteId]
+        val mesmoPedido = guardado != null && when {
+            !buscaInicial.isNullOrBlank() ->
+                guardado.busca.value == buscaInicial &&
+                    guardado.listagem.value ==
+                    ListagemAnime.BUSCA
+            recentesInicial ->
+                guardado.listagem.value ==
+                    ListagemAnime.RECENTES
+            generoInicial -> false
+            else -> true
+        }
+        val estado = if (guardado != null && mesmoPedido) {
+            guardado
+        } else {
+            criar()
+        }
+        // Tarefa da entrada anterior foi cancelada
+        // ao sair; nao deixar carregando preso. A
+        // procura automatica retoma sozinha da
+        // pagina carregada quando a tela volta.
+        if (estado.tarefa.value?.isActive != true) {
+            estado.carregandoMais.value = false
+            if (estado.animes.value.isNotEmpty()) {
+                estado.carregando.value = false
+            }
+        }
+        estados.remove(fonteId)
+        estados[fonteId] = estado
+        while (estados.size > 3) {
+            val antiga = estados.keys.firstOrNull {
+                it != fonteId
+            } ?: break
+            estados.remove(antiga)
+        }
+        return estado
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimeSourceScreen(
@@ -199,14 +266,23 @@ fun AnimeSourceScreen(
         factory = viewModelFactory {
             initializer {
                 AnimeFonteEstadoViewModel(
-                    AnimeFonteEstado(
+                    AnimeFonteEstadoGuardado.obter(
                         fonteId = fonteId,
                         recentesInicial = recentesInicial,
                         buscaInicial = buscaInicial,
-                        buscasSalvas = AnimeFeed
-                            .carregar(context.applicationContext)
-                            .filter { it.fonteId == fonteId },
-                    ),
+                        generoInicial = generoInicial,
+                    ) {
+                        AnimeFonteEstado(
+                            fonteId = fonteId,
+                            recentesInicial = recentesInicial,
+                            buscaInicial = buscaInicial,
+                            buscasSalvas = AnimeFeed
+                                .carregar(
+                                    context.applicationContext,
+                                )
+                                .filter { it.fonteId == fonteId },
+                        )
+                    },
                 )
             }
         },
@@ -675,6 +751,8 @@ fun AnimeSourceScreen(
             if (carregada !== anterior) {
                 filtros = null
                 animes = emptyList()
+                pagina = 0
+                temProxima = false
             }
         }
         // "Recentes" da aba Fontes cai pra Populares se a fonte nao

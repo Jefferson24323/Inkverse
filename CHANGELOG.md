@@ -4302,3 +4302,24 @@ texto novo, sem NOVIDADES, sem migracao.
   sai. Varredura da leva 330-335 sem
   outro nome sem import; lint e R8
   ainda nao rodaram atras do erro.
+
+## INKVERSE pacote 337
+- Fonte de anime nao reinicia ao voltar
+  pra ela, print dele de 2027-01-02 na
+  tela Procurando titulos fora da sua
+  biblioteca. O estado da fonte aberta
+  (266) morava so no ViewModel da
+  entrada: sair descartava tudo e
+  reabrir comecava da pagina 1,
+  revarrendo as paginas ja adicionadas
+  na procura por titulo fora da
+  biblioteca (265/318). Estado guardado
+  por fonte fora da entrada (ultimas
+  fontes, so em memoria): reabrir
+  continua listagem, busca, filtros,
+  paginas e rolagem, e a procura retoma
+  da pagina carregada. Pedido de busca
+  ou Recentes diferente comeca listagem
+  nova. Manga fica como esta (Pager do
+  BrowseSourceViewModel preso ao escopo
+  dele).
