@@ -28,10 +28,14 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.HomeConfig
 import eu.kanade.domain.ui.MenuConfig
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.ABAS_CONTAINER
+import eu.kanade.domain.ui.model.EstiloContainer
 import eu.kanade.domain.ui.model.FormaCapa
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.TimeFormat
+import eu.kanade.domain.ui.model.analisarEstilosContainer
+import eu.kanade.domain.ui.model.codificarEstilosContainer
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.AppIconPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppLayoutPreferenceWidget
@@ -260,6 +264,27 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.ink_reduzir_animacoes),
                     subtitle = stringResource(
                         MR.strings.ink_reduzir_animacoes_resumo,
+                    ),
+                ),
+                // INKVERSE pacote 351: estilo de
+                // container por aba e vidro fosco
+                // nas barras, igual ao AniZen.
+                // Padrao e desligado nao mudam o
+                // visual de quem nao mexer.
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(
+                        MR.strings.ink_estilo_container_abas,
+                    ),
+                ) {
+                    EditorEstiloContainerAbas(uiPreferences)
+                },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.vidroFoscoBarra,
+                    title = stringResource(
+                        MR.strings.ink_vidro_fosco,
+                    ),
+                    subtitle = stringResource(
+                        MR.strings.ink_vidro_fosco_resumo,
                     ),
                 ),
             ),
@@ -1086,6 +1111,98 @@ private fun LinhasOrdemInicio(
                     )
                 },
             )
+        }
+    }
+}
+
+// INKVERSE pacote 351: editor do estilo de
+// container por aba, igual ao container do
+// AniZen (Apache 2.0, adaptado com credito).
+// Tocar no estilo troca Padrao, Container
+// e Simples daquela aba, valendo na hora.
+@Composable
+private fun EditorEstiloContainerAbas(
+    uiPreferences: UiPreferences,
+) {
+    val salvo by uiPreferences.estiloContainerAbas
+        .collectAsState()
+    val estilos = analisarEstilosContainer(salvo)
+    val nomes = mapOf(
+        "inicio" to stringResource(MR.strings.ink_inicio),
+        "biblioteca" to stringResource(
+            MR.strings.ink_minha_lista,
+        ),
+        "atualizacoes" to stringResource(
+            MR.strings.ink_atualizacoes,
+        ),
+        "historico" to stringResource(
+            MR.strings.ink_historico,
+        ),
+        "navegar" to stringResource(MR.strings.ink_navegar),
+        "mais" to stringResource(MR.strings.label_more),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = stringResource(
+                MR.strings.ink_estilo_container_abas_ajuda,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ABAS_CONTAINER.forEach { chave ->
+            val estilo = estilos[chave]
+                ?: EstiloContainer.PADRAO
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = nomes[chave] ?: chave,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = {
+                        val proximo = when (estilo) {
+                            EstiloContainer.PADRAO ->
+                                EstiloContainer.CONTAINER
+                            EstiloContainer.CONTAINER ->
+                                EstiloContainer.SIMPLES
+                            EstiloContainer.SIMPLES ->
+                                EstiloContainer.PADRAO
+                        }
+                        uiPreferences.estiloContainerAbas.set(
+                            codificarEstilosContainer(
+                                estilos + (chave to proximo),
+                            ),
+                        )
+                    },
+                ) {
+                    Text(
+                        text = when (estilo) {
+                            EstiloContainer.PADRAO ->
+                                stringResource(
+                                    MR.strings
+                                        .ink_container_padrao,
+                                )
+                            EstiloContainer.CONTAINER ->
+                                stringResource(
+                                    MR.strings
+                                        .ink_container_cartao,
+                                )
+                            EstiloContainer.SIMPLES ->
+                                stringResource(
+                                    MR.strings
+                                        .ink_container_simples,
+                                )
+                        },
+                    )
+                }
+            }
         }
     }
 }

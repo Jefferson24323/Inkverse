@@ -9,6 +9,8 @@
 
 ## Português
 
+- Agora cada aba pode ter o seu estilo em Configurações, Aparência, Exibição: toque no estilo de cada aba pra deixar no padrão de hoje, em container com painel arredondado e itens em cartão, ou simples, em lista plana sem cartão. E o vidro fosco nas barras, desligado por padrão, deixa a barra de baixo translúcida com brilho de vidro. Quem não mexer continua com o visual do mesmo jeito de antes.
+
 - Agora dá pra arrastar os botões do player pra ordem que você quiser, em Configurações do Player, na ordem dos botões: arraste pela alça, tire da fileira de cima ou de baixo, adicione de volta pela lista de disponíveis ou restaure a ordem padrão. Quem não mexer continua com os botões do mesmo jeito de antes.
 
 - Extensão antiga que o Mihon lê voltou a instalar no INKVERSE, e erro ao instalar extensão agora aparece inteiro, com o motivo de verdade e botão de tentar de novo, nos mangás e nos animes. Cópia da mesma extensão em outra loja não fica mais Pendente junto nem cancela a outra.
@@ -38,6 +40,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Each tab can now have its own style in Settings, Appearance, Display: tap each tab's style to keep today's look, use a container with a rounded panel and card items, or go simple with a flat list and no cards. Frosted glass bars, off by default, make the bottom bar translucent with a glass shine. If you change nothing, everything looks exactly as before.
 
 - You can now drag the player buttons into the order you want, in Player Settings, under player button order: drag by the handle, remove from the top or bottom row, add back from the available list, or restore the default order. If you change nothing, the buttons stay exactly as before.
 

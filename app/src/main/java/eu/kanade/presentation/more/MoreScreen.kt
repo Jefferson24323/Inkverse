@@ -9,9 +9,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.EstiloContainer
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.LocalEstiloContainerAba
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -53,7 +55,17 @@ fun MoreScreen(
     val uriHandler = LocalUriHandler.current
     // INKVERSE pacote 185 (v53): itens da Mais em cartoes
     // neon no layout principal, igual ao conceito.
-    val principal = LocalAppLayout.current == AppLayout.INKVERSE
+    // INKVERSE pacote 351: estilo de container
+    // da aba Mais, igual ao AniZen: Container
+    // poe cartao em qualquer layout e Simples
+    // volta pra lista plana sem cartao.
+    val estiloContainer = LocalEstiloContainerAba.current
+    val principal = estiloContainer ==
+        EstiloContainer.CONTAINER ||
+        (
+            LocalAppLayout.current == AppLayout.INKVERSE &&
+                estiloContainer != EstiloContainer.SIMPLES
+            )
 
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(contentPadding = contentPadding) {

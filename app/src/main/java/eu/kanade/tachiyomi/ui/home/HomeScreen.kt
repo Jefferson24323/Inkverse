@@ -36,6 +36,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +70,10 @@ import app.inkverse.feature.home.navigation.InkverseDestination
 import app.inkverse.feature.home.navigation.InkverseSection
 import eu.kanade.domain.ui.MenuConfig
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.EstiloContainer
+import eu.kanade.domain.ui.model.analisarEstilosContainer
 import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.LocalEstiloContainerAba
 import eu.kanade.presentation.theme.barraFlutuante
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
@@ -222,6 +226,17 @@ fun HomeScreen() {
         .collectAsState()
     val menuOcultosSalvos by uiPreferences
         .bottomMenuHidden.collectAsState()
+    // INKVERSE pacote 351: estilo de container
+    // por aba e vidro fosco nas barras, igual
+    // ao AniZen. Padrao e desligado nao mudam
+    // o visual de antes.
+    val estilosContainerSalvos by uiPreferences
+        .estiloContainerAbas.collectAsState()
+    val estilosContainer = analisarEstilosContainer(
+        estilosContainerSalvos,
+    )
+    val vidroFosco by uiPreferences.vidroFoscoBarra
+        .collectAsState()
     val abas = abasDoLayout(
         layout,
         menuOrdemSalva,
@@ -248,8 +263,14 @@ fun HomeScreen() {
         navigationSuiteColors = NavigationSuiteDefaults.colors(
             navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             navigationBarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            navigationRailContainerColor = MaterialTheme.colorScheme
-                .surfaceColorAtElevation(3.dp),
+            navigationRailContainerColor = if (vidroFosco) {
+                MaterialTheme.colorScheme
+                    .surfaceColorAtElevation(3.dp)
+                    .copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme
+                    .surfaceColorAtElevation(3.dp)
+            },
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
@@ -281,27 +302,57 @@ fun HomeScreen() {
                     predictivePopTransitionSpec = { predictiveBackPop() },
                     entryProvider = entryProvider {
                         entry<TopLevelRoute.Inicio> {
-                            InicioTab()
+                            AbaComContainer(
+                                estilo = estilosContainer["inicio"]
+                                    ?: EstiloContainer.PADRAO,
+                            ) {
+                                InicioTab()
+                            }
                         }
 
                         entry<TopLevelRoute.Library> {
-                            BibliotecaComAnimes()
+                            AbaComContainer(
+                                estilo = estilosContainer["biblioteca"]
+                                    ?: EstiloContainer.PADRAO,
+                            ) {
+                                BibliotecaComAnimes()
+                            }
                         }
 
                         entry<TopLevelRoute.Updates> {
-                            AtualizacoesComAnimes()
+                            AbaComContainer(
+                                estilo = estilosContainer["atualizacoes"]
+                                    ?: EstiloContainer.PADRAO,
+                            ) {
+                                AtualizacoesComAnimes()
+                            }
                         }
 
                         entry<TopLevelRoute.History> {
-                            HistoricoComAnimes()
+                            AbaComContainer(
+                                estilo = estilosContainer["historico"]
+                                    ?: EstiloContainer.PADRAO,
+                            ) {
+                                HistoricoComAnimes()
+                            }
                         }
 
                         entry<TopLevelRoute.Browse> {
-                            BrowseTab()
+                            AbaComContainer(
+                                estilo = estilosContainer["navegar"]
+                                    ?: EstiloContainer.PADRAO,
+                            ) {
+                                BrowseTab()
+                            }
                         }
 
                         entry<TopLevelRoute.More> {
-                            MoreTab()
+                            AbaComContainer(
+                                estilo = estilosContainer["mais"]
+                                    ?: EstiloContainer.PADRAO,
+                            ) {
+                                MoreTab()
+                            }
                         }
                     },
                 )
@@ -317,6 +368,7 @@ fun HomeScreen() {
                     BarraFlutuanteInkverse(
                         tabNavigator = tabNavigator,
                         abas = abas,
+                        vidroFosco = vidroFosco,
                     )
                 }
                 if (layout == AppLayout.KOTOTORO &&
@@ -703,11 +755,56 @@ private fun vetorAba(
     }
 }
 
+// INKVERSE pacote 351: aba no estilo de
+// container que ele escolheu, igual ao
+// container do AniZen (cartao arredondado
+// em surfaceContainerLow). Padrao e
+// Simples nao poe painel: o visual fica o
+// de antes, e na Mais o Simples tambem
+// tira o cartao neon dos itens.
+@Composable
+private fun AbaComContainer(
+    estilo: EstiloContainer,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalEstiloContainerAba provides estilo,
+    ) {
+        if (estilo == EstiloContainer.CONTAINER) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        MaterialTheme.colorScheme
+                            .surfaceContainerLow,
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF7C3AED),
+                                Color(0xFF06B6D4),
+                            ),
+                        ),
+                        shape = RoundedCornerShape(24.dp),
+                    ),
+            ) {
+                content()
+            }
+        } else {
+            content()
+        }
+    }
+}
+
 @Composable
 private fun BarraFlutuanteInkverse(
     tabNavigator: Navigator,
     abas: List<TopLevelRoute>,
     modifier: Modifier = Modifier,
+    vidroFosco: Boolean = false,
 ) {
     val resultEventBus = LocalResultEventBus.current
     val layout = LocalAppLayout.current
@@ -761,17 +858,45 @@ private fun BarraFlutuanteInkverse(
                 },
             ),
         shape = formaBarra,
-        color = when (layout) {
-            AppLayout.NETFLIX -> Color.Black
-            AppLayout.KOTOTORO -> MaterialTheme.colorScheme.surfaceContainerHigh
-            else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
+        // INKVERSE pacote 351: vidro fosco
+        // ligado, a barra fica translucida
+        // com brilho de vidro por cima, sem
+        // apagar icone nem rotulo. Desligado,
+        // a cor e exatamente a de antes.
+        color = when {
+            vidroFosco && layout == AppLayout.NETFLIX ->
+                Color.Black.copy(alpha = 0.72f)
+            vidroFosco ->
+                MaterialTheme.colorScheme
+                    .surfaceContainer.copy(alpha = 0.72f)
+            layout == AppLayout.NETFLIX -> Color.Black
+            layout == AppLayout.KOTOTORO ->
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            else ->
+                MaterialTheme.colorScheme
+                    .surfaceContainer.copy(alpha = 0.95f)
         },
     ) {
         Row(
-            modifier = Modifier.padding(
-                horizontal = if (apertado) 2.dp else 8.dp,
-                vertical = if (flutuante) 8.dp else 6.dp,
-            ),
+            modifier = Modifier
+                .then(
+                    if (vidroFosco) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.10f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(
+                    horizontal = if (apertado) 2.dp else 8.dp,
+                    vertical = if (flutuante) 8.dp else 6.dp,
+                ),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {

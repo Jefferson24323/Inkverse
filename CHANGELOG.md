@@ -4610,3 +4610,27 @@ texto novo, sem NOVIDADES, sem migracao.
   Configuracoes do Player, no grupo de
   botoes customizados e layout. Textos
   novos nos tres idiomas.
+
+## INKVERSE pacote 351
+- Personalizacao: estilos de container
+  por aba e vidro fosco nas barras,
+  proximo dele de 2027-01-02
+  continuando a fila registrada do
+  AniZen (339). AniZen conferido
+  (Apache 2.0, credito): container em
+  cartao arredondado surfaceContainerLow
+  contra lista simples plana, nas telas
+  principais. Aqui cada aba escolhe
+  Padrao, Container ou Simples em
+  Aparencia -> Exibicao, com Padrao
+  exatamente igual ao visual de antes;
+  Container poe painel arredondado com
+  borda roxo/ciano e cartao na Mais em
+  qualquer layout, Simples volta pra
+  lista plana. Vidro fosco desligado por
+  padrao: barra de baixo e lateral do
+  tablet translucidas com brilho, sem
+  desfoque de fundo de verdade. Preto
+  absoluto e paleta de cada layout
+  continuam valendo. Textos novos nos
+  tres idiomas.

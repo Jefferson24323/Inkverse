@@ -60,6 +60,23 @@ class UiPreferences(
     val reduceAnimations: Preference<Boolean> =
         preferenceStore.getBoolean("pref_reduce_animations", false)
 
+    // INKVERSE pacote 351: estilo de container
+    // por aba, igual ao container do AniZen.
+    // Vazio = padrao em todas, visual de antes.
+    val estiloContainerAbas: Preference<String> =
+        preferenceStore.getString(
+            "pref_estilo_container_abas",
+            "",
+        )
+
+    // INKVERSE pacote 351: vidro fosco nas
+    // barras, nasce desligado.
+    val vidroFoscoBarra: Preference<Boolean> =
+        preferenceStore.getBoolean(
+            "pref_vidro_fosco_barra",
+            false,
+        )
+
     // INKVERSE pacote 232 (Etapa 7): Home configuravel,
     // ordem/ocultos vazios = padrao dos prints.
     val homeSectionsOrder: Preference<String> =

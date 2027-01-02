@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.EstiloContainer
 import eu.kanade.domain.ui.model.FormaCapa
 
 // Layout escolhido, disponivel pra qualquer tela sem passar parametro.
@@ -24,6 +25,15 @@ val LocalAppLayout = compositionLocalOf { AppLayout.INKVERSE }
 // tela sem passar parametro. Quem fornece
 // e o TachiyomiTheme, lendo a preferencia.
 val LocalFormaCapa = compositionLocalOf { FormaCapa.PADRAO }
+
+// INKVERSE pacote 351: estilo de container
+// da aba aberta, igual ao container do
+// AniZen. Quem fornece e a tela principal,
+// lendo a preferencia por aba: trocar em
+// Configuracoes -> Aparencia muda na hora.
+val LocalEstiloContainerAba = compositionLocalOf {
+    EstiloContainer.PADRAO
+}
 
 // Paleta completa de cada layout: e ela que pinta o app inteiro
 // (fundo, superficies, cartoes, destaque, texto e bordas) pelo tema
