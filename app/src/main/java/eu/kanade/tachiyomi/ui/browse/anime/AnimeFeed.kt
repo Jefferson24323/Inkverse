@@ -447,6 +447,10 @@ private const val RESULTADOS_POR_BUSCA_FEED = 20
 fun AnimeFeedContent(
     estado: AnimeCatalogoState,
     contentPadding: PaddingValues,
+    // INKVERSE pacote 339: dentro da aba Feed
+    // do Navegar nao ha seta de voltar nem
+    // voltar do sistema preso na tela.
+    comoAba: Boolean = false,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -604,7 +608,9 @@ fun AnimeFeedContent(
         onDispose { tarefa?.cancel() }
     }
 
-    BackHandler { voltar() }
+    if (!comoAba) {
+        BackHandler { voltar() }
+    }
 
     Column(
         modifier = Modifier
@@ -615,11 +621,13 @@ fun AnimeFeedContent(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { voltar() }) {
-                Icon(
-                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = stringResource(MR.strings.ink_voltar),
-                )
+            if (!comoAba) {
+                IconButton(onClick = { voltar() }) {
+                    Icon(
+                        imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
+                        contentDescription = stringResource(MR.strings.ink_voltar),
+                    )
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(

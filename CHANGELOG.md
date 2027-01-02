@@ -4346,3 +4346,20 @@ texto novo, sem NOVIDADES, sem migracao.
   app. Se as duas rotas falharem, aviso
   em portugues com o limite e os minutos
   pra liberar.
+
+## INKVERSE pacote 339
+- Navegar igual ao AniZen, primeira fatia
+  do pedido dele de 2027-01-02 de usar
+  tudo do AniZen, de preferencia o mesmo
+  Navegar. AniZen 1.2.1 conferido no
+  repositorio, Apache 2.0 com credito.
+  Feed vira aba propria do Navegar de
+  animes, entre Fontes e Extensoes, na
+  ordem dele, reusando o Feed de buscas
+  salvas que ja existia escondido atras
+  de icone; segurar a fonte ganha Salvar
+  no Feed, sem duplicar. Lado manga sem
+  Feed de buscas salvas fica como esta.
+  Fila do resto da varredura registrada
+  no doc INKVERSE-ANIZEN-TUDO-339 e no
+  ROTEIRO.

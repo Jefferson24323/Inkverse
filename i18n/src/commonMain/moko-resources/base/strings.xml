@@ -1550,6 +1550,9 @@
     <string name="ink_fechar_busca">Close search</string>
     <string name="ink_feed">Feed</string>
     <string name="ink_feed_de_buscas_salvas">Saved searches feed</string>
+    <string name="ink_adicionado_ao_feed">Saved to the Feed. Open the Feed tab in Browse to see the updates.</string>
+    <string name="ink_ja_esta_no_feed">This source is already saved in the Feed.</string>
+    <string name="ink_feed_cheio">The Feed is full. Remove a saved search to add another one.</string>
     <string name="ink_filler">filler</string>
     <string name="ink_filtrar">Filter</string>
     <string name="ink_filtrar_ordenar_e_visualizar">Filter, sort and display</string>

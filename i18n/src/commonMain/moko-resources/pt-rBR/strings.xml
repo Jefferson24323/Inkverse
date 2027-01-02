@@ -1357,6 +1357,9 @@
     <string name="ink_fechar_busca">Fechar busca</string>
     <string name="ink_feed">Feed</string>
     <string name="ink_feed_de_buscas_salvas">Feed de buscas salvas</string>
+    <string name="ink_adicionado_ao_feed">Salvo no Feed. Abra a aba Feed no Navegar pra ver as novidades.</string>
+    <string name="ink_ja_esta_no_feed">Esta fonte já está salva no Feed.</string>
+    <string name="ink_feed_cheio">O Feed está cheio. Exclua uma busca salva pra adicionar outra.</string>
     <string name="ink_filler">filler</string>
     <string name="ink_filtrar">Filtrar</string>
     <string name="ink_filtrar_ordenar_e_visualizar">Filtrar, ordenar e visualizar</string>

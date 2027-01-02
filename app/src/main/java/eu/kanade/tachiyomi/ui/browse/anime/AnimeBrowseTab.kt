@@ -700,6 +700,25 @@ fun animeSourcesTab(estado: AnimeCatalogoState): TabContent {
     )
 }
 
+// INKVERSE pacote 339: Feed como aba propria
+// do Navegar de animes, igual ao AniZen
+// (Fontes, Feed, Extensoes, Migrar). Reusa o
+// Feed de buscas salvas que ja existia atras
+// do icone na barra de Fontes.
+@Composable
+fun animeFeedTab(estado: AnimeCatalogoState): TabContent {
+    return TabContent(
+        titleRes = MR.strings.ink_feed,
+        content = { contentPadding, _ ->
+            AnimeFeedContent(
+                estado = estado,
+                contentPadding = contentPadding,
+                comoAba = true,
+            )
+        },
+    )
+}
+
 @Composable
 fun animeExtensionsTab(estado: AnimeCatalogoState): TabContent {
     val context = LocalContext.current

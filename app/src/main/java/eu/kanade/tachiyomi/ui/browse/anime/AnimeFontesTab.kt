@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.tachiyomi.util.system.toast
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.AnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
@@ -168,6 +169,15 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
     // as opcoes, igual ao lado manga.
     var fonteOpcoes by remember { mutableStateOf<FonteAnime?>(null) }
     fonteOpcoes?.let { fonte ->
+        val textoSalvoFeed = stringResource(
+            MR.strings.ink_adicionado_ao_feed,
+        )
+        val textoJaFeed = stringResource(
+            MR.strings.ink_ja_esta_no_feed,
+        )
+        val textoFeedCheio = stringResource(
+            MR.strings.ink_feed_cheio,
+        )
         val fixadaOpcao = fonte.chaveFixada in estado.fixadas ||
             fonte.pacote in estado.fixadas
         val desativadaOpcao = fonte.chaveFixada in
@@ -215,6 +225,54 @@ internal fun AnimeFontesContent(estado: AnimeCatalogoState, contentPadding: Padd
                             .fillMaxWidth()
                             .padding(vertical = 16.dp),
                     )
+                    // INKVERSE pacote 339: salvar a
+                    // fonte no Feed segurando nela,
+                    // igual ao AniZen. Entra o
+                    // Popular da fonte, sem duplicar
+                    // se ja estiver salvo.
+                    if (fonte.fonteId != null) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_salvar_no_feed,
+                            ),
+                            modifier = Modifier
+                                .clickable {
+                                    val jaExiste = AnimeFeed
+                                        .carregar(context)
+                                        .any {
+                                            it.fonteId ==
+                                                fonte.fonteId &&
+                                                it.modo ==
+                                                "popular"
+                                        }
+                                    if (jaExiste) {
+                                        context.toast(textoJaFeed)
+                                    } else {
+                                        val salva = AnimeFeed
+                                            .adicionar(
+                                                context = context,
+                                                fonteId = fonte.fonteId,
+                                                fonteNome = fonte.nome,
+                                                pacote = fonte.pacote,
+                                                nome = "",
+                                                termo = "",
+                                                modo = "popular",
+                                                filtrosJson = "",
+                                            )
+                                        context.toast(
+                                            if (salva != null) {
+                                                textoSalvoFeed
+                                            } else {
+                                                textoFeedCheio
+                                            },
+                                        )
+                                    }
+                                    fonteOpcoes = null
+                                }
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                        )
+                    }
                 }
             },
             confirmButton = {},

@@ -14,6 +14,7 @@ import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeCatalogoViewModel
 import eu.kanade.tachiyomi.ui.browse.anime.DivisaoMangasAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.animeExtensionsTab
+import eu.kanade.tachiyomi.ui.browse.anime.animeFeedTab
 import eu.kanade.tachiyomi.ui.browse.anime.animeMigrateTab
 import eu.kanade.tachiyomi.ui.browse.anime.animeSourcesTab
 import eu.kanade.tachiyomi.ui.browse.anime.lembrarMidiaDivisao
@@ -53,8 +54,14 @@ fun BrowseTab() {
     // INKVERSE (auditoria 62): Animes ganha a aba
     // Migrar, igual ao lado manga e ao print de
     // referencia (Fontes | Extensoes | Migrar).
+    // INKVERSE pacote 339: Navegar igual ao
+    // AniZen, com o Feed como aba propria
+    // entre Fontes e Extensoes. O lado manga
+    // nao tem Feed de buscas salvas e fica
+    // Fontes, Extensoes e Migrar.
     val animeTabs = listOf(
         animeSourcesTab(animeEstado),
+        animeFeedTab(animeEstado),
         animeExtensionsTab(animeEstado),
         animeMigrateTab(animeEstado),
     )
@@ -69,15 +76,17 @@ fun BrowseTab() {
         searchQuery = when {
             midia == 0 -> extensionsSearchQuery
             animeState.currentPage == 0 -> animeEstado.buscaFontes
-            animeState.currentPage == 2 -> animeEstado.buscaMigrar
-            else -> animeEstado.busca
+            animeState.currentPage == 2 -> animeEstado.busca
+            animeState.currentPage == 3 -> animeEstado.buscaMigrar
+            else -> null
         },
         onChangeSearchQuery = { consulta ->
             when {
                 midia == 0 -> extensionsViewModel.search(consulta)
                 animeState.currentPage == 0 -> animeEstado.buscaFontes = consulta
-                animeState.currentPage == 2 -> animeEstado.buscaMigrar = consulta
-                else -> animeEstado.busca = consulta
+                animeState.currentPage == 2 -> animeEstado.busca = consulta
+                animeState.currentPage == 3 -> animeEstado.buscaMigrar = consulta
+                else -> Unit
             }
         },
         header = {
