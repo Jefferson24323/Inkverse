@@ -9,6 +9,8 @@
 
 ## Português
 
+- A atualização da biblioteca de animes agora acha os novos: anime que você acabou de adicionar é verificado primeiro e o episódio mais novo dele aparece em Atualizações, sem esperar a biblioteca inteira. A barra de baixo também cabe sem apertar, com os nomes sem cortar um por cima do outro.
+
 - As capas das fontes carregam mais rápido e com menos falhas: a capa de anime agora baixa do mesmo jeito que a de mangá, com o acesso da própria fonte e cache, tenta de novo quando a fonte falha uma vez e capa já vista volta sem baixar outra vez.
 
 - O Feed agora é uma aba própria no Navegar de animes, entre Fontes e Extensões, com as novidades das suas buscas salvas. Segurando numa fonte, você também salva ela no Feed direto dali.
@@ -18,6 +20,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- The anime library update now finds the new episodes: anime you just added is checked first and its newest episode shows up in Updates, without waiting for the whole library. The bottom bar also fits without squeezing, with labels no longer cut off over each other.
 
 - Source covers load faster with fewer failures: anime covers now download the same way manga covers do, with the source's own access and cache, retry once when the source fails, and covers you have seen come back without downloading again.
 

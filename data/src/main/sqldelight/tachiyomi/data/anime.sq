@@ -398,6 +398,43 @@ WHERE a.favorite = 1
         )
     );
 
+-- INKVERSE pacote 341: fila da atualizacao
+-- fotografada no comeco da rodada. Quem nunca
+-- foi verificado (sem episodio salvo, o caso
+-- do anime adicionado em lote) vem primeiro,
+-- depois quem esta ha mais tempo sem
+-- verificar; adicionado por ultimo desempata.
+-- Antes a ordem era a data do episodio mais
+-- novo e quem nao tinha episodio ia pro fim
+-- da biblioteca inteira. A foto dos ids nao
+-- muda enquanto a rodada anda, entao pagina
+-- nenhuma pula nem repete titulo.
+getAnimeLibraryUpdateIds:
+SELECT a.id
+FROM anime a
+LEFT JOIN anime_episode e ON e.anime_id = a.id
+WHERE a.favorite = 1
+GROUP BY a.id
+HAVING :somenteAssistindo = 0
+    OR coalesce(sum(
+        CASE
+            WHEN e.seen = 1 OR e.last_position_ms > 0 THEN 1
+            ELSE 0
+        END
+    ), 0) > 0
+ORDER BY
+    CASE WHEN count(e.id) = 0 THEN 0 ELSE 1 END,
+    a.last_update ASC,
+    coalesce(a.favorite_at, 0) DESC,
+    a.id DESC;
+
+getAnimeLibraryUpdateByIds:
+SELECT
+    id, source_id, url, title,
+    coalesce(custom_thumbnail_url, thumbnail_url) AS thumbnail_url
+FROM anime
+WHERE favorite = 1 AND id IN :ids;
+
 -- INKVERSE pacote 207: o atualizador so precisa das
 -- urls ja salvas pra saber o que e novo, e dos ids dos
 -- episodios novos depois de sincronizar; nao reler os

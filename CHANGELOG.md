@@ -4385,3 +4385,24 @@ texto novo, sem NOVIDADES, sem migracao.
   e sem protocolo dos dois lados. Cache
   de imagem de 500 MB aquecido na
   abertura, igual ao AniZen.
+
+## INKVERSE pacote 341
+- Atualizacao de animes achando os novos
+  e barra de baixo cabendo, print dele
+  de 2027-01-02 com 12054 de 96618 e 0
+  novo(s). Causa: anime adicionado em
+  lote entra sem episodio salvo e a fila
+  ordenava pela data do episodio mais
+  novo, jogando quem nao tinha episodio
+  pro fim da biblioteca; quando chegava,
+  a primeira sincronizacao era so base e
+  contava 0. Fila fotografada em ids no
+  comeco, quem nunca foi verificado
+  primeiro; primeira sincronizacao conta
+  o episodio mais novo, 1 por anime;
+  lista recarrega durante a rodada;
+  verificado sem mudanca marca a data.
+  Barra com 6 abas encolhe margem, icone
+  e rotulo e usa rotulo curto, sem tirar
+  aba nem sobrepor vizinho. AniZen
+  conferido, Apache 2.0 com credito.

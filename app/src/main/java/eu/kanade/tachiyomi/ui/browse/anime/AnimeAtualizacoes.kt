@@ -88,6 +88,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -491,16 +492,23 @@ object AnimeAtualizador {
             // automatica) e o intervalo por obra (203)
             // continua valendo so nela.
             val limiteEfetivo = limite?.coerceIn(1, 5000)
-            total = AnimeBanco.bibliotecaAtualizacaoTotal(
+            // INKVERSE pacote 341: fila fotografada
+            // no comeco, quem nunca foi verificado
+            // primeiro. Antes a ordem era a data do
+            // episodio mais novo e o anime
+            // adicionado em lote, sem episodio
+            // salvo, ficava no fim dos 96618: nos
+            // primeiros 12054 nenhum dos novos era
+            // nem verificado.
+            val idsFila = AnimeBanco.bibliotecaAtualizacaoIds(
                 context,
                 somenteAssistindo,
-            ).let { totalBanco ->
-                if (limiteEfetivo == null) {
-                    totalBanco
-                } else {
-                    minOf(totalBanco, limiteEfetivo.toLong())
-                }
-            }.toInt()
+            )
+            total = if (limiteEfetivo == null) {
+                idsFila.size
+            } else {
+                minOf(idsFila.size, limiteEfetivo)
+            }
             publicar()
             if (total == 0) {
                 publicar(
@@ -527,23 +535,21 @@ object AnimeAtualizador {
             // diferentes.
             val vagas = Semaphore(10)
             val travasPorFonte = mutableMapOf<Long, Mutex>()
-            var deslocamento = 0L
             var selecionadosTotal = 0
             coroutineScope {
-                while (
-                    limiteEfetivo == null ||
-                    selecionadosTotal < limiteEfetivo
-                ) {
+                for (loteIds in idsFila.chunked(500)) {
+                    if (limiteEfetivo != null &&
+                        selecionadosTotal >= limiteEfetivo
+                    ) {
+                        break
+                    }
                     currentCoroutineContext().ensureActive()
                     val pagina = AnimeBanco
-                        .bibliotecaAtualizacaoPagina(
-                            context = context,
-                            somenteAssistindo = somenteAssistindo,
-                            tamanhoPagina = 500L,
-                            deslocamento = deslocamento,
+                        .bibliotecaAtualizacaoPorIds(
+                            context,
+                            loteIds,
                         )
-                    if (pagina.isEmpty()) break
-                    deslocamento += pagina.size
+                    if (pagina.isEmpty()) continue
                     var devidos = if (automatica) {
                         pagina.filter {
                             intervaloAnimeVencido(
@@ -853,14 +859,36 @@ object AnimeAtualizador {
         if (existentes.isNotEmpty() &&
             episódios.map { it.url }.toSet() == existentes
         ) {
+            // INKVERSE pacote 341: verificado sem
+            // mudanca marca a data, pra nao ficar
+            // sempre na frente da fila.
+            runCatching {
+                AnimeBanco.marcarVerificado(context, anime.id)
+            }
             return emptyList()
         }
         AnimeBanco.sincronizarEpisodios(context, anime.id, episódios)
-        // Primeira vez que este anime tem episódios salvos: so
-        // cria a base. Sem isso, a primeira atualizacao marcaria
-        // a biblioteca restaurada inteira como novidade.
-        if (existentes.isEmpty()) return emptyList()
-        val novosEpisodios = episódios.filter { it.url !in existentes }
+        // INKVERSE pacote 341: primeira vez que
+        // este anime tem episodios salvos, o
+        // episodio mais novo conta como
+        // novidade. Antes a primeira
+        // sincronizacao era so base e contava 0:
+        // ele adicionava muito anime, a
+        // atualizacao achava os episodios e o
+        // contador continuava em 0. So o mais
+        // novo entra, pra serie longa recem
+        // adicionada nao inundar a lista com o
+        // catalogo inteiro.
+        val novosEpisodios = if (existentes.isEmpty()) {
+            listOfNotNull(
+                episódios.maxWithOrNull(
+                    compareBy<SEpisode> { it.episode_number }
+                        .thenBy { it.date_upload },
+                ),
+            )
+        } else {
+            episódios.filter { it.url !in existentes }
+        }
         if (novosEpisodios.isEmpty()) return emptyList()
         // INKVERSE pacote 207: ids so dos episodios
         // novos, sem reler todos os salvos do anime.
@@ -1294,6 +1322,16 @@ fun AtualizacoesAnimesContent(
             // de manga tambem zera.
             context.appGraph.libraryPreferences
                 .newUpdatesCount.set(0)
+        }
+    }
+    // INKVERSE pacote 341: achou novo no meio
+    // da rodada, a lista aberta mostra sem
+    // esperar o fim. O respiro junta achados
+    // seguidos numa recarga so.
+    LaunchedEffect(estado.novos) {
+        if (estado.rodando && estado.novos > 0) {
+            delay(1500)
+            recarregar++
         }
     }
     LaunchedEffect(recarregar, estado.rodando) {

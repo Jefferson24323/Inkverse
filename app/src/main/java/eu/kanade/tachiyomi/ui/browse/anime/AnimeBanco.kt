@@ -1803,6 +1803,61 @@ object AnimeBanco {
             .awaitAsOne()
     }
 
+    // INKVERSE pacote 341: ids da fila da
+    // atualizacao fotografados no comeco da
+    // rodada, quem nunca foi verificado
+    // primeiro. So ids: 96618 numeros nao pesam
+    // e a ordem nao muda enquanto atualiza.
+    suspend fun bibliotecaAtualizacaoIds(
+        context: Context,
+        somenteAssistindo: Boolean,
+    ): List<Long> {
+        return banco(context).animeQueries
+            .getAnimeLibraryUpdateIds(
+                somenteAssistindo = if (somenteAssistindo) 1L else 0L,
+            )
+            .awaitAsList()
+    }
+
+    // INKVERSE pacote 341: detalhes leves dos
+    // ids da fila, devolvidos na ordem da foto.
+    suspend fun bibliotecaAtualizacaoPorIds(
+        context: Context,
+        ids: List<Long>,
+    ): List<AnimeSalvo> {
+        if (ids.isEmpty()) return emptyList()
+        val porId = banco(context).animeQueries
+            .getAnimeLibraryUpdateByIds(ids) { id, fonteId, url, titulo, capa ->
+                AnimeSalvo(
+                    id = id,
+                    fonteId = fonteId,
+                    url = url,
+                    titulo = titulo,
+                    capa = capa,
+                    totalEpisodios = 0,
+                    naoAssistidos = 0,
+                )
+            }
+            .awaitAsList()
+            .associateBy { it.id }
+        return ids.mapNotNull { porId[it] }
+    }
+
+    // INKVERSE pacote 341: titulo verificado
+    // sem episodio novo marca a data, pra fila
+    // da proxima rodada comecar por quem esta
+    // ha mais tempo sem verificar.
+    suspend fun marcarVerificado(
+        context: Context,
+        animeId: Long,
+    ) {
+        if (animeId < 0) return
+        banco(context).animeQueries.updateAnimeLastUpdate(
+            lastUpdate = System.currentTimeMillis(),
+            id = animeId,
+        )
+    }
+
     // INKVERSE pacote 207: urls ja salvas e ids por url,
     // pro atualizador nao reler os episodios inteiros.
     suspend fun urlsEpisodiosSalvos(

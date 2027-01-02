@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -54,8 +55,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -633,7 +636,24 @@ private fun abasDoLayout(
     }
 
 @Composable
-private fun rotuloAba(layout: AppLayout, tab: TopLevelRoute): String {
+private fun rotuloAba(
+    layout: AppLayout,
+    tab: TopLevelRoute,
+    apertado: Boolean = false,
+): String {
+    // INKVERSE pacote 341: com 6 abas o rotulo
+    // longo corta e sobrepoe o vizinho; na
+    // barra apertada ele encurta, sem tirar
+    // aba nenhuma.
+    if (apertado && tab == TopLevelRoute.Updates) {
+        return stringResource(MR.strings.ink_atualizacoes_curto)
+    }
+    if (apertado &&
+        tab == TopLevelRoute.Library &&
+        layout != AppLayout.INKVERSE
+    ) {
+        return stringResource(MR.strings.ink_lista_curto)
+    }
     if (layout == AppLayout.INKVERSE) {
         return tab.options(false).title
     }
@@ -695,6 +715,11 @@ private fun BarraFlutuanteInkverse(
         listOf(Color(0xFF7C3AED), Color(0xFF06B6D4)),
     )
     val flutuante = layout.barraFlutuante
+    // INKVERSE pacote 341: 6 abas na barra
+    // apertam; margem, icone e rotulo
+    // encolhem pra caber sem cortar nem
+    // sobrepor, em todos os layouts.
+    val apertado = abas.size >= 6
     val formaBarra = when (layout) {
         AppLayout.INKVERSE -> RoundedCornerShape(28.dp)
         AppLayout.KOTOTORO -> RoundedCornerShape(32.dp)
@@ -714,7 +739,11 @@ private fun BarraFlutuanteInkverse(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(
-                horizontal = if (flutuante) 16.dp else 0.dp,
+                horizontal = when {
+                    !flutuante -> 0.dp
+                    apertado -> 8.dp
+                    else -> 16.dp
+                },
                 vertical = if (flutuante) 12.dp else 0.dp,
             )
             .then(
@@ -740,7 +769,7 @@ private fun BarraFlutuanteInkverse(
     ) {
         Row(
             modifier = Modifier.padding(
-                horizontal = 8.dp,
+                horizontal = if (apertado) 2.dp else 8.dp,
                 vertical = if (flutuante) 8.dp else 6.dp,
             ),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -788,7 +817,10 @@ private fun BarraFlutuanteInkverse(
                                 )
                             }
                         }
-                        .padding(vertical = 6.dp),
+                        .padding(
+                            horizontal = if (apertado) 1.dp else 0.dp,
+                            vertical = 6.dp,
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -813,6 +845,9 @@ private fun BarraFlutuanteInkverse(
                             Icon(
                                 imageVector = vetor,
                                 contentDescription = options.title,
+                                modifier = Modifier.size(
+                                    if (apertado) 22.dp else 24.dp,
+                                ),
                                 tint = if (selected) {
                                     corEscolhida
                                 } else {
@@ -823,6 +858,9 @@ private fun BarraFlutuanteInkverse(
                             Icon(
                                 painter = options.icon,
                                 contentDescription = options.title,
+                                modifier = Modifier.size(
+                                    if (apertado) 22.dp else 24.dp,
+                                ),
                                 tint = if (selected) {
                                     corEscolhida
                                 } else {
@@ -833,10 +871,20 @@ private fun BarraFlutuanteInkverse(
                         badge?.invoke()
                     }
                     Text(
-                        text = rotuloAba(layout, tab),
-                        style = MaterialTheme.typography.labelSmall,
+                        text = rotuloAba(layout, tab, apertado),
+                        style = if (apertado) {
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                letterSpacing = 0.sp,
+                            )
+                        } else {
+                            MaterialTheme.typography.labelSmall
+                        },
                         color = if (selected) corEscolhida else corNormal,
                         maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

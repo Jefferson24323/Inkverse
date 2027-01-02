@@ -2408,4 +2408,6 @@
     <string name="ink_episodios_novos_anime_esperando">new anime episode(s) waiting on the other side.</string>
     <string name="ink_ver_atualizacoes_manga">See manga updates</string>
     <string name="ink_ver_atualizacoes_anime">See anime updates</string>
+    <string name="ink_atualizacoes_curto">News</string>
+    <string name="ink_lista_curto">List</string>
 </resources>
