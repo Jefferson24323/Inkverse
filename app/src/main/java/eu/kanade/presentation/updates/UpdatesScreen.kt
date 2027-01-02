@@ -175,18 +175,6 @@ fun UpdateScreen(
                             // aqui mesmo, com selo, igual
                             // a lista junta do outro lado.
                             if (animeItems.isNotEmpty()) {
-                                item(key = "anime-header") {
-                                    Text(
-                                        text = stringResource(
-                                            MR.strings.ink_animes,
-                                        ) + " (" + animeItems.size + ")",
-                                        style = MaterialTheme.typography
-                                            .titleSmall,
-                                        modifier = Modifier.padding(
-                                            horizontal = 16.dp,
-                                        ),
-                                    )
-                                }
                                 items(
                                     animeItems,
                                     key = { "anime-" + it.episodioId },

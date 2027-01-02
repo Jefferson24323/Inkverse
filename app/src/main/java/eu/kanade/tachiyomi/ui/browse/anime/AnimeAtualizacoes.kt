@@ -10,11 +10,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,22 +104,25 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Book
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
 import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Schedule
-import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.EmptyScreen
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Collections
@@ -1113,7 +1117,9 @@ fun HistoricoEAtualizacoesAnimes() {
         Box(modifier = Modifier.weight(1f)) {
             when (aba) {
                 0 -> HistoricoAnimesContent()
-                1 -> AtualizacoesAnimesContent()
+                1 -> AtualizacoesAnimesContent(
+                    onCalendario = { aba = 2 },
+                )
                 else -> CalendarioLancamentosContent()
             }
         }
@@ -1301,6 +1307,7 @@ private fun notificacoesPermitidas(context: Context): Boolean {
 @Composable
 fun AtualizacoesAnimesContent(
     onVoltar: (() -> Unit)? = null,
+    onCalendario: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -1360,6 +1367,13 @@ fun AtualizacoesAnimesContent(
     }
     var totalReal by remember { mutableStateOf(0L) }
     var processandoId by remember { mutableStateOf<Long?>(null) }
+    var mostrarFiltro by remember { mutableStateOf(false) }
+    var expandidos by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var selecionados by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
     val textoNaFila = stringResource(MR.strings.ink_na_fila_pra_baixar_toque)
     // INKVERSE pacote 325: ultima atualizacao
     // da biblioteca no topo, igual a de manga.
@@ -1496,6 +1510,179 @@ fun AtualizacoesAnimesContent(
         )
     }
 
+    // INKVERSE pacote 333: tela de Atualizacoes
+    // 100% igual a do AniZen (Apache 2.0, adaptado
+    // com credito): cabecalho com filtro, calendario
+    // e atualizar; filtro em dialogo, nao em chips;
+    // ultima atualizacao dentro da lista; dia sem
+    // contagem; item agrupado por anime/manga com
+    // expandir; selecao no toque longo com menu
+    // embaixo. Nada de desenho inventado.
+    if (mostrarFiltro) {
+        AlertDialog(
+            onDismissRequest = { mostrarFiltro = false },
+            title = {
+                Text(stringResource(MR.strings.action_filter))
+            },
+            text = {
+                Column {
+                    listOf(
+                        0 to stringResource(MR.strings.ink_todos),
+                        1 to stringResource(
+                            MR.strings.ink_so_baixados,
+                        ),
+                        2 to stringResource(
+                            MR.strings.ink_iniciados,
+                        ),
+                        3 to stringResource(
+                            MR.strings.ink_nao_iniciados,
+                        ),
+                    ).forEach { (valor, rotulo) ->
+                        Row(
+                            verticalAlignment =
+                            Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    filtro = valor
+                                    prefsAtualizacoes.edit()
+                                        .putInt(
+                                            "atualizacoes_filtro",
+                                            valor,
+                                        )
+                                        .apply()
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = rotulo,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (filtro == valor) {
+                                Icon(
+                                    MaterialSymbols.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                    if (categorias.isNotEmpty()) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_categorias,
+                            ),
+                            style = MaterialTheme.typography
+                                .titleSmall,
+                            modifier = Modifier.padding(
+                                top = 12.dp,
+                                bottom = 4.dp,
+                            ),
+                        )
+                        Row(
+                            verticalAlignment =
+                            Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    categoriaFiltro = null
+                                    prefsAtualizacoes.edit()
+                                        .putLong(
+                                            "atualizacoes_categoria",
+                                            -1L,
+                                        )
+                                        .apply()
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    MR.strings.ink_todos,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (categoriaFiltro == null) {
+                                Icon(
+                                    MaterialSymbols.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
+                        }
+                        categorias.forEach { categoria ->
+                            Row(
+                                verticalAlignment =
+                                Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        categoriaFiltro =
+                                            categoria.id
+                                        prefsAtualizacoes.edit()
+                                            .putLong(
+                                                "atualizacoes_categoria",
+                                                categoria.id,
+                                            )
+                                            .apply()
+                                    }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = categoria.nome,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (categoriaFiltro ==
+                                    categoria.id
+                                ) {
+                                    Icon(
+                                        MaterialSymbols
+                                            .Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme
+                                            .colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (atualizações.isNotEmpty()) {
+                        TextButton(
+                            onClick = {
+                                mostrarFiltro = false
+                                escopo.launch {
+                                    runCatching {
+                                        AnimeBanco
+                                            .limparAtualizacoes(
+                                                context,
+                                            )
+                                    }
+                                    SeloAtualizacoesAnime
+                                        .limpar(context)
+                                    recarregar++
+                                }
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_limpar_tudo,
+                                ),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { mostrarFiltro = false },
+                ) {
+                    Text(stringResource(MR.strings.ink_fechar))
+                }
+            },
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1507,53 +1694,63 @@ fun AtualizacoesAnimesContent(
                 IconButton(onClick = onVoltar) {
                     Icon(
                         MaterialSymbols.Rounded.KeyboardArrowLeft,
-                        contentDescription = stringResource(MR.strings.ink_voltar_pra_biblioteca),
+                        contentDescription = stringResource(
+                            MR.strings
+                                .ink_voltar_pra_biblioteca,
+                        ),
                     )
                 }
             }
             Text(
-                text = stringResource(MR.strings.ink_atualizacoes),
+                text = stringResource(
+                    MR.strings.label_recent_updates,
+                ),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp),
             )
             Spacer(Modifier.weight(1f))
-            if (atualizações.isNotEmpty()) {
-                TextButton(
-                    onClick = {
-                        escopo.launch {
-                            runCatching {
-                                AnimeBanco.limparAtualizacoes(context)
-                            }
-                            // INKVERSE pacote 322:
-                            // limpar a lista tambem
-                            // zera o numero.
-                            SeloAtualizacoesAnime.limpar(context)
-                            recarregar++
-                        }
+            IconButton(onClick = { mostrarFiltro = true }) {
+                Icon(
+                    MaterialSymbols.Rounded.FilterList,
+                    contentDescription = stringResource(
+                        MR.strings.action_filter,
+                    ),
+                    tint = if (
+                        filtro != 0 || categoriaFiltro != null
+                    ) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
                     },
-                ) {
-                    Text(stringResource(MR.strings.ink_limpar_tudo))
+                )
+            }
+            if (onCalendario != null) {
+                IconButton(onClick = onCalendario) {
+                    Icon(
+                        MaterialSymbols.Rounded.CalendarMonth,
+                        contentDescription = stringResource(
+                            MR.strings
+                                .ink_calendario_de_lancamentos,
+                        ),
+                    )
                 }
             }
             IconButton(
                 onClick = {
                     escopo.launch {
-                        // INKVERSE pacote 207: contagem
-                        // direto no banco, sem carregar os
-                        // ~94 mil animes so pra abrir o
-                        // dialogo de atualizar.
                         totalBiblioteca = runCatching {
-                            AnimeBanco.bibliotecaAtualizacaoTotal(
-                                context,
-                                somenteAssistindo = false,
-                            )
+                            AnimeBanco
+                                .bibliotecaAtualizacaoTotal(
+                                    context,
+                                    somenteAssistindo = false,
+                                )
                         }.getOrDefault(0L).toInt()
                         totalAssistindo = runCatching {
-                            AnimeBanco.bibliotecaAtualizacaoTotal(
-                                context,
-                                somenteAssistindo = true,
-                            )
+                            AnimeBanco
+                                .bibliotecaAtualizacaoTotal(
+                                    context,
+                                    somenteAssistindo = true,
+                                )
                         }.getOrDefault(0L).toInt()
                         mostrarDialogo = true
                     }
@@ -1561,331 +1758,515 @@ fun AtualizacoesAnimesContent(
             ) {
                 Icon(
                     MaterialSymbols.Rounded.Refresh,
-                    contentDescription = stringResource(MR.strings.ink_atualizar_biblioteca),
+                    contentDescription = stringResource(
+                        MR.strings.ink_atualizar_biblioteca,
+                    ),
                 )
             }
         }
         BannerAtualizacaoAnimes()
         AvisoNotificacoesDesligadas()
-        if (ultimaAtualizacao > 0L) {
-            Text(
-                text = stringResource(
-                    MR.strings.updates_last_update_info,
-                    relativeTimeSpanString(ultimaAtualizacao),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    horizontal = 16.dp,
-                    vertical = 4.dp,
-                ),
-            )
-        }
-        // INKVERSE pacote 196: filtros igual aos do manga,
-        // com a escolha guardada no aparelho.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        ) {
-            listOf(
-                0 to stringResource(MR.strings.ink_todos),
-                1 to stringResource(MR.strings.ink_so_baixados),
-                2 to stringResource(MR.strings.ink_iniciados),
-                3 to stringResource(MR.strings.ink_nao_iniciados),
-            ).forEach { (valor, rotulo) ->
-                FilterChip(
-                    selected = filtro == valor,
-                    onClick = {
-                        filtro = valor
-                        prefsAtualizacoes.edit()
-                            .putInt("atualizacoes_filtro", valor)
-                            .apply()
-                    },
-                    label = { Text(rotulo) },
-                )
-            }
-            if (categorias.isNotEmpty()) {
-                FilterChip(
-                    selected = categoriaFiltro == null,
-                    onClick = {
-                        categoriaFiltro = null
-                        prefsAtualizacoes.edit()
-                            .putLong("atualizacoes_categoria", -1L)
-                            .apply()
-                    },
-                    label = {
-                        Text(stringResource(MR.strings.ink_categorias))
-                    },
-                )
-                categorias.forEach { categoria ->
-                    FilterChip(
-                        selected = categoriaFiltro == categoria.id,
-                        onClick = {
-                            categoriaFiltro = categoria.id
-                            prefsAtualizacoes.edit()
-                                .putLong(
-                                    "atualizacoes_categoria",
-                                    categoria.id,
-                                )
-                                .apply()
-                        },
-                        label = { Text(categoria.nome) },
-                    )
-                }
-            }
-        }
-        if (totalReal > atualizações.size) {
-            Text(
-                text = stringResource(
-                    MR.strings.ink_atualizacoes_mostrando_limite,
-                ) + " " + atualizações.size + " / " + totalReal,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    horizontal = 16.dp,
-                    vertical = 4.dp,
-                ),
-            )
-        }
-        // Puxar pra baixo atualiza a biblioteca toda,
-        // igual ao manga e a Biblioteca de Animes (191).
-        PullRefresh(
-            refreshing = estado.rodando,
-            enabled = !estado.rodando,
-            onRefresh = {
-                AnimeAtualizador.iniciar(context, false)
-                recarregar++
-            },
-        ) {
-            if (carregou && filtradas.isEmpty() &&
-                filtradasMangas.isEmpty()
+        Box(modifier = Modifier.weight(1f)) {
+            PullRefresh(
+                refreshing = estado.rodando,
+                enabled = !estado.rodando,
+                onRefresh = {
+                    AnimeAtualizador.iniciar(context, false)
+                    recarregar++
+                },
             ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(24.dp),
+                if (carregou && filtradas.isEmpty() &&
+                    filtradasMangas.isEmpty()
                 ) {
-                    item {
-                        Column {
-                            Text(
-                                text = stringResource(
-                                    if (atualizações.isEmpty() &&
-                                        atualizacoesMangas.isEmpty()
-                                    ) {
-                                        MR.strings
-                                            .ink_nenhuma_atualizacao_ainda
-                                    } else {
-                                        MR.strings
-                                            .ink_nenhuma_atualizacao_filtro
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme
-                                    .onSurfaceVariant,
-                            )
-                            // INKVERSE pacote 322:
-                            // filtro escondendo tudo
-                            // tem saida na tela.
-                            if (atualizações.isNotEmpty() ||
-                                atualizacoesMangas.isNotEmpty()
+                    if (atualizações.isEmpty() &&
+                        atualizacoesMangas.isEmpty()
+                    ) {
+                        EmptyScreen(
+                            stringRes = MR.strings
+                                .information_no_recent,
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment =
+                            Alignment.CenterHorizontally,
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                EmptyScreen(
+                                    stringRes = MR.strings
+                                        .information_no_recent,
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    filtro = 0
+                                    categoriaFiltro = null
+                                    prefsAtualizacoes.edit()
+                                        .putInt(
+                                            "atualizacoes_filtro",
+                                            0,
+                                        )
+                                        .putLong(
+                                            "atualizacoes_categoria",
+                                            -1L,
+                                        )
+                                        .apply()
+                                },
                             ) {
-                                TextButton(
-                                    onClick = {
-                                        filtro = 0
-                                        categoriaFiltro = null
-                                        prefsAtualizacoes.edit()
-                                            .putInt(
-                                                "atualizacoes_filtro",
-                                                0,
-                                            )
-                                            .putLong(
-                                                "atualizacoes_categoria",
-                                                -1L,
-                                            )
-                                            .apply()
-                                    },
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_mostrar_todos,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    val grupos = filtradas.groupBy { item ->
+                        inicioDoDiaAtualizacao(item.encontradoEm)
+                    }
+                    val gruposMangas =
+                        filtradasMangas.groupBy { item ->
+                            inicioDoDiaAtualizacao(
+                                item.dateFetch
+                                    .toEpochMilliseconds(),
+                            )
+                        }
+                    val dias = (grupos.keys + gruposMangas.keys)
+                        .distinct()
+                        .sortedDescending()
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (ultimaAtualizacao > 0L) {
+                            item(key = "ultima-atualizacao") {
+                                Box(
+                                    modifier = Modifier.padding(
+                                        horizontal = 16.dp,
+                                        vertical = 8.dp,
+                                    ),
                                 ) {
                                     Text(
-                                        stringResource(
-                                            MR.strings.ink_mostrar_todos,
+                                        text = stringResource(
+                                            MR.strings
+                                                .updates_last_update_info,
+                                            relativeTimeSpanString(
+                                                ultimaAtualizacao,
+                                            ),
                                         ),
+                                        fontStyle = FontStyle.Italic,
                                     )
                                 }
                             }
                         }
-                    }
-                }
-            } else {
-                // Agrupado por dia, igual ao manga: Hoje,
-                // Ontem e a data, com a contagem do dia.
-                // INKVERSE pacote 330: o dia junta
-                // episodio de anime e capitulo de manga.
-                val grupos = filtradas.groupBy { item ->
-                    inicioDoDiaAtualizacao(item.encontradoEm)
-                }
-                val gruposMangas = filtradasMangas.groupBy { item ->
-                    inicioDoDiaAtualizacao(
-                        item.dateFetch.toEpochMilliseconds(),
-                    )
-                }
-                val dias = (grupos.keys + gruposMangas.keys)
-                    .distinct()
-                    .sortedDescending()
-                LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    dias.forEach { dia ->
-                        val itens = grupos[dia].orEmpty()
-                        val itensMangas = gruposMangas[dia].orEmpty()
-                        item(key = "dia-" + dia) {
-                            Text(
-                                text = rotuloDiaAtualizacao(dia) +
-                                    " (" +
-                                    (itens.size + itensMangas.size) +
-                                    ")",
-                                style = MaterialTheme.typography
-                                    .titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(
-                                    top = 6.dp,
-                                    bottom = 2.dp,
-                                ),
-                            )
-                        }
-                        items(itens, key = { it.episodioId }) { item ->
-                            LinhaAtualizacaoAnime(
-                                item = item,
-                                baixado = item.episodioId in baixadosIds,
-                                processando = processandoId ==
-                                    item.episodioId,
-                                onAbrir = {
-                                    AnimeFontes.lembrarAnime(
-                                        item.fonteId,
-                                        SAnime.create().apply {
-                                            url = item.animeUrl
-                                            title = item.animeTitulo
-                                            thumbnail_url = item.capa
+                        dias.forEach { dia ->
+                            val itens = grupos[dia].orEmpty()
+                            val itensMangas =
+                                gruposMangas[dia].orEmpty()
+                            item(key = "dia-" + dia) {
+                                ListGroupHeader(
+                                    text = rotuloDiaAtualizacao(
+                                        dia,
+                                    ),
+                                )
+                            }
+                            itens.groupBy { it.animeId }
+                                .values.forEach { grupo ->
+                                    val lider = grupo.first()
+                                    val chave =
+                                        "anime-" + dia + "-" +
+                                            lider.animeId
+                                    val expandido =
+                                        chave in expandidos
+                                    val visiveis = if (
+                                        expandido
+                                    ) {
+                                        grupo
+                                    } else {
+                                        grupo.take(1)
+                                    }
+                                    items(
+                                        visiveis,
+                                        key = {
+                                            "anime-" + it.episodioId
                                         },
-                                    )
-                                    navigator.push(
-                                        AnimeDetailsRoute(
-                                            item.fonteId,
-                                            item.animeUrl,
-                                        ),
-                                    )
-                                },
-                                onAssistir = {
-                                    if (processandoId == null) {
-                                        processandoId = item.episodioId
-                                        escopo.launch {
-                                            val erro =
-                                                retomarEpisodioSalvo(
-                                                    context,
-                                                    HistoricoAnimeSalvo(
-                                                        animeId = item.animeId,
-                                                        fonteId = item.fonteId,
-                                                        animeUrl = item.animeUrl,
-                                                        animeTitulo =
-                                                        item.animeTitulo,
-                                                        capa = item.capa,
-                                                        episodioId =
-                                                        item.episodioId,
-                                                        episodioUrl =
-                                                        item.episodioUrl,
-                                                        episodioNome =
-                                                        item.episodioNome,
-                                                        episodioNumero =
-                                                        item.episodioNumero,
-                                                        episodioMiniatura = null,
-                                                        posicaoMs = 0L,
-                                                        duracaoMs = 0L,
-                                                        assistidoEm = 0L,
+                                    ) { item ->
+                                        LinhaAtualizacaoAnime(
+                                            item = item,
+                                            baixado = item
+                                                .episodioId in
+                                                baixadosIds,
+                                            processando =
+                                            processandoId ==
+                                                item.episodioId,
+                                            lider = item ==
+                                                lider,
+                                            expansivel =
+                                            grupo.size > 1 &&
+                                                item == lider,
+                                            expandido = expandido,
+                                            selecionado =
+                                            "anime-" +
+                                                item.episodioId in
+                                                selecionados,
+                                            onAlternarExpandir = {
+                                                expandidos = if (
+                                                    expandido
+                                                ) {
+                                                    expandidos - chave
+                                                } else {
+                                                    expandidos + chave
+                                                }
+                                            },
+                                            onLongo = {
+                                                val id = "anime-" +
+                                                    item.episodioId
+                                                selecionados = if (
+                                                    id in selecionados
+                                                ) {
+                                                    selecionados - id
+                                                } else {
+                                                    selecionados + id
+                                                }
+                                            },
+                                            onAbrir = {
+                                                AnimeFontes
+                                                    .lembrarAnime(
+                                                        item.fonteId,
+                                                        SAnime.create()
+                                                            .apply {
+                                                                url = item
+                                                                    .animeUrl
+                                                                title =
+                                                                    item
+                                                                        .animeTitulo
+                                                                thumbnail_url =
+                                                                    item
+                                                                        .capa
+                                                            },
+                                                    )
+                                                navigator.push(
+                                                    AnimeDetailsRoute(
+                                                        item.fonteId,
+                                                        item.animeUrl,
                                                     ),
                                                 )
-                                            if (erro != null) {
-                                                context.toast(erro)
-                                            }
-                                            processandoId = null
-                                            recarregar++
-                                        }
+                                            },
+                                            onAssistir = {
+                                                if (
+                                                    selecionados
+                                                        .isNotEmpty()
+                                                ) {
+                                                    val id =
+                                                        "anime-" +
+                                                            item
+                                                                .episodioId
+                                                    selecionados =
+                                                        if (
+                                                            id in
+                                                            selecionados
+                                                        ) {
+                                                            selecionados -
+                                                                id
+                                                        } else {
+                                                            selecionados +
+                                                                id
+                                                        }
+                                                } else if (
+                                                    processandoId ==
+                                                    null
+                                                ) {
+                                                    processandoId =
+                                                        item.episodioId
+                                                    escopo.launch {
+                                                        val erro =
+                                                            retomarEpisodioSalvo(
+                                                                context,
+                                                                HistoricoAnimeSalvo(
+                                                                    animeId = item.animeId,
+                                                                    fonteId = item.fonteId,
+                                                                    animeUrl = item.animeUrl,
+                                                                    animeTitulo = item.animeTitulo,
+                                                                    capa = item.capa,
+                                                                    episodioId = item.episodioId,
+                                                                    episodioUrl = item.episodioUrl,
+                                                                    episodioNome = item.episodioNome,
+                                                                    episodioNumero = item.episodioNumero,
+                                                                    episodioMiniatura = null,
+                                                                    posicaoMs = 0L,
+                                                                    duracaoMs = 0L,
+                                                                    assistidoEm = 0L,
+                                                                ),
+                                                            )
+                                                        if (
+                                                            erro != null
+                                                        ) {
+                                                            context
+                                                                .toast(
+                                                                    erro,
+                                                                )
+                                                        }
+                                                        processandoId =
+                                                            null
+                                                        recarregar++
+                                                    }
+                                                }
+                                            },
+                                            onBaixar = {
+                                                if (
+                                                    processandoId ==
+                                                    null
+                                                ) {
+                                                    processandoId =
+                                                        item.episodioId
+                                                    escopo.launch {
+                                                        val erro =
+                                                            baixarAtualizacaoAnime(
+                                                                context,
+                                                                item,
+                                                            )
+                                                        context.toast(
+                                                            erro
+                                                                ?: textoNaFila,
+                                                        )
+                                                        processandoId =
+                                                            null
+                                                        recarregar++
+                                                    }
+                                                }
+                                            },
+                                            onMarcarVisto = {
+                                                escopo.launch {
+                                                    runCatching {
+                                                        AnimeBanco
+                                                            .marcarAssistido(
+                                                                context,
+                                                                item
+                                                                    .episodioId,
+                                                                true,
+                                                            )
+                                                        AnimeBanco
+                                                            .removerAtualizacao(
+                                                                context,
+                                                                item
+                                                                    .episodioId,
+                                                            )
+                                                    }
+                                                    recarregar++
+                                                }
+                                            },
+                                            onRemover = {
+                                                escopo.launch {
+                                                    runCatching {
+                                                        AnimeBanco
+                                                            .removerAtualizacao(
+                                                                context,
+                                                                item
+                                                                    .episodioId,
+                                                            )
+                                                    }
+                                                    recarregar++
+                                                }
+                                            },
+                                        )
                                     }
-                                },
-                                onBaixar = {
-                                    if (processandoId == null) {
-                                        processandoId = item.episodioId
-                                        escopo.launch {
-                                            val erro =
-                                                baixarAtualizacaoAnime(
-                                                    context,
-                                                    item,
+                                }
+                            itensMangas.groupBy { it.mangaId }
+                                .values.forEach { grupo ->
+                                    val lider = grupo.first()
+                                    val chave =
+                                        "manga-" + dia + "-" +
+                                            lider.mangaId
+                                    val expandido =
+                                        chave in expandidos
+                                    val visiveis = if (
+                                        expandido
+                                    ) {
+                                        grupo
+                                    } else {
+                                        grupo.take(1)
+                                    }
+                                    items(
+                                        visiveis,
+                                        key = {
+                                            "manga-" + it.chapterId
+                                        },
+                                    ) { item ->
+                                        LinhaAtualizacaoManga(
+                                            item = item,
+                                            baixado = item
+                                                .chapterId in
+                                                baixadosMangasIds,
+                                            lider = item == lider,
+                                            expansivel =
+                                            grupo.size > 1 &&
+                                                item == lider,
+                                            expandido = expandido,
+                                            selecionado =
+                                            "manga-" +
+                                                item.chapterId in
+                                                selecionados,
+                                            onAlternarExpandir = {
+                                                expandidos = if (
+                                                    expandido
+                                                ) {
+                                                    expandidos - chave
+                                                } else {
+                                                    expandidos + chave
+                                                }
+                                            },
+                                            onLongo = {
+                                                val id = "manga-" +
+                                                    item.chapterId
+                                                selecionados = if (
+                                                    id in selecionados
+                                                ) {
+                                                    selecionados - id
+                                                } else {
+                                                    selecionados + id
+                                                }
+                                            },
+                                            onAbrir = {
+                                                navigator.push(
+                                                    MangaRoute(
+                                                        item.mangaId,
+                                                    ),
                                                 )
-                                            context.toast(
-                                                erro ?: textoNaFila,
-                                            )
-                                            processandoId = null
-                                            recarregar++
-                                        }
+                                            },
+                                            onLer = {
+                                                if (
+                                                    selecionados
+                                                        .isNotEmpty()
+                                                ) {
+                                                    val id =
+                                                        "manga-" +
+                                                            item
+                                                                .chapterId
+                                                    selecionados =
+                                                        if (
+                                                            id in
+                                                            selecionados
+                                                        ) {
+                                                            selecionados -
+                                                                id
+                                                        } else {
+                                                            selecionados +
+                                                                id
+                                                        }
+                                                } else {
+                                                    context
+                                                        .startActivity(
+                                                            ReaderActivity
+                                                                .newIntent(
+                                                                    context,
+                                                                    item
+                                                                        .mangaId,
+                                                                    item
+                                                                        .chapterId,
+                                                                ),
+                                                        )
+                                                }
+                                            },
+                                            onBaixar = {
+                                                updatesViewModel
+                                                    .downloadChapters(
+                                                        listOf(
+                                                            UpdatesItem(
+                                                                update =
+                                                                item,
+                                                                downloadStateProvider = {
+                                                                    Download
+                                                                        .State
+                                                                        .NOT_DOWNLOADED
+                                                                },
+                                                                downloadProgressProvider = {
+                                                                    0
+                                                                },
+                                                            ),
+                                                        ),
+                                                        ChapterDownloadAction
+                                                            .START,
+                                                    )
+                                                recarregar++
+                                            },
+                                            onMarcarLido = {
+                                                updatesViewModel
+                                                    .markUpdatesRead(
+                                                        listOf(
+                                                            UpdatesItem(
+                                                                update =
+                                                                item,
+                                                                downloadStateProvider = {
+                                                                    Download
+                                                                        .State
+                                                                        .NOT_DOWNLOADED
+                                                                },
+                                                                downloadProgressProvider = {
+                                                                    0
+                                                                },
+                                                            ),
+                                                        ),
+                                                        true,
+                                                    )
+                                                recarregar++
+                                            },
+                                        )
                                     }
-                                },
-                                onMarcarVisto = {
-                                    escopo.launch {
-                                        runCatching {
-                                            AnimeBanco.marcarAssistido(
-                                                context,
-                                                item.episodioId,
-                                                true,
-                                            )
-                                            AnimeBanco.removerAtualizacao(
-                                                context,
-                                                item.episodioId,
-                                            )
-                                        }
-                                        recarregar++
-                                    }
-                                },
-                                onRemover = {
-                                    escopo.launch {
-                                        runCatching {
-                                            AnimeBanco.removerAtualizacao(
-                                                context,
-                                                item.episodioId,
-                                            )
-                                        }
-                                        recarregar++
-                                    }
-                                },
-                            )
+                                }
                         }
-                        items(
-                            itensMangas,
-                            key = { "manga-" + it.chapterId },
-                        ) { item ->
-                            LinhaAtualizacaoManga(
-                                item = item,
-                                baixado = item.chapterId in
-                                    baixadosMangasIds,
-                                onAbrir = {
-                                    navigator.push(
-                                        MangaRoute(item.mangaId),
-                                    )
-                                },
-                                onLer = {
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(
+                    }
+                }
+            }
+        }
+        if (selecionados.isNotEmpty()) {
+            Surface(
+                color = MaterialTheme.colorScheme
+                    .surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement =
+                    Arrangement.SpaceEvenly,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                ) {
+                    Text(
+                        text = selecionados.size.toString(),
+                        style = MaterialTheme.typography
+                            .titleMedium,
+                    )
+                    IconButton(
+                        onClick = {
+                            val animes = atualizações.filter {
+                                "anime-" + it.episodioId in
+                                    selecionados
+                            }
+                            val mangas =
+                                atualizacoesMangas.filter {
+                                    "manga-" + it.chapterId in
+                                        selecionados
+                                }
+                            escopo.launch {
+                                animes.forEach { item ->
+                                    runCatching {
+                                        AnimeBanco.marcarAssistido(
                                             context,
-                                            item.mangaId,
-                                            item.chapterId,
-                                        ),
-                                    )
-                                },
-                                onBaixar = {
+                                            item.episodioId,
+                                            true,
+                                        )
+                                        AnimeBanco
+                                            .removerAtualizacao(
+                                                context,
+                                                item.episodioId,
+                                            )
+                                    }
+                                }
+                                if (mangas.isNotEmpty()) {
                                     updatesViewModel
-                                        .downloadChapters(
-                                            listOf(
+                                        .markUpdatesRead(
+                                            mangas.map { item ->
                                                 UpdatesItem(
                                                     update = item,
                                                     downloadStateProvider = {
@@ -1895,32 +2276,111 @@ fun AtualizacoesAnimesContent(
                                                     downloadProgressProvider = {
                                                         0
                                                     },
-                                                ),
-                                            ),
+                                                )
+                                            },
+                                            true,
+                                        )
+                                }
+                                selecionados = emptySet()
+                                recarregar++
+                            }
+                        },
+                    ) {
+                        Icon(
+                            MaterialSymbols.Rounded.Check,
+                            contentDescription = stringResource(
+                                MR.strings
+                                    .ink_marcar_como_assistido,
+                            ),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val animes = atualizações.filter {
+                                "anime-" + it.episodioId in
+                                    selecionados
+                            }
+                            val mangas =
+                                atualizacoesMangas.filter {
+                                    "manga-" + it.chapterId in
+                                        selecionados
+                                }
+                            escopo.launch {
+                                animes.forEach { item ->
+                                    baixarAtualizacaoAnime(
+                                        context,
+                                        item,
+                                    )
+                                }
+                                if (mangas.isNotEmpty()) {
+                                    updatesViewModel
+                                        .downloadChapters(
+                                            mangas.map { item ->
+                                                UpdatesItem(
+                                                    update = item,
+                                                    downloadStateProvider = {
+                                                        Download.State
+                                                            .NOT_DOWNLOADED
+                                                    },
+                                                    downloadProgressProvider = {
+                                                        0
+                                                    },
+                                                )
+                                            },
                                             ChapterDownloadAction.START,
                                         )
-                                    recarregar++
-                                },
-                                onMarcarLido = {
-                                    updatesViewModel.markUpdatesRead(
-                                        listOf(
-                                            UpdatesItem(
-                                                update = item,
-                                                downloadStateProvider = {
-                                                    Download.State
-                                                        .NOT_DOWNLOADED
-                                                },
-                                                downloadProgressProvider = {
-                                                    0
-                                                },
-                                            ),
-                                        ),
-                                        true,
-                                    )
-                                    recarregar++
-                                },
-                            )
-                        }
+                                }
+                                context.toast(textoNaFila)
+                                selecionados = emptySet()
+                                recarregar++
+                            }
+                        },
+                    ) {
+                        Icon(
+                            MaterialSymbols.Rounded.Download,
+                            contentDescription = stringResource(
+                                MR.strings.ink_baixar_episodio,
+                            ),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val animes = atualizações.filter {
+                                "anime-" + it.episodioId in
+                                    selecionados
+                            }
+                            escopo.launch {
+                                animes.forEach { item ->
+                                    runCatching {
+                                        AnimeBanco
+                                            .removerAtualizacao(
+                                                context,
+                                                item.episodioId,
+                                            )
+                                    }
+                                }
+                                selecionados = emptySet()
+                                recarregar++
+                            }
+                        },
+                    ) {
+                        Icon(
+                            MaterialSymbols.Rounded.Delete,
+                            contentDescription = stringResource(
+                                MR.strings
+                                    .ink_tirar_das_atualizacoes,
+                            ),
+                        )
+                    }
+                    IconButton(
+                        onClick = { selecionados = emptySet() },
+                    ) {
+                        Icon(
+                            MaterialSymbols.Rounded.Close,
+                            contentDescription = stringResource(
+                                MR.strings.ink_fechar,
+                            ),
+                        )
                     }
                 }
             }
@@ -1952,6 +2412,15 @@ private fun rotuloDiaAtualizacao(dia: Long): String {
     }
 }
 
+// INKVERSE pacote 333: linha de Atualizacoes
+// igual a do AniZen (Apache 2.0, adaptado com
+// credito): cartao surfaceContainerLow, 96dp no
+// lider e 48dp nos seguintes do mesmo anime,
+// capa so no lider, titulo de uma linha, ponto
+// de nao visto + episodio, e so o baixar a
+// direita. Toque assiste/le, capa abre, toque
+// longo seleciona. O selo do lado vira texto
+// pequeno depois do episodio, sem pilula.
 @Composable
 internal fun LinhaAtualizacaoAnime(
     item: AtualizacaoAnimeSalva,
@@ -1962,145 +2431,168 @@ internal fun LinhaAtualizacaoAnime(
     onBaixar: () -> Unit,
     onMarcarVisto: () -> Unit,
     onRemover: () -> Unit,
+    lider: Boolean = true,
+    expansivel: Boolean = false,
+    expandido: Boolean = false,
+    selecionado: Boolean = false,
+    onAlternarExpandir: () -> Unit = {},
+    onLongo: () -> Unit = {},
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            // INKVERSE pacote 196: tocar na linha assiste
-            // direto, igual ao capitulo do manga; a capa
-            // abre a tela do anime.
-            .clickable(enabled = !processando, onClick = onAssistir)
-            .padding(10.dp),
+            .padding(horizontal = 12.dp)
+            .padding(top = 4.dp, bottom = 4.dp)
+            .fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = if (selecionado) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        tonalElevation = 2.dp,
     ) {
-        Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .size(width = 52.dp, height = 76.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onAbrir),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!item.capa.isNullOrBlank()) {
-                AsyncImage(
-                    model = item.capa,
-                    contentDescription = item.animeTitulo,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                .combinedClickable(
+                    enabled = !processando,
+                    onClick = onAssistir,
+                    onLongClick = onLongo,
                 )
+                .height(if (lider) 96.dp else 48.dp)
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = if (lider) 8.dp else 0.dp,
+                ),
+        ) {
+            if (lider) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(56.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            MaterialTheme.colorScheme
+                                .surfaceVariant,
+                        )
+                        .clickable(onClick = onAbrir),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!item.capa.isNullOrBlank()) {
+                        AsyncImage(
+                            model = item.capa,
+                            contentDescription = item.animeTitulo,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(
+                            text = item.animeTitulo
+                                .take(1)
+                                .uppercase(),
+                            style = MaterialTheme.typography
+                                .titleLarge,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                        )
+                    }
+                }
             } else {
-                Text(
-                    text = item.animeTitulo.take(1).uppercase(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Spacer(Modifier.width(56.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 8.dp)
+                    .weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (lider) {
+                    Text(
+                        text = TraducaoAutomatica
+                            .textoTraduzido(item.animeTitulo),
+                        style = MaterialTheme.typography
+                            .bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols
+                            .RoundedFilled.Circle,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .height(8.dp)
+                            .padding(end = 4.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = item.episodioNome.ifBlank {
+                            stringResource(
+                                MR.strings.ink_episodio_novo,
+                            )
+                        },
+                        style = MaterialTheme.typography
+                            .bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(
+                            weight = 1f,
+                            fill = false,
+                        ),
+                    )
+                    Text(
+                        text = " • " + stringResource(
+                            MR.strings.ink_anime,
+                        ),
+                        style = MaterialTheme.typography
+                            .bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (expansivel) {
+                IconButton(onClick = onAlternarExpandir) {
+                    Icon(
+                        if (expandido) {
+                            MaterialSymbols.Rounded
+                                .KeyboardArrowLeft
+                        } else {
+                            MaterialSymbols.Rounded
+                                .KeyboardArrowDown
+                        },
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onBaixar,
+                enabled = !processando && !baixado,
+            ) {
+                Icon(
+                    if (baixado) {
+                        MaterialSymbols.Rounded.Check
+                    } else {
+                        MaterialSymbols.Rounded.Download
+                    },
+                    contentDescription = stringResource(
+                        MR.strings.ink_baixar_episodio,
+                    ),
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = TraducaoAutomatica.textoTraduzido(item.animeTitulo),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // INKVERSE pacote 330: selo do lado,
-            // pra lista junta nao confundir.
-            SeloMidiaAtualizacao(
-                texto = stringResource(MR.strings.ink_anime),
-            )
-            Text(
-                text = item.episodioNome.ifBlank { stringResource(MR.strings.ink_episodio_novo) },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "Encontrado em " +
-                    formatarQuandoAtualizacao(item.encontradoEm) +
-                    if (baixado) {
-                        " • " + stringResource(
-                            MR.strings.ink_so_baixados,
-                        )
-                    } else {
-                        ""
-                    },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(
-            onClick = onAssistir,
-            enabled = !processando,
-        ) {
-            Icon(
-                MaterialSymbols.RoundedFilled.PlayArrow,
-                contentDescription = stringResource(
-                    MR.strings.ink_assistir,
-                ),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        IconButton(
-            onClick = onBaixar,
-            enabled = !processando && !baixado,
-        ) {
-            Icon(
-                MaterialSymbols.Rounded.Download,
-                contentDescription = stringResource(
-                    MR.strings.ink_baixar_episodio,
-                ),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onMarcarVisto) {
-            Icon(
-                MaterialSymbols.Rounded.Check,
-                contentDescription = stringResource(MR.strings.ink_marcar_como_assistido),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        IconButton(onClick = onRemover) {
-            Icon(
-                MaterialSymbols.Rounded.Delete,
-                contentDescription = stringResource(MR.strings.ink_tirar_das_atualizacoes),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
-// INKVERSE pacote 330: selo Mangá/Anime de
-// cada item da lista junta de Atualizacoes.
-@Composable
-internal fun SeloMidiaAtualizacao(texto: String) {
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(
-            text = texto,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-        )
-    }
-}
-
-// INKVERSE pacote 330: capitulo de manga na
-// mesma lista e no mesmo desenho da linha de
-// anime: capa abre o manga, toque le, baixar
-// e marcar lido igual ao outro lado.
+// INKVERSE pacote 333: capitulo de manga na
+// mesma linha do AniZen, igual ao episodio:
+// capa so no lider, titulo de uma linha, ponto
+// de nao lido + capitulo, so o baixar a direita.
 @Composable
 private fun LinhaAtualizacaoManga(
     item: UpdatesWithRelations,
@@ -2109,88 +2601,135 @@ private fun LinhaAtualizacaoManga(
     onLer: () -> Unit,
     onBaixar: () -> Unit,
     onMarcarLido: () -> Unit,
+    lider: Boolean = true,
+    expansivel: Boolean = false,
+    expandido: Boolean = false,
+    selecionado: Boolean = false,
+    onAlternarExpandir: () -> Unit = {},
+    onLongo: () -> Unit = {},
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onLer)
-            .padding(10.dp),
+            .padding(horizontal = 12.dp)
+            .padding(top = 4.dp, bottom = 4.dp)
+            .fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = if (selecionado) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        tonalElevation = 2.dp,
     ) {
-        MangaCover.Book(
-            data = item.coverData,
-            contentDescription = item.mangaTitle,
-            modifier = Modifier.width(52.dp),
-            onClick = onAbrir,
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = TraducaoAutomatica.textoTraduzido(
-                    item.mangaTitle,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .combinedClickable(
+                    onClick = onLer,
+                    onLongClick = onLongo,
+                )
+                .height(if (lider) 96.dp else 48.dp)
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = if (lider) 8.dp else 0.dp,
                 ),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            SeloMidiaAtualizacao(
-                texto = stringResource(MR.strings.ink_manga),
-            )
-            Text(
-                text = item.chapterName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "Encontrado em " +
-                    formatarQuandoAtualizacao(
-                        item.dateFetch.toEpochMilliseconds(),
-                    ) +
-                    if (baixado) {
-                        " \u2022 " + stringResource(
-                            MR.strings.ink_so_baixados,
-                        )
-                    } else {
-                        ""
-                    },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onLer) {
-            Icon(
-                MaterialSymbols.Rounded.Book,
-                contentDescription = stringResource(
-                    MR.strings.ink_continuar_lendo,
-                ),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        IconButton(
-            onClick = onBaixar,
-            enabled = !baixado,
         ) {
-            Icon(
-                MaterialSymbols.Rounded.Download,
-                contentDescription = stringResource(
-                    MR.strings.ink_baixar_capitulo,
-                ),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onMarcarLido) {
-            Icon(
-                MaterialSymbols.Rounded.Check,
-                contentDescription = stringResource(
-                    MR.strings.ink_marcar_como_lido,
-                ),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            if (lider) {
+                MangaCover.Book(
+                    data = item.coverData,
+                    contentDescription = item.mangaTitle,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(56.dp),
+                    onClick = onAbrir,
+                )
+            } else {
+                Spacer(Modifier.width(56.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 8.dp)
+                    .weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (lider) {
+                    Text(
+                        text = TraducaoAutomatica
+                            .textoTraduzido(item.mangaTitle),
+                        style = MaterialTheme.typography
+                            .bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!item.read) {
+                        Icon(
+                            imageVector = MaterialSymbols
+                                .RoundedFilled.Circle,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .height(8.dp)
+                                .padding(end = 4.dp),
+                            tint = MaterialTheme.colorScheme
+                                .primary,
+                        )
+                    }
+                    Text(
+                        text = item.chapterName,
+                        style = MaterialTheme.typography
+                            .bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(
+                            weight = 1f,
+                            fill = false,
+                        ),
+                    )
+                    Text(
+                        text = " • " + stringResource(
+                            MR.strings.ink_manga,
+                        ),
+                        style = MaterialTheme.typography
+                            .bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (expansivel) {
+                IconButton(onClick = onAlternarExpandir) {
+                    Icon(
+                        if (expandido) {
+                            MaterialSymbols.Rounded
+                                .KeyboardArrowLeft
+                        } else {
+                            MaterialSymbols.Rounded
+                                .KeyboardArrowDown
+                        },
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onBaixar,
+                enabled = !baixado,
+            ) {
+                Icon(
+                    if (baixado) {
+                        MaterialSymbols.Rounded.Check
+                    } else {
+                        MaterialSymbols.Rounded.Download
+                    },
+                    contentDescription = stringResource(
+                        MR.strings.ink_baixar_capitulo,
+                    ),
+                )
+            }
         }
     }
 }

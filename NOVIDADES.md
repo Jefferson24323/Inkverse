@@ -9,6 +9,8 @@
 
 ## Português
 
+- A aba Atualizações agora é igual à do AniZen: cabeçalho com filtro, calendário e atualizar, episódios e capítulos agrupados por anime e mangá com expandir, e seleção segurando o item, nos dois lados.
+
 - O kanji da notificação agora aparece sozinho, sem o fundo preto atrás, nas notificações de backup e de atualização da biblioteca.
 
 - Instalação sempre com a sua confirmação: saiu a permissão que fazia o Play Protect bloquear a nova versão como app nocivo. Extensão e atualização agora sempre mostram a tela de confirmação do Android, e a tela da nova versão explica o aviso do Play Protect.
@@ -16,6 +18,8 @@
 - Atualizações de mangá e anime na mesma tela: capítulo novo e episódio novo aparecem juntos na aba Atualizações, com selo de mangá ou anime, sem precisar trocar de lugar pra ver o que o contador anuncia.
 
 ## English
+
+- The Updates tab now matches AniZen: header with filter, calendar and refresh, episodes and chapters grouped by anime and manga with expand, and long-press selection, on both sides.
 
 - The notification kanji now shows on its own, without the black background behind it, on backup and library update notifications.
 

@@ -4246,3 +4246,18 @@ texto novo, sem NOVIDADES, sem migracao.
   branca transparente. Backup e
   atualizacao dos dois lados; nenhum
   codigo muda, so as duas imagens.
+
+## INKVERSE pacote 333
+- Atualizacoes 100% igual ao AniZen, correcao
+  dele em 2027-01-01 com o link do AniZen
+  (LICENSE conferido: Apache 2.0, adaptado
+  com credito). A tela de anime era desenho
+  inventado; agora cabecalho com filtro,
+  calendario e atualizar, filtro em dialogo,
+  ultima atualizacao dentro da lista, dia sem
+  contagem, item do AniZen agrupado por
+  anime/manga com expandir, selecao no toque
+  longo com menu embaixo, vazio igual e selo
+  do lado como texto pequeno. Fora o
+  cabecalho inventado Animes (n) do manga.
+  Contador e zerar ao ver nao mudam.
