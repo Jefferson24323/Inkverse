@@ -18,6 +18,54 @@ import tachiyomi.core.common.preference.Preference
 // portugues primeiro no audio e na legenda, dois toques de
 // 10s, segurar acelera pra 2x, arrastar nas laterais ajusta
 // brilho/volume, tela sempre ligada, paisagem e PiP so manual.
+// INKVERSE pacote 350: botoes do player por
+// regiao, igual ao editor do AniZen (Apache
+// 2.0, adaptado com credito). La as regioes
+// sao topo direito, baixo esquerdo, baixo
+// direito e retrato; aqui sao as duas
+// fileiras reais do player: cima (Transmitir
+// e HQ, do lado do titulo) e baixo (a fileira
+// de acoes). O padrao e exatamente a ordem e
+// o lugar de antes deste pacote.
+internal val BOTOES_PLAYER_TODOS = listOf(
+    "transmitir",
+    "hq",
+    "velocidade",
+    "bloquear",
+    "episodios",
+    "audio_legendas",
+    "proximo",
+    "mais_opcoes",
+)
+internal val BOTOES_TOPO_PADRAO = listOf(
+    "transmitir",
+    "hq",
+)
+internal val BOTOES_BAIXO_PADRAO = listOf(
+    "velocidade",
+    "bloquear",
+    "episodios",
+    "audio_legendas",
+    "proximo",
+    "mais_opcoes",
+)
+
+// Le a ordem guardada separada por virgula,
+// igual ao parseButtons do AniZen: nome
+// desconhecido e repetido sai, e fileira
+// vazia de proposito continua vazia. Sem
+// nada guardado, vale o padrao.
+internal fun analisarBotoesPlayer(
+    guardado: String?,
+    padrao: List<String>,
+): List<String> {
+    if (guardado == null) return padrao
+    return guardado.split(",")
+        .map { it.trim() }
+        .filter { it in BOTOES_PLAYER_TODOS }
+        .distinct()
+}
+
 data class ConfigPlayer(
     val velocidadePadrao: Float,
     val pularAberturaSegundos: Int,
@@ -182,6 +230,11 @@ data class ConfigPlayer(
     // proximo antes da troca, sem baixar
     // arquivo nem marcar assistido.
     val preCarregarProximoModo: Int = 0,
+    // INKVERSE pacote 350: ordem dos botoes
+    // das duas fileiras, igual ao editor do
+    // AniZen. Padrao igual ao de antes.
+    val botoesTopo: List<String> = BOTOES_TOPO_PADRAO,
+    val botoesBaixo: List<String> = BOTOES_BAIXO_PADRAO,
 )
 
 object PlayerPreferencias {
@@ -384,6 +437,14 @@ object PlayerPreferencias {
                 0,
             ).takeIf { it in MODOS_PRE_CARREGAR_PROXIMO }
                 ?: 0,
+            botoesTopo = analisarBotoesPlayer(
+                guardado.getString("botoes_topo_player", null),
+                BOTOES_TOPO_PADRAO,
+            ),
+            botoesBaixo = analisarBotoesPlayer(
+                guardado.getString("botoes_baixo_player", null),
+                BOTOES_BAIXO_PADRAO,
+            ),
         )
     }
 
@@ -770,6 +831,67 @@ object PlayerPreferencias {
             "mostrar_botao_transmitir",
             true,
         )
+    }
+
+    // INKVERSE pacote 350: ordem dos botoes
+    // das duas fileiras do player, pro editor
+    // das Configuracoes ler, gravar e voltar
+    // ao padrao. Apagar as chaves restaura a
+    // ordem de sempre.
+    fun botoesTopoPlayer(context: Context): List<String> {
+        return analisarBotoesPlayer(
+            prefs(context).getString(
+                "botoes_topo_player",
+                null,
+            ),
+            BOTOES_TOPO_PADRAO,
+        )
+    }
+
+    fun botoesBaixoPlayer(context: Context): List<String> {
+        return analisarBotoesPlayer(
+            prefs(context).getString(
+                "botoes_baixo_player",
+                null,
+            ),
+            BOTOES_BAIXO_PADRAO,
+        )
+    }
+
+    fun salvarBotoesPlayer(
+        context: Context,
+        topo: List<String>,
+        baixo: List<String>,
+    ) {
+        prefs(context).edit()
+            .putString(
+                "botoes_topo_player",
+                topo.filter { it in BOTOES_PLAYER_TODOS }
+                    .distinct()
+                    .joinToString(","),
+            )
+            .putString(
+                "botoes_baixo_player",
+                baixo.filter { it in BOTOES_PLAYER_TODOS }
+                    .distinct()
+                    .joinToString(","),
+            )
+            .apply()
+    }
+
+    fun botoesDisponiveisPlayer(
+        naFileira: List<String>,
+    ): List<String> {
+        return BOTOES_PLAYER_TODOS.filter {
+            it !in naFileira
+        }
+    }
+
+    fun restaurarBotoesPlayer(context: Context) {
+        prefs(context).edit()
+            .remove("botoes_topo_player")
+            .remove("botoes_baixo_player")
+            .apply()
     }
 
     fun prefMpvConf(context: Context): Preference<String> {

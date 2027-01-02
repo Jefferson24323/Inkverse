@@ -9,6 +9,8 @@
 
 ## Português
 
+- Agora dá pra arrastar os botões do player pra ordem que você quiser, em Configurações do Player, na ordem dos botões: arraste pela alça, tire da fileira de cima ou de baixo, adicione de volta pela lista de disponíveis ou restaure a ordem padrão. Quem não mexer continua com os botões do mesmo jeito de antes.
+
 - Extensão antiga que o Mihon lê voltou a instalar no INKVERSE, e erro ao instalar extensão agora aparece inteiro, com o motivo de verdade e botão de tentar de novo, nos mangás e nos animes. Cópia da mesma extensão em outra loja não fica mais Pendente junto nem cancela a outra.
 
 - Downloads de anime ganhou gerenciador externo opcional (1DM ou ADM, desligado por padrão, só quando você baixa um episódio na mão), conferência de espaço antes de baixar com reserva de 200 MB, opção de baixar as legendas junto do episódio e pré-carregar o próximo episódio perto do fim, desligado por padrão, pra troca entrar mais rápido sem baixar nada.
@@ -36,6 +38,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- You can now drag the player buttons into the order you want, in Player Settings, under player button order: drag by the handle, remove from the top or bottom row, add back from the available list, or restore the default order. If you change nothing, the buttons stay exactly as before.
 
 - Older extensions that Mihon reads install again in INKVERSE, and an extension install error now shows in full, with the real reason and a retry button, for manga and anime. A copy of the same extension in another store no longer stays Pending alongside it or cancels it.
 

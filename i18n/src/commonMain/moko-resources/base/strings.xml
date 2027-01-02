@@ -1660,6 +1660,16 @@
     <string name="ink_botao_hq_sub">Shows the server and quality button at the top</string>
     <string name="ink_botao_transmitir_no_player">Cast button in the player</string>
     <string name="ink_botao_transmitir_sub">Shows the cast to TV button at the top</string>
+    <string name="ink_ordem_botoes_player">Player button order</string>
+    <string name="ink_ordem_botoes_player_ajuda">Drag by the handle to reorder. Tap minus to remove from the row and plus to add. A button that is in the other row stays faded: remove it there first. HQ and Cast also depend on their switches above.</string>
+    <string name="ink_botoes_topo_player">Top row</string>
+    <string name="ink_botoes_baixo_player">Bottom row</string>
+    <string name="ink_botoes_disponiveis">Available buttons</string>
+    <string name="ink_nenhum_botao_fileira">No button in this row</string>
+    <string name="ink_restaurar_padrao_botoes">Restore default order</string>
+    <string name="ink_botao_velocidade">Speed</string>
+    <string name="ink_botao_hq">HQ (server and quality)</string>
+    <string name="ink_botao_transmitir">Cast</string>
     <string name="ink_gestos">Gestures</string>
     <string name="ink_gestos_avancado">Gestures (advanced)</string>
     <string name="ink_girar_tela_livre">Rotate screen: free</string>

@@ -4027,6 +4027,53 @@ internal fun PlayerInkverse(
             }
         }
 
+        // INKVERSE pacote 350: acoes dos botoes
+        // das duas fileiras, uma vez so, pra ordem
+        // arrastada nas Configuracoes valer no
+        // topo e embaixo sem duplicar o que cada
+        // botao faz.
+        val aoBotaoVelocidade: () -> Unit = {
+            velocidade = when (velocidade) {
+                1f -> 1.25f
+                1.25f -> 1.5f
+                1.5f -> 2f
+                2f -> 0.5f
+                else -> 1f
+            }
+            if (!destruido && castAtivo) {
+                controladorCast.velocidade(
+                    velocidade.toDouble(),
+                )
+            } else if (!destruido) {
+                runCatching {
+                    motor.setPropertyDouble(
+                        "speed",
+                        velocidade.toDouble(),
+                    )
+                }
+            }
+            mostrarControles()
+        }
+        val aoBotaoBloquear: () -> Unit = {
+            controlesTravados = true
+            mostrarDesbloquear = false
+            controlesVisiveis = false
+        }
+        val aoBotaoEpisodios: () -> Unit = {
+            menuEpisodiosAberto = true
+            mostrarControles()
+        }
+        val aoBotaoMaisOpcoes: () -> Unit = {
+            // Capitulos frescos ao abrir Mais opcoes
+            // (auditoria 38), pra linha de capitulos
+            // so aparecer se o episodio tiver.
+            if (!destruido) {
+                capitulos = lerCapitulos(motor)
+            }
+            menuMaisAberto = true
+            mostrarControles()
+        }
+
         // INKVERSE streaming (auditoria 11): controles grandes
         // estilo Netflix sobre degrade, somem sozinhos e voltam
         // ao tocar. So a camada visual muda; motor e gestos sao
@@ -4124,33 +4171,32 @@ internal fun PlayerInkverse(
                             )
                         }
                     }
-                    if (configPlayer.mostrarBotaoTransmitir) {
-                        BotaoTransmitirTv(controladorCast)
+                    // INKVERSE pacote 350: fileira de
+                    // cima na ordem que ele arrastou
+                    // nas Configuracoes, igual ao
+                    // editor do AniZen. Padrao igual
+                    // ao de antes: Transmitir, HQ.
+                    configPlayer.botoesTopo.forEach { botao ->
+                        BotaoRegiaoPlayer(
+                            botao = botao,
+                            velocidade = velocidade,
+                            mostrarHq = configPlayer.mostrarBotaoHq &&
+                                (alternativas.isNotEmpty() || fonteId >= 0),
+                            mostrarTransmitir =
+                            configPlayer.mostrarBotaoTransmitir,
+                            controladorCast = controladorCast,
+                            episodiosDisponivel =
+                            episodiosLista.isNotEmpty(),
+                            proximoDisponivel = proximoEpisodio != null,
+                            onHq = { abrirFolhaQualidade() },
+                            onVelocidade = aoBotaoVelocidade,
+                            onBloquear = aoBotaoBloquear,
+                            onEpisodios = aoBotaoEpisodios,
+                            onAudioLegendas = { abrirMenuFaixas() },
+                            onProximo = { trocarEpisodio(1) },
+                            onMaisOpcoes = aoBotaoMaisOpcoes,
+                        )
                     }
-                    // INKVERSE pacote 259: botao HQ de
-                    // servidores/qualidades, igual ao
-                    // print dele.
-                    if (configPlayer.mostrarBotaoHq &&
-                        (alternativas.isNotEmpty() || fonteId >= 0)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable { abrirFolhaQualidade() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "HQ",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme
-                                    .typography.titleMedium,
-                            )
-                        }
-                    }
-                    // INKVERSE (auditoria 68): topo
-                    // enxuto igual a Netflix; PiP e
-                    // girar tela em Mais opcoes.
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -4318,76 +4364,31 @@ internal fun PlayerInkverse(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AcaoPlayer(
-                            texto = "Velocidade " +
-                                (if (velocidade == 1f) "1x" else "${velocidade}x"),
-                            icone = MaterialSymbols.Rounded.Schedule,
-                        ) {
-                            velocidade = when (velocidade) {
-                                1f -> 1.25f
-                                1.25f -> 1.5f
-                                1.5f -> 2f
-                                2f -> 0.5f
-                                else -> 1f
-                            }
-                            if (!destruido && castAtivo) {
-                                controladorCast.velocidade(
-                                    velocidade.toDouble(),
-                                )
-                            } else if (!destruido) {
-                                runCatching {
-                                    motor.setPropertyDouble(
-                                        "speed",
-                                        velocidade.toDouble(),
-                                    )
-                                }
-                            }
-                            mostrarControles()
+                        // INKVERSE pacote 350: fileira
+                        // de baixo na ordem que ele
+                        // arrastou nas Configuracoes.
+                        // Padrao igual ao de antes.
+                        configPlayer.botoesBaixo.forEach { botao ->
+                            BotaoRegiaoPlayer(
+                                botao = botao,
+                                velocidade = velocidade,
+                                mostrarHq = configPlayer.mostrarBotaoHq &&
+                                    (alternativas.isNotEmpty() || fonteId >= 0),
+                                mostrarTransmitir =
+                                configPlayer.mostrarBotaoTransmitir,
+                                controladorCast = controladorCast,
+                                episodiosDisponivel =
+                                episodiosLista.isNotEmpty(),
+                                proximoDisponivel = proximoEpisodio != null,
+                                onHq = { abrirFolhaQualidade() },
+                                onVelocidade = aoBotaoVelocidade,
+                                onBloquear = aoBotaoBloquear,
+                                onEpisodios = aoBotaoEpisodios,
+                                onAudioLegendas = { abrirMenuFaixas() },
+                                onProximo = { trocarEpisodio(1) },
+                                onMaisOpcoes = aoBotaoMaisOpcoes,
+                            )
                         }
-                        AcaoPlayer(
-                            texto = stringResource(MR.strings.ink_bloquear),
-                            icone = MaterialSymbols.Rounded.Block,
-                        ) {
-                            controlesTravados = true
-                            mostrarDesbloquear = false
-                            controlesVisiveis = false
-                        }
-                        if (episodiosLista.isNotEmpty()) {
-                            AcaoPlayer(
-                                texto = stringResource(MR.strings.ink_episodios),
-                                icone = MaterialSymbols.AutoMirroredRounded.FormatListBulleted,
-                            ) {
-                                menuEpisodiosAberto = true
-                                mostrarControles()
-                            }
-                        }
-                        AcaoPlayer(
-                            texto = stringResource(MR.strings.ink_audio_e_legendas),
-                            icone = MaterialSymbols.Rounded.Schedule,
-                        ) { abrirMenuFaixas() }
-                        if (proximoEpisodio != null) {
-                            AcaoPlayer(
-                                texto = stringResource(MR.strings.ink_proximo_ep),
-                                icone = MaterialSymbols.Rounded.SkipNext,
-                            ) {
-                                trocarEpisodio(1)
-                            }
-                        }
-                        AcaoPlayer(
-                            texto = stringResource(MR.strings.ink_mais_opcoes),
-                            icone = MaterialSymbols.Rounded.MoreVert,
-                        ) {
-                            // Capitulos frescos ao abrir Mais opcoes
-                            // (auditoria 38), pra linha de capitulos
-                            // so aparecer se o episodio tiver.
-                            if (!destruido) {
-                                capitulos = lerCapitulos(motor)
-                            }
-                            menuMaisAberto = true
-                            mostrarControles()
-                        }
-                        // INKVERSE (auditoria 68): video
-                        // desligado em Mais opcoes.
                     }
                 }
             }

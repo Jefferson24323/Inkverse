@@ -1467,6 +1467,16 @@
     <string name="ink_botao_hq_sub">Mostra o botão de servidor e qualidade no topo</string>
     <string name="ink_botao_transmitir_no_player">Botão Transmitir no player</string>
     <string name="ink_botao_transmitir_sub">Mostra o botão de transmitir pra TV no topo</string>
+    <string name="ink_ordem_botoes_player">Ordem dos botões do player</string>
+    <string name="ink_ordem_botoes_player_ajuda">Arraste pela alça pra reordenar. Toque no menos pra tirar da fileira e no mais pra adicionar. Botão que está na outra fileira fica apagado: tire de lá primeiro. HQ e Transmitir também dependem dos interruptores acima.</string>
+    <string name="ink_botoes_topo_player">Fileira de cima</string>
+    <string name="ink_botoes_baixo_player">Fileira de baixo</string>
+    <string name="ink_botoes_disponiveis">Botões disponíveis</string>
+    <string name="ink_nenhum_botao_fileira">Nenhum botão nesta fileira</string>
+    <string name="ink_restaurar_padrao_botoes">Restaurar ordem padrão</string>
+    <string name="ink_botao_velocidade">Velocidade</string>
+    <string name="ink_botao_hq">HQ (servidor e qualidade)</string>
+    <string name="ink_botao_transmitir">Transmitir</string>
     <string name="ink_gestos">Gestos</string>
     <string name="ink_gestos_avancado">Gestos (avançado)</string>
     <string name="ink_girar_tela_livre">Girar tela: livre</string>

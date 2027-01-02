@@ -4593,3 +4593,20 @@ texto novo, sem NOVIDADES, sem migracao.
   instalacao. AniZen conferido (Apache 2.0,
   credito). Https, assinatura e confirmacao
   do Android sem afrouxar.
+
+## INKVERSE pacote 350
+- Player: reordenar os botoes por regiao,
+  igual ao editor do AniZen, proximo dele
+  de 2027-01-02 continuando a fila
+  registrada do AniZen (339). AniZen
+  conferido (Apache 2.0, credito): regioes
+  com ordem guardada por regiao, arrastar
+  pra reordenar, menos tira, paleta
+  adiciona, botao em outra regiao apagado
+  e restaurar ao padrao. Aqui as regioes
+  sao as duas fileiras reais do player,
+  cima e baixo, com padrao exatamente
+  igual ao de antes. Editor nas
+  Configuracoes do Player, no grupo de
+  botoes customizados e layout. Textos
+  novos nos tres idiomas.

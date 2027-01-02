@@ -3,16 +3,23 @@ package eu.kanade.presentation.more.settings.screen
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,12 +27,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -46,6 +55,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.DragHandle
+import mihon.icons.materialsymbols.rounded.Refresh
+import mihon.icons.materialsymbols.rounded.Remove
+import sh.calvin.reorderable.ReorderableColumn
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -1132,6 +1147,16 @@ data object SettingsPlayerScreen : SearchableSettings {
                             MR.strings.ink_botao_transmitir_sub,
                         ),
                     ),
+                    // INKVERSE pacote 350: editor da
+                    // ordem dos botoes por fileira,
+                    // igual ao editor do AniZen.
+                    Preference.PreferenceItem.CustomPreference(
+                        title = stringResource(
+                            MR.strings.ink_ordem_botoes_player,
+                        ),
+                    ) {
+                        EditorBotoesPlayer()
+                    },
                     Preference.PreferenceItem.CustomPreference(
                         title = stringResource(MR.strings.ink_editar_input_conf),
                     ) {
@@ -1789,5 +1814,227 @@ private fun EditorMpvConf() {
                 }
             },
         )
+    }
+}
+
+// INKVERSE pacote 350: editor da ordem dos
+// botoes do player por regiao, igual ao
+// editor do AniZen (Apache 2.0, adaptado com
+// credito): arrastar pela alca reordena,
+// tocar no menos tira da fileira, a paleta
+// de disponiveis adiciona e botao que esta
+// na outra fileira fica apagado. Aqui as
+// regioes sao as duas fileiras reais do
+// player: cima e baixo.
+@Composable
+private fun EditorBotoesPlayer() {
+    val context = LocalContext.current
+    var topo by remember {
+        mutableStateOf(
+            PlayerPreferencias.botoesTopoPlayer(context),
+        )
+    }
+    var baixo by remember {
+        mutableStateOf(
+            PlayerPreferencias.botoesBaixoPlayer(context),
+        )
+    }
+    fun salvar(
+        novoTopo: List<String>,
+        novoBaixo: List<String>,
+    ) {
+        topo = novoTopo
+        baixo = novoBaixo
+        PlayerPreferencias.salvarBotoesPlayer(
+            context,
+            novoTopo,
+            novoBaixo,
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = stringResource(
+                MR.strings.ink_ordem_botoes_player_ajuda,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        RegiaoBotoesPlayer(
+            titulo = stringResource(
+                MR.strings.ink_botoes_topo_player,
+            ),
+            botoes = topo,
+            outraFileira = baixo,
+            onMudar = { salvar(it, baixo) },
+        )
+        Spacer(Modifier.height(16.dp))
+        RegiaoBotoesPlayer(
+            titulo = stringResource(
+                MR.strings.ink_botoes_baixo_player,
+            ),
+            botoes = baixo,
+            outraFileira = topo,
+            onMudar = { salvar(topo, it) },
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = {
+                PlayerPreferencias
+                    .restaurarBotoesPlayer(context)
+                topo = PlayerPreferencias
+                    .botoesTopoPlayer(context)
+                baixo = PlayerPreferencias
+                    .botoesBaixoPlayer(context)
+            },
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(
+                    MR.strings.ink_restaurar_padrao_botoes,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RegiaoBotoesPlayer(
+    titulo: String,
+    botoes: List<String>,
+    outraFileira: List<String>,
+    onMudar: (List<String>) -> Unit,
+) {
+    Text(
+        text = titulo,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(Modifier.height(6.dp))
+    if (botoes.isEmpty()) {
+        Text(
+            text = stringResource(
+                MR.strings.ink_nenhum_botao_fileira,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    ReorderableColumn(
+        list = botoes,
+        onSettle = { de, para ->
+            onMudar(
+                botoes.toMutableList().apply {
+                    add(para, removeAt(de))
+                },
+            )
+        },
+    ) { _, botao, _ ->
+        key(botao) {
+            ReorderableItem {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            MaterialTheme.colorScheme
+                                .surfaceVariant,
+                        )
+                        .padding(
+                            horizontal = 8.dp,
+                            vertical = 4.dp,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols
+                            .Rounded.DragHandle,
+                        contentDescription = null,
+                        modifier = Modifier.draggableHandle(),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = nomeBotaoPlayer(botao),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme
+                            .typography.bodyMedium,
+                    )
+                    IconButton(
+                        onClick = { onMudar(botoes - botao) },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols
+                                .Rounded.Remove,
+                            contentDescription = null,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+    val disponiveis =
+        PlayerPreferencias.botoesDisponiveisPlayer(botoes)
+    if (disponiveis.isNotEmpty()) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(
+                MR.strings.ink_botoes_disponiveis,
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        disponiveis.forEach { botao ->
+            val naOutra = botao in outraFileira
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (naOutra) 0.38f else 1f)
+                    .clickable(enabled = !naOutra) {
+                        onMudar(botoes + botao)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Add,
+                    contentDescription = null,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = nomeBotaoPlayer(botao),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun nomeBotaoPlayer(botao: String): String {
+    return when (botao) {
+        "transmitir" -> stringResource(
+            MR.strings.ink_botao_transmitir,
+        )
+        "hq" -> stringResource(MR.strings.ink_botao_hq)
+        "velocidade" -> stringResource(
+            MR.strings.ink_botao_velocidade,
+        )
+        "bloquear" -> stringResource(MR.strings.ink_bloquear)
+        "episodios" -> stringResource(MR.strings.ink_episodios)
+        "audio_legendas" -> stringResource(
+            MR.strings.ink_audio_e_legendas,
+        )
+        "proximo" -> stringResource(MR.strings.ink_proximo_ep)
+        else -> stringResource(MR.strings.ink_mais_opcoes)
     }
 }

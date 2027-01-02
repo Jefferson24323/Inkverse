@@ -42,7 +42,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.browse.anime.EpisodioSalvo
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
+import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.rounded.SkipNext
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.math.cos
@@ -75,6 +80,120 @@ internal fun AcaoPlayer(
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
         )
+    }
+}
+
+// INKVERSE pacote 350: um botao das fileiras
+// do player, desenhado igual em cima ou
+// embaixo, pra ordem arrastada nas
+// Configuracoes (editor igual ao do AniZen)
+// valer nas duas fileiras. Botao sem o que
+// mostrar neste episodio nao aparece:
+// Episodios sem lista, Proximo sem proximo,
+// HQ sem servidor e Transmitir/HQ com o
+// interruptor deles desligado.
+@Composable
+internal fun BotaoRegiaoPlayer(
+    botao: String,
+    velocidade: Float,
+    mostrarHq: Boolean,
+    mostrarTransmitir: Boolean,
+    controladorCast: ControladorChromecast,
+    episodiosDisponivel: Boolean,
+    proximoDisponivel: Boolean,
+    onHq: () -> Unit,
+    onVelocidade: () -> Unit,
+    onBloquear: () -> Unit,
+    onEpisodios: () -> Unit,
+    onAudioLegendas: () -> Unit,
+    onProximo: () -> Unit,
+    onMaisOpcoes: () -> Unit,
+) {
+    when (botao) {
+        "transmitir" -> {
+            if (mostrarTransmitir) {
+                BotaoTransmitirTv(controladorCast)
+            }
+        }
+        "hq" -> {
+            if (mostrarHq) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable { onHq() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "HQ",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme
+                            .typography.titleMedium,
+                    )
+                }
+            }
+        }
+        "velocidade" -> {
+            AcaoPlayer(
+                texto = "Velocidade " +
+                    if (velocidade == 1f) {
+                        "1x"
+                    } else {
+                        velocidade.toString() + "x"
+                    },
+                icone = MaterialSymbols.Rounded.Schedule,
+                onClick = onVelocidade,
+            )
+        }
+        "bloquear" -> {
+            AcaoPlayer(
+                texto = stringResource(MR.strings.ink_bloquear),
+                icone = MaterialSymbols.Rounded.Block,
+                onClick = onBloquear,
+            )
+        }
+        "episodios" -> {
+            if (episodiosDisponivel) {
+                AcaoPlayer(
+                    texto = stringResource(
+                        MR.strings.ink_episodios,
+                    ),
+                    icone = MaterialSymbols
+                        .AutoMirroredRounded
+                        .FormatListBulleted,
+                    onClick = onEpisodios,
+                )
+            }
+        }
+        "audio_legendas" -> {
+            AcaoPlayer(
+                texto = stringResource(
+                    MR.strings.ink_audio_e_legendas,
+                ),
+                icone = MaterialSymbols.Rounded.Schedule,
+                onClick = onAudioLegendas,
+            )
+        }
+        "proximo" -> {
+            if (proximoDisponivel) {
+                AcaoPlayer(
+                    texto = stringResource(
+                        MR.strings.ink_proximo_ep,
+                    ),
+                    icone = MaterialSymbols.Rounded.SkipNext,
+                    onClick = onProximo,
+                )
+            }
+        }
+        "mais_opcoes" -> {
+            AcaoPlayer(
+                texto = stringResource(
+                    MR.strings.ink_mais_opcoes,
+                ),
+                icone = MaterialSymbols.Rounded.MoreVert,
+                onClick = onMaisOpcoes,
+            )
+        }
     }
 }
 
