@@ -1281,6 +1281,13 @@
     <string name="ink_adicionado_ao_feed">Guardado no Feed. Abra o separador Feed em Navegar para ver as novidades.</string>
     <string name="ink_ja_esta_no_feed">Esta fonte já está guardada no Feed.</string>
     <string name="ink_feed_cheio">O Feed está cheio. Exclua uma pesquisa guardada para adicionar outra.</string>
+    <string name="ink_feed_geral">Geral</string>
+    <string name="ink_feed_mover_categoria">Mover para categoria</string>
+    <string name="ink_feed_nova_categoria">Nova categoria</string>
+    <string name="ink_feed_nome_categoria">Nome da categoria</string>
+    <string name="ink_feed_categoria_vazia">Nenhuma pesquisa guardada nesta categoria ainda.</string>
+    <string name="ink_feed_excluir_categoria_texto">A categoria sai e as pesquisas guardadas dela voltam para a Geral. Nenhuma pesquisa é apagada.</string>
+    <string name="ink_feed_arrastar_busca">Arrastar para reordenar</string>
     <string name="ink_filler">filler</string>
     <string name="ink_filtrar">Filtrar</string>
     <string name="ink_filtrar_ordenar_e_visualizar">Filtrar, ordenar e visualizar</string>

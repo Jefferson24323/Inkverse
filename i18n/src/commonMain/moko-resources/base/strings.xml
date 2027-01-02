@@ -1557,6 +1557,13 @@
     <string name="ink_adicionado_ao_feed">Saved to the Feed. Open the Feed tab in Browse to see the updates.</string>
     <string name="ink_ja_esta_no_feed">This source is already saved in the Feed.</string>
     <string name="ink_feed_cheio">The Feed is full. Remove a saved search to add another one.</string>
+    <string name="ink_feed_geral">General</string>
+    <string name="ink_feed_mover_categoria">Move to category</string>
+    <string name="ink_feed_nova_categoria">New category</string>
+    <string name="ink_feed_nome_categoria">Category name</string>
+    <string name="ink_feed_categoria_vazia">No saved search in this category yet.</string>
+    <string name="ink_feed_excluir_categoria_texto">The category is removed and its saved searches go back to General. No search is deleted.</string>
+    <string name="ink_feed_arrastar_busca">Drag to reorder</string>
     <string name="ink_filler">filler</string>
     <string name="ink_filtrar">Filter</string>
     <string name="ink_filtrar_ordenar_e_visualizar">Filter, sort and display</string>

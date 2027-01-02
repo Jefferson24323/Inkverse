@@ -4474,3 +4474,26 @@ texto novo, sem NOVIDADES, sem migracao.
   uma vez so e progresso so na
   faixa. Lista junta e contador
   sumindo ao abrir nao mudam.
+
+## INKVERSE pacote 345
+- Feed por categorias, arrastando pra
+  reordenar, proximo dele de 2027-01-02
+  continuando a fila registrada do AniZen
+  (339). AniZen conferido (Apache 2.0,
+  credito): categorias em abas com a
+  Global, criar, renomear e excluir,
+  mover a busca salva e reordenar
+  arrastando pela alca. Aqui o Feed era
+  lista unica, sem categoria e sem
+  reordenar. Entrou: categoria em cada
+  busca salva no mesmo JSON (vazia =
+  Geral, antiga cai nela), chips Todas,
+  Geral e as criadas, mover pelo menu
+  com criar categoria nova no dialogo,
+  renomear e excluir categoria sem
+  apagar busca (voltam pra Geral) e
+  arrastar pela alca com a ordem
+  guardada. Textos novos nos tres
+  idiomas. Manga sem Feed de buscas
+  salvas, nao muda. Backup ainda nao
+  leva a categoria.

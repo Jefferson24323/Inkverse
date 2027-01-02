@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,12 +78,15 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Newspaper
 import mihon.icons.materialsymbols.rounded.Refresh
 import org.json.JSONArray
 import org.json.JSONObject
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -115,6 +120,10 @@ data class BuscaSalvaFeed(
     // Filtros serializados (so no modo "busca"); vazio =
     // sem filtro salvo, busca so pelo termo.
     val filtrosJson: String,
+    // INKVERSE pacote 345: categoria do Feed, igual ao
+    // AniZen. Vazia e a Geral; busca salva antiga, sem
+    // o campo, cai nela.
+    val categoria: String = "",
 )
 
 object AnimeFeed {
@@ -122,6 +131,7 @@ object AnimeFeed {
     private const val CHAVE = "feed_buscas_salvas_v1"
     private const val MAXIMO_SALVAS = 50
     private const val MAXIMO_NOME = 80
+    private const val MAXIMO_CATEGORIA = 40
     private const val MAXIMO_TERMO = 200
     private const val MAXIMO_FILTROS_JSON = 20_000
     private val MODOS = setOf("popular", "recentes", "busca")
@@ -154,6 +164,8 @@ object AnimeFeed {
                     modo = modo,
                     filtrosJson = objeto.optString("filtros")
                         .take(MAXIMO_FILTROS_JSON),
+                    categoria = objeto.optString("categoria")
+                        .trim().take(MAXIMO_CATEGORIA),
                 )
             }
             lista.take(MAXIMO_SALVAS)
@@ -172,7 +184,11 @@ object AnimeFeed {
                     .put("nome", salva.nome.take(MAXIMO_NOME))
                     .put("termo", salva.termo.take(MAXIMO_TERMO))
                     .put("modo", salva.modo)
-                    .put("filtros", salva.filtrosJson.take(MAXIMO_FILTROS_JSON)),
+                    .put("filtros", salva.filtrosJson.take(MAXIMO_FILTROS_JSON))
+                    .put(
+                        "categoria",
+                        salva.categoria.trim().take(MAXIMO_CATEGORIA),
+                    ),
             )
         }
         context
@@ -224,6 +240,81 @@ object AnimeFeed {
 
     fun excluir(context: Context, id: String) {
         guardar(context, carregar(context).filter { it.id != id })
+    }
+
+    // INKVERSE pacote 345: categorias do Feed igual ao
+    // AniZen, no mesmo JSON das buscas salvas.
+    fun moverParaCategoria(
+        context: Context,
+        id: String,
+        categoria: String,
+    ) {
+        val destino = categoria.trim().take(MAXIMO_CATEGORIA)
+        guardar(
+            context,
+            carregar(context).map { salva ->
+                if (salva.id == id) {
+                    salva.copy(categoria = destino)
+                } else {
+                    salva
+                }
+            },
+        )
+    }
+
+    fun renomearCategoria(
+        context: Context,
+        antiga: String,
+        nova: String,
+    ) {
+        val destino = nova.trim().take(MAXIMO_CATEGORIA)
+        if (antiga.isBlank() || destino.isBlank()) return
+        guardar(
+            context,
+            carregar(context).map { salva ->
+                if (salva.categoria == antiga) {
+                    salva.copy(categoria = destino)
+                } else {
+                    salva
+                }
+            },
+        )
+    }
+
+    // Excluir a categoria nao apaga busca nenhuma: as
+    // buscas dela voltam pra Geral.
+    fun excluirCategoria(context: Context, categoria: String) {
+        if (categoria.isBlank()) return
+        guardar(
+            context,
+            carregar(context).map { salva ->
+                if (salva.categoria == categoria) {
+                    salva.copy(categoria = "")
+                } else {
+                    salva
+                }
+            },
+        )
+    }
+
+    // Guarda a ordem nova das buscas visiveis da
+    // categoria aberta, sem mexer na posicao das
+    // buscas das outras categorias.
+    fun reordenar(context: Context, idsVisiveisOrdenados: List<String>) {
+        val fila = ArrayDeque(idsVisiveisOrdenados)
+        val visiveis = idsVisiveisOrdenados.toSet()
+        val atuais = carregar(context)
+        val porId = atuais.associateBy { it.id }
+        guardar(
+            context,
+            atuais.map { salva ->
+                if (salva.id in visiveis) {
+                    porId[fila.removeFirst()] ?: salva
+                } else {
+                    salva
+                }
+            },
+        )
     }
 
     // INKVERSE pacote 208: restaurar backup soma as
@@ -470,6 +561,18 @@ fun AnimeFeedContent(
     var geracao by remember { mutableStateOf(0) }
     var renomeando by remember { mutableStateOf<BuscaSalvaFeed?>(null) }
     var excluindo by remember { mutableStateOf<BuscaSalvaFeed?>(null) }
+    // INKVERSE pacote 345: categoria aberta no Feed.
+    // Nulo e Todas; vazio e a Geral.
+    var categoriaSelecionada by remember {
+        mutableStateOf<String?>(null)
+    }
+    var movendo by remember { mutableStateOf<BuscaSalvaFeed?>(null) }
+    var renomeandoCategoria by remember {
+        mutableStateOf<String?>(null)
+    }
+    var excluindoCategoria by remember {
+        mutableStateOf<String?>(null)
+    }
 
     fun fonteDe(salva: BuscaSalvaFeed): FonteAnimeCarregada? {
         return estado.fontesCarregadas.firstOrNull { it.id == salva.fonteId }
@@ -614,6 +717,16 @@ fun AnimeFeedContent(
         BackHandler { voltar() }
     }
 
+    // INKVERSE pacote 345: categorias na ordem em que
+    // foram criadas, igual as abas do AniZen.
+    val categoriasFeed = buscas.map { it.categoria }
+        .filter { it.isNotBlank() }
+        .distinct()
+    val buscasVisiveis = when (val aberta = categoriaSelecionada) {
+        null -> buscas
+        else -> buscas.filter { it.categoria == aberta }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -690,12 +803,78 @@ fun AnimeFeedContent(
                 }
             }
         } else {
+            if (categoriasFeed.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        item(key = "feed-todas") {
+                            FilterChip(
+                                selected = categoriaSelecionada == null,
+                                onClick = { categoriaSelecionada = null },
+                                label = {
+                                    Text(stringResource(MR.strings.ink_todas))
+                                },
+                            )
+                        }
+                        item(key = "feed-geral") {
+                            FilterChip(
+                                selected = categoriaSelecionada == "",
+                                onClick = { categoriaSelecionada = "" },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            MR.strings.ink_feed_geral,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                        items(categoriasFeed, key = { it }) { categoria ->
+                            FilterChip(
+                                selected = categoriaSelecionada == categoria,
+                                onClick = {
+                                    categoriaSelecionada = categoria
+                                },
+                                label = { Text(categoria) },
+                            )
+                        }
+                    }
+                    val aberta = categoriaSelecionada
+                    if (!aberta.isNullOrBlank()) {
+                        IconButton(
+                            onClick = { renomeandoCategoria = aberta },
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Edit,
+                                contentDescription = stringResource(
+                                    MR.strings.action_rename_category,
+                                ),
+                            )
+                        }
+                        IconButton(
+                            onClick = { excluindoCategoria = aberta },
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Delete,
+                                contentDescription = stringResource(
+                                    MR.strings.ink_excluir_categoria,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = buscas.size.toString() +
+                    text = buscasVisiveis.size.toString() +
                         " busca(s) salva(s)" +
                         if (atualizando) " - atualizando..." else "",
                     style = MaterialTheme.typography.bodySmall,
@@ -724,47 +903,96 @@ fun AnimeFeedContent(
                     }
                 }
             }
+            val estadoListaFeed = rememberLazyListState()
+            val estadoArrastarFeed = rememberReorderableLazyListState(
+                estadoListaFeed,
+            ) { de, para ->
+                val deIndice = buscasVisiveis.indexOfFirst {
+                    it.id == de.key
+                }
+                val paraIndice = buscasVisiveis.indexOfFirst {
+                    it.id == para.key
+                }
+                if (deIndice != -1 && paraIndice != -1) {
+                    val visiveis = buscasVisiveis.toMutableList()
+                    visiveis.add(paraIndice, visiveis.removeAt(deIndice))
+                    val fila = ArrayDeque(visiveis)
+                    val idsVisiveis = visiveis.map { it.id }.toSet()
+                    buscas = buscas.map { salva ->
+                        if (salva.id in idsVisiveis) {
+                            fila.removeFirst()
+                        } else {
+                            salva
+                        }
+                    }
+                    AnimeFeed.reordenar(
+                        context,
+                        visiveis.map { it.id },
+                    )
+                }
+            }
             LazyColumn(
+                state = estadoListaFeed,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
             ) {
-                items(buscas, key = { it.id }) { salva ->
+                if (buscasVisiveis.isEmpty()) {
+                    item(key = "feed-categoria-vazia") {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_feed_categoria_vazia,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
+                    }
+                }
+                items(buscasVisiveis, key = { it.id }) { salva ->
                     val fonte = fonteDe(salva)
-                    GrupoFeed(
-                        salva = salva,
-                        fonte = fonte,
-                        resultado = resultados[salva.id],
-                        podeLiberar = fonte != null &&
-                            resultados[salva.id]?.aviso != null &&
-                            resultados[salva.id]?.animes.isNullOrEmpty(),
-                        onLiberar = {
-                            liberadas = liberadas + salva.id
-                            atualizar(buscas)
-                        },
-                        onTentarDeNovo = { atualizar(buscas) },
-                        onAbrirFonte = {
-                            if (fonte != null) {
-                                if (!modoAnonimoAtivo(context)) {
-                                    estado.ultimaFonteId = fonte.id
+                    ReorderableItem(
+                        state = estadoArrastarFeed,
+                        key = salva.id,
+                    ) {
+                        GrupoFeed(
+                            arrastar = Modifier.draggableHandle(),
+                            onMoverCategoria = { movendo = salva },
+                            salva = salva,
+                            fonte = fonte,
+                            resultado = resultados[salva.id],
+                            podeLiberar = fonte != null &&
+                                resultados[salva.id]?.aviso != null &&
+                                resultados[salva.id]?.animes.isNullOrEmpty(),
+                            onLiberar = {
+                                liberadas = liberadas + salva.id
+                                atualizar(buscas)
+                            },
+                            onTentarDeNovo = { atualizar(buscas) },
+                            onAbrirFonte = {
+                                if (fonte != null) {
+                                    if (!modoAnonimoAtivo(context)) {
+                                        estado.ultimaFonteId = fonte.id
+                                    }
+                                    AnimeFontes.registrarUltimaFonte(
+                                        context,
+                                        fonte.id,
+                                    )
+                                    navigator.push(AnimeSourceRoute(fonte.id))
                                 }
-                                AnimeFontes.registrarUltimaFonte(
-                                    context,
-                                    fonte.id,
+                            },
+                            onRenomear = { renomeando = salva },
+                            onExcluir = { excluindo = salva },
+                            onAbrirAnime = { anime ->
+                                AnimeFontes.lembrarAnime(salva.fonteId, anime)
+                                navigator.push(
+                                    AnimeDetailsRoute(salva.fonteId, anime.url),
                                 )
-                                navigator.push(AnimeSourceRoute(fonte.id))
-                            }
-                        },
-                        onRenomear = { renomeando = salva },
-                        onExcluir = { excluindo = salva },
-                        onAbrirAnime = { anime ->
-                            AnimeFontes.lembrarAnime(salva.fonteId, anime)
-                            navigator.push(
-                                AnimeDetailsRoute(salva.fonteId, anime.url),
-                            )
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -814,6 +1042,146 @@ fun AnimeFeedContent(
             },
         )
     }
+
+    // INKVERSE pacote 345: mover a busca salva pra
+    // outra categoria, com criar categoria nova no
+    // mesmo dialogo, igual ao AniZen.
+    movendo?.let { salva ->
+        var nomeNovaCategoria by remember(salva.id) {
+            mutableStateOf("")
+        }
+        AlertDialog(
+            onDismissRequest = { movendo = null },
+            title = {
+                Text(stringResource(MR.strings.ink_feed_mover_categoria))
+            },
+            text = {
+                Column {
+                    TextButton(
+                        onClick = {
+                            AnimeFeed.moverParaCategoria(
+                                context,
+                                salva.id,
+                                "",
+                            )
+                            buscas = AnimeFeed.carregar(context)
+                            movendo = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(MR.strings.ink_feed_geral))
+                    }
+                    categoriasFeed.forEach { categoria ->
+                        TextButton(
+                            onClick = {
+                                AnimeFeed.moverParaCategoria(
+                                    context,
+                                    salva.id,
+                                    categoria,
+                                )
+                                buscas = AnimeFeed.carregar(context)
+                                movendo = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(categoria)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = nomeNovaCategoria,
+                        onValueChange = { nomeNovaCategoria = it },
+                        label = {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_feed_nova_categoria,
+                                ),
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val destino = nomeNovaCategoria.trim().take(40)
+                        AnimeFeed.moverParaCategoria(
+                            context,
+                            salva.id,
+                            destino,
+                        )
+                        buscas = AnimeFeed.carregar(context)
+                        categoriaSelecionada = destino
+                        movendo = null
+                    },
+                    enabled = nomeNovaCategoria.isNotBlank(),
+                ) {
+                    Text(stringResource(MR.strings.ink_salvar))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { movendo = null }) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
+
+    renomeandoCategoria?.let { categoria ->
+        DialogoNomeBuscaFeed(
+            titulo = stringResource(MR.strings.action_rename_category),
+            nomeInicial = categoria,
+            textoConfirmar = stringResource(MR.strings.ink_salvar),
+            descricao = null,
+            rotulo = stringResource(MR.strings.ink_feed_nome_categoria),
+            onSalvar = { novoNome ->
+                AnimeFeed.renomearCategoria(
+                    context,
+                    categoria,
+                    novoNome,
+                )
+                buscas = AnimeFeed.carregar(context)
+                categoriaSelecionada = novoNome.trim().take(40)
+                renomeandoCategoria = null
+            },
+            onFechar = { renomeandoCategoria = null },
+        )
+    }
+
+    excluindoCategoria?.let { categoria ->
+        AlertDialog(
+            onDismissRequest = { excluindoCategoria = null },
+            title = {
+                Text(stringResource(MR.strings.ink_excluir_categoria))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        MR.strings.ink_feed_excluir_categoria_texto,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        AnimeFeed.excluirCategoria(context, categoria)
+                        buscas = AnimeFeed.carregar(context)
+                        categoriaSelecionada = null
+                        excluindoCategoria = null
+                    },
+                ) {
+                    Text(stringResource(MR.strings.ink_excluir))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { excluindoCategoria = null }) {
+                    Text(stringResource(MR.strings.ink_cancelar))
+                }
+            },
+        )
+    }
 }
 
 // Uma pagina da busca salva na fonte dela, igual a tela da
@@ -849,6 +1217,8 @@ private suspend fun buscarNaFonteFeed(
 
 @Composable
 private fun GrupoFeed(
+    arrastar: Modifier,
+    onMoverCategoria: () -> Unit,
     salva: BuscaSalvaFeed,
     fonte: FonteAnimeCarregada?,
     resultado: ResultadoFeed?,
@@ -903,6 +1273,14 @@ private fun GrupoFeed(
                 .padding(top = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.DragHandle,
+                contentDescription = stringResource(
+                    MR.strings.ink_feed_arrastar_busca,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = arrastar.padding(end = 8.dp),
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = salva.nome,
@@ -959,6 +1337,25 @@ private fun GrupoFeed(
                         onClick = {
                             menuAberto = false
                             onRenomear()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_feed_mover_categoria,
+                                ),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.BookmarkAdd,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuAberto = false
+                            onMoverCategoria()
                         },
                     )
                     DropdownMenuItem(
@@ -1143,6 +1540,7 @@ fun DialogoNomeBuscaFeed(
     descricao: String?,
     onSalvar: (String) -> Unit,
     onFechar: () -> Unit,
+    rotulo: String? = null,
 ) {
     var nome by remember(nomeInicial) { mutableStateOf(nomeInicial) }
     AlertDialog(
@@ -1161,7 +1559,12 @@ fun DialogoNomeBuscaFeed(
                 OutlinedTextField(
                     value = nome,
                     onValueChange = { nome = it },
-                    label = { Text(stringResource(MR.strings.ink_nome_no_feed)) },
+                    label = {
+                        Text(
+                            rotulo
+                                ?: stringResource(MR.strings.ink_nome_no_feed),
+                        )
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.BookmarkAdd,

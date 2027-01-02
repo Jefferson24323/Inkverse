@@ -9,6 +9,8 @@
 
 ## Português
 
+- O Feed agora tem categorias, igual a organizar em pastas: crie categorias pras suas buscas salvas, mova cada busca pra categoria que quiser pelo menu dela e arraste pela alça pra deixar na ordem que preferir. Excluir uma categoria não apaga busca nenhuma.
+
 - A aba Atualizações não sobrepõe mais mangá e anime ao trocar entre Mangás e Animes: a lista aparece na hora, sem piscar nem misturar os dois lados, mesmo com a biblioteca atualizando.
 
 - O contador de adicionar em lote agora mostra só os títulos novos que vão entrar de verdade na biblioteca, sem contar os que você já tinha salvo: selecionar muitos títulos não promete mais adicionar todos de uma vez.
@@ -26,6 +28,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- The Feed now has categories, like organizing into folders: create categories for your saved searches, move each search to the category you want from its menu and drag by the handle to keep the order you prefer. Deleting a category deletes no search.
 
 - The Updates tab no longer overlaps manga and anime when switching between Manga and Anime: the list shows right away, without flickering or mixing both sides, even while the library is updating.
 
