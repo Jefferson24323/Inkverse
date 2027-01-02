@@ -1,10 +1,13 @@
 package eu.kanade.tachiyomi.ui.more
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.runtime.Immutable
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -24,6 +27,7 @@ import eu.kanade.tachiyomi.network.newCachelessCallWithProgress
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.storage.saveTo
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,7 +37,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.i18n.MR
 import java.io.File
 import java.security.MessageDigest
 
@@ -168,8 +174,29 @@ class NewUpdateScreenModel(
     }
 
     fun installUpdate() {
+        // INKVERSE pacote 331: sem a permissao de instalar
+        // apps desconhecidos o instalador nem abre. Avisar
+        // em portugues e abrir a tela da permissao na hora,
+        // igual a extensao (pacote 255). A instalacao em si
+        // continua sempre com a confirmacao do Android.
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            context.toast(
+                context.stringResource(MR.strings.ink_atualizacao_permitir_instalar),
+            )
+            val permissao = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                "package:${context.packageName}".toUri(),
+            ).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivityOrToast(permissao)
+            return
+        }
+        val uri = apkFile.getUriCompat(context)
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(apkFile.getUriCompat(context), ExtensionInstaller.APK_MIME)
+            setDataAndType(uri, ExtensionInstaller.APK_MIME)
+            clipData = ClipData.newUri(context.contentResolver, "update", uri)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
         }
         context.startActivityOrToast(intent)

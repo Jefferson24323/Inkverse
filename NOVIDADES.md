@@ -5,27 +5,16 @@
      "novidades" vazio, o Montar usa este arquivo sozinho
      e limpa a lista depois de publicar a release. -->
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 <!-- ate-pacote: 236 -->
 
 ## Português
 
+- Instalação sempre com a sua confirmação: saiu a permissão que fazia o Play Protect bloquear a nova versão como app nocivo. Extensão e atualização agora sempre mostram a tela de confirmação do Android, e a tela da nova versão explica o aviso do Play Protect.
+
 - Atualizações de mangá e anime na mesma tela: capítulo novo e episódio novo aparecem juntos na aba Atualizações, com selo de mangá ou anime, sem precisar trocar de lugar pra ver o que o contador anuncia.
 
 ## English
+
+- Installing always asks for your confirmation: the permission that made Play Protect block the new version as a harmful app is gone. Extensions and updates now always show the Android confirmation screen, and the new version screen explains the Play Protect warning.
 
 - Manga and anime updates on the same screen: new chapters and new episodes show together in the Updates tab, with a manga or anime badge, with no need to switch places to see what the counter announces.

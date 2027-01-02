@@ -123,6 +123,8 @@ fun NewUpdateScreen(
                 Text(text = stringResource(MR.strings.ink_atualizacao_sha256, sha256.take(16)))
             }
             Spacer(modifier = Modifier.padding(top = MaterialTheme.padding.small))
+            Text(text = stringResource(MR.strings.ink_atualizacao_play_protect))
+            Spacer(modifier = Modifier.padding(top = MaterialTheme.padding.small))
             MarkdownRender(
                 content = changelogInfo,
                 flavour = remember { GFMFlavourDescriptor() },

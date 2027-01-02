@@ -103,7 +103,10 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
             try {
                 val installParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    // INKVERSE pacote 331: confirmacao sempre.
+                    // Sem acao do usuario era o que o Play
+                    // Protect bloqueava como app nocivo.
+                    installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
                 }
                 activeSession = entry to packageInstaller.createSession(installParams)
                 val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()

@@ -2372,6 +2372,8 @@
     <string name="ink_atualizacao_data">Published: %1$s</string>
     <string name="ink_atualizacao_tamanho">Download size: %1$s MB</string>
     <string name="ink_atualizacao_sha256">SHA-256 verified before installing: %1$s…</string>
+    <string name="ink_atualizacao_play_protect">INKVERSE is outside the Play Store, so Android may warn when installing. Installing always asks for your confirmation. If Play Protect warns, tap More details and then Install anyway; you do not need to turn the protection off.</string>
+    <string name="ink_atualizacao_permitir_instalar">Allow INKVERSE to install apps on the next screen, then come back and tap Install again.</string>
     <string name="ink_historico_versoes">Version history</string>
     <string name="ink_historico_versoes_sub">Versions and release notes inside the app</string>
     <string name="ink_historico_erro">Could not load the version history. Check your connection.</string>

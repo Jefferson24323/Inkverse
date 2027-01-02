@@ -4213,3 +4213,22 @@ texto novo, sem NOVIDADES, sem migracao.
   anime na tela de manga, selo em cada
   item, mesmo filtro, aviso de outro
   lado fora, ver zera os dois numeros.
+
+## INKVERSE pacote 331
+- Play Protect bloqueando a v0.7.6
+  (print de 2027-01-01 23:14): o
+  manifesto declarava UPDATE_PACKAGES_
+  WITHOUT_USER_ACTION e o instalador
+  de extensoes pedia USER_ACTION_NOT_
+  REQUIRED. Permissao fora do
+  manifesto, extensao sempre com
+  confirmacao do Android, atualizacao
+  propria pedindo a permissao de
+  instalar so na hora com aviso em
+  portugues e ClipData, e a tela da
+  nova versao explicando o aviso do
+  Play Protect (Mais detalhes >
+  Instalar mesmo assim, sem desligar
+  a protecao). REQUEST_INSTALL_
+  PACKAGES continua: sem ela nao
+  instala extensao nem atualizacao.
