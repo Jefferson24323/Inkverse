@@ -3,7 +3,9 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +69,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,9 +87,13 @@ import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.rounded.DoneAll
+import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
+import mihon.icons.materialsymbols.roundedfilled.CheckCircle
+import mihon.icons.materialsymbols.roundedfilled.Favorite
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -149,7 +158,21 @@ private class AnimeBuscaGlobalEstado(
     val geracao = mutableStateOf(0)
     val iniciado = mutableStateOf(false)
     val lista = LazyListState()
+
+    // INKVERSE pacote 346: selecao em lote da busca
+    // global, igual ao favoritar em lote do AniZen.
+    // A chave junta fonte e endereco, pra selecao
+    // valer entre fontes sem misturar titulo igual
+    // de fonte diferente.
+    val selecionados = mutableStateOf<
+        Map<String, SelecionadoBuscaGlobal>,
+        >(emptyMap())
 }
+
+private data class SelecionadoBuscaGlobal(
+    val fonteId: Long,
+    val anime: SAnime,
+)
 
 private class AnimeBuscaGlobalEstadoViewModel(
     val estado: AnimeBuscaGlobalEstado,
@@ -230,6 +253,25 @@ fun AnimeBuscaGlobalContent(
     var buscando by estadoBusca.buscando
     var tarefa by estadoBusca.tarefa
     var geracao by estadoBusca.geracao
+    var selecionados by estadoBusca.selecionados
+    var salvandoSelecao by remember { mutableStateOf(false) }
+    var mostrarCategoriasSelecao by remember {
+        mutableStateOf(false)
+    }
+    var versaoSelo by remember { mutableStateOf(0) }
+    var bibliotecasPorFonte by remember {
+        mutableStateOf<Map<Long, EstadoBibliotecaAnime>>(
+            emptyMap(),
+        )
+    }
+    // INKVERSE pacote 346: contador so dos novos,
+    // sem dizer quantos ja estao salvos (343).
+    val novosSelecionados = selecionados.values.count { sel ->
+        val estadoFonte = bibliotecasPorFonte[sel.fonteId]
+        estadoFonte != null &&
+            sel.anime.url in estadoFonte.conferidas &&
+            sel.anime.url !in estadoFonte.naBiblioteca
+    }
 
     fun voltar() {
         tarefa?.cancel()
@@ -239,6 +281,73 @@ fun AnimeBuscaGlobalContent(
     fun abrirAnime(fonte: FonteAnimeCarregada, anime: SAnime) {
         AnimeFontes.lembrarAnime(fonte.id, anime)
         navigator.push(AnimeDetailsRoute(fonte.id, anime.url))
+    }
+
+    // INKVERSE pacote 346: segurar entra na selecao
+    // e tocar alterna, igual ao AniZen; adicionar
+    // reusa o mesmo caminho da selecao da fonte,
+    // com categorias e aviso so dos novos (343).
+    fun alternarSelecao(fonte: FonteAnimeCarregada, anime: SAnime) {
+        val chave = fonte.id.toString() + ":" + anime.url
+        selecionados = if (chave in selecionados) {
+            selecionados - chave
+        } else {
+            selecionados + (
+                chave to SelecionadoBuscaGlobal(
+                    fonteId = fonte.id,
+                    anime = anime,
+                )
+                )
+        }
+    }
+
+    fun salvarSelecionados(categoriaIds: Set<Long> = emptySet()) {
+        if (salvandoSelecao) return
+        val escolhidos = selecionados.values.toList()
+        if (escolhidos.isEmpty()) return
+        salvandoSelecao = true
+        escopo.launch {
+            var novos = 0
+            try {
+                escolhidos.forEach { sel ->
+                    if (AnimeBanco.adicionarBibliotecaComCategorias(
+                            context,
+                            sel.fonteId,
+                            sel.anime,
+                            categoriaIds,
+                        )
+                    ) {
+                        novos++
+                    }
+                }
+                context.toast(
+                    when {
+                        novos > 0 -> context.stringResource(
+                            MR.strings
+                                .ink_novos_adicionados_biblioteca,
+                            novos,
+                        )
+                        categoriaIds.isNotEmpty() ->
+                            context.stringResource(
+                                MR.strings.ink_categorias_salvas,
+                            )
+                        else -> context.stringResource(
+                            MR.strings.ink_nenhum_novo_adicionar,
+                        )
+                    },
+                )
+                selecionados = emptyMap()
+                versaoSelo++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                context.toast(
+                    "Não deu pra salvar na biblioteca. Tente de novo.",
+                )
+            } finally {
+                salvandoSelecao = false
+            }
+        }
     }
 
     fun executarBusca(
@@ -417,7 +526,15 @@ fun AnimeBuscaGlobalContent(
     // cancela mais a busca; ela cancela ao voltar
     // de vez (voltar) ou no Cancelar do progresso.
 
-    BackHandler { voltar() }
+    // INKVERSE pacote 346: voltar limpa a selecao
+    // antes de sair da busca, igual ao AniZen.
+    BackHandler {
+        if (selecionados.isNotEmpty()) {
+            selecionados = emptyMap()
+        } else {
+            voltar()
+        }
+    }
 
     val prontas = resultados.count { !it.carregando }
     // INKVERSE pacote 103: o filtro dublado/
@@ -727,7 +844,7 @@ fun AnimeBuscaGlobalContent(
                 }
                 LazyColumn(
                     state = estadoBusca.lista,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(
                         bottom = contentPadding
                             .calculateBottomPadding() + 16.dp,
@@ -738,6 +855,26 @@ fun AnimeBuscaGlobalContent(
                         key = { it.fonte.id },
                     ) { resultado ->
                         GrupoBuscaGlobal(
+                            versaoSelo = versaoSelo,
+                            modoSelecao = selecionados.isNotEmpty(),
+                            selecionados = selecionados.keys,
+                            onAlternarSelecao = { anime ->
+                                alternarSelecao(resultado.fonte, anime)
+                            },
+                            onEstadoBiblioteca = { estadoFonte ->
+                                if (
+                                    bibliotecasPorFonte[
+                                        resultado.fonte.id,
+                                    ] != estadoFonte
+                                ) {
+                                    bibliotecasPorFonte =
+                                        bibliotecasPorFonte +
+                                        (
+                                            resultado.fonte.id to
+                                                estadoFonte
+                                            )
+                                }
+                            },
                             resultado = resultado,
                             onAbrirFonte = {
                                 if (!modoAnonimoAtivo(context)) {
@@ -761,13 +898,134 @@ fun AnimeBuscaGlobalContent(
                         )
                     }
                 }
+                if (selecionados.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_selecionados_contagem,
+                                selecionados.size,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { selecionados = emptyMap() },
+                            enabled = !salvandoSelecao,
+                        ) {
+                            Text(
+                                stringResource(
+                                    MR.strings.ink_limpar_selecao,
+                                ),
+                            )
+                        }
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme
+                            .surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding(),
+                        ) {
+                            Column(
+                                horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable(
+                                        enabled = !salvandoSelecao &&
+                                            novosSelecionados > 0,
+                                    ) {
+                                        salvarSelecionados()
+                                    }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                if (salvandoSelecao) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = MaterialSymbols
+                                            .RoundedFilled.Favorite,
+                                        contentDescription = null,
+                                        tint = MaterialTheme
+                                            .colorScheme.primary,
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(
+                                        MR.strings
+                                            .ink_adicionar_novos_biblioteca,
+                                        novosSelecionados,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.labelLarge,
+                                    color = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
+                            Column(
+                                horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable(
+                                        enabled = !salvandoSelecao,
+                                    ) {
+                                        mostrarCategoriasSelecao = true
+                                    }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                Icon(
+                                    imageVector =
+                                    MaterialSymbols.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        MR.strings.ink_categorias,
+                                    ),
+                                    style = MaterialTheme
+                                        .typography.labelLarge,
+                                    color = MaterialTheme
+                                        .colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (mostrarCategoriasSelecao) {
+        DialogoCategoriasAnime(
+            iniciais = emptySet(),
+            onSalvar = { escolhidas ->
+                salvarSelecionados(escolhidas)
+            },
+            onFechar = { mostrarCategoriasSelecao = false },
+        )
     }
 }
 
 @Composable
 private fun GrupoBuscaGlobal(
+    versaoSelo: Int,
+    modoSelecao: Boolean,
+    selecionados: Set<String>,
+    onAlternarSelecao: (SAnime) -> Unit,
+    onEstadoBiblioteca: (EstadoBibliotecaAnime) -> Unit,
     resultado: ResultadoBuscaGlobal,
     onAbrirFonte: () -> Unit,
     onAbrirAnime: (SAnime) -> Unit,
@@ -778,7 +1036,13 @@ private fun GrupoBuscaGlobal(
     val estadoBiblioteca = estadoBibliotecaAnime(
         fonteId = fonte.id,
         animes = resultado.animes,
+        versao = versaoSelo,
     )
+    // INKVERSE pacote 346: o contador da selecao
+    // le as conferidas de cada fonte daqui.
+    LaunchedEffect(estadoBiblioteca) {
+        onEstadoBiblioteca(estadoBiblioteca)
+    }
     val urlsBiblioteca = estadoBiblioteca.naBiblioteca
     // INKVERSE pacote 192: ocultar o que ja esta na
     // biblioteca tambem na busca global, igual ao manga.
@@ -897,7 +1161,20 @@ private fun GrupoBuscaGlobal(
                             capasPersonalizadas[anime.url],
                             anime = anime,
                             naBiblioteca = anime.url in urlsBiblioteca,
-                            onClick = { onAbrirAnime(anime) },
+                            selecionado = (
+                                fonte.id.toString() +
+                                    ":" + anime.url
+                                ) in selecionados,
+                            onClick = {
+                                if (modoSelecao) {
+                                    onAlternarSelecao(anime)
+                                } else {
+                                    onAbrirAnime(anime)
+                                }
+                            },
+                            onLongClick = {
+                                onAlternarSelecao(anime)
+                            },
                         )
                     }
                 }
@@ -912,7 +1189,9 @@ private fun CapaBuscaGlobal(
     capaPersonalizada: String?,
     anime: SAnime,
     naBiblioteca: Boolean,
+    selecionado: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val degradeTitulo = Brush.verticalGradient(
         colors = listOf(
@@ -926,7 +1205,21 @@ private fun CapaBuscaGlobal(
             .aspectRatio(0.68f)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .then(
+                if (selecionado) {
+                    Modifier.border(
+                        width = 3.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val capa = capaPersonalizada ?: anime.thumbnail_url
@@ -981,6 +1274,17 @@ private fun CapaBuscaGlobal(
         if (naBiblioteca) {
             SeloNaBibliotecaAnime(
                 modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
+        if (selecionado) {
+            Icon(
+                imageVector = MaterialSymbols
+                    .RoundedFilled.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp),
             )
         }
     }

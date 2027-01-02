@@ -4497,3 +4497,25 @@ texto novo, sem NOVIDADES, sem migracao.
   idiomas. Manga sem Feed de buscas
   salvas, nao muda. Backup ainda nao
   leva a categoria.
+
+## INKVERSE pacote 346
+- Capa larga panorama no Feed e favoritar
+  em lote na busca global, proximo dele de
+  2027-01-02 continuando a fila registrada
+  do AniZen (339). AniZen conferido
+  (Apache 2.0, credito): botao de panorama
+  no Feed com capa larga 200dp 3:2 so
+  quando a imagem e larga, e selecao na
+  busca global segurando no resultado, com
+  adicionar em lote e categorias. Aqui o
+  Feed so tinha capa em pe e a busca global
+  nao tinha selecao. Entrou: botao de capa
+  larga no topo do Feed, escolha guardada
+  nascendo desligada; segurar na busca
+  global entra na selecao entre fontes,
+  tocar alterna, voltar limpa antes de
+  sair, barra de baixo adiciona em lote
+  com categorias reusando o adicionar da
+  fonte, contador so dos novos (343).
+  Textos novos nos tres idiomas. Manga
+  sem Feed de buscas salvas, nao muda.

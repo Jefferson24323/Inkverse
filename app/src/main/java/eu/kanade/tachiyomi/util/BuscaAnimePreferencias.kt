@@ -19,6 +19,7 @@ object BuscaAnimePreferencias {
     private const val PREFS = "inkverse_busca_anime"
     private const val CHAVE_INCLUIR_18 = "incluir_fontes_18"
     private const val CHAVE_SOMENTE_FIXADAS = "somente_fixadas"
+    private const val CHAVE_FEED_PANORAMA = "feed_capa_panorama"
 
     fun incluirFontes18(context: Context): Boolean {
         return prefs(context).getBoolean(CHAVE_INCLUIR_18, true)
@@ -41,6 +42,17 @@ object BuscaAnimePreferencias {
 
     fun definirSomenteFixadas(context: Context, somente: Boolean) {
         prefs(context).edit().putBoolean(CHAVE_SOMENTE_FIXADAS, somente).apply()
+    }
+
+    // INKVERSE pacote 346: capa larga panorama no Feed,
+    // igual ao botao de panorama do AniZen. Nasce
+    // desligada; a escolha fica guardada.
+    fun capaPanoramaFeed(context: Context): Boolean {
+        return prefs(context).getBoolean(CHAVE_FEED_PANORAMA, false)
+    }
+
+    fun definirCapaPanoramaFeed(context: Context, panorama: Boolean) {
+        prefs(context).edit().putBoolean(CHAVE_FEED_PANORAMA, panorama).apply()
     }
 
     fun preferenciaIncluirFontes18(context: Context): Preference<Boolean> {

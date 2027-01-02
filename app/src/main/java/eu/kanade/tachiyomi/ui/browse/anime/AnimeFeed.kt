@@ -82,6 +82,7 @@ import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Newspaper
+import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.Refresh
 import org.json.JSONArray
 import org.json.JSONObject
@@ -573,6 +574,13 @@ fun AnimeFeedContent(
     var excluindoCategoria by remember {
         mutableStateOf<String?>(null)
     }
+    // INKVERSE pacote 346: capa larga panorama no
+    // Feed, igual ao AniZen, escolha guardada.
+    var capaPanorama by remember {
+        mutableStateOf(
+            BuscaAnimePreferencias.capaPanoramaFeed(context),
+        )
+    }
 
     fun fonteDe(salva: BuscaSalvaFeed): FonteAnimeCarregada? {
         return estado.fontesCarregadas.firstOrNull { it.id == salva.fonteId }
@@ -755,6 +763,25 @@ fun AnimeFeedContent(
                     text = stringResource(MR.strings.ink_novidades_das_buscas_salvas),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(
+                onClick = {
+                    capaPanorama = !capaPanorama
+                    BuscaAnimePreferencias
+                        .definirCapaPanoramaFeed(context, capaPanorama)
+                },
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Photo,
+                    contentDescription = stringResource(
+                        MR.strings.ink_feed_capa_panorama,
+                    ),
+                    tint = if (capaPanorama) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
             IconButton(
@@ -958,6 +985,7 @@ fun AnimeFeedContent(
                         key = salva.id,
                     ) {
                         GrupoFeed(
+                            panorama = capaPanorama,
                             arrastar = Modifier.draggableHandle(),
                             onMoverCategoria = { movendo = salva },
                             salva = salva,
@@ -1217,6 +1245,7 @@ private suspend fun buscarNaFonteFeed(
 
 @Composable
 private fun GrupoFeed(
+    panorama: Boolean,
     arrastar: Modifier,
     onMoverCategoria: () -> Unit,
     salva: BuscaSalvaFeed,
@@ -1435,6 +1464,7 @@ private fun GrupoFeed(
                 ) {
                     items(animesVisiveis, key = { it.url }) { anime ->
                         CapaFeed(
+                            panorama = panorama,
                             fonteId = salva.fonteId,
                             capaPersonalizada =
                             capasPersonalizadas[anime.url],
@@ -1451,6 +1481,7 @@ private fun GrupoFeed(
 
 @Composable
 private fun CapaFeed(
+    panorama: Boolean,
     fonteId: Long,
     capaPersonalizada: String?,
     anime: SAnime,
@@ -1463,10 +1494,18 @@ private fun CapaFeed(
             Color.Black.copy(alpha = 0.85f),
         ),
     )
+    val capa = capaPersonalizada
+        ?: runCatching { anime.thumbnail_url }.getOrNull()
+    // INKVERSE pacote 346: panorama so alarga a capa
+    // cuja imagem e larga de verdade, igual ao
+    // AniZen; capa em pe continua no formato livro.
+    var capaLarga by remember(capa, panorama) {
+        mutableStateOf(false)
+    }
     Box(
         modifier = Modifier
-            .width(112.dp)
-            .aspectRatio(0.68f)
+            .width(if (capaLarga) 200.dp else 112.dp)
+            .aspectRatio(if (capaLarga) 1.5f else 0.68f)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
@@ -1490,6 +1529,11 @@ private fun CapaFeed(
                 error = ColorPainter(
                     MaterialTheme.colorScheme.surfaceVariant,
                 ),
+                onSuccess = { estado ->
+                    val tamanho = estado.painter.intrinsicSize
+                    capaLarga = panorama &&
+                        tamanho.width > tamanho.height
+                },
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

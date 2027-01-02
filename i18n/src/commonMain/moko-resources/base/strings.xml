@@ -1564,6 +1564,8 @@
     <string name="ink_feed_categoria_vazia">No saved search in this category yet.</string>
     <string name="ink_feed_excluir_categoria_texto">The category is removed and its saved searches go back to General. No search is deleted.</string>
     <string name="ink_feed_arrastar_busca">Drag to reorder</string>
+    <string name="ink_feed_capa_panorama">Wide cover in the Feed</string>
+    <string name="ink_selecionados_contagem">%1$d selected</string>
     <string name="ink_filler">filler</string>
     <string name="ink_filtrar">Filter</string>
     <string name="ink_filtrar_ordenar_e_visualizar">Filter, sort and display</string>

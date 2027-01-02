@@ -1371,6 +1371,8 @@
     <string name="ink_feed_categoria_vazia">Nenhuma busca salva nesta categoria ainda.</string>
     <string name="ink_feed_excluir_categoria_texto">A categoria sai e as buscas salvas dela voltam pra Geral. Nenhuma busca é apagada.</string>
     <string name="ink_feed_arrastar_busca">Arrastar pra reordenar</string>
+    <string name="ink_feed_capa_panorama">Capa larga no Feed</string>
+    <string name="ink_selecionados_contagem">%1$d selecionado(s)</string>
     <string name="ink_filler">filler</string>
     <string name="ink_filtrar">Filtrar</string>
     <string name="ink_filtrar_ordenar_e_visualizar">Filtrar, ordenar e visualizar</string>
