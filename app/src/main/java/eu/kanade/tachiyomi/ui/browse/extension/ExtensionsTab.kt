@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.ui.browse.extension
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +36,14 @@ fun extensionsTab(
 
     val updatesCount by extensionsViewModel.updatesCount.collectAsStateWithLifecycle()
     var privateExtensionToUninstall by remember { mutableStateOf<Extension.Installed?>(null) }
-    var showUnsupportedDialog by remember { mutableStateOf(false) }
+    var extensaoIncompativel by remember {
+        mutableStateOf<Extension.Available?>(null)
+    }
     val installExtension = { extension: Extension.Available ->
         if (extension.libVersion in ExtensionLoader.SUPPORTED_LIB_VERSIONS) {
             extensionsViewModel.installExtension(extension)
         } else {
-            showUnsupportedDialog = true
+            extensaoIncompativel = extension
         }
     }
 
@@ -114,9 +119,55 @@ fun extensionsTab(
                 )
             }
 
-            if (showUnsupportedDialog) {
+            extensaoIncompativel?.let { extension ->
                 UnsupportedExtensionDialog(
-                    onDismissRequest = { showUnsupportedDialog = false },
+                    extension = extension,
+                    onDismissRequest = { extensaoIncompativel = null },
+                )
+            }
+
+            // INKVERSE pacote 349: erro ao instalar
+            // inteiro, com tentar de novo da mesma
+            // loja, em vez do aviso cortado.
+            state.erroInstalacao?.let { falha ->
+                AlertDialog(
+                    title = {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_extensao_instalar_erro_titulo,
+                            ),
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(
+                                MR.strings.ink_extensao_instalar_erro_corpo,
+                                falha.extension.name,
+                                falha.extension.store.name,
+                                falha.extension.versionName,
+                                falha.message,
+                            ),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = extensionsViewModel::retryInstallError,
+                        ) {
+                            Text(
+                                text = stringResource(MR.strings.action_retry),
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = extensionsViewModel::dismissInstallError,
+                        ) {
+                            Text(
+                                text = stringResource(MR.strings.action_close),
+                            )
+                        }
+                    },
+                    onDismissRequest = extensionsViewModel::dismissInstallError,
                 )
             }
         },

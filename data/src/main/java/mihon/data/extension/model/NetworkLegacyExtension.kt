@@ -2,6 +2,7 @@ package mihon.data.extension.model
 
 import android.annotation.SuppressLint
 import eu.kanade.tachiyomi.extension.model.Extension
+import eu.kanade.tachiyomi.extension.model.extensionLibVersion
 import kotlinx.serialization.Serializable
 import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
@@ -32,7 +33,9 @@ data class NetworkLegacyExtension(
             pkgName = pkg,
             apkUrl = "$storeBaseUrl/apk/$apk",
             iconUrl = "$storeBaseUrl/icon/$pkg.png",
-            libVersion = version.substringBeforeLast('.').toDouble(),
+            // INKVERSE pacote 349: versao torta no
+            // catalogo antigo nao quebra a loja.
+            libVersion = extensionLibVersion(null, version) ?: 0.0,
             versionCode = code,
             versionName = version,
             lang = lang,

@@ -9,6 +9,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.api.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.extension.model.InstallStep
+import eu.kanade.tachiyomi.extension.util.ExtensionInstallFailure
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallReceiver
 import eu.kanade.tachiyomi.extension.util.ExtensionInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
@@ -287,7 +288,26 @@ class ExtensionManager(
     }
 
     fun cancelInstallUpdateExtension(extension: Extension) {
-        installer.cancelInstall(extension.pkgName)
+        when (extension) {
+            is Extension.Available -> installer.cancelInstall(extension)
+            is Extension.Installed -> installer.cancelInstall(extension.pkgName)
+        }
+    }
+
+    // INKVERSE pacote 349: falha com motivo inteiro
+    // pra tela mostrar em dialogo com tentar de novo.
+    val installFailure: StateFlow<ExtensionInstallFailure?>
+        get() = installer.installFailure
+
+    fun clearInstallFailure() {
+        installer.clearInstallFailure()
+    }
+
+    fun retryInstall(failure: ExtensionInstallFailure): Flow<InstallStep> {
+        return installer.downloadAndInstall(
+            failure.extension,
+            failure.isUpdateForPrivatelyInstalled,
+        )
     }
 
     /**

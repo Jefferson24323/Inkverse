@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.domain.extension.interactor.TrustExtension
 import eu.kanade.tachiyomi.extension.model.Extension
+import eu.kanade.tachiyomi.extension.model.extensionLibVersion
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
 import eu.kanade.tachiyomi.util.lang.Hash
@@ -51,7 +52,12 @@ internal object ExtensionLoader {
     private const val METADATA_EXTENSION_LIB = "tachiyomix.extensionLib"
     private const val METADATA_CONTENT_WARNING = "tachiyomix.contentWarning"
 
-    val SUPPORTED_LIB_VERSIONS = listOf(1.6)
+    // INKVERSE pacote 349: 1.4 de volta, igual ao
+    // Mihon que le essas extensoes. O Mihon atual
+    // tirou a 1.4 em 2026-12-07 e o INKVERSE
+    // herdou o corte, recusando extensao antiga
+    // de loja que funciona no Mihon dele.
+    val SUPPORTED_LIB_VERSIONS = listOf(1.4, 1.6)
 
     @Suppress("DEPRECATION")
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
@@ -101,6 +107,21 @@ internal object ExtensionLoader {
 
     fun getArchivePackageInfo(context: Context, file: File): PackageInfo? {
         return context.packageManager.getPackageArchiveInfo(file.absolutePath, PACKAGE_FLAGS)
+    }
+
+    // INKVERSE pacote 349: o instalador confere o APK
+    // baixado com as mesmas regras da carga, pra dizer
+    // o motivo certo antes de abrir o instalador.
+    fun isExtensionPackage(pkgInfo: PackageInfo): Boolean {
+        return isPackageAnExtension(pkgInfo)
+    }
+
+    fun libVersion(pkgInfo: PackageInfo): Double? {
+        val metaData = pkgInfo.applicationInfo?.metaData
+        return extensionLibVersion(
+            metaData?.get(METADATA_EXTENSION_LIB),
+            pkgInfo.versionName,
+        )
     }
 
     /**
@@ -343,11 +364,15 @@ internal object ExtensionLoader {
             return notLoaded(Extension.NotLoaded.Reason.Malformed)
         }
 
-        // Validate lib version
-        val libVersion = metaData.getFloat(METADATA_EXTENSION_LIB)
-            .takeUnless { it == 0.0f }
-            ?.toString()
-            ?.toDouble()
+        // Validate lib version. INKVERSE pacote 349:
+        // metadata pode vir numero ou texto e extensao
+        // antiga da lib 1.4 as vezes nao traz metadata;
+        // ai vale a versao do APK, como no Mihon de
+        // antes e no AniZen.
+        val libVersion = extensionLibVersion(
+            metaData.get(METADATA_EXTENSION_LIB),
+            versionName,
+        )
         if (libVersion == null || libVersion !in SUPPORTED_LIB_VERSIONS) {
             logcat(LogPriority.WARN) {
                 "Lib version is $libVersion, while only version(s) ${SUPPORTED_LIB_VERSIONS.joinToString()} are supported"

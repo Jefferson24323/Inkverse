@@ -736,6 +736,7 @@ private fun ExtensionTrustDialog(
 
 @Composable
 fun UnsupportedExtensionDialog(
+    extension: Extension.Available? = null,
     onDismissRequest: () -> Unit,
 ) {
     AlertDialog(
@@ -743,7 +744,22 @@ fun UnsupportedExtensionDialog(
             Text(text = stringResource(MR.strings.ext_unsupported))
         },
         text = {
-            Text(text = stringResource(MR.strings.ext_unsupported_install_message))
+            // INKVERSE pacote 349: dizer qual extensao,
+            // de qual loja, qual lib ela pede e quais o
+            // app aceita, em vez da frase generica.
+            Text(
+                text = if (extension != null) {
+                    stringResource(
+                        MR.strings.ink_extensao_lib_incompativel_catalogo,
+                        extension.name,
+                        extension.store.name,
+                        extension.versionName,
+                        extension.libVersion.toString(),
+                    )
+                } else {
+                    stringResource(MR.strings.ext_unsupported_install_message)
+                },
+            )
         },
         confirmButton = {
             TextButton(onClick = onDismissRequest) {

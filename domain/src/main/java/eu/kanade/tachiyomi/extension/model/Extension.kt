@@ -5,6 +5,7 @@ import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.model.languageOf
+import kotlin.math.round
 
 sealed interface Extension {
 
@@ -139,4 +140,35 @@ sealed interface Extension {
             data class Failed(val message: String, val stackTrace: String) : Reason
         }
     }
+}
+
+// INKVERSE pacote 349: a lib da extensao de manga
+// chega de varios jeitos ("1.6" no catalogo novo,
+// 16 em loja que usa o formato inteiro, numero ou
+// texto no metadata do APK, e extensao antiga da
+// lib 1.4 as vezes sem metadata nenhum). Ler tudo
+// do mesmo jeito, com a versao do APK de reserva,
+// igual ao Mihon de antes e ao AniZen. Devolve
+// null quando nao da pra saber, em vez de quebrar
+// a leitura da loja inteira.
+fun extensionLibVersion(raw: Any?, versionName: String? = null): Double? {
+    fun parse(text: String?): Double? {
+        val clean = text?.trim()?.removePrefix("v")?.removePrefix("V")
+            ?.takeIf { it.isNotEmpty() } ?: return null
+        val asInt = clean.toIntOrNull()
+        if (asInt != null) {
+            return if (asInt >= 10) asInt / 10.0 else asInt.toDouble()
+        }
+        val parts = clean.split('.', '-', '_', ' ')
+            .mapNotNull { it.toIntOrNull() }
+        if (parts.isEmpty()) return null
+        val value = if (parts.size == 1) {
+            parts[0].toDouble()
+        } else {
+            parts[0] + parts[1] / 10.0
+        }
+        return round(value * 10) / 10
+    }
+    return parse(raw?.toString())
+        ?: parse(versionName?.substringBeforeLast('.', ""))
 }

@@ -52,10 +52,21 @@ private data class LeituraLoja(
     val falha: String?,
 )
 
+// INKVERSE pacote 349: falha ao instalar extensao
+// de anime com a extensao guardada, pro dialogo
+// com motivo inteiro e tentar de novo da mesma
+// loja, igual ao manga.
+data class ErroInstalacaoExtensaoAnime(
+    val extensao: ExtensaoAnime,
+    val mensagem: String,
+)
+
 /** Estado compartilhado entre as abas Fontes e Extensões de anime. */
 class AnimeCatalogoState {
     var carregando by mutableStateOf(true)
     var erro by mutableStateOf<String?>(null)
+    var erroInstalacao by
+        mutableStateOf<ErroInstalacaoExtensaoAnime?>(null)
     var extensoes by mutableStateOf<List<ExtensaoAnime>>(emptyList())
     var instaladas by mutableStateOf<Map<String, String>>(emptyMap())
     var assinaturasPorPacote by mutableStateOf<Map<String, List<String>>>(emptyMap())
@@ -473,21 +484,53 @@ class AnimeCatalogoState {
 
     fun instalar(context: Context, escopo: CoroutineScope, extensao: ExtensaoAnime) {
         if (extensao.conflitoAssinatura) {
-            erro = extensao.nome + ": a versão nova está em outra loja, com " +
-                "assinatura diferente da instalada. O Android não aceita " +
-                "atualizar por cima; desinstale a extensão antes e instale " +
-                "de novo pela loja."
+            erroInstalacao = ErroInstalacaoExtensaoAnime(
+                extensao = extensao,
+                mensagem = extensao.nome + " (" + extensao.repositorio +
+                    ", versão " + extensao.versao + ") já está instalada " +
+                    "com a assinatura de outra loja. O Android não " +
+                    "aceita atualizar por cima; desinstale a atual " +
+                    "antes ou atualize pela mesma loja de antes.",
+            )
             return
         }
-        baixando = baixando + extensao.pacote
+        // INKVERSE pacote 349: lib fora de 12 a 17 nem
+        // baixa; o dialogo diz qual e e quais aceita.
+        val partesVersao = extensao.versao.split('.')
+            .mapNotNull { it.toIntOrNull() }
+        val libCatalogo = when {
+            partesVersao.size >= 2 && partesVersao[0] == 1 &&
+                partesVersao[1] in 12..17 -> partesVersao[1].toDouble()
+            partesVersao.isNotEmpty() -> partesVersao[0].toDouble()
+            else -> null
+        }
+        if (libCatalogo != null && (libCatalogo < 12.0 || libCatalogo >= 18.0)) {
+            erroInstalacao = ErroInstalacaoExtensaoAnime(
+                extensao = extensao,
+                mensagem = extensao.nome + " (" + extensao.repositorio +
+                    ", versão " + extensao.versao + ") foi feita pra " +
+                    "biblioteca de extensões " +
+                    libCatalogo.toInt() + ", e o INKVERSE aceita da " +
+                    "12 à 17. Atualizar o app ou esperar uma versão " +
+                    "mais nova da extensão pode ajudar.",
+            )
+            return
+        }
+        erroInstalacao = null
+        val chave = chaveInstalacaoAnime(extensao)
+        baixando = baixando + chave
         escopo.launch {
             try {
                 withContext(Dispatchers.IO) { baixarEInstalar(context, extensao) }
             } catch (e: Exception) {
-                erro = e.message?.takeIf { it.isNotBlank() }
-                    ?: "Falha ao baixar " + extensao.nome + ". Tente de novo."
+                erroInstalacao = ErroInstalacaoExtensaoAnime(
+                    extensao = extensao,
+                    mensagem = e.message?.takeIf { it.isNotBlank() }
+                        ?: "Falha ao baixar " + extensao.nome +
+                        " (" + extensao.repositorio + "). Tente de novo.",
+                )
             }
-            baixando = baixando - extensao.pacote
+            baixando = baixando - chave
         }
     }
 

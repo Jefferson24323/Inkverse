@@ -4567,3 +4567,29 @@ texto novo, sem NOVIDADES, sem migracao.
   qualidade perto do fim, sem baixar
   arquivo nem marcar assistido.
   Textos novos nos tres idiomas.
+
+## INKVERSE pacote 349
+- Erro ao instalar extensao claro, com tentar
+  de novo, e compatibilidade igual a do Mihon
+  dele, dos prints de 2027-01-02. A identidade
+  da instalacao era so o pacote: duas copias
+  da mesma extensao, de lojas diferentes,
+  dividiam estado, arquivo e id, as duas
+  Pendente e uma cancelando a outra. Agora e
+  loja + pacote no manga e loja + pacote +
+  endereco no anime. O motivo saia num toast
+  cortado, com arquivo ilegivel e assinatura
+  errada na mesma frase; agora o APK baixado
+  e conferido nos dois lados separando cada
+  causa, com nome, loja, versao, esperado e
+  achado, HTTP com codigo e rede, e o erro
+  aparece inteiro em dialogo com Tentar de
+  novo da mesma loja e Fechar, tambem na
+  recusa do instalador do Android. A lib de
+  manga 1.4 voltou junto da 1.6, igual ao
+  Mihon que le essas extensoes, com leitura
+  robusta do metadata e do catalogo; a de
+  anime segue 12 a 17, conferida tambem na
+  instalacao. AniZen conferido (Apache 2.0,
+  credito). Https, assinatura e confirmacao
+  do Android sem afrouxar.

@@ -16,6 +16,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.extension.model.InstallStep
+import eu.kanade.tachiyomi.extension.util.ExtensionInstallFailure
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.Dispatchers
@@ -65,8 +66,28 @@ class ExtensionsViewModel(
 
     private val isRefreshing = MutableStateFlow(false)
 
+    // INKVERSE pacote 349: estado por loja + pacote,
+    // pra copia de outra loja nao mostrar Pendente
+    // junto. A instalada acha a atualizacao dela pelo
+    // pacote, qualquer que seja a loja escolhida.
+    private fun chaveDownload(extension: Extension): String {
+        return when (extension) {
+            is Extension.Available ->
+                extension.store.indexUrl + "|" + extension.pkgName
+            is Extension.Installed ->
+                (extension.store?.indexUrl ?: "") + "|" + extension.pkgName
+        }
+    }
+
     private fun extensionMapper(map: Map<String, InstallStep>): (Extension) -> ExtensionUiModel.Item = {
-        ExtensionUiModel.Item(it, map[it.pkgName] ?: InstallStep.Idle)
+        val passo = map[chaveDownload(it)] ?: if (it is Extension.Installed) {
+            map.entries.firstOrNull { entrada ->
+                entrada.key.endsWith("|" + it.pkgName)
+            }?.value
+        } else {
+            null
+        }
+        ExtensionUiModel.Item(it, passo ?: InstallStep.Idle)
     }
 
     @Suppress("LocalVariableName")
@@ -136,7 +157,8 @@ class ExtensionsViewModel(
         isRefreshing,
         preferences.extensionUpdatesCount.changes(),
         basePreferences.extensionInstaller.changes(),
-    ) { items, searchQuery, isRefreshing, updates, installer ->
+        extensionManager.installFailure,
+    ) { items, searchQuery, isRefreshing, updates, installer, erroInstalacao ->
         State(
             isLoading = items == null,
             isRefreshing = isRefreshing,
@@ -148,6 +170,7 @@ class ExtensionsViewModel(
             hiddenLanguages = items?.first?.second?.second.orEmpty(),
             hiddenByContentWarning = items?.first?.third ?: 0,
             semCatalogo = items?.second ?: false,
+            erroInstalacao = erroInstalacao,
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
@@ -263,11 +286,26 @@ class ExtensionsViewModel(
     }
 
     private fun addDownloadState(extension: Extension, installStep: InstallStep) {
-        currentDownloads.update { it + Pair(extension.pkgName, installStep) }
+        currentDownloads.update { it + Pair(chaveDownload(extension), installStep) }
     }
 
     private fun removeDownloadState(extension: Extension) {
-        currentDownloads.update { it - extension.pkgName }
+        currentDownloads.update { it - chaveDownload(extension) }
+    }
+
+    // INKVERSE pacote 349: tentar de novo do dialogo
+    // de erro repete a mesma listagem, da mesma loja.
+    fun retryInstallError() {
+        val falha = state.value.erroInstalacao ?: return
+        extensionManager.clearInstallFailure()
+        viewModelScope.launch(Dispatchers.IO) {
+            extensionManager.retryInstall(falha)
+                .collectToInstallUpdate(falha.extension)
+        }
+    }
+
+    fun dismissInstallError() {
+        extensionManager.clearInstallFailure()
     }
 
     private suspend fun Flow<InstallStep>.collectToInstallUpdate(extension: Extension) =
@@ -330,6 +368,10 @@ class ExtensionsViewModel(
         // nao carregou; a tela avisa com tentar
         // de novo em vez de so mostrar instalada.
         val semCatalogo: Boolean = false,
+        // INKVERSE pacote 349: falha ao instalar com
+        // motivo inteiro, pro dialogo com tentar de
+        // novo em vez do toast cortado.
+        val erroInstalacao: ExtensionInstallFailure? = null,
     ) {
         val isEmpty = items.isEmpty()
     }

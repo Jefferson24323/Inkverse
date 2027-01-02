@@ -9,6 +9,8 @@
 
 ## Português
 
+- Extensão antiga que o Mihon lê voltou a instalar no INKVERSE, e erro ao instalar extensão agora aparece inteiro, com o motivo de verdade e botão de tentar de novo, nos mangás e nos animes. Cópia da mesma extensão em outra loja não fica mais Pendente junto nem cancela a outra.
+
 - Downloads de anime ganhou gerenciador externo opcional (1DM ou ADM, desligado por padrão, só quando você baixa um episódio na mão), conferência de espaço antes de baixar com reserva de 200 MB, opção de baixar as legendas junto do episódio e pré-carregar o próximo episódio perto do fim, desligado por padrão, pra troca entrar mais rápido sem baixar nada.
 
 - O player ganhou matiz e nitidez nas Configurações, Anime4K adaptativo pra vídeo alto não travar, gesto de volume que pode passar do máximo do aparelho até 200% se você escolher, proporção fixa 16:9, 4:3 e 21:9 e os botões HQ e Transmitir do topo ligáveis e desligáveis.
@@ -34,6 +36,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Older extensions that Mihon reads install again in INKVERSE, and an extension install error now shows in full, with the real reason and a retry button, for manga and anime. A copy of the same extension in another store no longer stays Pending alongside it or cancels it.
 
 - Anime downloads gained an optional external manager (1DM or ADM, off by default, only when you download an episode manually), a free-space check before downloading with a 200 MB reserve, an option to download subtitles with the episode, and preload next episode near the end, off by default, so switching starts faster without downloading anything.
 

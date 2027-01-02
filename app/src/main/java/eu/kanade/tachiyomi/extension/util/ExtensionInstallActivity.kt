@@ -10,11 +10,9 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.util.system.hasMiuiPackageInstaller
-import eu.kanade.tachiyomi.util.system.toast
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.i18n.MR
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -77,9 +75,21 @@ class ExtensionInstallActivity : Activity() {
         try {
             startActivityForResult(installIntent, INSTALL_REQUEST_CODE)
         } catch (error: Exception) {
-            // Either install package can't be found (probably bots) or there's a security exception
-            // with the download manager. Nothing we can workaround.
-            toast(error.message)
+            // INKVERSE pacote 349: sem toast cortado; o
+            // passo de erro vira dialogo com motivo e
+            // tentar de novo na tela de extensoes.
+            logcat(LogPriority.INFO, error) {
+                "The installer could not be opened"
+            }
+            val downloadId = intent.extras
+                ?.getLong(ExtensionInstaller.EXTRA_DOWNLOAD_ID)
+            if (downloadId != null) {
+                extensionManager.updateInstallStep(
+                    downloadId,
+                    InstallStep.Error,
+                )
+            }
+            finish()
         }
     }
 
@@ -114,9 +124,9 @@ class ExtensionInstallActivity : Activity() {
             RESULT_CANCELED -> InstallStep.Idle
             else -> {
                 logcat(LogPriority.INFO) { "The installer reported a failure ($resultCode)" }
-                // INKVERSE pacote 255: recusa do instalador
-                // aparece na tela, nao so no log.
-                toast(MR.strings.ink_extensao_instalador_recusou)
+                // INKVERSE pacote 349: recusa do instalador
+                // vira dialogo com motivo e tentar de
+                // novo, nao toast cortado.
                 InstallStep.Error
             }
         }

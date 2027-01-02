@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,12 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.util.system.toast
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.WebViewRoute
 import org.json.JSONArray
 import org.json.JSONObject
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -844,30 +848,244 @@ internal fun iconeInstalado(context: Context, pacote: String): Bitmap? {
     }
 }
 
-internal fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
-    require(extensao.apkUrl.startsWith("https://")) {
-        "Este repositório não usa https, então não vou baixar a extensão dele."
+// INKVERSE pacote 349: identidade da instalacao
+// de anime por loja + pacote + endereco, pra copia
+// de outra loja nao dividir estado nem arquivo.
+internal fun chaveInstalacaoAnime(extensao: ExtensaoAnime): String {
+    return extensao.repositorio + "|" + extensao.pacote +
+        "|" + extensao.apkUrl
+}
+
+private class ErroInstalacaoAnime(message: String) :
+    java.io.IOException(message)
+
+private fun assinaturasDoPacoteAnime(info: PackageInfo): List<String> {
+    val certificados = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val signingInfo = info.signingInfo
+        when {
+            signingInfo == null -> null
+            signingInfo.hasMultipleSigners() ->
+                signingInfo.apkContentsSigners
+            else -> signingInfo.signingCertificateHistory
+        }
+    } else {
+        @Suppress("DEPRECATION")
+        info.signatures
     }
-    val pasta = File(context.cacheDir, "anime-extensions").apply { mkdirs() }
-    val arquivo = File(pasta, File(extensao.apk).name)
-    val conexao = URL(extensao.apkUrl).openConnection() as HttpURLConnection
-    conexao.connectTimeout = 15000
-    conexao.readTimeout = 60000
-    conexao.instanceFollowRedirects = true
-    conexao.setRequestProperty("User-Agent", "INKVERSE")
-    val codigo = conexao.responseCode
-    if (codigo !in 200..299) {
-        throw java.io.IOException(
-            "O repositório respondeu HTTP " + codigo + " ao baixar " +
-                extensao.nome + ". Tente de novo mais tarde.",
+    return certificados.orEmpty().map { assinatura ->
+        MessageDigest.getInstance("SHA-256")
+            .digest(assinatura.toByteArray())
+            .joinToString("") { byte -> "%02x".format(byte) }
+    }
+}
+
+private fun libDoPacoteAnime(info: PackageInfo): Double? {
+    val meta = info.applicationInfo?.metaData
+    val doMeta = listOf("aniyomix.extensionLib", "tachiyomix.extensionLib")
+        .firstNotNullOfOrNull { chave ->
+            when (val valor = meta?.get(chave)) {
+                is Number -> valor.toString().toDoubleOrNull()
+                is String -> valor.toDoubleOrNull()
+                else -> null
+            }
+        }
+    return doMeta ?: info.versionName
+        ?.substringBefore('.')
+        ?.toDoubleOrNull()
+}
+
+// INKVERSE pacote 349: conferir o APK de anime
+// antes de abrir o instalador, igual ao manga:
+// arquivo legivel, pacote escolhido, ser extensao
+// de anime, lib 12 a 17, assinatura da loja quando
+// a loja informa, e conflito com a instalada.
+private fun conferirApkAnime(
+    context: Context,
+    extensao: ExtensaoAnime,
+    arquivo: File,
+) {
+    fun falhar(motivo: String): Nothing {
+        arquivo.delete()
+        throw ErroInstalacaoAnime(motivo)
+    }
+    if (!arquivo.isFile || arquivo.length() == 0L) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_arquivo_invalido,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+            ),
         )
     }
-    if (conexao.url.protocol != "https") {
-        throw java.io.IOException("O download saiu do https e foi cancelado por segurança.")
+    @Suppress("DEPRECATION")
+    val bandeiras = PackageManager.GET_CONFIGURATIONS or
+        PackageManager.GET_META_DATA or
+        PackageManager.GET_SIGNATURES or
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            0
+        }
+    val info = context.packageManager
+        .getPackageArchiveInfo(arquivo.absolutePath, bandeiras)
+        ?: falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_arquivo_invalido,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+            ),
+        )
+    if (info.packageName != extensao.pacote) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_pacote_diferente,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+                extensao.pacote,
+                info.packageName,
+            ),
+        )
     }
-    conexao.inputStream.use { entrada ->
-        arquivo.outputStream().use { saida -> entrada.copyTo(saida) }
+    val ehAnime = info.reqFeatures.orEmpty()
+        .any { it.name == "tachiyomi.animeextension" }
+    if (!ehAnime) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_nao_e_extensao,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+            ),
+        )
     }
+    val lib = libDoPacoteAnime(info)
+    if (lib == null || lib < 12.0 || lib >= 18.0) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_lib_incompativel,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+                lib?.let {
+                    if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+                } ?: "?",
+                "12 a 17",
+            ),
+        )
+    }
+    val assinaturas = assinaturasDoPacoteAnime(info)
+    val assinaturaLoja = extensao.assinaturaRepositorio
+        ?.replace(":", "")
+        ?.replace(" ", "")
+        ?.lowercase()
+        ?.takeIf { it.isNotEmpty() }
+    if (assinaturaLoja != null && assinaturaLoja !in assinaturas) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_assinatura_diferente,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+            ),
+        )
+    }
+    val instalada = runCatching {
+        context.packageManager.getPackageInfo(extensao.pacote, bandeiras)
+    }.getOrNull() ?: return
+    val assinaturasInstalada = assinaturasDoPacoteAnime(instalada)
+    if (assinaturasInstalada.isNotEmpty() &&
+        !assinaturas.containsAll(assinaturasInstalada)
+    ) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_outra_loja,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+            ),
+        )
+    }
+    if (PackageInfoCompat.getLongVersionCode(info) <
+        PackageInfoCompat.getLongVersionCode(instalada)
+    ) {
+        falhar(
+            context.stringResource(
+                MR.strings.ink_extensao_versao_antiga,
+                extensao.nome,
+                extensao.repositorio,
+                extensao.versao,
+                instalada.versionName.orEmpty(),
+            ),
+        )
+    }
+}
+
+internal fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
+    if (!extensao.apkUrl.startsWith("https://")) {
+        throw ErroInstalacaoAnime(
+            context.stringResource(
+                MR.strings.ink_extensao_https_recusado,
+                extensao.nome,
+                extensao.repositorio,
+            ),
+        )
+    }
+    val pasta = File(context.cacheDir, "anime-extensions").apply { mkdirs() }
+    // INKVERSE pacote 349: arquivo proprio de cada
+    // loja; so o nome do APK fazia copias de lojas
+    // diferentes disputarem o mesmo arquivo.
+    val arquivo = File(
+        pasta,
+        "extension_" + extensao.pacote + "_" +
+            chaveInstalacaoAnime(extensao).hashCode().toUInt() + ".apk",
+    )
+    try {
+        val conexao = URL(extensao.apkUrl).openConnection() as HttpURLConnection
+        conexao.connectTimeout = 15000
+        conexao.readTimeout = 60000
+        conexao.instanceFollowRedirects = true
+        conexao.setRequestProperty("User-Agent", "INKVERSE")
+        val codigo = conexao.responseCode
+        if (codigo !in 200..299) {
+            throw ErroInstalacaoAnime(
+                context.stringResource(
+                    MR.strings.ink_extensao_http_erro,
+                    extensao.nome,
+                    extensao.repositorio,
+                    extensao.versao,
+                    codigo.toString(),
+                ),
+            )
+        }
+        if (conexao.url.protocol != "https") {
+            throw ErroInstalacaoAnime(
+                context.stringResource(
+                    MR.strings.ink_extensao_https_saiu,
+                    extensao.nome,
+                    extensao.repositorio,
+                ),
+            )
+        }
+        conexao.inputStream.use { entrada ->
+            arquivo.outputStream().use { saida -> entrada.copyTo(saida) }
+        }
+    } catch (e: ErroInstalacaoAnime) {
+        arquivo.delete()
+        throw e
+    } catch (e: java.io.IOException) {
+        arquivo.delete()
+        throw ErroInstalacaoAnime(
+            context.stringResource(
+                MR.strings.ink_extensao_rede_erro,
+                extensao.nome,
+                extensao.repositorio,
+            ),
+        )
+    }
+    conferirApkAnime(context, extensao, arquivo)
     val uri = FileProvider.getUriForFile(context, context.packageName + ".provider", arquivo)
     val intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, "application/vnd.android.package-archive")
@@ -875,7 +1093,15 @@ internal fun baixarEInstalar(context: Context, extensao: ExtensaoAnime) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    context.startActivity(intent)
+    try {
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        throw ErroInstalacaoAnime(
+            context.stringResource(
+                MR.strings.ink_extensao_instalador_recusou,
+            ),
+        )
+    }
 }
 
 internal fun abrirSite(context: Context, url: String) {

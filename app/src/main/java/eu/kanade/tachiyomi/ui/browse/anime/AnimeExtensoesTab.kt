@@ -553,6 +553,53 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
                 }
             }
         }
+        // INKVERSE pacote 349: erro ao instalar
+        // inteiro, com tentar de novo da mesma loja,
+        // igual ao manga.
+        estado.erroInstalacao?.let { falha ->
+            AlertDialog(
+                title = {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_extensao_instalar_erro_titulo,
+                        ),
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_extensao_instalar_erro_corpo,
+                            falha.extensao.nome,
+                            falha.extensao.repositorio,
+                            falha.extensao.versao,
+                            falha.mensagem,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            estado.erroInstalacao = null
+                            estado.instalar(context, escopo, falha.extensao)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(MR.strings.action_retry),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { estado.erroInstalacao = null },
+                    ) {
+                        Text(
+                            text = stringResource(MR.strings.action_close),
+                        )
+                    }
+                },
+                onDismissRequest = { estado.erroInstalacao = null },
+            )
+        }
         when {
             estado.carregando -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1152,7 +1199,7 @@ internal fun ItemExtensaoAnime(
             )
         }
         when {
-            extensao.pacote in estado.baixando -> {
+            chaveInstalacaoAnime(extensao) in estado.baixando -> {
                 Box(
                     modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
