@@ -4261,3 +4261,17 @@ texto novo, sem NOVIDADES, sem migracao.
   do lado como texto pequeno. Fora o
   cabecalho inventado Animes (n) do manga.
   Contador e zerar ao ver nao mudam.
+
+## INKVERSE pacote 334
+- Busca na fonte de anime igual ao AniZen,
+  pedido dele em 2027-01-01 23:24 com prints
+  da fonte aberta e da busca (LICENSE do
+  AniZen conferido: Apache 2.0, adaptado com
+  credito). O anime tinha campo proprio
+  embaixo da barra com botao Buscar; agora usa
+  o SearchToolbar igual ao manga/AniZen, com
+  o campo Pesquisar trocando o titulo no topo,
+  chips embaixo, resultado na mesma tela e
+  grade de cartoes de carregamento igual ao
+  print. Estado e busca nao mudam (310, 297,
+  318 continuam).

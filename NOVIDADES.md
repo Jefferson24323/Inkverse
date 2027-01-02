@@ -9,6 +9,8 @@
 
 ## Português
 
+- Procurar anime na fonte ficou igual ao AniZen: tocar na lupa abre o campo Pesquisar no topo da mesma tela, com os chips Popular, Recentes e Filtrar embaixo, e enquanto carrega aparecem os cartões cinza na grade.
+
 - A aba Atualizações agora é igual à do AniZen: cabeçalho com filtro, calendário e atualizar, episódios e capítulos agrupados por anime e mangá com expandir, e seleção segurando o item, nos dois lados.
 
 - O kanji da notificação agora aparece sozinho, sem o fundo preto atrás, nas notificações de backup e de atualização da biblioteca.
@@ -18,6 +20,8 @@
 - Atualizações de mangá e anime na mesma tela: capítulo novo e episódio novo aparecem juntos na aba Atualizações, com selo de mangá ou anime, sem precisar trocar de lugar pra ver o que o contador anuncia.
 
 ## English
+
+- Searching anime in a source now matches AniZen: tapping the magnifier opens the Search field at the top of the same screen, with the Popular, Latest and Filter chips below, and grey placeholder cards fill the grid while loading.
 
 - The Updates tab now matches AniZen: header with filter, calendar and refresh, episodes and chapters grouped by anime and manga with expand, and long-press selection, on both sides.
 

@@ -32,8 +32,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -69,8 +67,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,7 +74,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -87,6 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -102,10 +98,8 @@ import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.AnimeSourcePreferencesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
-import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -117,7 +111,6 @@ import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Schedule
-import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.SelectAll
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
@@ -225,7 +218,6 @@ fun AnimeSourceScreen(
     var listagem by estado.listagem
     var mostrarBusca by estado.mostrarBusca
     var modoLista by estado.modoLista
-    val focoBusca = remember { FocusRequester() }
     var busca by estado.busca
     var filtros by estado.filtros
     var mostrarFiltros by remember { mutableStateOf(false) }
@@ -670,10 +662,6 @@ fun AnimeSourceScreen(
         }
     }
 
-    LaunchedEffect(mostrarBusca) {
-        if (mostrarBusca) focoBusca.requestFocus()
-    }
-
     LaunchedEffect(fonteId) {
         // Sempre passa pela carga: se uma preferencia da fonte
         // mudou (dominio/site), a instancia e recriada aqui em
@@ -814,183 +802,196 @@ fun AnimeSourceScreen(
             .fillMaxSize()
             .statusBarsPadding(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-        ) {
-            IconButton(
-                onClick = {
-                    if (modoSelecao) {
-                        selecionados = emptySet()
-                    } else {
-                        navigator.pop()
-                    }
-                },
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowBack,
-                    contentDescription = stringResource(MR.strings.ink_voltar),
-                )
-            }
-            Text(
-                text = if (modoSelecao) {
-                    selecionados.size.toString()
+        // INKVERSE pacote 334: busca na fonte igual
+        // ao AniZen e a fonte de manga, com o
+        // SearchToolbar trocando o titulo pelo campo
+        // "Pesquisar..." na barra do topo (Apache
+        // 2.0, adaptado com credito). O estado e a
+        // busca sao os mesmos de antes.
+        SearchToolbar(
+            searchQuery = if (mostrarBusca) busca else null,
+            onChangeSearchQuery = { novo ->
+                if (novo == null) {
+                    mostrarBusca = false
                 } else {
-                    carregada?.nome ?: stringResource(MR.strings.ink_fonte_de_anime)
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (modoSelecao) {
-                IconButton(
-                    onClick = {
-                        // Seleciona o que ja carregou na tela.
-                        selecionados = animes.map { it.url }.toSet()
-                    },
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.SelectAll,
-                        contentDescription = stringResource(MR.strings.ink_selecionar_tudo),
-                    )
+                    mostrarBusca = true
+                    busca = novo
                 }
-                IconButton(
-                    onClick = {
-                        val todas = animes.map { it.url }.toSet()
-                        selecionados = todas - selecionados
+            },
+            titleContent = {
+                Text(
+                    text = if (modoSelecao) {
+                        selecionados.size.toString()
+                    } else {
+                        carregada?.nome
+                            ?: stringResource(MR.strings.ink_fonte_de_anime)
                     },
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.FlipToBack,
-                        contentDescription = stringResource(MR.strings.ink_inverter_selecao),
-                    )
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            navigateUp = {
+                if (modoSelecao) {
+                    selecionados = emptySet()
+                } else {
+                    navigator.pop()
                 }
-            }
-            // INKVERSE pacote 177: globo da WebView na
-            // fonte aberta, igual a fonte de manga aberta.
-            if (!modoSelecao) {
-                IconButton(
-                    onClick = {
-                        abrirWebViewFonteAnime(
-                            context = context,
-                            navigator = navigator,
-                            nome = carregada?.nome
-                                ?: "Fonte de anime",
-                            fonteHttp = carregada?.fonte
-                                as? AnimeHttpSource,
-                            siteUrl = null,
-                            sourceId = fonteId,
-                            mensagemSemEndereco =
-                            mensagemSemEndereco,
+            },
+            onSearch = { termo ->
+                busca = termo
+                executarBusca()
+            },
+            onClickCloseSearch = { mostrarBusca = false },
+            actions = {
+                if (modoSelecao) {
+                    IconButton(
+                        onClick = {
+                            // Seleciona o que ja carregou na tela.
+                            selecionados = animes.map { it.url }.toSet()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.SelectAll,
+                            contentDescription = stringResource(
+                                MR.strings.ink_selecionar_tudo,
+                            ),
                         )
-                    },
-                ) {
+                    }
+                    IconButton(
+                        onClick = {
+                            val todas = animes.map { it.url }.toSet()
+                            selecionados = todas - selecionados
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.FlipToBack,
+                            contentDescription = stringResource(
+                                MR.strings.ink_inverter_selecao,
+                            ),
+                        )
+                    }
+                }
+                // INKVERSE pacote 177: globo da WebView na
+                // fonte aberta, igual a fonte de manga aberta.
+                if (!modoSelecao) {
+                    IconButton(
+                        onClick = {
+                            abrirWebViewFonteAnime(
+                                context = context,
+                                navigator = navigator,
+                                nome = carregada?.nome
+                                    ?: "Fonte de anime",
+                                fonteHttp = carregada?.fonte
+                                    as? AnimeHttpSource,
+                                siteUrl = null,
+                                sourceId = fonteId,
+                                mensagemSemEndereco =
+                                mensagemSemEndereco,
+                            )
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Public,
+                            contentDescription = stringResource(
+                                MR.strings.action_open_in_web_view,
+                            ),
+                        )
+                    }
+                }
+                IconButton(onClick = { modoLista = !modoLista }) {
                     Icon(
-                        imageVector = MaterialSymbols.Rounded.Public,
-                        contentDescription = stringResource(
-                            MR.strings.action_open_in_web_view,
-                        ),
-                    )
-                }
-            }
-            IconButton(onClick = { mostrarBusca = !mostrarBusca }) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Search,
-                    contentDescription = if (mostrarBusca) {
-                        stringResource(MR.strings.ink_fechar_busca)
-                    } else {
-                        stringResource(MR.strings.ink_buscar_nesta_fonte)
-                    },
-                    tint = if (mostrarBusca || listagem == ListagemAnime.BUSCA) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-            }
-            IconButton(onClick = { modoLista = !modoLista }) {
-                Icon(
-                    imageVector = if (modoLista) {
-                        MaterialSymbols.RoundedFilled.ViewModule
-                    } else {
-                        MaterialSymbols.AutoMirroredRoundedFilled.ViewList
-                    },
-                    contentDescription = if (modoLista) {
-                        stringResource(MR.strings.ink_ver_em_grade)
-                    } else {
-                        stringResource(MR.strings.ink_ver_em_lista)
-                    },
-                )
-            }
-            // Tres pontos igual ao print: Atualizar e, quando a
-            // fonte tem configuracoes proprias, Configuracoes.
-            var menuFonteAberto by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menuFonteAberto = true }) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.MoreVert,
-                        contentDescription = stringResource(MR.strings.ink_mais_opcoes),
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuFonteAberto,
-                    onDismissRequest = { menuFonteAberto = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(MR.strings.ink_salvar_no_feed)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.BookmarkAdd,
-                                contentDescription = null,
-                            )
+                        imageVector = if (modoLista) {
+                            MaterialSymbols.RoundedFilled.ViewModule
+                        } else {
+                            MaterialSymbols.AutoMirroredRoundedFilled.ViewList
                         },
-                        onClick = {
-                            menuFonteAberto = false
-                            mostrarSalvarFeed = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(MR.strings.ink_atualizar)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Refresh,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuFonteAberto = false
-                            carregarPagina(proxima = false)
-                        },
-                    )
-                    // INKVERSE (auditoria 54): configuracoes
-                    // sempre no menu, com tela do INKVERSE
-                    // quando a fonte nao tem a propria.
-                    DropdownMenuItem(
-                        text = { Text(stringResource(MR.strings.ink_configuracoes_da_fonte)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Settings,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuFonteAberto = false
-                            navigator.push(
-                                AnimeSourcePreferencesRoute(
-                                    sourceId = fonteId,
-                                    pacote = carregada?.pacote,
-                                    nome = carregada?.nome,
-                                ),
-                            )
+                        contentDescription = if (modoLista) {
+                            stringResource(MR.strings.ink_ver_em_grade)
+                        } else {
+                            stringResource(MR.strings.ink_ver_em_lista)
                         },
                     )
                 }
-            }
-        }
+                // Tres pontos igual ao print: Atualizar e, quando a
+                // fonte tem configuracoes proprias, Configuracoes.
+                var menuFonteAberto by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menuFonteAberto = true }) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.MoreVert,
+                            contentDescription = stringResource(
+                                MR.strings.ink_mais_opcoes,
+                            ),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuFonteAberto,
+                        onDismissRequest = { menuFonteAberto = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(MR.strings.ink_salvar_no_feed))
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.BookmarkAdd,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuFonteAberto = false
+                                mostrarSalvarFeed = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(MR.strings.ink_atualizar))
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Refresh,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuFonteAberto = false
+                                carregarPagina(proxima = false)
+                            },
+                        )
+                        // INKVERSE (auditoria 54): configuracoes
+                        // sempre no menu, com tela do INKVERSE
+                        // quando a fonte nao tem a propria.
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        MR.strings.ink_configuracoes_da_fonte,
+                                    ),
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Settings,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuFonteAberto = false
+                                navigator.push(
+                                    AnimeSourcePreferencesRoute(
+                                        sourceId = fonteId,
+                                        pacote = carregada?.pacote,
+                                        nome = carregada?.nome,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+        )
 
         if (carregada == null && !carregando) {
             Text(
@@ -1000,49 +1001,6 @@ fun AnimeSourceScreen(
                 modifier = Modifier.padding(16.dp),
             )
             return@Column
-        }
-
-        if (mostrarBusca) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = busca,
-                    onValueChange = { busca = it },
-                    placeholder = { Text(stringResource(MR.strings.ink_buscar_nesta_fonte_reticencias)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Search,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingIcon = {
-                        if (busca.isNotEmpty()) {
-                            IconButton(onClick = { busca = "" }) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Close,
-                                    contentDescription = stringResource(MR.strings.ink_limpar_busca),
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(50),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { executarBusca() }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focoBusca),
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = { executarBusca() }) {
-                    Text(stringResource(MR.strings.ink_buscar))
-                }
-            }
-            Spacer(Modifier.height(8.dp))
         }
 
         Row(
@@ -1095,17 +1053,52 @@ fun AnimeSourceScreen(
 
         when {
             carregando && animes.isEmpty() -> {
-                // INKVERSE (auditoria 58): weight(1f) em vez
-                // de fillMaxSize, senao o conteudo consome a
-                // altura toda da Column e a barra de selecao
-                // e medida com altura zero, fora da tela.
-                Box(
+                // INKVERSE pacote 334: grade de cartoes
+                // de carregamento igual ao print, no
+                // lugar da rodinha no meio da tela.
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    userScrollEnabled = false,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    items(9) {
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(0.7f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    ),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    ),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.55f)
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    ),
+                            )
+                        }
+                    }
                 }
             }
             erro != null && animes.isEmpty() -> {
