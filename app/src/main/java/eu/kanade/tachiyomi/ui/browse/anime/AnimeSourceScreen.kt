@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -87,6 +88,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -1318,6 +1320,7 @@ fun AnimeSourceScreen(
                         animesVisiveis.forEach { anime ->
                             item(key = anime.url) {
                                 ItemAnimeLista(
+                                    fonteId = fonteId,
                                     capaPersonalizada =
                                     capasPersonalizadas[anime.url],
                                     anime = anime,
@@ -1449,6 +1452,7 @@ fun AnimeSourceScreen(
                     ) {
                         items(animesVisiveis, key = { it.url }) { anime ->
                             ItemAnimeGrade(
+                                fonteId = fonteId,
                                 capaPersonalizada =
                                 capasPersonalizadas[anime.url],
                                 anime = anime,
@@ -1840,6 +1844,7 @@ private fun ChipListagemAnime(
 /** Capa arredondada com o titulo por cima, sobre degrade. */
 @Composable
 private fun ItemAnimeGrade(
+    fonteId: Long,
     capaPersonalizada: String?,
     anime: SAnime,
     selecionado: Boolean,
@@ -1876,7 +1881,21 @@ private fun ItemAnimeGrade(
         val capa = capaPersonalizada ?: anime.thumbnail_url
         if (!capa.isNullOrBlank()) {
             AsyncImage(
-                model = capa,
+                // INKVERSE pacote 340: capa com a fonte
+                // junto (cliente/cabecalhos/cache),
+                // nao a URL crua.
+                model = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capa,
+                    naBiblioteca = naBiblioteca &&
+                        capaPersonalizada == null,
+                ),
+                placeholder = ColorPainter(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                error = ColorPainter(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                ),
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -1942,6 +1961,7 @@ private fun ItemAnimeGrade(
 /** Mesmo anime em lista: cartao com capa pequena e titulo ao lado. */
 @Composable
 private fun ItemAnimeLista(
+    fonteId: Long,
     capaPersonalizada: String?,
     anime: SAnime,
     selecionado: Boolean,
@@ -1978,7 +1998,21 @@ private fun ItemAnimeLista(
                 val capa = capaPersonalizada ?: anime.thumbnail_url
                 if (!capa.isNullOrBlank()) {
                     AsyncImage(
-                        model = capa,
+                        // INKVERSE pacote 340: capa com a fonte
+                        // junto (cliente/cabecalhos/cache),
+                        // nao a URL crua.
+                        model = CapaFonteAnime(
+                            fonteId = fonteId,
+                            url = capa,
+                            naBiblioteca = naBiblioteca &&
+                                capaPersonalizada == null,
+                        ),
+                        placeholder = ColorPainter(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        error = ColorPainter(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        ),
                         contentDescription = anime.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,7 @@ import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
@@ -100,6 +102,7 @@ import mihon.icons.materialsymbols.rounded.Error
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Keep
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -1085,6 +1088,7 @@ private fun GrupoBuscaUnificada(
                     ) { item ->
                         CapaBuscaUnificada(
                             midia = resultado.midia,
+                            fonteId = resultado.fonteId,
                             item = item,
                             onClick = { onAbrirItem(item) },
                         )
@@ -1128,6 +1132,7 @@ private fun SeloMidiaBuscaUnificada(midia: Int) {
 @Composable
 private fun CapaBuscaUnificada(
     midia: Int,
+    fonteId: Long,
     item: ItemBuscaUnificada,
     onClick: () -> Unit,
 ) {
@@ -1148,7 +1153,23 @@ private fun CapaBuscaUnificada(
     ) {
         if (!item.capa.isNullOrBlank()) {
             AsyncImage(
-                model = item.capa,
+                // INKVERSE pacote 340: capa com a fonte
+                // junto dos dois lados, nao a URL crua.
+                model = if (midia == MIDIA_ANIME) {
+                    CapaFonteAnime(
+                        fonteId = fonteId,
+                        url = item.capa,
+                        naBiblioteca = item.naBiblioteca,
+                    )
+                } else {
+                    item.manga?.asMangaCover() ?: item.capa
+                },
+                placeholder = ColorPainter(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                error = ColorPainter(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                ),
                 contentDescription = item.titulo,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

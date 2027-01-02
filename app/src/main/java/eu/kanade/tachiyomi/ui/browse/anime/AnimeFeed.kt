@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.CancellationException
@@ -1030,6 +1032,7 @@ private fun GrupoFeed(
                 ) {
                     items(animesVisiveis, key = { it.url }) { anime ->
                         CapaFeed(
+                            fonteId = salva.fonteId,
                             capaPersonalizada =
                             capasPersonalizadas[anime.url],
                             anime = anime,
@@ -1045,6 +1048,7 @@ private fun GrupoFeed(
 
 @Composable
 private fun CapaFeed(
+    fonteId: Long,
     capaPersonalizada: String?,
     anime: SAnime,
     naBiblioteca: Boolean,
@@ -1069,7 +1073,20 @@ private fun CapaFeed(
             ?: runCatching { anime.thumbnail_url }.getOrNull()
         if (!capa.isNullOrBlank()) {
             AsyncImage(
-                model = capa,
+                // INKVERSE pacote 340: capa com a fonte
+                // junto, nao a URL crua.
+                model = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capa,
+                    naBiblioteca = naBiblioteca &&
+                        capaPersonalizada == null,
+                ),
+                placeholder = ColorPainter(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                error = ColorPainter(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                ),
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

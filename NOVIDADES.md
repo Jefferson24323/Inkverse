@@ -9,6 +9,8 @@
 
 ## Português
 
+- As capas das fontes carregam mais rápido e com menos falhas: a capa de anime agora baixa do mesmo jeito que a de mangá, com o acesso da própria fonte e cache, tenta de novo quando a fonte falha uma vez e capa já vista volta sem baixar outra vez.
+
 - O Feed agora é uma aba própria no Navegar de animes, entre Fontes e Extensões, com as novidades das suas buscas salvas. Segurando numa fonte, você também salva ela no Feed direto dali.
 
 - Procurar a versão nova não dá mais erro 403: quando o GitHub limita as consultas sem conta na sua rede, o app procura a atualização por outro caminho e mostra a versão nova do mesmo jeito, com tamanho e código de conferência antes de baixar.
@@ -16,6 +18,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Source covers load faster with fewer failures: anime covers now download the same way manga covers do, with the source's own access and cache, retry once when the source fails, and covers you have seen come back without downloading again.
 
 - The Feed is now its own tab in anime Browse, between Sources and Extensions, with updates from your saved searches. Long-pressing a source also saves it to the Feed right there.
 

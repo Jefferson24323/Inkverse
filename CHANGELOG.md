@@ -4363,3 +4363,25 @@ texto novo, sem NOVIDADES, sem migracao.
   Fila do resto da varredura registrada
   no doc INKVERSE-ANIZEN-TUDO-339 e no
   ROTEIRO.
+
+## INKVERSE pacote 340
+- Capas das fontes carregando mais rapido
+  e com menos falhas, print dele de
+  2027-01-02 com a grade da fonte sem
+  capa nenhuma. AniZen conferido no
+  repositorio, Apache 2.0 com credito: la
+  a capa de anime baixa com cliente e
+  cabecalhos da fonte e cache em disco de
+  500 MB; aqui o manga ja fazia e o anime
+  passava a URL crua pro Coil. Capa de
+  anime da fonte vira modelo proprio
+  reusando o buscador do manga (cliente,
+  cabecalhos, cache, pedidos iguais
+  juntos) na fonte aberta, busca global,
+  Feed e busca unificada; manga da busca
+  unificada usa o modelo de capa dele.
+  Buscador ganha nova tentativa em falha
+  passageira e resolve endereco relativo
+  e sem protocolo dos dois lados. Cache
+  de imagem de 500 MB aquecido na
+  abertura, igual ao AniZen.

@@ -10,12 +10,16 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.getOrDefault
+import coil3.key.Keyer
 import coil3.request.Options
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher.Companion.USE_CUSTOM_COVER_KEY
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import logcat.LogPriority
 import okhttp3.CacheControl
 import okhttp3.Call
@@ -33,6 +37,7 @@ import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.source.service.SourceManager
 import java.io.File
 import java.io.IOException
+import java.net.URI
 
 /**
  * A [Fetcher] that fetches cover image for [Manga] object.
@@ -52,6 +57,12 @@ class MangaCoverFetcher(
     private val customCoverFileLazy: Lazy<File?> = lazy { null },
     private val diskCacheKeyLazy: Lazy<String>,
     private val getSource: suspend () -> HttpSource?,
+    // INKVERSE pacote 340: capa de anime da fonte
+    // baixa com o cliente e os cabecalhos da
+    // fonte de anime, igual ao manga e ao
+    // AniZen. Antes a URL crua ia pro Coil e
+    // fonte que protege a imagem devolvia erro.
+    private val getAnimeSource: suspend () -> AnimeHttpSource? = { null },
     private val callFactoryLazy: Lazy<Call.Factory>,
     private val imageLoader: ImageLoader,
 ) : Fetcher {
@@ -70,13 +81,28 @@ class MangaCoverFetcher(
         }
 
         // diskCacheKey is thumbnail_url
-        if (url == null) error("No cover specified")
-        return when (getResourceType(url)) {
-            Type.File -> fileLoader(File(url.substringAfter("file://")))
-            Type.URI -> fileUriLoader(url)
+        // INKVERSE pacote 340: endereco limpo e
+        // relativo/sem protocolo resolvido na
+        // hora de baixar, contra o site da fonte.
+        val endereco = url?.trim()?.replace("&amp;", "&")
+        if (endereco.isNullOrEmpty()) error("No cover specified")
+        return when (getResourceType(endereco)) {
+            Type.File -> {
+                val arquivo = File(endereco.substringAfter("file://"))
+                if (arquivo.exists()) {
+                    fileLoader(arquivo)
+                } else {
+                    // Comecando com / e sem arquivo local e
+                    // endereco relativo do site da fonte.
+                    concurrentRequests.apply(diskCacheKey) {
+                        httpLoader(endereco)
+                    }
+                }
+            }
+            Type.URI -> fileUriLoader(endereco)
             // Requests for the same cover at different sizes or through Manga and MangaCover would each download it
-            Type.URL -> concurrentRequests.apply(diskCacheKey) { httpLoader() }
-            null -> error("Invalid image")
+            Type.URL -> concurrentRequests.apply(diskCacheKey) { httpLoader(endereco) }
+            null -> concurrentRequests.apply(diskCacheKey) { httpLoader(endereco) }
         }
     }
 
@@ -104,7 +130,7 @@ class MangaCoverFetcher(
         )
     }
 
-    private suspend fun httpLoader(): FetchResult {
+    private suspend fun httpLoader(endereco: String): FetchResult {
         // Only cache separately if it's a library item
         val libraryCoverCacheFile = if (isLibraryManga) {
             coverFileLazy.value ?: error("No cover specified")
@@ -134,7 +160,7 @@ class MangaCoverFetcher(
             }
 
             // Fetch from network
-            val response = executeNetworkRequest()
+            val response = executeNetworkRequest(endereco)
             val responseBody = checkNotNull(response.body) { "Null response source" }
             try {
                 // Read from cover cache after library manga cover updated
@@ -169,22 +195,74 @@ class MangaCoverFetcher(
         }
     }
 
-    private suspend fun executeNetworkRequest(): Response {
+    private suspend fun executeNetworkRequest(endereco: String): Response {
         val source = getSource()
-        val client = source?.client ?: callFactoryLazy.value
-        val response = client.newCall(newRequest(source)).await()
-        if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
-            response.close()
-            throw IOException(response.message)
+        val animeSource = if (source == null) getAnimeSource() else null
+        val client = source?.client ?: animeSource?.client ?: callFactoryLazy.value
+        val enderecoFinal = resolverEndereco(endereco, source, animeSource)
+        // INKVERSE pacote 340: uma nova tentativa em
+        // falha passageira (limite da fonte, erro do
+        // servidor ou rede), em vez de a capa sumir
+        // da grade na primeira falha.
+        var ultimaFalha: IOException? = null
+        repeat(2) { tentativa ->
+            val response = try {
+                client.newCall(newRequest(source, animeSource, enderecoFinal)).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                ultimaFalha = e
+                null
+            }
+            if (response != null) {
+                if (response.isSuccessful || response.code == HTTP_NOT_MODIFIED) {
+                    return response
+                }
+                val codigo = response.code
+                val mensagem = response.message
+                response.close()
+                if (codigo != 403 && codigo != 429 && codigo < 500) {
+                    throw IOException(mensagem)
+                }
+                ultimaFalha = IOException("HTTP $codigo")
+            }
+            if (tentativa == 0) delay(350)
         }
-        return response
+        throw ultimaFalha ?: IOException("Falha ao baixar a capa")
     }
 
-    private fun newRequest(source: HttpSource?): Request {
-        val request = Request.Builder().apply {
-            url(url!!)
+    // INKVERSE pacote 340: endereco sem protocolo
+    // (//cdn...) ganha https e endereco relativo
+    // resolve contra o site da fonte, dos dois
+    // lados. Esquema estranho continua erro.
+    private fun resolverEndereco(
+        endereco: String,
+        source: HttpSource?,
+        animeSource: AnimeHttpSource?,
+    ): String {
+        if (endereco.startsWith("//")) return "https:$endereco"
+        if (endereco.startsWith("http://", true) ||
+            endereco.startsWith("https://", true) ||
+            endereco.startsWith("Custom-", true)
+        ) {
+            return endereco
+        }
+        if ("://" in endereco) error("Invalid image")
+        val base = source?.baseUrl ?: animeSource?.baseUrl ?: error("Invalid image")
+        return runCatching {
+            URI(base.trimEnd('/') + "/").resolve(endereco).toString()
+        }.getOrElse { error("Invalid image") }
+    }
 
-            val sourceHeaders = source?.headers
+    private fun newRequest(
+        source: HttpSource?,
+        animeSource: AnimeHttpSource?,
+        endereco: String,
+    ): Request {
+        val request = Request.Builder().apply {
+            url(endereco)
+
+            val sourceHeaders = source?.headers ?: animeSource?.headers
             if (sourceHeaders != null) {
                 headers(sourceHeaders)
             }
@@ -285,7 +363,8 @@ class MangaCoverFetcher(
     private fun getResourceType(cover: String?): Type? {
         return when {
             cover.isNullOrEmpty() -> null
-            cover.startsWith("http", true) || cover.startsWith("Custom-", true) -> Type.URL
+            cover.startsWith("http", true) || cover.startsWith("Custom-", true) ||
+                cover.startsWith("//") -> Type.URL
             cover.startsWith("/") || cover.startsWith("file://") -> Type.File
             cover.startsWith("content") -> Type.URI
             else -> null
@@ -340,6 +419,32 @@ class MangaCoverFetcher(
         }
     }
 
+    // INKVERSE pacote 340: capa de anime vinda da
+    // fonte, igual ao AnimeCoverFetcher do AniZen
+    // reusando este buscador: cliente e cabecalhos
+    // da fonte, cache em disco, cache de capa na
+    // biblioteca e pedidos iguais juntos.
+    class AnimeSourceCoverFactory(
+        private val callFactoryLazy: Lazy<Call.Factory>,
+        private val coverCache: CoverCache,
+        private val getAnimeSource: (Long) -> AnimeHttpSource?,
+    ) : Fetcher.Factory<CapaFonteAnime> {
+
+        override fun create(data: CapaFonteAnime, options: Options, imageLoader: ImageLoader): Fetcher {
+            return MangaCoverFetcher(
+                url = data.url,
+                isLibraryManga = data.naBiblioteca,
+                options = options,
+                coverFileLazy = lazy { coverCache.getCoverFile(data.url) },
+                diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
+                getSource = { null },
+                getAnimeSource = { getAnimeSource(data.fonteId) },
+                callFactoryLazy = callFactoryLazy,
+                imageLoader = imageLoader,
+            )
+        }
+    }
+
     class ChapterThumbnailFactory(
         private val callFactoryLazy: Lazy<Call.Factory>,
         private val sourceManager: SourceManager,
@@ -371,3 +476,18 @@ class MangaCoverFetcher(
 }
 
 data class ChapterThumbnailImage(val sourceId: Long, val url: String)
+
+// INKVERSE pacote 340: capa de anime da fonte com
+// a fonte junto, pra baixar com o cliente e os
+// cabecalhos dela em vez da URL crua.
+data class CapaFonteAnime(
+    val fonteId: Long,
+    val url: String,
+    val naBiblioteca: Boolean = false,
+)
+
+class CapaFonteAnimeKeyer : Keyer<CapaFonteAnime> {
+    override fun key(data: CapaFonteAnime, options: Options): String {
+        return "${data.fonteId};${data.url}"
+    }
+}

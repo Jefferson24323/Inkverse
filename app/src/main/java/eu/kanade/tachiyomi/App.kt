@@ -17,6 +17,7 @@ import androidx.preference.PreferenceManager
 import androidx.work.ExistingPeriodicWorkPolicy
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
 import coil3.key.Keyer
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -28,12 +29,14 @@ import dev.zacsweers.metro.createGraphFactory
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnimeKeyer
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
 import eu.kanade.tachiyomi.data.coil.CoverRequestInterceptor
 import eu.kanade.tachiyomi.data.coil.ExtensionIconFetcher
@@ -50,6 +53,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeAtualizacaoAutomatica
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
 import eu.kanade.tachiyomi.ui.browse.anime.ContadorDadosMoveis
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
@@ -71,6 +75,7 @@ import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
 import mihon.telemetry.TelemetryConfig
+import okio.Path.Companion.toPath
 import org.conscrypt.Conscrypt
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
@@ -138,6 +143,14 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         Injekt = InjektScope(MetroInjektRegistrar(application = this, graphProvider = this))
         graph.inject(this)
+
+        // INKVERSE pacote 340: aquece o cache de
+        // imagem em segundo plano, igual ao
+        // AniZen, pra primeira grade de capas nao
+        // travar abrindo o cache em disco.
+        thread(name = "ImageCachePreload") {
+            runCatching { SingletonImageLoader.get(this).diskCache }
+        }
 
         TelemetryConfig.init(applicationContext)
 
@@ -265,11 +278,22 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(MangaCoverFetcher.MangaCoverFactory(callFactoryLazy, coverCache, sourceManager))
                 add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager))
                 add(MangaCoverFetcher.ChapterThumbnailFactory(callFactoryLazy, sourceManager))
+                // INKVERSE pacote 340: capa de anime da
+                // fonte com cliente/cabecalhos dela.
+                add(
+                    MangaCoverFetcher.AnimeSourceCoverFactory(
+                        callFactoryLazy,
+                        coverCache,
+                    ) { fonteId ->
+                        AnimeFontes.fonte(fonteId)?.fonte as? AnimeHttpSource
+                    },
+                )
                 add(ExtensionIconFetcher.ExtensionFactory(context))
                 add(ExtensionIconFetcher.SourceFactory(context, extensionManager))
                 // Keyer
                 add(MangaCoverKeyer(coverCache))
                 add(MangaKeyer(coverCache))
+                add(CapaFonteAnimeKeyer())
                 add(Keyer<ChapterThumbnailImage> { data, _ -> data.url })
                 add(InstalledExtensionIconKeyer())
                 add(InstalledSourceIconKeyer())
@@ -280,6 +304,20 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             memoryCache(
                 MemoryCache.Builder()
                     .maxSizePercent(context)
+                    .build(),
+            )
+
+            // INKVERSE pacote 340: cache de imagem em
+            // disco de 500 MB, igual ao AniZen, pra
+            // capa ja vista voltar sem baixar de novo
+            // ao rolar a fonte e a biblioteca.
+            diskCache(
+                DiskCache.Builder()
+                    .directory(
+                        context.cacheDir.resolve("image_cache")
+                            .absolutePath.toPath(),
+                    )
+                    .maxSizeBytes(500L * 1024 * 1024)
                     .build(),
             )
 
