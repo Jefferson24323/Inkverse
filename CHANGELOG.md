@@ -4135,3 +4135,19 @@ texto novo, sem NOVIDADES, sem migracao.
   rodada. Lista de hoje e baixar em cada
   item ja existiam; contador, aviso do
   outro lado e filtros nao mudam.
+
+## INKVERSE pacote 326
+- Kanji da abertura nas notificacoes de
+  backup e atualizacao, pedido dele em
+  2027-01-01. Antes: backup com icone
+  antigo do Mihon e icone do app, manga
+  com seta girando, anime com icone
+  generico do Android sem icone grande.
+  Agora os tres trabalhos mostram o kanji
+  da splash: grande neon roxo/ciano
+  recortado de ink_splash_uchu.png e
+  pequeno em silhueta branca, porque o
+  Android pinta o pequeno de uma cor so.
+  Progresso e fim/erro, manual e
+  automatico, dos dois lados; alerta de
+  biblioteca grande nao muda.

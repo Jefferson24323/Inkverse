@@ -23,6 +23,8 @@
 
 ## Português
 
+- A notificação de backup e de atualização agora mostra o kanji da abertura do app, em neon roxo e ciano, no lugar do ícone genérico.
+
 - A aba Atualizações agora avisa se as notificações estão desligadas, com botão pra ativar na hora e ver o progresso da atualização fora do app; a aba de animes também mostra quando foi a última atualização da biblioteca, igual à de mangás.
 
 - Atualizar a biblioteca agora carrega a capa que falta, em mangás e animes: título sem capa busca a capa na fonte durante a atualização, e quem já tem capa não muda nada.
@@ -32,6 +34,8 @@
 - As Atualizações agora dizem onde está o número da barra de baixo: tela vazia avisa quantos capítulos ou episódios novos esperam no outro lado e leva direto pra lá, filtro que esconde tudo ganha Mostrar todos e ver as atualizações faz o número sumir.
 
 ## English
+
+- Backup and update notifications now show the opening kanji of the app, in purple and cyan neon, instead of the generic icon.
 
 - The Updates tab now warns when notifications are off, with a button to turn them on right away and see update progress outside the app; the anime tab also shows when the library was last updated, like the manga tab.
 

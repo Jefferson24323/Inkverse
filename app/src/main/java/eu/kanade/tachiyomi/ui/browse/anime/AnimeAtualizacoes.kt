@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -65,6 +66,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -408,7 +410,13 @@ object AnimeAtualizador {
             val notificacao = context.notificationBuilder(
                 Notifications.CHANNEL_LIBRARY_PROGRESS,
             ) {
-                setSmallIcon(android.R.drawable.stat_notify_sync)
+                setSmallIcon(R.drawable.ink_kanji_silhueta)
+                setLargeIcon(
+                    BitmapFactory.decodeResource(
+                        context.resources,
+                        R.drawable.ink_kanji_neon,
+                    ),
+                )
                 setContentTitle(
                     context.stringResource(
                         MR.strings.notification_updating_progress,

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.graphics.BitmapFactory
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
@@ -20,6 +21,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -238,7 +240,13 @@ object AnimeAtualizacaoAutomatica {
                 )
             }
             val notificacao = context.notificationBuilder(CANAL_ID) {
-                setSmallIcon(android.R.drawable.stat_notify_sync)
+                setSmallIcon(R.drawable.ink_kanji_silhueta)
+                setLargeIcon(
+                    BitmapFactory.decodeResource(
+                        context.resources,
+                        R.drawable.ink_kanji_neon,
+                    ),
+                )
                 setContentTitle(
                     context.stringResource(
                         MR.strings.ink_notif_episodios_novos,
@@ -338,7 +346,13 @@ object AnimeAtualizacaoAutomatica {
         }
         val ids = obra.episodioIds.toLongArray()
         val notificacao = context.notificationBuilder(CANAL_ID) {
-            setSmallIcon(android.R.drawable.stat_notify_sync)
+            setSmallIcon(R.drawable.ink_kanji_silhueta)
+            setLargeIcon(
+                BitmapFactory.decodeResource(
+                    context.resources,
+                    R.drawable.ink_kanji_neon,
+                ),
+            )
             setContentTitle(obra.titulo)
             setContentText(texto)
             setStyle(
@@ -566,7 +580,7 @@ class AnimeAtualizacaoAutomaticaWorker(
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val notificacao = applicationContext
             .notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
-                setSmallIcon(android.R.drawable.stat_notify_sync)
+                setSmallIcon(R.drawable.ink_kanji_silhueta)
                 setContentTitle(
                     applicationContext.stringResource(
                         MR.strings.ink_atualizando_animes,
