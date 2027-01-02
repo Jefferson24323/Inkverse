@@ -10,4 +10,8 @@
 
 ## Português
 
+- Extensão de anime com atualização agora aparece na seção de atualizações pendentes no topo da aba Extensões, com selo e botão de atualizar: abrir a aba relê as lojas quando a última leitura ficou velha, a comparação usa também o código da versão e o número no Explorar soma mangá e anime.
+
 ## English
+
+- Anime extensions with an update now show up in the pending updates section at the top of the Extensions tab, with a badge and an update button: opening the tab re-reads the stores when the last read is stale, the comparison also uses the version code and the Explore count adds manga and anime together.

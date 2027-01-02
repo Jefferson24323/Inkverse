@@ -84,6 +84,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
 import eu.kanade.tachiyomi.ui.browse.anime.SeloAtualizacoesAnime
+import eu.kanade.tachiyomi.ui.browse.anime.SeloExtensoesAnime
 import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.inicio.MiniContinuarFlutuante
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
@@ -538,7 +539,15 @@ private fun tabBadge(
             }
 
             is TopLevelRoute.Browse -> {
-                graph.sourcePreferences.extensionUpdatesCount.changes()
+                // INKVERSE pacote 363: selo do Explorar
+                // soma atualizacao de extensao de manga
+                // e de anime; antes contava so manga.
+                SeloExtensoesAnime.carregar(context)
+                combine(
+                    graph.sourcePreferences
+                        .extensionUpdatesCount.changes(),
+                    SeloExtensoesAnime.contagem,
+                ) { mangas, animes -> mangas + animes }
                     .collectLatest { value = it }
             }
 

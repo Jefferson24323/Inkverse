@@ -222,6 +222,22 @@ internal fun compararVersoes(a: String, b: String): Int {
     return 0
 }
 
+// INKVERSE pacote 363: atualizacao de verdade e
+// nome da versao maior OU codigo da versao maior,
+// igual ao isUpdateFor do AniZen (Apache 2.0,
+// adaptar com credito). So o nome escondia a
+// atualizacao quando a loja sobe o codigo sem
+// mudar o nome do jeito que a comparacao espera.
+internal fun temAtualizacaoAnime(
+    extensao: ExtensaoAnime,
+    versaoInstalada: String?,
+    codigoInstalado: Int?,
+): Boolean {
+    if (versaoInstalada == null) return false
+    return compararVersoes(extensao.versao, versaoInstalada) > 0 ||
+        (codigoInstalado != null && extensao.codigo > codigoInstalado)
+}
+
 // INKVERSE pacote 190: mesmo id que a fonte gera na API
 // (MD5 de "nome/idioma/versaoId", bit de sinal zerado).
 // Serve pra casar fonte nao instalada com o catalogo
@@ -733,9 +749,14 @@ internal fun lerAssinaturasInstaladas(context: Context): Map<String, List<String
 // pros outros chamadores).
 internal fun instaladasEAssinaturasAnime(
     context: Context,
-): Pair<Map<String, String>, Map<String, List<String>>> {
+): Triple<
+    Map<String, String>,
+    Map<String, List<String>>,
+    Map<String, Int>,
+    > {
     val instaladas = mutableMapOf<String, String>()
     val assinaturas = mutableMapOf<String, List<String>>()
+    val codigos = mutableMapOf<String, Int>()
     val pm = context.packageManager
     val bandeiraAssinatura =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -755,6 +776,17 @@ internal fun instaladasEAssinaturasAnime(
         if (!ehAnime) continue
         instaladas[pacote.packageName] =
             pacote.versionName.orEmpty()
+        // INKVERSE pacote 363: codigo da versao
+        // instalada, pra comparacao do AniZen.
+        codigos[pacote.packageName] =
+            if (Build.VERSION.SDK_INT >=
+                Build.VERSION_CODES.P
+            ) {
+                pacote.longVersionCode.toInt()
+            } else {
+                @Suppress("DEPRECATION")
+                pacote.versionCode
+            }
         assinaturas[pacote.packageName] = try {
             val certificados =
                 if (Build.VERSION.SDK_INT >=
@@ -783,7 +815,7 @@ internal fun instaladasEAssinaturasAnime(
             emptyList()
         }
     }
-    return instaladas to assinaturas
+    return Triple(instaladas, assinaturas, codigos)
 }
 
 /** Nome bonito da extensão instalada, pelo rótulo do app no Android. */

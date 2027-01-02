@@ -4780,3 +4780,16 @@ texto novo, sem NOVIDADES, sem migracao.
   nenhuma funcao sai. Varredura da leva
   sem outro caso igual; lint e R8 ainda
   nao rodaram atras dos erros.
+
+## INKVERSE pacote 363
+- Extensao de anime pra atualizar aparecendo
+  (print dele de 2027-01-02 10:28). A secao de
+  pendentes ja existia (199), mas o catalogo
+  era lido uma vez por abertura do app, a
+  comparacao era so pelo nome da versao e o
+  selo do Explorar contava so manga. Agora
+  abrir a aba relê as lojas se a leitura esta
+  velha ou falhou, a comparacao usa nome ou
+  codigo da versao igual ao AniZen, pendente
+  nao some pelo filtro 18+ e o selo soma
+  manga + anime.

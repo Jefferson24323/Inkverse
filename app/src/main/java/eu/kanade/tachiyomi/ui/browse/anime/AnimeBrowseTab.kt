@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.navigation.BuscaUnificadaRoute
@@ -69,6 +71,13 @@ class AnimeCatalogoState {
         mutableStateOf<ErroInstalacaoExtensaoAnime?>(null)
     var extensoes by mutableStateOf<List<ExtensaoAnime>>(emptyList())
     var instaladas by mutableStateOf<Map<String, String>>(emptyMap())
+
+    // INKVERSE pacote 363: codigo da versao de
+    // cada extensao instalada e hora da ultima
+    // leitura boa do catalogo das lojas.
+    var instaladasCodigos by
+        mutableStateOf<Map<String, Int>>(emptyMap())
+    var ultimaLeituraCatalogo = 0L
     var assinaturasPorPacote by mutableStateOf<Map<String, List<String>>>(emptyMap())
 
     // Busca no topo igual ao manga: null = fechada.
@@ -268,12 +277,13 @@ class AnimeCatalogoState {
             // INKVERSE pacote 271: uma passada so do
             // PackageManager pras instaladas e pras
             // assinaturas.
-            val (instaladasLidas, assinaturasLidas) =
+            val (instaladasLidas, assinaturasLidas, codigosLidos) =
                 withContext(Dispatchers.IO) {
                     instaladasEAssinaturasAnime(context)
                 }
             instaladas = instaladasLidas
             assinaturasPorPacote = assinaturasLidas
+            instaladasCodigos = codigosLidos
             // A mesma extensão pode estar em mais de um repositório.
             // Se ela ja esta instalada, a versao oferecida e a da
             // loja com a MESMA assinatura da instalada (senao o
@@ -389,6 +399,19 @@ class AnimeCatalogoState {
             }
             contagemAtualizacoesExtensoes =
                 extensoesComAtualizacao().size
+            // INKVERSE pacote 363: leitura com loja
+            // falhando nao conta como boa; abrir a
+            // aba de novo tenta outra vez.
+            ultimaLeituraCatalogo =
+                if (lojasComFalha == 0) {
+                    System.currentTimeMillis()
+                } else {
+                    0L
+                }
+            SeloExtensoesAnime.gravar(
+                context,
+                contagemAtualizacoesExtensoes,
+            )
             context.getSharedPreferences(
                 PREFS_ANIME,
                 Context.MODE_PRIVATE,
@@ -442,10 +465,12 @@ class AnimeCatalogoState {
     // igual ao manga so oferecer o que atualiza.
     fun extensoesComAtualizacao(): List<ExtensaoAnime> {
         return extensoes.filter { extensao ->
-            val instalada = instaladas[extensao.pacote]
-            instalada != null &&
-                !extensao.conflitoAssinatura &&
-                compararVersoes(extensao.versao, instalada) > 0
+            !extensao.conflitoAssinatura &&
+                temAtualizacaoAnime(
+                    extensao,
+                    instaladas[extensao.pacote],
+                    instaladasCodigos[extensao.pacote],
+                )
         }
     }
 
@@ -679,6 +704,36 @@ class AnimeCatalogoState {
         salvarRepositorios(context, repositorios)
         mensagemRepositorio = "Repositório " + repositorio.nome + " removido."
         atualizar(context, escopo)
+    }
+}
+
+// INKVERSE pacote 363: contagem de atualizacoes
+// de extensao de anime pro selo do Explorar
+// somar com a do manga. Antes o selo contava so
+// manga e atualizacao de anime nao aparecia em
+// lugar nenhum fora da aba.
+object SeloExtensoesAnime {
+
+    private const val CHAVE =
+        "extensoes_anime_atualizacoes_pendentes"
+
+    private val fluxo = MutableStateFlow(0)
+    val contagem: StateFlow<Int> = fluxo
+
+    fun carregar(context: Context) {
+        fluxo.value = context
+            .getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .getInt(CHAVE, 0)
+            .coerceAtLeast(0)
+    }
+
+    fun gravar(context: Context, valor: Int) {
+        fluxo.value = valor.coerceAtLeast(0)
+        context
+            .getSharedPreferences(PREFS_ANIME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(CHAVE, fluxo.value)
+            .apply()
     }
 }
 

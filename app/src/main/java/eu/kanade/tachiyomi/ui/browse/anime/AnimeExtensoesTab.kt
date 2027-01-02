@@ -70,7 +70,18 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
         // padrao, pacote 163), sem aviso nem botao na tela.
         estado.mostrarAdultas =
             BuscaAnimePreferencias.incluirFontes18(context)
-        if (!estado.iniciou) estado.atualizar(context, escopo)
+        // INKVERSE pacote 363: abrir a aba relê o
+        // catalogo se a ultima leitura boa tem mais
+        // de 30 minutos ou falhou. Antes lia uma
+        // vez por abertura do app e versao nova da
+        // loja nao aparecia pra atualizar.
+        val leituraVelha = System.currentTimeMillis() -
+            estado.ultimaLeituraCatalogo > 30 * 60 * 1000L
+        if (!estado.iniciou ||
+            (leituraVelha && !estado.atualizandoCatalogo)
+        ) {
+            estado.atualizar(context, escopo)
+        }
     }
     ObservarInstalacoesAnime(estado)
 
@@ -150,12 +161,22 @@ internal fun AnimeExtensoesContent(estado: AnimeCatalogoState, contentPadding: P
     // INKVERSE pacote 199: atualizacoes pendentes em
     // secao propria no topo, igual ao manga; conflito
     // de assinatura fica na Instalada com o aviso.
-    val pendentesVisiveis = instaladasVisiveis.filter { extensao ->
-        val instalada = estado.instaladas[extensao.pacote]
-        instalada != null &&
-            !extensao.conflitoAssinatura &&
-            compararVersoes(extensao.versao, instalada) > 0
-    }
+    // INKVERSE pacote 363: pendente sai do catalogo
+    // inteiro, sem o filtro 18+ esconder, e com a
+    // comparacao por nome ou codigo da versao.
+    val pendentesVisiveis = (
+        estado.extensoes.filter { extensao ->
+            extensao.pacote in estado.instaladas
+        } + instaladasForaDoCatalogo
+        ).filter { extensao ->
+        !extensao.conflitoAssinatura &&
+            combinaBusca(extensao) &&
+            temAtualizacaoAnime(
+                extensao,
+                estado.instaladas[extensao.pacote],
+                estado.instaladasCodigos[extensao.pacote],
+            )
+    }.sortedBy { it.nome.lowercase() }
     val instaladasSemPendentes = instaladasVisiveis.filter {
         it !in pendentesVisiveis
     }
@@ -854,8 +875,11 @@ internal fun ItemExtensaoAnime(
         MR.strings.ink_fonte_sem_endereco_webview,
     )
     val versaoInstalada = estado.instaladas[extensao.pacote]
-    val temAtualizacao = versaoInstalada != null &&
-        compararVersoes(extensao.versao, versaoInstalada) > 0
+    val temAtualizacao = temAtualizacaoAnime(
+        extensao,
+        versaoInstalada,
+        estado.instaladasCodigos[extensao.pacote],
+    )
     var mostrarConflito by remember { mutableStateOf(false) }
     var mostrarSemRepositorio by remember { mutableStateOf(false) }
     // INKVERSE pacote 254: loja conhecida achada pro
