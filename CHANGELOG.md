@@ -4232,3 +4232,17 @@ texto novo, sem NOVIDADES, sem migracao.
   a protecao). REQUEST_INSTALL_
   PACKAGES continua: sem ela nao
   instala extensao nem atualizacao.
+
+## INKVERSE pacote 332
+- Kanji da notificacao sem fundo preto,
+  pedido dele em 2027-01-01 com o print
+  da notificacao atualizando. O pacote
+  326 recortou o kanji da splash como
+  imagem opaca; agora a mesma imagem, da
+  mesma splash, tem fundo transparente,
+  so o kanji e o anel com o brilho neon,
+  conferido legivel sobre fundo escuro e
+  claro. Icone pequeno segue a silhueta
+  branca transparente. Backup e
+  atualizacao dos dois lados; nenhum
+  codigo muda, so as duas imagens.

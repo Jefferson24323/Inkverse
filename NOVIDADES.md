@@ -9,11 +9,15 @@
 
 ## Português
 
+- O kanji da notificação agora aparece sozinho, sem o fundo preto atrás, nas notificações de backup e de atualização da biblioteca.
+
 - Instalação sempre com a sua confirmação: saiu a permissão que fazia o Play Protect bloquear a nova versão como app nocivo. Extensão e atualização agora sempre mostram a tela de confirmação do Android, e a tela da nova versão explica o aviso do Play Protect.
 
 - Atualizações de mangá e anime na mesma tela: capítulo novo e episódio novo aparecem juntos na aba Atualizações, com selo de mangá ou anime, sem precisar trocar de lugar pra ver o que o contador anuncia.
 
 ## English
+
+- The notification kanji now shows on its own, without the black background behind it, on backup and library update notifications.
 
 - Installing always asks for your confirmation: the permission that made Play Protect block the new version as a harmful app is gone. Extensions and updates now always show the Android confirmation screen, and the new version screen explains the Play Protect warning.
 
