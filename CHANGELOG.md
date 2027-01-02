@@ -4290,3 +4290,15 @@ texto novo, sem NOVIDADES, sem migracao.
   AniZen (333) nos dois lados. Contador de novos
   mora na aba Atualizacoes e some ao abrir; no
   menu personalizavel as duas viram essenciais.
+
+## INKVERSE pacote 336
+- Correcao do Montar vermelho de
+  2027-01-02: erro de codigo em
+  AnimeAtualizacoes.kt, linhas 2367 e
+  2538, fillMaxHeight usado nos itens
+  do pacote 333 sem o import no
+  arquivo. Entra o import que faltava.
+  Nada muda na tela e nenhuma funcao
+  sai. Varredura da leva 330-335 sem
+  outro nome sem import; lint e R8
+  ainda nao rodaram atras do erro.
