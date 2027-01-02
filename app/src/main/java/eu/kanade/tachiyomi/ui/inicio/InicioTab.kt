@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +52,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -279,7 +285,15 @@ fun InicioTab() {
                                     null
                                 }
                             }
+                            val nomePerfil = stringResource(
+                                MR.strings.ink_a11y_perfil,
+                            )
                             val modificadorAvatar = Modifier
+                                .minimumInteractiveComponentSize()
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = nomePerfil
+                                }
                                 .size(34.dp)
                                 .clip(CircleShape)
                                 .border(
@@ -1084,6 +1098,10 @@ private fun ChipsFiltroInicio(
                             )
                         },
                     )
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Tab
+                        selected = ativo
+                    }
                     .clickable { onSelecionar(indice) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {

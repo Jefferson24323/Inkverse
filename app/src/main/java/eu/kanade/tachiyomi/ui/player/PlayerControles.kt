@@ -37,6 +37,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,13 +68,16 @@ internal fun AcaoPlayer(
 ) {
     Column(
         modifier = Modifier
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+            }
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             imageVector = icone,
-            contentDescription = texto,
+            contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(26.dp),
         )
@@ -117,9 +125,16 @@ internal fun BotaoRegiaoPlayer(
         }
         "hq" -> {
             if (mostrarHq) {
+                val nomeHq = stringResource(
+                    MR.strings.ink_a11y_servidor_qualidade,
+                )
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = nomeHq
+                        }
                         .clickable { onHq() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -203,9 +218,24 @@ internal fun BotaoRegiaoPlayer(
 // e desenhada aqui.
 @Composable
 internal fun BotaoPularDez(segundos: Int, onClick: () -> Unit) {
+    val nomePular = if (segundos < 0) {
+        stringResource(
+            MR.strings.ink_a11y_voltar_segundos,
+            -segundos,
+        )
+    } else {
+        stringResource(
+            MR.strings.ink_a11y_avancar_segundos,
+            segundos,
+        )
+    }
     Box(
         modifier = Modifier
             .size(72.dp)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = nomePular
+            }
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -415,6 +445,10 @@ internal fun LinhaEpisodioPlayer(
                 if (atual) Color(0x337C3AED) else Color.Transparent,
                 RoundedCornerShape(12.dp),
             )
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                selected = atual
+            }
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -480,6 +514,10 @@ internal fun LinhaFaixa(rotulo: String, selecionada: Boolean, onClick: () -> Uni
                 if (selecionada) Color(0x337C3AED) else Color.Transparent,
                 RoundedCornerShape(12.dp),
             )
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                selected = selecionada
+            }
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

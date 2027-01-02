@@ -4742,3 +4742,15 @@ texto novo, sem NOVIDADES, sem migracao.
   comeco do carimbo, risco claro, ate onde
   confiar vale e botao Agora nao), sem
   afrouxar nenhuma protecao.
+
+## INKVERSE pacote 360
+- Plano 2027: auditoria de acessibilidade
+  das telas principais (nome, papel e
+  estado nas acoes do player e dos
+  detalhes, voltar/avancar com segundos,
+  avatar do Inicio nomeado com alvo de
+  48dp, chips como aba, expandir grupo
+  nomeado nas Atualizacoes dos dois lados
+  e rotulo inativo dos detalhes legivel),
+  sem mudar o visual de quem nao usa
+  acessibilidade.

@@ -2538,7 +2538,13 @@ internal fun LinhaAtualizacaoAnime(
                             MaterialSymbols.Rounded
                                 .KeyboardArrowDown
                         },
-                        contentDescription = null,
+                        contentDescription = stringResource(
+                            if (expandido) {
+                                MR.strings.ink_a11y_recolher_grupo
+                            } else {
+                                MR.strings.ink_a11y_expandir_grupo
+                            },
+                        ),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -2683,7 +2689,13 @@ private fun LinhaAtualizacaoManga(
                             MaterialSymbols.Rounded
                                 .KeyboardArrowDown
                         },
-                        contentDescription = null,
+                        contentDescription = stringResource(
+                            if (expandido) {
+                                MR.strings.ink_a11y_recolher_grupo
+                            } else {
+                                MR.strings.ink_a11y_expandir_grupo
+                            },
+                        ),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }

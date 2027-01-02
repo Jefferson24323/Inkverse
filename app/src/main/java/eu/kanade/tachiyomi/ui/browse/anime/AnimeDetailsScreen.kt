@@ -77,6 +77,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -4572,12 +4576,16 @@ private fun androidx.compose.foundation.layout.RowScope.AcaoDetalhesAnime(
     val cor = if (ativo) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .weight(1f)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                selected = ativo
+            }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -4586,7 +4594,7 @@ private fun androidx.compose.foundation.layout.RowScope.AcaoDetalhesAnime(
     ) {
         Icon(
             imageVector = icone,
-            contentDescription = rotulo,
+            contentDescription = null,
             tint = cor,
             modifier = Modifier.size(20.dp),
         )

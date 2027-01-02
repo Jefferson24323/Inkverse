@@ -2546,4 +2546,10 @@
     <string name="ink_confianca_carimbo">Stamp of this extension: %s</string>
     <string name="ink_confianca_risco">An extension runs code inside the app. A bad one can read saved logins or do things you did not ask for. Only trust it if you know where it came from.</string>
     <string name="ink_confianca_vale">Trusting covers only this version with this stamp. An update with a different stamp will ask again, and you can take the trust back later in Settings, Browse.</string>
+    <string name="ink_a11y_perfil">Profile</string>
+    <string name="ink_a11y_expandir_grupo">Expand group</string>
+    <string name="ink_a11y_recolher_grupo">Collapse group</string>
+    <string name="ink_a11y_voltar_segundos">Back %1$d seconds</string>
+    <string name="ink_a11y_avancar_segundos">Forward %1$d seconds</string>
+    <string name="ink_a11y_servidor_qualidade">Server and quality</string>
 </resources>

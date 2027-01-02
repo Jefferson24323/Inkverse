@@ -9,6 +9,8 @@
 
 ## Português
 
+- Quem usa leitor de tela agora ouve o nome dos botões que faltavam: voltar e avançar no player dizem os segundos, as ações do player e dos detalhes são lidas como um botão só com o estado, o avatar do Início diz Perfil e ficou mais fácil de tocar, expandir grupo nas Atualizações tem nome e o rótulo apagado dos detalhes ficou legível. Quem não usa acessibilidade continua com o visual do mesmo jeito.
+
 - O aviso de extensão não confiável agora explica de onde ela veio e o que a assinatura significa, em linguagem simples: qual é a extensão, se ela veio de uma loja cadastrada ou não, que a assinatura é o carimbo de quem fez a extensão e por isso ela ficou parada sem carregar, e até onde confiar vale. E agora tem um botão Agora não, pra fechar sem confiar nem desinstalar. A proteção continua a mesma.
 
 - Agora dá pra ver o estado da atualização automática em Configurações, Biblioteca, nos mangás e nos animes: se está desligada, rodando, agendada e pra quando, esperando rede ou bateria, tentando de novo depois de não dar, e quando foi a última rodada e se ela terminou ou falhou. E quando a rodada automática não dá, ela espera cada vez mais antes de tentar de novo, em vez de desistir de primeira.
@@ -56,6 +58,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Screen reader users now hear the name of the buttons that were missing it: back and forward in the player say the seconds, player and details actions are read as a single button with their state, the Home avatar says Profile and is easier to tap, expanding a group in Updates has a name and the faded label in details is readable now. If you do not use accessibility features, the app looks the same as before.
 
 - The untrusted extension warning now explains where it came from and what the signature means, in plain language: which extension it is, whether it came from a registered store or not, that the signature is the stamp of whoever made it and that is why it stayed stopped instead of loading, and how far trusting it goes. And there is now a Not now button, to close without trusting or uninstalling. The protection is the same as before.
 

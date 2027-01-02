@@ -2315,4 +2315,10 @@
     <string name="ink_confianca_carimbo">Carimbo desta extensão: %s</string>
     <string name="ink_confianca_risco">Extensão roda código dentro do app. Uma extensão ruim pode ler login salvo ou fazer coisa que você não pediu. Só confie se você sabe de onde ela veio.</string>
     <string name="ink_confianca_vale">Confiar vale só para esta versão com este carimbo. Atualização com outro carimbo pergunta de novo, e dá para tirar a confiança depois em Configurações, Navegar.</string>
+    <string name="ink_a11y_perfil">Perfil</string>
+    <string name="ink_a11y_expandir_grupo">Expandir grupo</string>
+    <string name="ink_a11y_recolher_grupo">Recolher grupo</string>
+    <string name="ink_a11y_voltar_segundos">Voltar %1$d segundos</string>
+    <string name="ink_a11y_avancar_segundos">Avançar %1$d segundos</string>
+    <string name="ink_a11y_servidor_qualidade">Servidor e qualidade</string>
 </resources>
