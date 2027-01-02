@@ -810,6 +810,23 @@ SELECT custom_thumbnail_url
 FROM anime
 WHERE source_id = :sourceId AND url = :url;
 
+-- INKVERSE pacote 324: capa achada na
+-- atualizacao da biblioteca, so onde
+-- faltava. Personalizada em branco vira
+-- nula pra nao esconder a capa achada;
+-- personalizada de verdade nao e tocada.
+setAnimeCoverIfMissing:
+UPDATE anime
+SET thumbnail_url = :thumbnailUrl,
+    custom_thumbnail_url = CASE
+        WHEN trim(coalesce(custom_thumbnail_url, '')) = ''
+        THEN NULL
+        ELSE custom_thumbnail_url
+    END
+WHERE id = :id
+    AND (thumbnail_url IS NULL
+        OR trim(thumbnail_url) = '');
+
 -- INKVERSE pacote 207 (paridade, leva 15): capas
 -- personalizadas da tela inteira numa consulta so (so
 -- as urls pedidas, pelo indice unico fonte+url), em

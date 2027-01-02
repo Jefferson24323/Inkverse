@@ -4097,3 +4097,22 @@ texto novo, sem NOVIDADES, sem migracao.
   e categorias protegidas carregadas uma
   vez. Cancelar, notificacao, contador e
   manual sem limite nao mudam.
+
+## INKVERSE pacote 324
+- Capa na atualizacao da biblioteca:
+  print dele com cartoes sem capa na
+  Biblioteca de animes atualizando. No
+  anime a atualizacao pedia so episodios
+  (fetchDetails = false) e titulo sem
+  capa ficava sem capa pra sempre; no
+  manga os detalhes ja vinham, mas a
+  capa era descartada com a opcao de
+  metadados desligada. Agora anime sem
+  capa pede os detalhes junto e grava so
+  a capa onde faltava, com nova tentativa
+  so de episodios se os detalhes
+  falharem, e manga sem capa aproveita a
+  capa que ja veio. Quem ja tem capa nao
+  busca nada a mais; capa personalizada
+  nao e tocada. Consulta nova sem
+  migracao.

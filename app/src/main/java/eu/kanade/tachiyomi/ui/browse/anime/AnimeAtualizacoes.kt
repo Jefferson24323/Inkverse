@@ -757,14 +757,46 @@ object AnimeAtualizador {
             title = anime.titulo
             thumbnail_url = anime.capa
         }
-        val resultado = chamarFonte {
-            withContext(Dispatchers.IO) {
-                carregada.fonte.getAnimeEpisodeUpdate(
-                    anime = base,
-                    episodes = emptyList(),
-                    fetchDetails = false,
-                    fetchEpisodes = true,
-                )
+        // INKVERSE pacote 324: titulo sem capa
+        // pede os detalhes junto na mesma
+        // chamada, pra capa vir na atualizacao
+        // da biblioteca. Quem ja tem capa nao
+        // busca nada a mais, entao a rodada de
+        // 94960 nao pesa por causa de capa.
+        val semCapa = anime.capa.isNullOrBlank()
+        suspend fun buscar(comDetalhes: Boolean) =
+            chamarFonte {
+                withContext(Dispatchers.IO) {
+                    carregada.fonte.getAnimeEpisodeUpdate(
+                        anime = base,
+                        episodes = emptyList(),
+                        fetchDetails = comDetalhes,
+                        fetchEpisodes = true,
+                    )
+                }
+            }
+        val resultado = try {
+            buscar(semCapa)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Detalhes quebrados nao derrubam a
+            // atualizacao: tenta so os episodios,
+            // como era antes deste pacote.
+            if (!semCapa) throw e
+            buscar(false)
+        }
+        if (semCapa) {
+            val capaNova = resultado.anime
+                .thumbnail_url?.trim()
+            if (!capaNova.isNullOrBlank()) {
+                runCatching {
+                    AnimeBanco.gravarCapaFaltando(
+                        context,
+                        anime.id,
+                        capaNova,
+                    )
+                }
             }
         }
         val episódios = sanitizarEpisodios(resultado.episodes)

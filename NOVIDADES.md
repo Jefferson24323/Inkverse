@@ -23,11 +23,15 @@
 
 ## Português
 
+- Atualizar a biblioteca agora carrega a capa que falta, em mangás e animes: título sem capa busca a capa na fonte durante a atualização, e quem já tem capa não muda nada.
+
 - Atualizar a biblioteca de animes ficou mais rápido: mais fontes ao mesmo tempo, sem esperar a fonte mais lenta da página e sem regravar episódio que não mudou.
 
 - As Atualizações agora dizem onde está o número da barra de baixo: tela vazia avisa quantos capítulos ou episódios novos esperam no outro lado e leva direto pra lá, filtro que esconde tudo ganha Mostrar todos e ver as atualizações faz o número sumir.
 
 ## English
+
+- Updating the library now loads the missing cover, for manga and anime: a title without a cover fetches it from the source during the update, and titles that already have one do not change.
 
 - Updating the anime library got faster: more sources at the same time, no waiting for the slowest source in the page, and no rewriting episodes that did not change.
 

@@ -88,7 +88,22 @@ class UpdateMangaFromRemote(
                 val remoteManga = if (updateDetails) {
                     fetchedManga
                 } else {
-                    manga.toSManga().apply { memo = fetchedManga.memo }
+                    manga.toSManga().apply {
+                        memo = fetchedManga.memo
+                        // INKVERSE pacote 324: manga sem
+                        // capa aproveita a capa que ja
+                        // veio nos detalhes, sem ligar a
+                        // atualizacao de metadados
+                        // inteira. Quem ja tem capa nao
+                        // troca nada.
+                        if (thumbnail_url.isNullOrBlank() &&
+                            !fetchedManga.thumbnail_url
+                                .isNullOrBlank()
+                        ) {
+                            thumbnail_url =
+                                fetchedManga.thumbnail_url
+                        }
+                    }
                 }
                 val language = (remoteManga.language?.takeIf { it.isNotEmpty() } ?: source.language).lowercase()
                 awaitUpdateFromSource(manga, remoteManga, language, manualFetch)

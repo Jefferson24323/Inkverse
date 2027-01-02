@@ -1845,6 +1845,23 @@ object AnimeBanco {
         )
     }
 
+    // INKVERSE pacote 324: grava a capa que a
+    // atualizacao da biblioteca achou, so onde
+    // ela faltava. Capa que ja existe e capa
+    // personalizada ficam como estao.
+    suspend fun gravarCapaFaltando(
+        context: Context,
+        animeId: Long,
+        capa: String,
+    ) {
+        if (animeId < 0 || capa.isBlank()) return
+        banco(context).animeQueries
+            .setAnimeCoverIfMissing(
+                thumbnailUrl = capa,
+                id = animeId,
+            )
+    }
+
     /**
      * Salva na biblioteca ja atribuindo as categorias escolhidas
      * (selecao em lote da fonte). Devolve true se entrou agora.
