@@ -24,10 +24,13 @@ class InstalledSourceHomeSearchProvider(
         // INKVERSE pacote 269: prazo na fonte da
         // descoberta; estourou, a secao segue sem
         // esta fonte em vez de ficar carregando.
-        val pagina = withTimeoutOrNull(60_000) {
+        // Pacote 327: 20s nesta busca rapida do
+        // Inicio; a busca global segue achando a
+        // fonte lenta com o prazo maior dela.
+        val pagina = withTimeoutOrNull(20_000) {
             source.getSearchManga(1, query, source.getFilterList())
         } ?: return@withContext emptyList()
-        pagina.mangas.mapNotNull { manga ->
+        pagina.mangas.take(30).mapNotNull { manga ->
             val title = manga.title.trim()
             val contentId = manga.url.trim()
             if (title.isEmpty() || contentId.isEmpty()) return@mapNotNull null

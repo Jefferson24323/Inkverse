@@ -26,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -54,6 +55,8 @@ import mihon.core.navigation.DiscoveryMangaDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Search
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
 // Textos fixos em português (limite do pacote 75: extração pra
@@ -145,17 +148,52 @@ fun SecaoDescoberta(
                         enabled = !state.isSearching &&
                             state.query.isNotBlank(),
                         modifier = Modifier.height(52.dp),
-                    ) { Text("Buscar") }
+                    ) {
+                        Text(
+                            if (state.isSearching) {
+                                stringResource(MR.strings.ink_descoberta_buscando)
+                            } else {
+                                stringResource(MR.strings.ink_buscar)
+                            },
+                        )
+                    }
                 }
             }
         }
         abaixoDoCampo()
 
         if (mostrarBusca && state.isSearching) {
-            // INKVERSE pacote 217 (Etapa 1): cartoes de
-            // espera no lugar da rodinha solta; com
-            // "Reduzir animacoes" ligado, ficam parados.
-            EsperaDescoberta()
+            // INKVERSE pacote 327: resultado aparece
+            // conforme cada fonte responde; a tela diz
+            // quantas ja responderam, com barra, em
+            // vez de so mostrar cartoes de espera.
+            Text(
+                stringResource(
+                    MR.strings.ink_descoberta_buscando_fontes,
+                    state.fontesRespondidas,
+                    state.totalFontes,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinearProgressIndicator(
+                progress = {
+                    if (state.totalFontes > 0) {
+                        state.fontesRespondidas.toFloat() /
+                            state.totalFontes.toFloat()
+                    } else {
+                        0f
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.result == null) {
+                // INKVERSE pacote 217 (Etapa 1): cartoes
+                // de espera ate o primeiro resultado;
+                // com "Reduzir animacoes" ligado, ficam
+                // parados.
+                EsperaDescoberta()
+            }
         }
         if (mostrarBusca) {
             state.errorMessage?.let {
@@ -318,7 +356,11 @@ fun SecaoDescoberta(
                         }
                     }
                 }
-                if (state.filteredItems.isEmpty() && result.failedSourceCount == 0) {
+                if (
+                    state.filteredItems.isEmpty() &&
+                    result.failedSourceCount == 0 &&
+                    !state.isSearching
+                ) {
                     Text("Nenhum resultado corresponde aos filtros.", style = MaterialTheme.typography.bodyMedium)
                 }
                 if (state.filteredItems.size > state.visibleItemCount) {

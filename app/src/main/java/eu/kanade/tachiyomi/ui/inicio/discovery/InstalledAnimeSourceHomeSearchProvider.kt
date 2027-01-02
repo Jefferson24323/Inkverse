@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mihon.app.di.appGraph
 
 // INKVERSE pacote 216: adaptadores de anime pro catalogo
@@ -48,23 +49,30 @@ class InstalledAnimeSourceHomeSearchProvider(
         query: String,
     ): List<HomeCatalogSourceEntry> = permissoes.withPermit {
         if (query.isBlank()) return@withPermit emptyList()
-        val pagina = chamarFonte {
-            withContext(Dispatchers.IO) {
-                val fonte = carregada.fonte
-                val filtros = try {
-                    fonte.getFilterList()
-                } catch (e: Throwable) {
-                    AnimeFilterList()
+        // INKVERSE pacote 327: prazo de 20s nesta
+        // fonte; estourou, a descoberta segue sem
+        // ela em vez de esperar os 90s do
+        // chamarFonte. A espera na fila das 4
+        // vagas nao conta no prazo.
+        val pagina = withTimeoutOrNull(20_000) {
+            chamarFonte {
+                withContext(Dispatchers.IO) {
+                    val fonte = carregada.fonte
+                    val filtros = try {
+                        fonte.getFilterList()
+                    } catch (e: Throwable) {
+                        AnimeFilterList()
+                    }
+                    val uteis = AnimeFilterList(
+                        filtros.filter {
+                            it !is AnimeFilter.Header &&
+                                it !is AnimeFilter.Separator
+                        },
+                    )
+                    fonte.getSearchAnime(1, query, uteis)
                 }
-                val uteis = AnimeFilterList(
-                    filtros.filter {
-                        it !is AnimeFilter.Header &&
-                            it !is AnimeFilter.Separator
-                    },
-                )
-                fonte.getSearchAnime(1, query, uteis)
             }
-        }
+        } ?: return@withPermit emptyList()
         var animes = sanitizarAnimes(pagina.animes)
             .take(RESULTADOS_POR_FONTE_ANIME)
         val ocultar = runCatching {

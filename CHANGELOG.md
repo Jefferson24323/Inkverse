@@ -4151,3 +4151,23 @@ texto novo, sem NOVIDADES, sem migracao.
   Progresso e fim/erro, manual e
   automatico, dos dois lados; alerta de
   biblioteca grande nao muda.
+
+## INKVERSE pacote 327
+- Descobrir conteudo rapido: print dele
+  no Inicio com Mushuko digitado, botao
+  Buscar cinza e cartoes de espera. A
+  busca consultava todas as fontes dos
+  dois lados e so mostrava resultado
+  depois que todas respondiam; manga sem
+  limite de simultaneas com prazo de
+  60s, anime 4 por vez com 90s. Agora o
+  resultado parcial aparece a cada fonte
+  que responde, com texto e barra de
+  quantas responderam, no maximo 8 ao
+  mesmo tempo, manga e anime
+  intercalados, prazo de 20s por fonte
+  nesta busca e teto de 30 por fonte de
+  manga igual ao anime. Fonte lenta
+  continua lenta e fica na busca global;
+  os primeiros resultados nao esperam
+  mais todas as fontes.

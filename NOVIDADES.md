@@ -23,6 +23,8 @@
 
 ## Português
 
+- O Descobrir conteúdo do Início agora mostra os resultados conforme cada fonte responde, com barra dizendo quantas fontes já responderam, sem esperar a fonte mais lenta pra ver os primeiros resultados.
+
 - A notificação de backup e de atualização agora mostra o kanji da abertura do app, em neon roxo e ciano, no lugar do ícone genérico.
 
 - A aba Atualizações agora avisa se as notificações estão desligadas, com botão pra ativar na hora e ver o progresso da atualização fora do app; a aba de animes também mostra quando foi a última atualização da biblioteca, igual à de mangás.
@@ -34,6 +36,8 @@
 - As Atualizações agora dizem onde está o número da barra de baixo: tela vazia avisa quantos capítulos ou episódios novos esperam no outro lado e leva direto pra lá, filtro que esconde tudo ganha Mostrar todos e ver as atualizações faz o número sumir.
 
 ## English
+
+- Discover content on Home now shows results as each source answers, with a bar saying how many sources have answered, without waiting for the slowest source to see the first results.
 
 - Backup and update notifications now show the opening kanji of the app, in purple and cyan neon, instead of the generic icon.
 

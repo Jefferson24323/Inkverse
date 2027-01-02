@@ -3,6 +3,10 @@ package app.inkverse.feature.home.discovery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import java.util.Locale
 
 /** Content families supported by the unified INKVERSE discovery experience. */
@@ -182,25 +186,50 @@ public data class HomeCatalogSearchResult(
  * results are merged in provider order and source-qualified IDs prevent cross-source collisions.
  */
 public class HomeCatalogSearchCoordinator {
+    // INKVERSE pacote 327: onProgress recebe o
+    // resultado parcial a cada fonte que responde,
+    // pra tela mostrar sem esperar todas; no
+    // maximo 8 fontes ao mesmo tempo no total,
+    // em vez de disparar todas de uma vez.
     public suspend fun search(
         query: String,
         providers: List<HomeCatalogSearchProvider>,
+        onProgress: (HomeCatalogSearchResult, Int) -> Unit = { _, _ -> },
     ): HomeCatalogSearchResult = supervisorScope {
         val normalizedQuery = query.trim().take(HomeDiscoveryPolicy.MAX_QUERY_LENGTH)
+        val permissoes = Semaphore(MAX_FONTES_AO_MESMO_TEMPO)
+        val concluidos = mutableListOf<HomeCatalogProviderResult>()
+        val trava = Mutex()
         val requests = providers.map { provider ->
             async {
-                try {
-                    val items = HomeCatalogAdapter.adapt(provider.search(normalizedQuery))
-                    HomeCatalogProviderResult(provider.sourceKey, items)
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    HomeCatalogProviderResult(
-                        sourceKey = provider.sourceKey,
-                        items = emptyList(),
-                        errorMessage = exception.message?.takeIf(String::isNotBlank) ?: "Falha ao consultar a fonte",
+                val resultado = permissoes.withPermit {
+                    try {
+                        val items = HomeCatalogAdapter.adapt(provider.search(normalizedQuery))
+                        HomeCatalogProviderResult(provider.sourceKey, items)
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (exception: Exception) {
+                        HomeCatalogProviderResult(
+                            sourceKey = provider.sourceKey,
+                            items = emptyList(),
+                            errorMessage = exception.message?.takeIf(String::isNotBlank)
+                                ?: "Falha ao consultar a fonte",
+                        )
+                    }
+                }
+                trava.withLock {
+                    concluidos += resultado
+                    onProgress(
+                        HomeCatalogSearchResult(
+                            items = HomeCatalogAdapter.merge(
+                                *concluidos.map(HomeCatalogProviderResult::items).toTypedArray(),
+                            ),
+                            providerResults = concluidos.toList(),
+                        ),
+                        providers.size,
                     )
                 }
+                resultado
             }
         }
         val providerResults = requests.map { it.await() }
@@ -208,5 +237,9 @@ public class HomeCatalogSearchCoordinator {
             items = HomeCatalogAdapter.merge(*providerResults.map(HomeCatalogProviderResult::items).toTypedArray()),
             providerResults = providerResults,
         )
+    }
+
+    private companion object {
+        const val MAX_FONTES_AO_MESMO_TEMPO = 8
     }
 }

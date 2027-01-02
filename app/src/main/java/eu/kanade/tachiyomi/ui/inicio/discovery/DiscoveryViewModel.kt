@@ -32,6 +32,11 @@ data class DiscoveryUiState(
     val selectedFormat: HomeCatalogFormat = HomeCatalogFormat.ALL,
     val selectedGenreIds: Set<String> = emptySet(),
     val visibleItemCount: Int = 12,
+    // INKVERSE pacote 327: progresso da busca
+    // do Descobrir, fontes que ja responderam
+    // de quantas foram consultadas.
+    val fontesRespondidas: Int = 0,
+    val totalFontes: Int = 0,
 ) {
     val filteredItems
         get() = result?.let { searchResult ->
@@ -99,20 +104,49 @@ class DiscoveryViewModel(
             _state.update {
                 it.copy(
                     isSearching = true,
+                    result = null,
                     errorMessage = null,
                     selectedFormat = HomeCatalogFormat.ALL,
                     selectedGenreIds = emptySet(),
                     visibleItemCount = 12,
+                    fontesRespondidas = 0,
+                    totalFontes = 0,
                 )
             }
             try {
                 // INKVERSE pacote 216: mangas e animes no
                 // mesmo catalogo da descoberta.
-                val providers: List<HomeCatalogSearchProvider> =
-                    InstalledSourceHomeSearchProviderFactory(sourceManager).create() +
-                        InstalledAnimeSourceHomeSearchProviderFactory(context).create()
-                val result = coordinator.search(query, providers)
-                _state.update { it.copy(isSearching = false, result = result) }
+                val mangas = InstalledSourceHomeSearchProviderFactory(sourceManager).create()
+                val animes = InstalledAnimeSourceHomeSearchProviderFactory(context).create()
+                // INKVERSE pacote 327: manga e anime
+                // intercalados, pros dois lados
+                // aparecerem cedo; resultado parcial
+                // entra na tela a cada fonte que
+                // responde, sem esperar todas.
+                val providers = buildList<HomeCatalogSearchProvider> {
+                    val maior = maxOf(mangas.size, animes.size)
+                    for (indice in 0 until maior) {
+                        mangas.getOrNull(indice)?.let(::add)
+                        animes.getOrNull(indice)?.let(::add)
+                    }
+                }
+                val result = coordinator.search(query, providers) { parcial, total ->
+                    _state.update {
+                        it.copy(
+                            result = parcial,
+                            fontesRespondidas = parcial.providerResults.size,
+                            totalFontes = total,
+                        )
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        isSearching = false,
+                        result = result,
+                        fontesRespondidas = providers.size,
+                        totalFontes = providers.size,
+                    )
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

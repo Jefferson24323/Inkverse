@@ -1819,6 +1819,8 @@
     <string name="ink_home_secao_descubra">Discover even more</string>
     <string name="ink_home_secao_depois">Watch later</string>
     <string name="ink_home_secao_descoberta">Discover content</string>
+    <string name="ink_descoberta_buscando">Searching…</string>
+    <string name="ink_descoberta_buscando_fontes">Searching sources… %1$d of %2$d answered</string>
     <string name="ink_home_secao_atalhos">Shortcuts</string>
     <string name="ink_home_secao_banner">Featured banner</string>
     <string name="ink_home_configuravel_resumo">Show, hide and reorder home sections and shortcuts.</string>
