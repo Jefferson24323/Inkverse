@@ -9,8 +9,12 @@
 
 ## Português
 
+- Procurar a versão nova não dá mais erro 403: quando o GitHub limita as consultas sem conta na sua rede, o app procura a atualização por outro caminho e mostra a versão nova do mesmo jeito, com tamanho e código de conferência antes de baixar.
+
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Checking for the new version no longer fails with error 403: when GitHub limits unauthenticated checks on your network, the app looks for the update another way and shows the new version the same way, with size and checksum before downloading.
 
 - The anime source no longer restarts when you return to it: reopening the same source continues where you left off, with the same listing, search, loaded pages and position, without searching for titles outside your library from the start again.

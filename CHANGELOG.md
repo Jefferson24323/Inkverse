@@ -4323,3 +4323,26 @@ texto novo, sem NOVIDADES, sem migracao.
   nova. Manga fica como esta (Pager do
   BrowseSourceViewModel preso ao escopo
   dele).
+
+## INKVERSE pacote 338
+- Procurar a versao nova sem dar HTTP
+  error 403, print dele de 2027-01-02 na
+  tela Sobre. A procura usava so a API do
+  GitHub, que sem conta aceita 60
+  consultas por hora por endereco de
+  rede; na rede movel o endereco e
+  compartilhado, o limite estoura e volta
+  403. Consulta com os cabecalhos que o
+  GitHub pede e, no 403/429, rota sem
+  API: redirecionamento de
+  releases/latest diz a versao, a lista
+  de arquivos da release traz nome,
+  tamanho, data e SHA-256, e as notas
+  vem do NOVIDADES.md da propria versao.
+  Origem/canal/data/tamanho/SHA-256
+  mostrados antes de baixar, download so
+  depois de aceitar, integridade e mesma
+  assinatura conferidas, sem token no
+  app. Se as duas rotas falharem, aviso
+  em portugues com o limite e os minutos
+  pra liberar.
