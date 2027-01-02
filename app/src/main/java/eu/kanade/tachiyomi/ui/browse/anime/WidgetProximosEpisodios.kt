@@ -13,6 +13,7 @@ import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import kotlinx.coroutines.CoroutineScope
@@ -123,7 +124,11 @@ class WidgetProximosEpisodios : AppWidgetProvider() {
                 R.id.widget_item_subtitulo,
                 subtitulo(context, item),
             )
-            val capa = capaBitmap(context, item.capa)
+            val capa = capaBitmap(
+                context,
+                item.fonteId,
+                item.capa,
+            )
             if (capa != null) {
                 linha.setImageViewBitmap(R.id.widget_item_capa, capa)
             }
@@ -192,12 +197,21 @@ class WidgetProximosEpisodios : AppWidgetProvider() {
 
     private suspend fun capaBitmap(
         context: Context,
+        fonteId: Long,
         capa: String?,
     ): Bitmap? {
         if (capa.isNullOrBlank()) return null
         return runCatching {
             val pedido = ImageRequest.Builder(context)
-                .data(capa)
+                // INKVERSE pacote 353: capa do widget
+                // com a fonte junto, nao a URL crua.
+                .data(
+                    CapaFonteAnime(
+                        fonteId = fonteId,
+                        url = capa,
+                        naBiblioteca = true,
+                    ),
+                )
                 .size(96, 128)
                 .build()
             context.imageLoader.execute(pedido).image

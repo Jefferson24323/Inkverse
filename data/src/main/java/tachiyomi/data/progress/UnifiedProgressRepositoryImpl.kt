@@ -38,6 +38,7 @@ class UnifiedProgressRepositoryImpl(
                         "Capítulo"
                     },
                     thumbnailUrl = history.coverData.url,
+                    sourceId = history.coverData.sourceId,
                     position = (history.lastPageRead.coerceAtLeast(0) + 1).toLong(),
                     total = 0L,
                     updatedAtEpochMs = history.readAt?.toEpochMilliseconds()?.coerceAtLeast(0L) ?: 0L,
@@ -56,6 +57,7 @@ class UnifiedProgressRepositoryImpl(
                         "Episódio ${episode.number.toString().removeSuffix(".0")}"
                     },
                     thumbnailUrl = anime.thumbnailUrl,
+                    sourceId = anime.sourceId.value,
                     position = episode.positionMs.coerceAtLeast(0L),
                     total = episode.durationMs.coerceAtLeast(0L),
                     updatedAtEpochMs = episode.updatedAtEpochMs.coerceAtLeast(0L),

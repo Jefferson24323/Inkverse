@@ -14,6 +14,10 @@ public data class UnifiedProgressEntry(
     val title: String,
     val itemTitle: String,
     val thumbnailUrl: String?,
+    // INKVERSE pacote 353: fonte do item,
+    // pra capa baixar com o acesso dela
+    // em vez da URL crua.
+    val sourceId: Long? = null,
     val position: Long,
     val total: Long,
     val updatedAtEpochMs: Long,

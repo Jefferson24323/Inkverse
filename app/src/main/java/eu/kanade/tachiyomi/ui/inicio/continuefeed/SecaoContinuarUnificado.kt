@@ -48,6 +48,7 @@ import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoAnimeSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.modoAnonimoAtivo
@@ -55,6 +56,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.retomarEpisodioSalvo
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -197,6 +199,35 @@ fun SecaoContinuarUnificado(
     }
 }
 
+// INKVERSE pacote 353: capa do Continuar
+// com a fonte junto nos dois lados, nao
+// a URL crua (340). Sem fonte guardada,
+// cai na URL como antes.
+private fun modeloCapaContinuar(
+    entry: UnifiedProgressEntry,
+): Any? {
+    val url = entry.thumbnailUrl ?: return null
+    val fonteId = entry.sourceId ?: return url
+    return if (entry.mediaType ==
+        ProgressMediaType.ANIME
+    ) {
+        CapaFonteAnime(
+            fonteId = fonteId,
+            url = url,
+            naBiblioteca = true,
+        )
+    } else {
+        MangaCover(
+            mangaId = entry.mediaId.toLongOrNull()
+                ?: 0L,
+            sourceId = fonteId,
+            isMangaFavorite = true,
+            url = url,
+            lastModified = null,
+        )
+    }
+}
+
 @Composable
 private fun CartaoProgressoUnificado(
     entry: UnifiedProgressEntry,
@@ -215,7 +246,7 @@ private fun CartaoProgressoUnificado(
         ) {
             if (!entry.thumbnailUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = entry.thumbnailUrl,
+                    model = modeloCapaContinuar(entry),
                     contentDescription = entry.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

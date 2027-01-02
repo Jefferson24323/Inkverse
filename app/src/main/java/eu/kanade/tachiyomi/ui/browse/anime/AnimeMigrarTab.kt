@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -522,7 +523,13 @@ internal fun AnimeMigrarContent(
                                                     .isNullOrBlank()
                                             ) {
                                                 AsyncImage(
-                                                    model = anime.capa,
+                                                    // INKVERSE pacote 353: capa com a fonte
+                                                    // junto, nao a URL crua (340).
+                                                    model = CapaFonteAnime(
+                                                        fonteId = anime.fonteId,
+                                                        url = anime.capa.orEmpty(),
+                                                        naBiblioteca = true,
+                                                    ),
                                                     contentDescription =
                                                     null,
                                                     contentScale =

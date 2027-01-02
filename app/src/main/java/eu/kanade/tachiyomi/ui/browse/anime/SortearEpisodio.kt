@@ -44,6 +44,7 @@ import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.presentation.theme.cantoCartao
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import kotlinx.coroutines.launch
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
@@ -175,7 +176,13 @@ fun SecaoSortearEpisodio() {
                     ) {
                         if (!atual.capa.isNullOrBlank()) {
                             AsyncImage(
-                                model = atual.capa,
+                                // INKVERSE pacote 353: capa com a fonte
+                                // junto, nao a URL crua (340).
+                                model = CapaFonteAnime(
+                                    fonteId = atual.fonteId,
+                                    url = atual.capa.orEmpty(),
+                                    naBiblioteca = true,
+                                ),
                                 contentDescription = atual.titulo,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),

@@ -40,6 +40,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
@@ -302,7 +303,13 @@ private fun LinhaLancamentoAnime(
         ) {
             if (!item.capa.isNullOrBlank()) {
                 AsyncImage(
-                    model = item.capa,
+                    // INKVERSE pacote 353: capa com a fonte
+                    // junto, nao a URL crua (340).
+                    model = CapaFonteAnime(
+                        fonteId = item.fonteId,
+                        url = item.capa.orEmpty(),
+                        naBiblioteca = true,
+                    ),
                     contentDescription = item.animeTitulo,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

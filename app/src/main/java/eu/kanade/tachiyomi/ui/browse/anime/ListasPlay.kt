@@ -46,6 +46,7 @@ import app.inkverse.feature.watch.WatchContentType
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -383,7 +384,13 @@ private fun LinhaListaPlay(
         ) {
             if (!item.capa.isNullOrBlank()) {
                 AsyncImage(
-                    model = item.capa,
+                    // INKVERSE pacote 353: capa com a fonte
+                    // junto, nao a URL crua (340).
+                    model = CapaFonteAnime(
+                        fonteId = item.fonteId,
+                        url = item.capa.orEmpty(),
+                        naBiblioteca = false,
+                    ),
                     contentDescription = item.titulo,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

@@ -80,6 +80,7 @@ import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
@@ -2847,7 +2848,13 @@ private fun CapaAnimeBiblioteca(
         ) {
             if (!anime.capa.isNullOrBlank()) {
                 AsyncImage(
-                    model = anime.capa,
+                    // INKVERSE pacote 353: capa com a fonte
+                    // junto, nao a URL crua (340).
+                    model = CapaFonteAnime(
+                        fonteId = anime.fonteId,
+                        url = anime.capa.orEmpty(),
+                        naBiblioteca = true,
+                    ),
                     contentDescription = anime.titulo,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -3053,7 +3060,13 @@ private fun LinhaAnimeBiblioteca(
         ) {
             if (!anime.capa.isNullOrBlank()) {
                 AsyncImage(
-                    model = anime.capa,
+                    // INKVERSE pacote 353: capa com a fonte
+                    // junto, nao a URL crua (340).
+                    model = CapaFonteAnime(
+                        fonteId = anime.fonteId,
+                        url = anime.capa.orEmpty(),
+                        naBiblioteca = true,
+                    ),
                     contentDescription = anime.titulo,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

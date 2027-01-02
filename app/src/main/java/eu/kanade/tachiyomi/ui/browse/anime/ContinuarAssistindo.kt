@@ -51,6 +51,7 @@ import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -168,7 +169,13 @@ private fun CartaoContinuarAssistindo(
             val capa = item.episodioMiniatura ?: item.capa
             if (!capa.isNullOrBlank()) {
                 AsyncImage(
-                    model = capa,
+                    // INKVERSE pacote 353: capa com a fonte
+                    // junto, nao a URL crua (340).
+                    model = CapaFonteAnime(
+                        fonteId = item.fonteId,
+                        url = capa,
+                        naBiblioteca = item.naBiblioteca,
+                    ),
                     contentDescription = item.animeTitulo,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

@@ -4656,3 +4656,27 @@ texto novo, sem NOVIDADES, sem migracao.
   senha, link nem titulo da
   biblioteca. Textos novos nos tres
   idiomas. Fila do AniZen fechada.
+
+## INKVERSE pacote 353
+- Capas de anime com a fonte junto
+  nas outras telas, proximo dele de
+  2027-01-02, fatia registrada desde
+  o 340 (grade da fonte). Biblioteca
+  (grade e lista), detalhes (fundo e
+  capa do cabecalho, relacionados,
+  miniatura do episodio, capa
+  ampliada e salvar/compartilhar),
+  historico e historico unificado,
+  Continuar assistindo, Atualizacoes,
+  Calendario, Downloads, Migrar,
+  listas da Play, Quero assistir
+  depois, Sortear e widget passam
+  pelo CapaFonteAnime com a fonte do
+  item, reusando o buscador do 340.
+  Continuar do Inicio ganhou a fonte
+  do item nos dois lados (sourceId no
+  UnifiedProgressEntry, sem
+  migracao); manga usa o modelo de
+  capa dele. Capa do AniList e icone
+  de loja continuam na URL crua, que
+  e o certo pra elas. Sem texto novo.

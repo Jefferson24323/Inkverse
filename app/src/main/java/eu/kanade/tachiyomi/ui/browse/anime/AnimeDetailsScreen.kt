@@ -98,6 +98,7 @@ import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
@@ -2269,6 +2270,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
             anime?.let { atual ->
                 DialogoCapaAnime(
                     anime = atual,
+                    fonteId = fonteId,
                     capaPersonalizada = capaPersonalizada,
                     onFechar = { mostrarCapa = false },
                 )
@@ -2326,6 +2328,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                     item(key = "cabecalho") {
                         CabecalhoAnime(
                             anime = anime,
+                            fonteId = fonteId,
+                            naBiblioteca = naBiblioteca,
                             nomeFonte = carregada?.nome
                                 ?: stringResource(MR.strings.ink_fonte_nao_instalada),
                             idiomaFonte = carregada?.idioma.orEmpty(),
@@ -2923,6 +2927,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                                 ) {
                                     ItemEpisodio(
                                         episodio = episodio,
+                                        fonteId = fonteId,
                                         simples = listaSimples,
                                         salvo = episodiosSalvos[episodio.url],
                                         download = downloadsPorEpisodio[episodio.url],
@@ -3971,6 +3976,7 @@ private fun GrupoRelacionados(
             itens.forEach { relacionado ->
                 CapaRelacionado(
                     anime = relacionado,
+                    fonteId = fonteId,
                     naBiblioteca = relacionado.url in urlsBiblioteca,
                 ) { onAbrir(relacionado) }
             }
@@ -3981,6 +3987,7 @@ private fun GrupoRelacionados(
 @Composable
 private fun CapaRelacionado(
     anime: SAnime,
+    fonteId: Long,
     naBiblioteca: Boolean,
     onClick: () -> Unit,
 ) {
@@ -4002,7 +4009,13 @@ private fun CapaRelacionado(
         val capa = runCatching { anime.thumbnail_url }.getOrNull()
         if (!capa.isNullOrBlank()) {
             AsyncImage(
-                model = capa,
+                // INKVERSE pacote 353: capa com a fonte
+                // junto, nao a URL crua (340).
+                model = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capa,
+                    naBiblioteca = naBiblioteca,
+                ),
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -4052,6 +4065,10 @@ private fun CapaRelacionado(
 @Composable
 private fun CabecalhoAnime(
     anime: SAnime?,
+    // INKVERSE pacote 353: fonte do anime
+    // pra capa baixar com o acesso dela.
+    fonteId: Long,
+    naBiblioteca: Boolean = false,
     nomeFonte: String,
     idiomaFonte: String = "",
     capaPersonalizada: String? = null,
@@ -4071,7 +4088,13 @@ private fun CabecalhoAnime(
                 MaterialTheme.colorScheme.background,
             )
             AsyncImage(
-                model = capa,
+                // INKVERSE pacote 353: capa com a fonte
+                // junto, nao a URL crua (340).
+                model = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capa,
+                    naBiblioteca = naBiblioteca && capaPersonalizada == null,
+                ),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -4105,7 +4128,14 @@ private fun CabecalhoAnime(
                         maxWidth = if (telaLarga) 160.dp else 100.dp,
                     )
                     .align(Alignment.Top),
-                data = capa,
+                // INKVERSE pacote 353: capa com a
+                // fonte junto, nao a URL crua.
+                data = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capa,
+                    naBiblioteca = naBiblioteca &&
+                        capaPersonalizada == null,
+                ),
                 contentDescription = stringResource(MR.strings.ink_capa_do_anime),
                 onClick = onCapaClick,
             )
@@ -4428,6 +4458,7 @@ private fun androidx.compose.foundation.layout.RowScope.AcaoDetalhesAnime(
 @Composable
 private fun DialogoCapaAnime(
     anime: SAnime,
+    fonteId: Long,
     capaPersonalizada: String? = null,
     onFechar: () -> Unit,
 ) {
@@ -4450,7 +4481,14 @@ private fun DialogoCapaAnime(
             // INKVERSE pacote 203: zoom de pinca na
             // capa, igual a capa do manga.
             CapaComZoomAnime(
-                modelo = capaExibida,
+                // INKVERSE pacote 353: capa ampliada
+                // com a fonte junto, nao a URL crua.
+                modelo = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capaExibida.orEmpty(),
+                    naBiblioteca =
+                    capaPersonalizada == null,
+                ),
                 descricao = anime.title,
                 onFechar = onFechar,
             )
@@ -4479,6 +4517,7 @@ private fun DialogoCapaAnime(
                                 val ok = compartilharCapaAnime(
                                     context,
                                     anime,
+                                    fonteId,
                                     capaExibida,
                                 )
                                 ocupado = false
@@ -4503,6 +4542,7 @@ private fun DialogoCapaAnime(
                                 val ok = salvarCapaAnime(
                                     context,
                                     anime,
+                                    fonteId,
                                     capaExibida,
                                 )
                                 ocupado = false
@@ -4544,13 +4584,21 @@ private fun PilulaAcoesCapa(
 
 private suspend fun bitmapDaCapa(
     context: Context,
+    fonteId: Long,
     capa: String?,
 ): Bitmap? {
     if (capa.isNullOrBlank()) return null
     return withContext(Dispatchers.IO) {
         runCatching {
             val pedido = ImageRequest.Builder(context)
-                .data(capa)
+                // INKVERSE pacote 353: baixar a capa
+                // com o acesso da fonte, nao a URL crua.
+                .data(
+                    CapaFonteAnime(
+                        fonteId = fonteId,
+                        url = capa,
+                    ),
+                )
                 .size(Size.ORIGINAL)
                 .build()
             context.imageLoader.execute(pedido).image
@@ -4571,9 +4619,10 @@ private fun nomeArquivoCapa(anime: SAnime): String {
 private suspend fun salvarCapaAnime(
     context: Context,
     anime: SAnime,
+    fonteId: Long,
     capa: String?,
 ): Boolean {
-    val bitmap = bitmapDaCapa(context, capa)
+    val bitmap = bitmapDaCapa(context, fonteId, capa)
         ?: return false
     return withContext(Dispatchers.IO) {
         runCatching {
@@ -4628,9 +4677,10 @@ private suspend fun salvarCapaAnime(
 private suspend fun compartilharCapaAnime(
     context: Context,
     anime: SAnime,
+    fonteId: Long,
     capa: String?,
 ): Boolean {
-    val bitmap = bitmapDaCapa(context, capa)
+    val bitmap = bitmapDaCapa(context, fonteId, capa)
         ?: return false
     val arquivo = withContext(Dispatchers.IO) {
         runCatching {
@@ -4700,7 +4750,11 @@ private fun LinhaOrdemEpisodios(
 }
 
 @Composable
-private fun CapaMiniatura(capa: String?, titulo: String) {
+private fun CapaMiniatura(
+    capa: String?,
+    titulo: String,
+    fonteId: Long,
+) {
     Box(
         modifier = Modifier
             .size(width = 48.dp, height = 68.dp)
@@ -4710,7 +4764,13 @@ private fun CapaMiniatura(capa: String?, titulo: String) {
     ) {
         if (!capa.isNullOrBlank()) {
             AsyncImage(
-                model = capa,
+                // INKVERSE pacote 353: capa com a fonte
+                // junto, nao a URL crua (340).
+                model = CapaFonteAnime(
+                    fonteId = fonteId,
+                    url = capa,
+                    naBiblioteca = false,
+                ),
                 contentDescription = titulo,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -4727,6 +4787,7 @@ private fun CapaMiniatura(capa: String?, titulo: String) {
 @Composable
 private fun ItemEpisodio(
     episodio: SEpisode,
+    fonteId: Long,
     simples: Boolean = false,
     salvo: EpisodioSalvo?,
     download: DownloadAnimeItem? = null,
@@ -4878,7 +4939,13 @@ private fun ItemEpisodio(
             ) {
                 if (!miniatura.isNullOrBlank()) {
                     AsyncImage(
-                        model = miniatura,
+                        // INKVERSE pacote 353: capa com a fonte
+                        // junto, nao a URL crua (340).
+                        model = CapaFonteAnime(
+                            fonteId = fonteId,
+                            url = miniatura,
+                            naBiblioteca = false,
+                        ),
                         contentDescription = episodio.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),

@@ -9,6 +9,8 @@
 
 ## Português
 
+- As capas dos animes agora carregam em todas as telas, não só na fonte aberta: biblioteca, detalhes, histórico, atualizações, downloads e o Continuar do Início buscam a capa do mesmo jeito, então fonte que protegia a imagem não deixa mais a capa vazia nessas telas.
+
 - As estatísticas ganharam seus hábitos e a distribuição de notas, nos mangás e nos animes: período preferido, ritmo por semana, destaque das últimas 24h e dos últimos 30 dias, e as notas de 1 a 10 em barras. E o Diagnóstico agora exporta o relatório em arquivo, sem chave, senha nem lista da sua biblioteca.
 
 - Agora cada aba pode ter o seu estilo em Configurações, Aparência, Exibição: toque no estilo de cada aba pra deixar no padrão de hoje, em container com painel arredondado e itens em cartão, ou simples, em lista plana sem cartão. E o vidro fosco nas barras, desligado por padrão, deixa a barra de baixo translúcida com brilho de vidro. Quem não mexer continua com o visual do mesmo jeito de antes.
@@ -42,6 +44,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Anime covers now load on every screen, not only in the open source: library, details, history, updates, downloads and the Continue row on Home fetch covers the same way, so a source that protected its images no longer leaves covers empty on those screens.
 
 - Statistics now show your habits and score distribution, for manga and anime: preferred time, pace per week, top title in the last 24h and 30 days, and scores from 1 to 10 as bars. Diagnostics can also export its report to a file, with no key, password or library list in it.
 

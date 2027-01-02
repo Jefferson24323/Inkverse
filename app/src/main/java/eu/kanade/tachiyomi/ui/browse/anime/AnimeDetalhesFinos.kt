@@ -278,7 +278,9 @@ fun SwipeEpisodioAnime(
 // alterna entre tamanho normal e ampliado.
 @Composable
 fun CapaComZoomAnime(
-    modelo: String?,
+    // INKVERSE pacote 353: modelo de imagem
+    // qualquer (capa com a fonte junto).
+    modelo: Any?,
     descricao: String?,
     onFechar: () -> Unit,
 ) {

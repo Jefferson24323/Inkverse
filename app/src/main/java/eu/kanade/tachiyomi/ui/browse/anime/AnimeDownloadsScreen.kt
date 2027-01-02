@@ -55,6 +55,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.presentation.theme.cantoCartao
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import kotlinx.coroutines.CancellationException
@@ -1893,7 +1894,13 @@ private fun LinhaEspacoAnimeDownload(
             ) {
                 if (!espaco.capa.isNullOrBlank()) {
                     AsyncImage(
-                        model = espaco.capa,
+                        // INKVERSE pacote 353: capa com a fonte
+                        // junto, nao a URL crua (340).
+                        model = CapaFonteAnime(
+                            fonteId = espaco.fonteId,
+                            url = espaco.capa.orEmpty(),
+                            naBiblioteca = true,
+                        ),
                         contentDescription = espaco.animeTitulo,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -2068,7 +2075,13 @@ private fun LinhaDownloadAnime(
             ) {
                 if (!item.capa.isNullOrBlank()) {
                     AsyncImage(
-                        model = item.capa,
+                        // INKVERSE pacote 353: capa com a fonte
+                        // junto, nao a URL crua (340).
+                        model = CapaFonteAnime(
+                            fonteId = item.fonteId,
+                            url = item.capa.orEmpty(),
+                            naBiblioteca = true,
+                        ),
                         contentDescription = item.animeTitulo,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),

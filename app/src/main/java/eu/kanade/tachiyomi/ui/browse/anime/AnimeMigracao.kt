@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -621,7 +622,13 @@ fun DialogoMigracaoAnime(
                                         val capa = achado.thumbnail_url
                                         if (!capa.isNullOrBlank()) {
                                             AsyncImage(
-                                                model = capa,
+                                                // INKVERSE pacote 353: capa com a fonte
+                                                // junto, nao a URL crua (340).
+                                                model = CapaFonteAnime(
+                                                    fonteId = fonteDestino?.id ?: -1L,
+                                                    url = capa,
+                                                    naBiblioteca = false,
+                                                ),
                                                 contentDescription =
                                                 achado.title,
                                                 contentScale =
