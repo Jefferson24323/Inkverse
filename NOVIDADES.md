@@ -9,6 +9,8 @@
 
 ## Português
 
+- As estatísticas ganharam seus hábitos e a distribuição de notas, nos mangás e nos animes: período preferido, ritmo por semana, destaque das últimas 24h e dos últimos 30 dias, e as notas de 1 a 10 em barras. E o Diagnóstico agora exporta o relatório em arquivo, sem chave, senha nem lista da sua biblioteca.
+
 - Agora cada aba pode ter o seu estilo em Configurações, Aparência, Exibição: toque no estilo de cada aba pra deixar no padrão de hoje, em container com painel arredondado e itens em cartão, ou simples, em lista plana sem cartão. E o vidro fosco nas barras, desligado por padrão, deixa a barra de baixo translúcida com brilho de vidro. Quem não mexer continua com o visual do mesmo jeito de antes.
 
 - Agora dá pra arrastar os botões do player pra ordem que você quiser, em Configurações do Player, na ordem dos botões: arraste pela alça, tire da fileira de cima ou de baixo, adicione de volta pela lista de disponíveis ou restaure a ordem padrão. Quem não mexer continua com os botões do mesmo jeito de antes.
@@ -40,6 +42,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Statistics now show your habits and score distribution, for manga and anime: preferred time, pace per week, top title in the last 24h and 30 days, and scores from 1 to 10 as bars. Diagnostics can also export its report to a file, with no key, password or library list in it.
 
 - Each tab can now have its own style in Settings, Appearance, Display: tap each tab's style to keep today's look, use a container with a rounded panel and card items, or go simple with a flat list and no cards. Frosted glass bars, off by default, make the bottom bar translucent with a glass shine. If you change nothing, everything looks exactly as before.
 

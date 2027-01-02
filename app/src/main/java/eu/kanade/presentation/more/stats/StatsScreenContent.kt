@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -126,6 +127,12 @@ fun StatsScreenContent(
             }
             item {
                 TrackerStats(state.trackers)
+            }
+            item {
+                HabitosSection(state.habitos)
+            }
+            item {
+                NotasSection(state.notas)
             }
         } else {
             animeStatsItems(
@@ -417,6 +424,12 @@ private fun LazyListScope.animeStatsItems(
             }
         }
     }
+    item {
+        HabitosSection(data.habitos)
+    }
+    item {
+        NotasSection(data.notas)
+    }
     // INKVERSE pacote 206: bloco de trackers e de
     // atualizacao automatica do anime, igual aos blocos
     // do manga (monitorados/usados e na atualizacao
@@ -549,6 +562,214 @@ private fun LazyListScope.animeStatsItems(
                     }
                 }
             }
+        }
+    }
+}
+
+// INKVERSE pacote 352 (ultima fatia do
+// AniZen, Apache 2.0 com credito): habitos
+// igual ao "Temporal Patterns" de la, nos
+// dois lados. Sem historico, diz que ainda
+// nao ha dado em vez de inventar numero.
+@Composable
+private fun LazyItemScope.HabitosSection(
+    data: StatsData.Habitos?,
+) {
+    SectionCard {
+        Text(
+            text = stringResource(
+                MR.strings.ink_stats_habitos,
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (data == null || data.total == 0L) {
+            Text(
+                text = stringResource(
+                    MR.strings.ink_stats_habitos_sem_dados,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme
+                    .colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Row {
+                StatsItem(
+                    stringResource(
+                        when (data.periodoPreferido) {
+                            0 -> MR.strings.ink_stats_manha
+                            1 -> MR.strings.ink_stats_tarde
+                            2 -> MR.strings.ink_stats_noite
+                            3 ->
+                                MR.strings
+                                    .ink_stats_madrugada
+                            else ->
+                                MR.strings
+                                    .ink_stats_habitos_sem_dados
+                        },
+                    ),
+                    stringResource(
+                        MR.strings
+                            .ink_stats_periodo_preferido,
+                    ),
+                )
+                StatsItem(
+                    "%.1f".format(
+                        Locale.getDefault(),
+                        data.porSemana,
+                    ),
+                    stringResource(
+                        MR.strings.ink_stats_por_semana,
+                    ),
+                )
+                StatsItem(
+                    formatarNumeroLongoInkverse(data.total),
+                    stringResource(
+                        MR.strings.ink_stats_total_historico,
+                    ),
+                )
+            }
+            if (data.destaque24h != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_stats_destaque_24h,
+                    ) + ": " + data.destaque24h,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme
+                        .colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (data.destaque30d != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_stats_destaque_30d,
+                    ) + ": " + data.destaque30d,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme
+                        .colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+// INKVERSE pacote 352: distribuicao de
+// notas 1 a 10 em barras roxo/ciano, igual
+// ao "Score Distribution" do AniZen, nos
+// dois lados. Sem nota, diz que ainda nao
+// ha dado.
+@Composable
+private fun LazyItemScope.NotasSection(
+    data: StatsData.Notas?,
+) {
+    SectionCard {
+        Text(
+            text = stringResource(
+                MR.strings.ink_stats_notas,
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (data == null || data.totalAvaliados == 0L) {
+            Text(
+                text = stringResource(
+                    MR.strings.ink_stats_notas_sem_dados,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme
+                    .colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val maior = data.distribuicao.maxOrNull()
+                ?.coerceAtLeast(1L) ?: 1L
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp),
+                horizontalArrangement =
+                Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                data.distribuicao.forEachIndexed { indice, total ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment =
+                        Alignment.CenterHorizontally,
+                    ) {
+                        if (total > 0L) {
+                            Text(
+                                text =
+                                formatarNumeroLongoInkverse(
+                                    total,
+                                ),
+                                style = MaterialTheme
+                                    .typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme
+                                    .colorScheme.primary,
+                                maxLines = 1,
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(
+                                    (
+                                        total.toFloat() /
+                                            maior.toFloat()
+                                        )
+                                        .coerceAtLeast(0.02f),
+                                )
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 6.dp,
+                                        topEnd = 6.dp,
+                                    ),
+                                )
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            InkRoxo,
+                                            InkCiano,
+                                        ),
+                                    ),
+                                ),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = (indice + 1).toString(),
+                            style = MaterialTheme
+                                .typography.labelMedium,
+                            fontWeight = if (total > 0L) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    MR.strings.ink_stats_notas_base,
+                    formatarNumeroLongoInkverse(
+                        data.totalAvaliados,
+                    ),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme
+                    .colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

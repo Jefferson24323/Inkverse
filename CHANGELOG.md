@@ -4634,3 +4634,25 @@ texto novo, sem NOVIDADES, sem migracao.
   absoluto e paleta de cada layout
   continuam valendo. Textos novos nos
   tres idiomas.
+
+## INKVERSE pacote 352
+- Estatisticas de habito, exportar
+  diagnostico e distribuicao de
+  notas, proximo dele de 2027-01-02
+  fechando a fila registrada do
+  AniZen (339). AniZen conferido
+  (Apache 2.0, credito): Temporal
+  Patterns e Score Distribution nas
+  estatisticas. Aqui habitos (periodo
+  preferido, ritmo por semana em 30
+  dias, destaque 24h/30d) e notas
+  1 a 10 em barras nos dois lados;
+  anime agregado no banco sem
+  migracao, manga do historico ja
+  carregado e dos trackers, nota de
+  anime da nota local. Diagnostico
+  exporta o relatorio em .txt e o
+  relatorio sai sem chave, token,
+  senha, link nem titulo da
+  biblioteca. Textos novos nos tres
+  idiomas. Fila do AniZen fechada.

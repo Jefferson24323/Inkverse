@@ -1102,6 +1102,38 @@ FROM anime_history
 WHERE watched_at > 0
 ORDER BY dia;
 
+-- INKVERSE pacote 352 (ultima fatia do AniZen):
+-- habitos de assistir agregados no banco, sem
+-- carregar a biblioteca. Conta episodio pela
+-- ultima vez assistida (last_seen_at), que e o
+-- que o historico guarda por episodio.
+getAnimeHabitHours:
+SELECT CAST(strftime(
+    '%H', last_seen_at / 1000, 'unixepoch',
+    'localtime'
+) AS INTEGER) AS hora, count(*) AS total
+FROM anime_episode
+WHERE last_seen_at IS NOT NULL AND last_seen_at > 0
+GROUP BY hora;
+
+getAnimeHabitWindow:
+SELECT count(*) AS total,
+    count(CASE WHEN last_seen_at > :desde30
+        THEN 1 END) AS ultimos30,
+    coalesce(min(last_seen_at), 0) AS primeiro
+FROM anime_episode
+WHERE last_seen_at IS NOT NULL AND last_seen_at > 0;
+
+getAnimeTopWatched:
+SELECT a.title AS titulo, count(*) AS total
+FROM anime_episode e
+JOIN anime a ON a.id = e.anime_id
+WHERE e.last_seen_at IS NOT NULL
+    AND e.last_seen_at > :desde
+GROUP BY e.anime_id
+ORDER BY total DESC, titulo
+LIMIT 1;
+
 -- INKVERSE pacote 206: quantos animes entram na rodada
 -- de atualizacao automatica com o escopo escolhido, igual
 -- ao "na atualizacao global" do manga. Somente assistindo

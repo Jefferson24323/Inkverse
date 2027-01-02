@@ -31,6 +31,33 @@ sealed interface StatsData {
         val trackerCount: Int,
     ) : StatsData
 
+    // INKVERSE pacote 352 (ultima fatia do
+    // AniZen, Apache 2.0 com credito):
+    // habitos igual ao "Temporal Patterns"
+    // de la. Periodo preferido pela hora
+    // do historico (0 manha, 1 tarde,
+    // 2 noite, 3 madrugada, -1 sem dado),
+    // ritmo por semana nos ultimos 30
+    // dias e destaque de 24h e de 30
+    // dias. Sem historico, total zero e a
+    // tela diz que ainda nao ha dado.
+    data class Habitos(
+        val periodoPreferido: Int,
+        val porSemana: Double,
+        val destaque24h: String?,
+        val destaque30d: String?,
+        val total: Long,
+    )
+
+    // Distribuicao de notas 1 a 10 igual ao
+    // "Score Distribution" do AniZen:
+    // distribuicao[0] e quantos tem nota
+    // 1, ate distribuicao[9] com nota 10.
+    data class Notas(
+        val totalAvaliados: Long,
+        val distribuicao: List<Long>,
+    )
+
     // INKVERSE auditoria 36: estatisticas de anime, contadas
     // em paralelo as de manga. Tempo assistido e estimativa
     // (duracao salva + posicao dos comecados); assistidos sem
@@ -62,6 +89,11 @@ sealed interface StatsData {
         val atualizacaoAutomaticaIntervaloHoras: Int = 0,
         val atualizacaoAutomaticaLimite: Int = 0,
         val animesNaAtualizacaoAutomatica: Long = 0L,
+        // INKVERSE pacote 352: habitos e
+        // notas do anime, contados em
+        // paralelo igual ao resto.
+        val habitos: Habitos? = null,
+        val notas: Notas? = null,
     ) : StatsData {
         data class Fonte(
             val nome: String,

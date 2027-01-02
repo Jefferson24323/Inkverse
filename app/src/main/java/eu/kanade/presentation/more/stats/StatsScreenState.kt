@@ -23,5 +23,10 @@ sealed interface StatsScreenState {
         // retrospectiva do ano, montada junto das
         // estatisticas; a parte de anime chega em paralelo.
         val retrospectiva: StatsData.Retrospectiva? = null,
+        // INKVERSE pacote 352: habitos e
+        // notas do manga; os do anime vao
+        // dentro de StatsData.Anime.
+        val habitos: StatsData.Habitos? = null,
+        val notas: StatsData.Notas? = null,
     ) : StatsScreenState
 }

@@ -123,6 +123,20 @@ object AnimeMonitoramento {
     // agrupar por lista sem tabela nova. Chave
     // status:<fonteId>|<url>; url pode ter |, entao
     // separa so no primeiro.
+    // INKVERSE pacote 352: todas as notas
+    // locais ja guardadas, so os valores
+    // 1 a 10, pra distribuicao de notas
+    // das estatisticas. Nenhuma url ou
+    // titulo sai daqui.
+    fun todasNotas(context: Context): List<Int> {
+        return prefs(context).all.entries.mapNotNull { (chave, valor) ->
+            if (!chave.startsWith("nota:")) {
+                return@mapNotNull null
+            }
+            (valor as? Int)?.takeIf { it in 1..10 }
+        }
+    }
+
     fun todosStatus(
         context: Context,
     ): List<Triple<Long, String, String>> {

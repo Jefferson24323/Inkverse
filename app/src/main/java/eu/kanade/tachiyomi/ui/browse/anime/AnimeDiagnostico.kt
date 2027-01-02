@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.browse.anime
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +39,7 @@ import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Share
 import tachiyomi.i18n.MR
@@ -232,6 +235,45 @@ fun DiagnosticoScreen() {
     }
     val tituloDiagnostico =
         stringResource(MR.strings.ink_diagnostico)
+    // INKVERSE pacote 352: exportar o mesmo
+    // relatorio em arquivo .txt no lugar
+    // que ele escolher. O texto ja sai sem
+    // chave, token, senha nem lista da
+    // biblioteca (montarRelatorio limpa).
+    var relatorioExportar by remember {
+        mutableStateOf<String?>(null)
+    }
+    val exportarLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts
+                .CreateDocument("text/plain"),
+        ) { uri ->
+            val textoExportar = relatorioExportar
+            relatorioExportar = null
+            if (uri != null && textoExportar != null) {
+                val gravou = runCatching {
+                    context.contentResolver
+                        .openOutputStream(uri)
+                        ?.use { saida ->
+                            saida.write(
+                                textoExportar
+                                    .toByteArray(
+                                        Charsets.UTF_8,
+                                    ),
+                            )
+                        } ?: error("sem saida")
+                }.isSuccess
+                context.toast(
+                    if (gravou) {
+                        MR.strings
+                            .ink_diagnostico_exportado
+                    } else {
+                        MR.strings
+                            .ink_diagnostico_exportar_erro
+                    },
+                )
+            }
+        }
 
     PreferenceScaffold(
         titleRes = MR.strings.ink_diagnostico,
@@ -283,6 +325,14 @@ fun DiagnosticoScreen() {
                             )
                         }
                     },
+                    onExportar = {
+                        relatorioExportar = relatorio
+                        runCatching {
+                            exportarLauncher.launch(
+                                "inkverse-diagnostico.txt",
+                            )
+                        }
+                    },
                 )
             }
         },
@@ -297,6 +347,7 @@ private fun gruposDiagnostico(
     onTestarFontes: () -> Unit,
     onCopiar: () -> Unit,
     onCompartilhar: () -> Unit,
+    onExportar: () -> Unit,
 ): List<Preference> {
     val erros = errosConhecidos(dados)
     return listOf(
@@ -340,6 +391,25 @@ private fun gruposDiagnostico(
                         }
                     },
                     onClick = onCompartilhar,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        MR.strings.ink_diagnostico_exportar,
+                    ),
+                    widget = {
+                        IconButton(onClick = onExportar) {
+                            Icon(
+                                imageVector =
+                                MaterialSymbols.Rounded.Download,
+                                tint = MaterialTheme.colorScheme.primary,
+                                contentDescription = stringResource(
+                                    MR.strings
+                                        .ink_diagnostico_exportar,
+                                ),
+                            )
+                        }
+                    },
+                    onClick = onExportar,
                 ),
             ),
         ),
@@ -806,9 +876,30 @@ private fun formatarBytesDiagnostico(bytes: Long): String {
     return String.format(Locale.getDefault(), "%.1f %s", valor, unidade)
 }
 
-// Mesmo relatorio da tela, em texto simples pra copiar ou
-// compartilhar quando der problema. So o que ja aparece na
-// tela, nenhum dado pessoal alem disso.
+// INKVERSE pacote 352: motivo que sai no
+// relatorio sem link e sem segredo. Link
+// de loja/fonte pode carregar chave na
+// query, e motivo de erro pode repetir
+// token ou senha; nada disso sai daqui.
+private fun limparMotivoDiagnostico(
+    motivo: String,
+): String {
+    return motivo
+        .replace(Regex("https?://\\S+"), "[link]")
+        .replace(
+            Regex(
+                "(?i)(token|senha|password|chave|key)" +
+                    "\\s*[:=]\\s*\\S+",
+            ),
+            "$1: [oculto]",
+        )
+}
+
+// Mesmo relatorio da tela, em texto simples pra copiar,
+// compartilhar ou exportar em arquivo quando der problema.
+// Nunca leva chave, token, senha nem lista da biblioteca:
+// titulo de download com erro vira generico e motivo passa
+// por limparMotivoDiagnostico.
 @Composable
 private fun montarRelatorio(
     dados: DiagnosticoApp,
@@ -874,7 +965,9 @@ private fun montarRelatorio(
             } else {
                 "- " + repositorio.nome + ": " +
                     stringResource(MR.strings.ink_diagnostico_nao_lendo) +
-                    ": " + (repositorio.erro ?: "")
+                    ": " + limparMotivoDiagnostico(
+                        repositorio.erro ?: "",
+                    )
             }
         }
     }
@@ -903,7 +996,10 @@ private fun montarRelatorio(
         linhas += ""
         linhas += stringResource(MR.strings.ink_testar_fontes)
         for (teste in testes) {
-            linhas += "- " + teste.nome + ": " + textoTesteFonte(teste)
+            linhas += "- " + teste.nome + ": " +
+                limparMotivoDiagnostico(
+                    textoTesteFonte(teste),
+                )
         }
     }
     linhas += ""
@@ -913,8 +1009,24 @@ private fun montarRelatorio(
         linhas += "- " +
             stringResource(MR.strings.ink_diagnostico_sem_erros)
     } else {
+        val titulosDownload = dados.downloadsComErro
+            .map { it.first }.toSet()
         for ((titulo, motivo) in erros) {
-            linhas += "- " + titulo + ": " + motivo
+            // Titulo da biblioteca nao sai no
+            // relatorio: download com erro vira
+            // generico, so o motivo limpo fica.
+            val tituloRelatorio = if (
+                titulo in titulosDownload
+            ) {
+                stringResource(
+                    MR.strings
+                        .ink_diagnostico_download_com_erro,
+                )
+            } else {
+                titulo
+            }
+            linhas += "- " + tituloRelatorio + ": " +
+                limparMotivoDiagnostico(motivo)
         }
     }
     return linhas.joinToString("\n")

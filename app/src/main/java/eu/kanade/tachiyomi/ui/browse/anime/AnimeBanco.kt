@@ -218,6 +218,28 @@ data class EstatisticasAnime(
     val atualizacaoAutomaticaIntervaloHoras: Int = 0,
     val atualizacaoAutomaticaLimite: Int = 0,
     val animesNaAtualizacaoAutomatica: Long = 0L,
+    // INKVERSE pacote 352: habitos e notas
+    // do anime pras estatisticas.
+    val habitos: HabitosAnime? = null,
+    val notas: NotasAnime? = null,
+)
+
+// INKVERSE pacote 352: periodo preferido
+// (0 manha, 1 tarde, 2 noite, 3 madrugada,
+// -1 sem dado), ritmo por semana nos
+// ultimos 30 dias e destaque de 24h/30d,
+// igual ao AniZen (Apache 2.0, credito).
+data class HabitosAnime(
+    val periodoPreferido: Int,
+    val porSemana: Double,
+    val destaque24h: String?,
+    val destaque30d: String?,
+    val total: Long,
+)
+
+data class NotasAnime(
+    val totalAvaliados: Long,
+    val distribuicao: List<Long>,
 )
 
 data class FonteMaisAssistida(
@@ -2378,6 +2400,67 @@ object AnimeBanco {
         val diasAssistidos = queries
             .getAnimeWatchedDays(deslocamentoMs)
             .awaitAsList()
+        // INKVERSE pacote 352: habitos e
+        // notas com falha isolada; se a
+        // contagem falhar, so a secao some.
+        val habitos = runCatching {
+            val agora = System.currentTimeMillis()
+            val diaMs = 86_400_000L
+            val horas = queries.getAnimeHabitHours { hora, total ->
+                hora to total
+            }.awaitAsList()
+            val janela = queries.getAnimeHabitWindow(
+                agora - 30 * diaMs,
+            ) { total, ultimos30, primeiro ->
+                Triple(total, ultimos30, primeiro)
+            }.awaitAsOne()
+            val horaTopo = horas.maxByOrNull { it.second }
+                ?.first?.toInt()
+            val periodo = when (horaTopo) {
+                null -> -1
+                in 5..11 -> 0
+                in 12..17 -> 1
+                in 18..22 -> 2
+                else -> 3
+            }
+            val dias = if (janela.third > 0L) {
+                ((agora - janela.third) / diaMs)
+                    .coerceIn(7L, 30L)
+            } else {
+                30L
+            }
+            HabitosAnime(
+                periodoPreferido = periodo,
+                porSemana = if (janela.second > 0L) {
+                    janela.second.toDouble() /
+                        (dias.toDouble() / 7.0)
+                } else {
+                    0.0
+                },
+                destaque24h = queries
+                    .getAnimeTopWatched(agora - diaMs) { titulo, _ ->
+                        titulo
+                    }
+                    .awaitAsOneOrNull(),
+                destaque30d = queries
+                    .getAnimeTopWatched(
+                        agora - 30 * diaMs,
+                    ) { titulo, _ ->
+                        titulo
+                    }
+                    .awaitAsOneOrNull(),
+                total = janela.first,
+            )
+        }.getOrNull()
+        val notasLocais = runCatching {
+            AnimeMonitoramento.todasNotas(context)
+        }.getOrDefault(emptyList())
+        val notas = NotasAnime(
+            totalAvaliados = notasLocais.size.toLong(),
+            distribuicao = (1..10).map { nota ->
+                notasLocais.count { it == nota }.toLong()
+            },
+        )
         val vinculos = AnimeTrackers.resumoVinculos(context)
         val automatica = AnimeAtualizacaoAutomatica.ler(context)
         val naAutomatica = queries.getAnimeAutoUpdateCount(
@@ -2403,6 +2486,8 @@ object AnimeBanco {
             }.toLong(),
             downloadsBytes = AnimeDownloads.espacoUsadoBytes(context),
             fontesMaisAssistidas = fontes,
+            habitos = habitos,
+            notas = notas,
         )
     }
 

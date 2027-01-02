@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_HAS_UNREAD
@@ -39,6 +40,7 @@ import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
+import kotlin.math.roundToInt
 
 @Inject
 @ViewModelKey
@@ -100,7 +102,17 @@ class StatsViewModel(
                 trackerCount = loggedInTrackers.size,
             )
 
-            val profileStatData = getProfileStatData()
+            // INKVERSE pacote 352: historico
+            // carregado uma vez so, pro perfil
+            // e pros habitos de leitura.
+            val historico = getHistory.subscribe("")
+                .first()
+            val profileStatData =
+                getProfileStatData(historico)
+            val habitosStatData =
+                getHabitosManga(historico)
+            val notasStatData =
+                getNotasManga(scoredMangaTrackerMap)
             // INKVERSE pacote 169 (item 55 do PDF):
             // retrospectiva do ano; a parte de leitura sai da
             // biblioteca ja carregada, a de anime chega em
@@ -117,6 +129,8 @@ class StatsViewModel(
                     trackers = trackersStatData,
                     profile = profileStatData,
                     retrospectiva = retrospectivaStatData,
+                    habitos = habitosStatData,
+                    notas = notasStatData,
                 )
             }
             launch {
@@ -214,6 +228,23 @@ class StatsViewModel(
                 dados.atualizacaoAutomaticaLimite,
                 animesNaAtualizacaoAutomatica =
                 dados.animesNaAtualizacaoAutomatica,
+                habitos = dados.habitos?.let { habitos ->
+                    StatsData.Habitos(
+                        periodoPreferido =
+                        habitos.periodoPreferido,
+                        porSemana = habitos.porSemana,
+                        destaque24h = habitos.destaque24h,
+                        destaque30d = habitos.destaque30d,
+                        total = habitos.total,
+                    )
+                },
+                notas = dados.notas?.let { notas ->
+                    StatsData.Notas(
+                        totalAvaliados =
+                        notas.totalAvaliados,
+                        distribuicao = notas.distribuicao,
+                    )
+                },
             )
         } catch (e: CancellationException) {
             throw e
@@ -313,13 +344,95 @@ class StatsViewModel(
         }
     }
 
-    private suspend fun getProfileStatData(): StatsData.Profile {
+    // INKVERSE pacote 352: habitos de
+    // leitura igual ao AniZen (Apache 2.0,
+    // credito): periodo preferido pela
+    // hora, ritmo por semana nos ultimos
+    // 30 dias e destaque de 24h e de 30d,
+    // do historico ja carregado.
+    private fun getHabitosManga(
+        historico: List<HistoryWithRelations>,
+    ): StatsData.Habitos {
+        val agora = System.currentTimeMillis()
+        val diaMs = 86_400_000L
+        val tempos = historico.mapNotNull {
+            it.readAt?.toEpochMilliseconds()
+        }.filter { it > 0L }
+        val horaTopo = tempos.map { tempo ->
+            java.util.Calendar.getInstance().apply {
+                timeInMillis = tempo
+            }.get(java.util.Calendar.HOUR_OF_DAY)
+        }.groupingBy { it }.eachCount()
+            .maxByOrNull { it.value }?.key
+        val periodo = when (horaTopo) {
+            null -> -1
+            in 5..11 -> 0
+            in 12..17 -> 1
+            in 18..22 -> 2
+            else -> 3
+        }
+        val ultimos30 = tempos.count {
+            it > agora - 30 * diaMs
+        }
+        val primeiro = tempos.minOrNull() ?: 0L
+        val dias = if (primeiro > 0L) {
+            ((agora - primeiro) / diaMs).coerceIn(7L, 30L)
+        } else {
+            30L
+        }
+        fun destaque(desde: Long): String? {
+            return historico.filter {
+                (it.readAt?.toEpochMilliseconds() ?: 0L) >
+                    desde
+            }.groupingBy { it.mangaId }.eachCount()
+                .maxByOrNull { it.value }
+                ?.let { topo ->
+                    historico.firstOrNull {
+                        it.mangaId == topo.key
+                    }?.title
+                }
+        }
+        return StatsData.Habitos(
+            periodoPreferido = periodo,
+            porSemana = if (ultimos30 > 0) {
+                ultimos30.toDouble() /
+                    (dias.toDouble() / 7.0)
+            } else {
+                0.0
+            },
+            destaque24h = destaque(agora - diaMs),
+            destaque30d = destaque(agora - 30 * diaMs),
+            total = tempos.size.toLong(),
+        )
+    }
+
+    // INKVERSE pacote 352: distribuicao de
+    // notas do manga pelos trackers
+    // vinculados, media por obra arredondada
+    // pra 1 a 10, igual ao AniZen.
+    private fun getNotasManga(
+        scoredMangaTrackerMap: Map<Long, List<Track>>,
+    ): StatsData.Notas {
+        val notas = scoredMangaTrackerMap.values.map { tracks ->
+            tracks.map(::get10PointScore).average()
+                .roundToInt().coerceIn(1, 10)
+        }
+        return StatsData.Notas(
+            totalAvaliados = notas.size.toLong(),
+            distribuicao = (1..10).map { nota ->
+                notas.count { it == nota }.toLong()
+            },
+        )
+    }
+
+    private fun getProfileStatData(
+        historico: List<HistoryWithRelations>,
+    ): StatsData.Profile {
         val timeZone = java.util.TimeZone.getDefault()
         fun epochDay(millis: Long): Long {
             return (millis + timeZone.getOffset(millis)) / 86_400_000L
         }
-        val readingDays = getHistory.subscribe("")
-            .first()
+        val readingDays = historico
             .mapNotNull { it.readAt?.toEpochMilliseconds() }
             .map(::epochDay)
             .distinct()
