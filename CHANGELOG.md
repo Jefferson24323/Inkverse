@@ -4171,3 +4171,15 @@ texto novo, sem NOVIDADES, sem migracao.
   continua lenta e fica na busca global;
   os primeiros resultados nao esperam
   mais todas as fontes.
+
+## INKVERSE pacote 328
+- Correcao do Montar vermelho de
+  2027-01-01: erro de codigo em
+  AnimeHistorico.kt, context declarado
+  duas vezes na mesma funcao (linhas
+  167 e 192), a segunda vinda do pacote
+  321 junto do selo de novos. Sai a
+  segunda declaracao e o selo usa o
+  context que ja existia. Nada muda na
+  tela e nenhuma funcao sai. Lint e R8
+  ainda nao rodaram atras do erro.

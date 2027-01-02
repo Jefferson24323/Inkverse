@@ -189,7 +189,8 @@ fun HistoricoEAtualizacoesMangas(
     // manga com o mesmo selo de novos que o lado
     // de animes ja tinha, respeitando o
     // interruptor de mostrar a contagem.
-    val context = LocalContext.current
+    // Pacote 328: sem declarar o context de novo,
+    // ele ja existe no comeco desta funcao.
     val mostrarSelo by context.appGraph.libraryPreferences
         .newShowUpdatesCount.collectAsState()
     val seloMangas by context.appGraph.libraryPreferences
