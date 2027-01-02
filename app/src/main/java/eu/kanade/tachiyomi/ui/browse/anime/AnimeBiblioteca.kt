@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +78,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.result.ResultEffect
 import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.cantoCapa
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -94,6 +96,7 @@ import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Download
@@ -107,6 +110,8 @@ import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.screens.EmptyScreenAction
 import java.io.File
 import java.text.Normalizer
 import kotlin.random.Random
@@ -1792,6 +1797,22 @@ private fun BibliotecaAnimesContent() {
             ) {
                 CircularProgressIndicator()
             }
+        } else if (animes.isEmpty()) {
+            // INKVERSE pacote 365: biblioteca de animes
+            // vazia mostra a mesma informacao do manga:
+            // carinha, texto de biblioteca vazia e Guia
+            // de introducao abrindo o mesmo lugar.
+            val handler = LocalUriHandler.current
+            EmptyScreen(
+                stringRes = MR.strings.information_empty_library,
+                actions = listOf(
+                    EmptyScreenAction(
+                        stringRes = MR.strings.getting_started_guide,
+                        icon = MaterialSymbols.AutoMirroredRounded.Help,
+                        onClick = { handler.openUri(GETTING_STARTED_URL) },
+                    ),
+                ),
+            )
         } else if (filtrados.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -1801,9 +1822,7 @@ private fun BibliotecaAnimesContent() {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (animes.isEmpty()) {
-                            stringResource(MR.strings.ink_nenhum_anime_salvo_ainda_abra)
-                        } else if (config.soBaixados == 1 || somenteOffline) {
+                        text = if (config.soBaixados == 1 || somenteOffline) {
                             stringResource(MR.strings.ink_nenhum_anime_com_episodio_baixado)
                         } else {
                             stringResource(MR.strings.ink_nenhum_anime_com_esses_filtros)
@@ -1811,11 +1830,9 @@ private fun BibliotecaAnimesContent() {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (animes.isNotEmpty()) {
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = { limparFiltros() }) {
-                            Text(stringResource(MR.strings.ink_limpar_filtros_e_busca))
-                        }
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { limparFiltros() }) {
+                        Text(stringResource(MR.strings.ink_limpar_filtros_e_busca))
                     }
                 }
             }

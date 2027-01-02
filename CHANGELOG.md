@@ -4807,3 +4807,12 @@ texto novo, sem NOVIDADES, sem migracao.
   tres telas passando numero; os outros
   quatro duplicados identicos tambem ficam
   um so.
+
+## INKVERSE pacote 365
+- Biblioteca de animes vazia igual ao manga
+  (print dele de 2027-01-02 10:45): carinha,
+  information_empty_library e Guia de
+  introducao abrindo GETTING_STARTED_URL, a
+  mesma EmptyScreen do manga. Antes era so
+  um texto simples. Filtro sem resultado
+  continua com o aviso e Limpar filtros.
