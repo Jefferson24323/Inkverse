@@ -107,6 +107,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.designsystem.utils.LarguraConteudoDetalhes
@@ -415,6 +416,14 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     var episodioEscolhido by remember { mutableStateOf<SEpisode?>(null) }
     var videos by remember { mutableStateOf<List<VideoEscolhivel>>(emptyList()) }
     var carregandoVideos by remember { mutableStateOf(false) }
+    // INKVERSE pacote 320: o que a tela de
+    // carregando do toque direto esta dizendo.
+    var servidoresResponderam by remember {
+        mutableStateOf(0)
+    }
+    var fonteDemorandoBusca by remember {
+        mutableStateOf(false)
+    }
     var erroVideos by remember { mutableStateOf<String?>(null) }
     // Geracao + Job: resposta velha nao sobrescreve a atual, e
     // video do episodio A nunca aparece nem toca no episodio B.
@@ -769,6 +778,8 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         episodioEscolhido = episodio
         videos = emptyList()
         erroVideos = null
+        servidoresResponderam = 0
+        fonteDemorandoBusca = false
         carregandoVideos = true
         tarefaVideos = escopo.launch {
             try {
@@ -776,24 +787,82 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 // da fonte dentro do resolver compartilhado.
                 // INKVERSE pacote 291: servidores
                 // chegando aos poucos na folha de
-                // baixar; o toque direto continua
-                // esperando a lista final pra entrar
-                // na maior qualidade (pacote 259).
+                // baixar. INKVERSE pacote 320: o
+                // toque direto nao espera mais todos
+                // os servidores pra entrar na maior
+                // qualidade (259); decide numa janela
+                // curta e entra no melhor que
+                // respondeu, mirando o play em ate
+                // uns 10s. Baixar continua esperando
+                // a lista inteira pra folha mostrar
+                // tudo.
                 val aoChegarParciais:
                     (List<VideoEscolhivel>) -> Unit = { parciais ->
-                        if (minhaGeracao == geracaoVideos &&
-                            modoFolhaBaixar
-                        ) {
-                            videos = parciais
+                        if (minhaGeracao == geracaoVideos) {
+                            servidoresResponderam =
+                                parciais.size
+                            if (modoFolhaBaixar) {
+                                videos = parciais
+                            }
                         }
                     }
-                var resultado =
-                    buscarVideosEpisodioProgressivoDetalhado(
+                suspend fun buscarUmaVez(): ResultadoBuscaVideos {
+                    if (baixar) {
+                        return buscarVideosEpisodioProgressivoDetalhado(
+                            atual,
+                            animeAtual,
+                            episodio,
+                            aoChegarParciais,
+                        )
+                    }
+                    val servidorPref =
+                        servidorPreferidoDaFonte(
+                            context,
+                            atual.pacote,
+                        )
+                    val qualidadePref =
+                        qualidadePreferidaDaFonte(
+                            context,
+                            atual.pacote,
+                        )
+                    return buscarVideosEpisodioRapidoDetalhado(
                         atual,
                         animeAtual,
                         episodio,
                         aoChegarParciais,
-                    )
+                    ) { parciais ->
+                        // Chegou o que ele prefere, ou
+                        // 1080p: entra na hora, sem
+                        // esperar servidor lento.
+                        (
+                            servidorPref != null &&
+                                parciais.any {
+                                    it.servidor.equals(
+                                        servidorPref,
+                                        ignoreCase = true,
+                                    )
+                                }
+                            ) ||
+                            (
+                                qualidadePref != null &&
+                                    parciais.any {
+                                        (
+                                            qualidadeDoVideo(
+                                                it.video,
+                                            ) ?: 0
+                                            ) >= qualidadePref
+                                    }
+                                ) ||
+                            parciais.any {
+                                (
+                                    qualidadeDoVideo(
+                                        it.video,
+                                    ) ?: 0
+                                    ) >= 1080
+                            }
+                    }
+                }
+                var resultado = buscarUmaVez()
                 if (minhaGeracao != geracaoVideos) return@launch
                 // INKVERSE pacote 306: fonte que
                 // respondeu vazia ganha uma nova
@@ -803,13 +872,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 if (resultado.videos.isEmpty() &&
                     resultado.podeTentarDeNovo
                 ) {
-                    resultado =
-                        buscarVideosEpisodioProgressivoDetalhado(
-                            atual,
-                            animeAtual,
-                            episodio,
-                            aoChegarParciais,
-                        )
+                    resultado = buscarUmaVez()
                     if (minhaGeracao != geracaoVideos) {
                         return@launch
                     }
@@ -3523,6 +3586,18 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
         }
     }
 
+    // INKVERSE pacote 320: passou de 6s sem
+    // servidor responder, a tela diz que a fonte
+    // esta demorando, sem ficar muda.
+    LaunchedEffect(carregandoVideos, modoFolhaBaixar) {
+        if (carregandoVideos && !modoFolhaBaixar) {
+            delay(6_000)
+            if (servidoresResponderam == 0) {
+                fonteDemorandoBusca = true
+            }
+        }
+    }
+
     // INKVERSE pacote 259: buscando servidores pro
     // toque direto, sem folha no caminho.
     if (carregandoVideos && !modoFolhaBaixar) {
@@ -3536,7 +3611,18 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(MR.strings.ink_buscando_episodio),
+                    text = stringResource(
+                        when {
+                            servidoresResponderam > 0 ->
+                                MR.strings
+                                    .ink_servidor_respondeu_entrando
+                            fonteDemorandoBusca ->
+                                MR.strings
+                                    .ink_fonte_demorando_busca
+                            else ->
+                                MR.strings.ink_buscando_episodio
+                        },
+                    ),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                 )

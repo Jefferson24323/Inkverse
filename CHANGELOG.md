@@ -4024,3 +4024,20 @@ texto novo, sem NOVIDADES, sem migracao.
   fonte diz que a lista acabou, com Atualizar,
   texto novo nos tres idiomas. Manga ja
   pagina pelo Paging e nao muda.
+
+## INKVERSE pacote 320
+- Play comecando mais rapido: toque direto
+  demorava uns 40s porque esperava todos os
+  servidores responderem (prazo de 90s por
+  chamada) pra entrar na maior qualidade, e
+  os videos de um servidor resolviam em fila.
+  Janela curta de decisao mirando uns 10s:
+  preferido ou 1080p entra na hora, outro
+  tocavel espera ate 2,5s por um melhor com
+  teto de 8s e entra no melhor que respondeu,
+  cancelando o resto. Videos do mesmo servidor
+  em paralelo; carregando diz buscando, fonte
+  demorando ou servidor respondeu, textos
+  novos nos tres idiomas. Folha HQ, posicao e
+  baixar nao mudam. Fonte que nao responde
+  continua dependendo dela e da internet.

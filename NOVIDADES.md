@@ -22,6 +22,8 @@
 
 ## Português
 
+- O episódio começa a tocar bem mais rápido: tocar num episódio não espera mais todos os servidores responderem; entra no melhor que respondeu dentro de uma janela curta, e a tela diz o que está acontecendo enquanto carrega.
+
 - A fonte de anime não para mais num título só: com poucos títulos visíveis, ela continua carregando as próximas páginas até encher a tela ou a fonte acabar, e no fim diz que a lista acabou.
 
 - O aviso de títulos já na biblioteca ficou honesto: com o ocultar ligado, o app procura nas próximas páginas até achar título fora da sua biblioteca ou a fonte acabar, e só avisa que está tudo oculto quando for verdade, dizendo quantos são.
@@ -37,6 +39,8 @@
 - Atualizar a biblioteca e fazer backup agora mostram o progresso na notificação: porcentagem, barra, os títulos passando e botão Cancelar, igual nos mangás, nos animes e no backup manual e automático. Dá pra acompanhar pela tela de bloqueio sem abrir o app.
 
 ## English
+
+- The episode starts playing much faster: tapping an episode no longer waits for every server to answer; it starts with the best one that answered within a short window, and the loading screen says what is happening.
 
 - The anime source no longer stops at one title: with few visible titles it keeps loading the next pages until the screen fills or the source ends, and says when the list is over.
 

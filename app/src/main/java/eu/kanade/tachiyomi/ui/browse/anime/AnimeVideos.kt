@@ -13,7 +13,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -191,34 +193,47 @@ private suspend fun resolverVideosDoHoster291(
         erroHoster = e
         emptyList()
     }
-    val videos = doHoster.map { video ->
-        val resolvido = if (!video.initialized &&
-            fonte is AnimeHttpSource
-        ) {
-            try {
-                chamarFonte { fonte.resolveVideo(video) } ?: video
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                video
+    // INKVERSE pacote 320: videos do mesmo
+    // servidor resolvem em paralelo; um atras
+    // do outro somava a demora de cada qualidade
+    // antes do play comecar.
+    val videos = coroutineScope {
+        doHoster.map { video ->
+            async {
+                val resolvido = if (!video.initialized &&
+                    fonte is AnimeHttpSource
+                ) {
+                    try {
+                        chamarFonte {
+                            fonte.resolveVideo(video)
+                        } ?: video
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        video
+                    }
+                } else {
+                    video
+                }
+                val headers = mutableMapOf<String, String>()
+                val brutos = resolvido.headers
+                    ?: (fonte as? AnimeHttpSource)?.headers
+                brutos?.forEach { (nome, valor) ->
+                    if (nome !in headers) {
+                        headers[nome] = valor
+                    }
+                }
+                VideoEscolhivel(
+                    servidor = hoster.hosterName
+                        .takeIf {
+                            it.isNotBlank() &&
+                                it != "no_hoster_list"
+                        } ?: carregada.nome,
+                    video = resolvido,
+                    headers = headers,
+                )
             }
-        } else {
-            video
-        }
-        val headers = mutableMapOf<String, String>()
-        val brutos = resolvido.headers
-            ?: (fonte as? AnimeHttpSource)?.headers
-        brutos?.forEach { (nome, valor) ->
-            if (nome !in headers) headers[nome] = valor
-        }
-        VideoEscolhivel(
-            servidor = hoster.hosterName
-                .takeIf {
-                    it.isNotBlank() && it != "no_hoster_list"
-                } ?: carregada.nome,
-            video = resolvido,
-            headers = headers,
-        )
+        }.awaitAll()
     }
     return videos to erroHoster
 }
@@ -543,6 +558,95 @@ fun ordenarVideosMaiorQualidade(
                 if (usaTorrent(it)) 1 else 0
             },
         )
+}
+
+// INKVERSE pacote 320: busca rapida do toque
+// direto, mirando o play em ate uns 10s. Antes
+// ele esperava todos os servidores responderem
+// (cada chamada com prazo de 90s) e um servidor
+// lento segurava o comeco por dezenas de
+// segundos, mesmo com servidor rapido ja
+// respondido. Agora: chegou o que ele prefere
+// (suficiente), entra na hora; chegou outro
+// video tocavel, espera ate 2,5s a mais por um
+// melhor, com teto de 8s desde o comeco da
+// busca, e entra no melhor que respondeu,
+// cancelando o resto. Sem nenhum tocavel ainda,
+// continua esperando: ai a demora e da fonte e
+// da internet, nao ha video pra tocar. As
+// alternativas que responderam vao junto pra
+// folha HQ e pra queda, como antes.
+suspend fun buscarVideosEpisodioRapidoDetalhado(
+    carregada: FonteAnimeCarregada,
+    anime: SAnime,
+    episodio: SEpisode,
+    aoChegar: (List<VideoEscolhivel>) -> Unit,
+    suficiente: (List<VideoEscolhivel>) -> Boolean,
+): ResultadoBuscaVideos = withContext(Dispatchers.IO) {
+    val hosters = hostersDoEpisodio306(
+        carregada,
+        anime,
+        episodio,
+    )
+    if (hosters.isEmpty()) {
+        return@withContext fecharResultadoVideos306(
+            hosters,
+            emptyList(),
+        )
+    }
+    supervisorScope {
+        val chegadas =
+            Channel<Pair<List<VideoEscolhivel>, Throwable?>>(
+                hosters.size,
+            )
+        val tarefas = hosters.map { hoster ->
+            launch {
+                chegadas.send(
+                    resolverVideosDoHoster291(carregada, hoster),
+                )
+            }
+        }
+        val resultados =
+            mutableListOf<Pair<List<VideoEscolhivel>, Throwable?>>()
+        val inicioMs = System.currentTimeMillis()
+        var primeiroTocavelMs: Long? = null
+        try {
+            while (resultados.size < hosters.size) {
+                val tocaveis = resultados
+                    .flatMap { it.first }
+                    .filter { urlTocavel(it.video.videoUrl) }
+                if (tocaveis.isEmpty()) {
+                    resultados += chegadas.receive()
+                } else {
+                    if (suficiente(tocaveis)) break
+                    val agoraMs = System.currentTimeMillis()
+                    val limiteMs = minOf(
+                        inicioMs + 8_000,
+                        (primeiroTocavelMs ?: agoraMs) + 2_500,
+                    )
+                    val esperaMs = limiteMs - agoraMs
+                    if (esperaMs <= 0) break
+                    val chegada = withTimeoutOrNull(esperaMs) {
+                        chegadas.receive()
+                    } ?: break
+                    resultados += chegada
+                }
+                val parciais = resultados
+                    .flatMap { it.first }
+                    .filter { urlTocavel(it.video.videoUrl) }
+                if (parciais.isNotEmpty()) {
+                    if (primeiroTocavelMs == null) {
+                        primeiroTocavelMs =
+                            System.currentTimeMillis()
+                    }
+                    aoChegar(parciais)
+                }
+            }
+        } finally {
+            tarefas.forEach { it.cancel() }
+        }
+        fecharResultadoVideos306(hosters, resultados)
+    }
 }
 
 /**

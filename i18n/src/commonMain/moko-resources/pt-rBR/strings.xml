@@ -1111,6 +1111,8 @@
     <string name="ink_busca_global">Busca global</string>
     <string name="ink_busca_os_tempos_exatos_de_abertura_e">Busca os tempos exatos de abertura e encerramento na comunidade AniSkip. Pra achar o anime, envia só o título dele e o número do episódio. Desligado, nada sai do aparelho e o botão volta a usar capítulo ou o avanço configurado acima</string>
     <string name="ink_buscando_episodio">Buscando episódio...</string>
+    <string name="ink_servidor_respondeu_entrando">Um servidor respondeu, entrando no play...</string>
+    <string name="ink_fonte_demorando_busca">A fonte está demorando pra responder...</string>
     <string name="ink_buscando_nesta_fonte">Buscando nesta fonte...</string>
     <string name="ink_buscando_novidades">Buscando novidades...</string>
     <string name="ink_buscando_servidores_pra_baixar_os">Buscando servidores pra baixar os próximos episódios...</string>

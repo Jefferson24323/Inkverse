@@ -1304,6 +1304,8 @@
     <string name="ink_busca_global">Global search</string>
     <string name="ink_busca_os_tempos_exatos_de_abertura_e">Fetches the exact opening and ending times from the AniSkip community. To find the anime, it only sends its title and the episode number. When off, nothing leaves the device and the button goes back to using chapters or the skip amount set above</string>
     <string name="ink_buscando_episodio">Finding episode...</string>
+    <string name="ink_servidor_respondeu_entrando">A server answered, starting playback...</string>
+    <string name="ink_fonte_demorando_busca">The source is taking long to answer...</string>
     <string name="ink_buscando_nesta_fonte">Searching this source...</string>
     <string name="ink_buscando_novidades">Looking for updates...</string>
     <string name="ink_buscando_servidores_pra_baixar_os">Looking for servers to download the next episodes...</string>
