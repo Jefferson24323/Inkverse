@@ -2278,4 +2278,26 @@
     <string name="ink_ver_atualizacoes_anime">Ver atualizações de anime</string>
     <string name="ink_atualizacoes_curto">Novidades</string>
     <string name="ink_lista_curto">Lista</string>
+    <string name="ink_anime_atualizacao_automatica_grupo">Animes: atualização automática</string>
+    <string name="ink_anime_atualizacao_automatica_info">Desligada por padrão. Ligando, o INKVERSE procura episódios novos sozinho no intervalo escolhido e só avisa se encontrar algum. O resultado fica em Histórico, na aba Atualizações dos animes.</string>
+    <string name="ink_anime_atualizar_automaticamente">Atualizar animes automaticamente</string>
+    <string name="ink_anime_atualizar_automaticamente_resumo">Procura episódios novos em segundo plano e avisa se achar</string>
+    <string name="ink_a_cada_6_horas">A cada 6 horas</string>
+    <string name="ink_a_cada_12_horas_padrao">A cada 12 horas (padrão)</string>
+    <string name="ink_a_cada_24_horas">A cada 24 horas</string>
+    <string name="ink_anime_atualizacao_intervalo">Intervalo</string>
+    <string name="ink_anime_atualizacao_intervalo_resumo">De quanto em quanto tempo procurar: %s</string>
+    <string name="ink_que_estou_assistindo_padrao">Que estou assistindo (padrão)</string>
+    <string name="ink_anime_atualizacao_quais">Quais animes verificar</string>
+    <string name="ink_anime_atualizacao_quais_resumo">Escopo de cada rodada: %s</string>
+    <string name="ink_quantidade_animes">%d animes</string>
+    <string name="ink_quantidade_animes_padrao">%d animes (padrão)</string>
+    <string name="ink_anime_atualizacao_limite">Limite por vez</string>
+    <string name="ink_anime_atualizacao_limite_resumo">Máximo verificado em cada rodada: %s</string>
+    <string name="ink_so_no_wifi">Só no Wi-Fi</string>
+    <string name="ink_so_no_wifi_resumo">Ligado por padrão, pra não gastar dados móveis</string>
+    <string name="ink_traducao_automatica_grupo">Tradução automática (INKVERSE)</string>
+    <string name="ink_traduzir_titulos_filtros">Traduzir títulos e filtros</string>
+    <string name="ink_traduzir_titulos_filtros_resumo">Títulos da biblioteca (mangás e animes, em lote ao abrir) e textos das fontes traduzidos automaticamente, com o título original guardado. Só o título/rótulo é enviado ao serviço de tradução; desligado, nada sai do aparelho.</string>
+    <string name="ink_idioma_traducao">Idioma da tradução</string>
 </resources>

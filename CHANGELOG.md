@@ -4711,3 +4711,14 @@ texto novo, sem NOVIDADES, sem migracao.
   mesma chave, valor e comportamento, so
   onde a opcao mora. Leitor ja estava em
   grupos nomeados, sem o que juntar.
+
+## INKVERSE pacote 357
+- Organizacao das configuracoes, fatia 3:
+  textos fixos em portugues da atualizacao
+  automatica de animes (Biblioteca) e da
+  traducao automatica (Navegar) virando
+  recurso de idioma nos tres idiomas; grupos
+  do Avancado avaliados: Leitor foi pra tela
+  do Leitor, Extensoes pra tela do Navegar e
+  Biblioteca fica no Avancado (acao tecnica).
+  Mesma chave, valor e comportamento.

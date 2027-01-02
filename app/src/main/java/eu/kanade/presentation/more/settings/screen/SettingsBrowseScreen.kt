@@ -1,17 +1,27 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.fragment.app.FragmentActivity
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.browse.anime.carregarRepositorios
 import eu.kanade.tachiyomi.util.BuscaAnimePreferencias
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
+import eu.kanade.tachiyomi.util.system.isReleaseBuildType
+import eu.kanade.tachiyomi.util.system.isShizukuInstalled
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeExtensionStoresRoute
@@ -43,6 +53,9 @@ data object SettingsBrowseScreen : SearchableSettings {
         // INKVERSE pacote 199: lojas de anime com a
         // mesma contagem das lojas de manga.
         val reposAnimeCount = carregarRepositorios(context).size
+        val basePreferences = remember {
+            context.appGraph.basePreferences
+        }
 
         return listOf(
             Preference.PreferenceGroup(
@@ -155,17 +168,12 @@ data object SettingsBrowseScreen : SearchableSettings {
                 ),
             ),
             Preference.PreferenceGroup(
-                title = "Tradução automática (INKVERSE)",
+                title = stringResource(MR.strings.ink_traducao_automatica_grupo),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
                         preference = TraducaoAutomatica.preferenciaAtiva(context),
-                        title = "Traduzir títulos e filtros",
-                        subtitle = "Títulos da biblioteca (mangás e animes, " +
-                            "em lote ao abrir) e textos das fontes " +
-                            "traduzidos automaticamente, com o título " +
-                            "original guardado. Só o título/rótulo é " +
-                            "enviado ao serviço de tradução; desligado, " +
-                            "nada sai do aparelho.",
+                        title = stringResource(MR.strings.ink_traduzir_titulos_filtros),
+                        subtitle = stringResource(MR.strings.ink_traduzir_titulos_filtros_resumo),
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = TraducaoAutomatica.preferenciaIdioma(context),
@@ -174,8 +182,77 @@ data object SettingsBrowseScreen : SearchableSettings {
                             "en" to "English",
                             "es" to "Español",
                         ),
-                        title = "Idioma da tradução",
+                        title = stringResource(MR.strings.ink_idioma_traducao),
                     ),
+                ),
+            ),
+            getExtensionsGroup(basePreferences = basePreferences),
+        )
+    }
+
+    @Composable
+    private fun getExtensionsGroup(
+        basePreferences: BasePreferences,
+    ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val uriHandler = LocalUriHandler.current
+        val extensionInstallerPref = basePreferences.extensionInstaller
+        var shizukuMissing by rememberSaveable { mutableStateOf(false) }
+        val trustExtension = remember { context.appGraph.trustExtension }
+
+        if (shizukuMissing) {
+            val dismiss = { shizukuMissing = false }
+            AlertDialog(
+                onDismissRequest = dismiss,
+                title = { Text(text = stringResource(MR.strings.ext_installer_shizuku)) },
+                text = { Text(text = stringResource(MR.strings.ext_installer_shizuku_unavailable_dialog)) },
+                dismissButton = {
+                    TextButton(onClick = dismiss) {
+                        Text(text = stringResource(MR.strings.action_cancel))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            dismiss()
+                            uriHandler.openUri("https://shizuku.rikka.app/download")
+                        },
+                    ) {
+                        Text(text = stringResource(MR.strings.action_ok))
+                    }
+                },
+            )
+        }
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.label_extensions),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = extensionInstallerPref,
+                    entries = extensionInstallerPref.entries
+                        .filter {
+                            // TODO: allow private option in stable versions once URL handling is more fleshed out
+                            if (isReleaseBuildType) {
+                                it != BasePreferences.ExtensionInstaller.PRIVATE
+                            } else {
+                                true
+                            }
+                        }
+                        .associateWith { stringResource(it.titleRes) },
+                    title = stringResource(MR.strings.ext_installer_pref),
+                    onValueChanged = {
+                        if (it == BasePreferences.ExtensionInstaller.SHIZUKU &&
+                            !context.isShizukuInstalled
+                        ) {
+                            shizukuMissing = true
+                            false
+                        } else {
+                            true
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.ext_revoke_trust),
+                    onClick = { trustExtension.revokeAll() },
                 ),
             ),
         )

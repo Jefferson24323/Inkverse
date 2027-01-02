@@ -9,6 +9,8 @@
 
 ## Português
 
+- Duas partes das configurações agora falam o idioma do app: a atualização automática de animes e a tradução automática estavam sempre em português, mesmo com o app em outro idioma. E o renderizador de alta qualidade foi pras configurações do Leitor e o instalador de extensões pras do Navegar, onde ficam as lojas. Nada mudou de valor, só de lugar e de idioma.
+
 - As configurações do Player ficaram mais fáceis de achar: as opções que ficavam nos grupos avançados, longe do resto, agora ficam junto do grupo delas — gestos com gestos, decodificador com imagem, áudio e legenda avançados com legendas e áudio. Nada mudou de valor, só de lugar.
 
 - Os relacionados do anime agora ficam no menu dos detalhes: toque nos três pontos e em Relacionados pra ver as obras relacionadas sem rolar a lista de episódios inteira. Se a fonte não tiver relacionados, o app avisa na tela em vez de não mostrar nada.
@@ -50,6 +52,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Two parts of the settings now speak the app language: automatic anime updates and automatic translation were always in Portuguese, even with the app in another language. And the high quality renderer moved to the Reader settings and the extension installer to the Browse settings, where the stores are. Nothing changed value, only place and language.
 
 - Player settings are now easier to find: the options that lived in the advanced groups, far from the rest, now sit with their own group — gestures with gestures, decoder with image, advanced audio and subtitles with subtitles and audio. Nothing changed value, only place.
 

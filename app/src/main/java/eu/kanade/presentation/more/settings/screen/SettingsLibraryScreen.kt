@@ -220,24 +220,20 @@ data object SettingsLibraryScreen : SearchableSettings {
     // por padrao e com teto por rodada; cada opcao reagenda
     // o trabalho periodico na hora (postado pra preferencia
     // nova ja estar gravada, igual as restricoes do manga).
+    @Composable
     private fun getGrupoAtualizacaoAutomaticaAnimes(
         context: Context,
     ): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = "Animes: atualização automática",
+            title = stringResource(MR.strings.ink_anime_atualizacao_automatica_grupo),
             preferenceItems = listOf(
                 Preference.PreferenceItem.InfoPreference(
-                    "Desligada por padrão. Ligando, o INKVERSE " +
-                        "procura episódios novos sozinho no " +
-                        "intervalo escolhido e só avisa se " +
-                        "encontrar algum. O resultado fica em " +
-                        "Histórico, na aba Atualizações dos animes.",
+                    stringResource(MR.strings.ink_anime_atualizacao_automatica_info),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = AnimeAtualizacaoAutomatica.prefLigada(context),
-                    title = "Atualizar animes automaticamente",
-                    subtitle = "Procura episódios novos em segundo " +
-                        "plano e avisa se achar",
+                    title = stringResource(MR.strings.ink_anime_atualizar_automaticamente),
+                    subtitle = stringResource(MR.strings.ink_anime_atualizar_automaticamente_resumo),
                     onValueChanged = {
                         ContextCompat.getMainExecutor(context).execute {
                             AnimeAtualizacaoAutomatica.reagendar(context)
@@ -249,12 +245,12 @@ data object SettingsLibraryScreen : SearchableSettings {
                     preference = AnimeAtualizacaoAutomatica
                         .prefIntervaloHoras(context),
                     entries = mapOf(
-                        6 to "A cada 6 horas",
-                        12 to "A cada 12 horas (padrão)",
-                        24 to "A cada 24 horas",
+                        6 to stringResource(MR.strings.ink_a_cada_6_horas),
+                        12 to stringResource(MR.strings.ink_a_cada_12_horas_padrao),
+                        24 to stringResource(MR.strings.ink_a_cada_24_horas),
                     ),
-                    title = "Intervalo",
-                    subtitle = "De quanto em quanto tempo procurar: %s",
+                    title = stringResource(MR.strings.ink_anime_atualizacao_intervalo),
+                    subtitle = stringResource(MR.strings.ink_anime_atualizacao_intervalo_resumo),
                     onValueChanged = {
                         ContextCompat.getMainExecutor(context).execute {
                             AnimeAtualizacaoAutomatica.reagendar(context)
@@ -266,11 +262,11 @@ data object SettingsLibraryScreen : SearchableSettings {
                     preference = AnimeAtualizacaoAutomatica
                         .prefSomenteAssistindo(context),
                     entries = mapOf(
-                        true to "Que estou assistindo (padrão)",
-                        false to "Biblioteca toda",
+                        true to stringResource(MR.strings.ink_que_estou_assistindo_padrao),
+                        false to stringResource(MR.strings.ink_biblioteca_toda),
                     ),
-                    title = "Quais animes verificar",
-                    subtitle = "Escopo de cada rodada: %s",
+                    title = stringResource(MR.strings.ink_anime_atualizacao_quais),
+                    subtitle = stringResource(MR.strings.ink_anime_atualizacao_quais_resumo),
                     onValueChanged = {
                         ContextCompat.getMainExecutor(context).execute {
                             AnimeAtualizacaoAutomatica.reagendar(context)
@@ -281,13 +277,16 @@ data object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.ListPreference(
                     preference = AnimeAtualizacaoAutomatica.prefLimite(context),
                     entries = mapOf(
-                        50 to "50 animes",
-                        100 to "100 animes (padrão)",
-                        200 to "200 animes",
-                        500 to "500 animes",
+                        50 to stringResource(MR.strings.ink_quantidade_animes, 50),
+                        100 to stringResource(
+                            MR.strings.ink_quantidade_animes_padrao,
+                            100,
+                        ),
+                        200 to stringResource(MR.strings.ink_quantidade_animes, 200),
+                        500 to stringResource(MR.strings.ink_quantidade_animes, 500),
                     ),
-                    title = "Limite por vez",
-                    subtitle = "Máximo verificado em cada rodada: %s",
+                    title = stringResource(MR.strings.ink_anime_atualizacao_limite),
+                    subtitle = stringResource(MR.strings.ink_anime_atualizacao_limite_resumo),
                     onValueChanged = {
                         ContextCompat.getMainExecutor(context).execute {
                             AnimeAtualizacaoAutomatica.reagendar(context)
@@ -298,9 +297,8 @@ data object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = AnimeAtualizacaoAutomatica
                         .prefSomenteWifi(context),
-                    title = "Só no Wi-Fi",
-                    subtitle = "Ligado por padrão, pra não gastar " +
-                        "dados móveis",
+                    title = stringResource(MR.strings.ink_so_no_wifi),
+                    subtitle = stringResource(MR.strings.ink_so_no_wifi_resumo),
                     onValueChanged = {
                         ContextCompat.getMainExecutor(context).execute {
                             AnimeAtualizacaoAutomatica.reagendar(context)

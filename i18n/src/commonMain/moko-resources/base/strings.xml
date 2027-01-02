@@ -2509,4 +2509,26 @@
     <string name="ink_ver_atualizacoes_anime">See anime updates</string>
     <string name="ink_atualizacoes_curto">News</string>
     <string name="ink_lista_curto">List</string>
+    <string name="ink_anime_atualizacao_automatica_grupo">Anime: automatic update</string>
+    <string name="ink_anime_atualizacao_automatica_info">Off by default. When on, INKVERSE looks for new episodes on its own at the chosen interval and only lets you know if it finds any. The result stays in History, in the anime Updates tab.</string>
+    <string name="ink_anime_atualizar_automaticamente">Update anime automatically</string>
+    <string name="ink_anime_atualizar_automaticamente_resumo">Looks for new episodes in the background and lets you know if it finds any</string>
+    <string name="ink_a_cada_6_horas">Every 6 hours</string>
+    <string name="ink_a_cada_12_horas_padrao">Every 12 hours (default)</string>
+    <string name="ink_a_cada_24_horas">Every 24 hours</string>
+    <string name="ink_anime_atualizacao_intervalo">Interval</string>
+    <string name="ink_anime_atualizacao_intervalo_resumo">How often to check: %s</string>
+    <string name="ink_que_estou_assistindo_padrao">Ones I am watching (default)</string>
+    <string name="ink_anime_atualizacao_quais">Which anime to check</string>
+    <string name="ink_anime_atualizacao_quais_resumo">Scope of each round: %s</string>
+    <string name="ink_quantidade_animes">%d anime</string>
+    <string name="ink_quantidade_animes_padrao">%d anime (default)</string>
+    <string name="ink_anime_atualizacao_limite">Limit at a time</string>
+    <string name="ink_anime_atualizacao_limite_resumo">Most checked in each round: %s</string>
+    <string name="ink_so_no_wifi">Wi-Fi only</string>
+    <string name="ink_so_no_wifi_resumo">On by default, so it does not use mobile data</string>
+    <string name="ink_traducao_automatica_grupo">Automatic translation (INKVERSE)</string>
+    <string name="ink_traduzir_titulos_filtros">Translate titles and filters</string>
+    <string name="ink_traduzir_titulos_filtros_resumo">Library titles (manga and anime, in bulk when opening) and source texts translated automatically, with the original title kept. Only the title/label is sent to the translation service; when off, nothing leaves the device.</string>
+    <string name="ink_idioma_traducao">Translation language</string>
 </resources>
