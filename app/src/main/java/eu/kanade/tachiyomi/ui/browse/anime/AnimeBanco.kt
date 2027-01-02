@@ -947,23 +947,28 @@ object AnimeBanco {
         animeId: Long,
         episódios: List<SEpisode>,
     ) {
-        val queries = banco(context).animeQueries
-        episódios.forEach { episódio ->
-            queries.upsertAnimeEpisode(
-                animeId = animeId,
-                url = episódio.url,
-                name = episódio.name,
-                episodeNumber = episódio.episode_number.toDouble(),
-                scanlator = episódio.scanlator,
-                summary = episódio.summary,
-                previewUrl = episódio.preview_url,
-                dateUpload = episódio.date_upload,
+        // INKVERSE pacote 323: todos os episodios
+        // numa transacao so; antes cada episodio
+        // era uma escrita separada no banco.
+        banco(context).transaction {
+            val queries = banco(context).animeQueries
+            episódios.forEach { episódio ->
+                queries.upsertAnimeEpisode(
+                    animeId = animeId,
+                    url = episódio.url,
+                    name = episódio.name,
+                    episodeNumber = episódio.episode_number.toDouble(),
+                    scanlator = episódio.scanlator,
+                    summary = episódio.summary,
+                    previewUrl = episódio.preview_url,
+                    dateUpload = episódio.date_upload,
+                )
+            }
+            queries.updateAnimeLastUpdate(
+                lastUpdate = System.currentTimeMillis(),
+                id = animeId,
             )
         }
-        queries.updateAnimeLastUpdate(
-            lastUpdate = System.currentTimeMillis(),
-            id = animeId,
-        )
     }
 
     // Marca episódios como novidade encontrada agora. Se já

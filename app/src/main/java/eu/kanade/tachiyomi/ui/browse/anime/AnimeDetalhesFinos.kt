@@ -169,6 +169,15 @@ fun registrarVerificacaoAnime(
     fonteId: Long,
     animeUrl: String,
 ) {
+    // INKVERSE pacote 323: a data da verificacao
+    // so serve pra titulo com intervalo
+    // configurado. Gravar pra todo titulo fazia
+    // as preferencias crescerem com a biblioteca
+    // e o arquivo ser reescrito a cada anime da
+    // rodada. Sem intervalo, nao grava nada;
+    // configurando depois, a primeira rodada
+    // automatica verifica e grava.
+    if (lerIntervaloAnime(context, fonteId, animeUrl) <= 0) return
     context.getSharedPreferences(PREFS_FINOS, Context.MODE_PRIVATE)
         .edit()
         .putLong(

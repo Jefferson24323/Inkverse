@@ -23,8 +23,12 @@
 
 ## Português
 
+- Atualizar a biblioteca de animes ficou mais rápido: mais fontes ao mesmo tempo, sem esperar a fonte mais lenta da página e sem regravar episódio que não mudou.
+
 - As Atualizações agora dizem onde está o número da barra de baixo: tela vazia avisa quantos capítulos ou episódios novos esperam no outro lado e leva direto pra lá, filtro que esconde tudo ganha Mostrar todos e ver as atualizações faz o número sumir.
 
 ## English
+
+- Updating the anime library got faster: more sources at the same time, no waiting for the slowest source in the page, and no rewriting episodes that did not change.
 
 - Updates now say where the bottom bar number is: an empty screen tells how many new chapters or episodes wait on the other side and takes you straight there, a filter hiding everything gets Show all, and seeing the updates makes the number go away.

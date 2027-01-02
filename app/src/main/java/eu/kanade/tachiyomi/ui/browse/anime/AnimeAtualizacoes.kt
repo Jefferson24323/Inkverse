@@ -69,16 +69,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
@@ -341,6 +339,29 @@ object AnimeAtualizador {
             Collections.synchronizedList(mutableListOf<Long>())
         val bloqueadas = runCatching { categoriasBloqueadas(context) }
             .getOrDefault(emptySet())
+        // INKVERSE pacote 323: quem esta em
+        // categoria protegida carrega uma vez
+        // no comeco, sem consulta no banco por
+        // titulo. Leitura falhando, tudo conta
+        // como protegido e nada vaza.
+        val protegidosIds: Set<Long>? = if (bloqueadas.isEmpty()) {
+            emptySet()
+        } else {
+            try {
+                AnimeBanco.atribuicoesBiblioteca(context)
+                    .filterValues { categorias ->
+                        categorias.any { it in bloqueadas }
+                    }
+                    .keys
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                null
+            }
+        }
+        fun protegidaAnime(animeId: Long): Boolean =
+            bloqueadas.isNotEmpty() &&
+                (protegidosIds == null || animeId in protegidosIds)
         val pulados = AtomicInteger(0)
         val erros = Collections.synchronizedList(mutableListOf<String>())
         var total = 0
@@ -459,165 +480,179 @@ object AnimeAtualizador {
                 )
                 return
             }
-            // No maximo 3 fontes ao mesmo tempo e um anime por vez
-            // dentro da mesma fonte, pra não martelar o site dela.
-            val permissoes = Semaphore(3)
+            // INKVERSE pacote 323: no maximo 5 fontes
+            // ao mesmo tempo, igual a atualizacao do
+            // manga, e um anime por vez dentro da
+            // mesma fonte, pra nao martelar o site
+            // dela. A rodada inteira mora num escopo
+            // so: pagina nova entra quando uma fonte
+            // libera, sem esperar a pagina inteira
+            // terminar na fonte mais lenta dela.
+            val permissoes = Semaphore(5)
+            // Grupos esperando vaga sao poucos, pra
+            // nao segurar a biblioteca inteira na
+            // memoria; trava por fonte mantem um
+            // titulo por vez em cada fonte mesmo
+            // com grupos da mesma fonte em paginas
+            // diferentes.
+            val vagas = Semaphore(10)
+            val travasPorFonte = mutableMapOf<Long, Mutex>()
             var deslocamento = 0L
             var selecionadosTotal = 0
-            while (
-                limiteEfetivo == null ||
-                selecionadosTotal < limiteEfetivo
-            ) {
-                currentCoroutineContext().ensureActive()
-                val pagina = AnimeBanco
-                    .bibliotecaAtualizacaoPagina(
-                        context = context,
-                        somenteAssistindo = somenteAssistindo,
-                        tamanhoPagina = 500L,
-                        deslocamento = deslocamento,
-                    )
-                if (pagina.isEmpty()) break
-                deslocamento += pagina.size
-                var devidos = if (automatica) {
-                    pagina.filter {
-                        intervaloAnimeVencido(
-                            context,
-                            it.fonteId,
-                            it.url,
+            coroutineScope {
+                while (
+                    limiteEfetivo == null ||
+                    selecionadosTotal < limiteEfetivo
+                ) {
+                    currentCoroutineContext().ensureActive()
+                    val pagina = AnimeBanco
+                        .bibliotecaAtualizacaoPagina(
+                            context = context,
+                            somenteAssistindo = somenteAssistindo,
+                            tamanhoPagina = 500L,
+                            deslocamento = deslocamento,
+                        )
+                    if (pagina.isEmpty()) break
+                    deslocamento += pagina.size
+                    var devidos = if (automatica) {
+                        pagina.filter {
+                            intervaloAnimeVencido(
+                                context,
+                                it.fonteId,
+                                it.url,
+                            )
+                        }
+                    } else {
+                        pagina
+                    }
+                    if (limiteEfetivo != null) {
+                        devidos = devidos.take(
+                            limiteEfetivo - selecionadosTotal,
                         )
                     }
-                } else {
-                    pagina
-                }
-                if (limiteEfetivo != null) {
-                    devidos = devidos.take(
-                        limiteEfetivo - selecionadosTotal,
-                    )
-                }
-                selecionadosTotal += devidos.size
-                if (devidos.isEmpty()) continue
-                coroutineScope {
-                    // INKVERSE pacote 284: fontes com
-                    // mais animes primeiro, igual a
-                    // atualizacao do manga. Com 3 fontes
-                    // ao mesmo tempo, a maior comeca logo
-                    // e nao fica pro fim segurando a
-                    // rodada inteira sozinha.
+                    selecionadosTotal += devidos.size
+                    if (devidos.isEmpty()) continue
+                    // INKVERSE pacote 284: fontes com mais
+                    // animes primeiro, igual a atualizacao
+                    // do manga; a maior comeca logo e nao
+                    // fica pro fim segurando a rodada.
+                    // Pacote 323: quem espera vaga e a
+                    // pagina seguinte, nao a rodada
+                    // inteira; fonte que libera ja recebe
+                    // o proximo grupo.
                     devidos.groupBy { it.fonteId }.entries
                         .sortedByDescending { it.value.size }
-                        .map { entrada ->
-                            async {
-                                permissoes.withPermit {
-                                    val carregada = AnimeFontes.fonte(entrada.key)
-                                    if (carregada == null) {
-                                        pulados.addAndGet(entrada.value.size)
-                                        feitos.addAndGet(entrada.value.size)
-                                        publicar()
-                                        return@withPermit
-                                    }
-                                    var falhas = 0
-                                    var primeiroErro: String? = null
-                                    for (anime in entrada.value) {
-                                        ensureActive()
-                                        // INKVERSE pacote 311:
-                                        // titulo passando na
-                                        // notificacao, sem vazar
-                                        // categoria protegida.
-                                        if (bloqueadas.isEmpty() ||
-                                            runCatching {
-                                                AnimeBanco
-                                                    .categoriasDoAnime(
-                                                        context,
-                                                        anime.id,
-                                                    )
-                                            }.getOrDefault(emptySet())
-                                                .none { it in bloqueadas }
-                                        ) {
-                                            synchronized(titulosRecentes) {
-                                                titulosRecentes.add(
-                                                    anime.titulo.take(60),
-                                                )
-                                                while (
-                                                    titulosRecentes.size > 5
-                                                ) {
-                                                    titulosRecentes.removeAt(0)
-                                                }
-                                            }
-                                        }
+                        .forEach { entrada ->
+                            vagas.acquire()
+                            val travaFonte = travasPorFonte
+                                .getOrPut(entrada.key) { Mutex() }
+                            launch {
+                                try {
+                                    travaFonte.lock()
+                                    try {
+                                        permissoes.acquire()
                                         try {
-                                            val achados = atualizarUm(
-                                                context,
-                                                carregada,
-                                                anime,
-                                            )
-                                            novos.addAndGet(achados.size)
-                                            if (achados.isNotEmpty()) {
-                                                val protegida =
-                                                    bloqueadas.isNotEmpty() &&
-                                                        runCatching {
-                                                            AnimeBanco
-                                                                .categoriasDoAnime(
-                                                                    context,
-                                                                    anime.id,
-                                                                )
-                                                        }.getOrDefault(emptySet())
-                                                            .any { it in bloqueadas }
-                                                if (!protegida) {
-                                                    novosVisiveis.addAndGet(
-                                                        achados.size,
-                                                    )
-                                                    // INKVERSE pacote 321: soma
-                                                    // no selo na hora, igual ao
-                                                    // manga, pro contador da
-                                                    // barra subir durante a
-                                                    // atualizacao. Anonimo nao
-                                                    // soma; protegido ja ficou
-                                                    // fora acima.
-                                                    if (!modoAnonimoAtivo(context)) {
-                                                        SeloAtualizacoesAnime.somar(
-                                                            context,
-                                                            achados.size,
+                                            val carregada = AnimeFontes.fonte(entrada.key)
+                                            if (carregada == null) {
+                                                pulados.addAndGet(entrada.value.size)
+                                                feitos.addAndGet(entrada.value.size)
+                                                publicar()
+                                                return@launch
+                                            }
+                                            var falhas = 0
+                                            var primeiroErro: String? = null
+                                            for (anime in entrada.value) {
+                                                ensureActive()
+                                                // INKVERSE pacote 311:
+                                                // titulo passando na
+                                                // notificacao, sem vazar
+                                                // categoria protegida.
+                                                if (!protegidaAnime(anime.id)) {
+                                                    synchronized(titulosRecentes) {
+                                                        titulosRecentes.add(
+                                                            anime.titulo.take(60),
                                                         )
+                                                        while (
+                                                            titulosRecentes.size > 5
+                                                        ) {
+                                                            titulosRecentes.removeAt(0)
+                                                        }
                                                     }
-                                                    obrasVisiveis.add(
-                                                        ObraNovaAnime(
-                                                            animeId = anime.id,
-                                                            fonteId = anime.fonteId,
-                                                            animeUrl = anime.url,
-                                                            titulo = anime.titulo,
-                                                            episodioIds = achados,
-                                                        ),
-                                                    )
-                                                    idsVisiveis.addAll(achados)
                                                 }
+                                                try {
+                                                    val achados = atualizarUm(
+                                                        context,
+                                                        carregada,
+                                                        anime,
+                                                    )
+                                                    novos.addAndGet(achados.size)
+                                                    if (achados.isNotEmpty()) {
+                                                        val protegida =
+                                                            protegidaAnime(anime.id)
+                                                        if (!protegida) {
+                                                            novosVisiveis.addAndGet(
+                                                                achados.size,
+                                                            )
+                                                            // INKVERSE pacote 321: soma
+                                                            // no selo na hora, igual ao
+                                                            // manga, pro contador da
+                                                            // barra subir durante a
+                                                            // atualizacao. Anonimo nao
+                                                            // soma; protegido ja ficou
+                                                            // fora acima.
+                                                            if (!modoAnonimoAtivo(context)) {
+                                                                SeloAtualizacoesAnime.somar(
+                                                                    context,
+                                                                    achados.size,
+                                                                )
+                                                            }
+                                                            obrasVisiveis.add(
+                                                                ObraNovaAnime(
+                                                                    animeId = anime.id,
+                                                                    fonteId = anime.fonteId,
+                                                                    animeUrl = anime.url,
+                                                                    titulo = anime.titulo,
+                                                                    episodioIds = achados,
+                                                                ),
+                                                            )
+                                                            idsVisiveis.addAll(achados)
+                                                        }
+                                                    }
+                                                } catch (e: CancellationException) {
+                                                    throw e
+                                                } catch (e: Throwable) {
+                                                    falhas++
+                                                    if (primeiroErro == null) {
+                                                        primeiroErro = mensagemErroFonte(e)
+                                                    }
+                                                }
+                                                registrarVerificacaoAnime(
+                                                    context,
+                                                    anime.fonteId,
+                                                    anime.url,
+                                                )
+                                                feitos.incrementAndGet()
+                                                publicar()
                                             }
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: Throwable) {
-                                            falhas++
-                                            if (primeiroErro == null) {
-                                                primeiroErro = mensagemErroFonte(e)
+                                            if (falhas > 0) {
+                                                erros.add(
+                                                    carregada.nome + ": " + falhas +
+                                                        " anime(s) não atualizaram. " +
+                                                        (primeiroErro ?: ""),
+                                                )
+                                                publicar()
                                             }
+                                        } finally {
+                                            permissoes.release()
                                         }
-                                        registrarVerificacaoAnime(
-                                            context,
-                                            anime.fonteId,
-                                            anime.url,
-                                        )
-                                        feitos.incrementAndGet()
-                                        publicar()
+                                    } finally {
+                                        travaFonte.unlock()
                                     }
-                                    if (falhas > 0) {
-                                        erros.add(
-                                            carregada.nome + ": " + falhas +
-                                                " anime(s) não atualizaram. " +
-                                                (primeiroErro ?: ""),
-                                        )
-                                        publicar()
-                                    }
+                                } finally {
+                                    vagas.release()
                                 }
                             }
-                        }.awaitAll()
+                        }
                 }
             }
             if (selecionadosTotal == 0) {
@@ -734,6 +769,18 @@ object AnimeAtualizador {
         }
         val episódios = sanitizarEpisodios(resultado.episodes)
         if (episódios.isEmpty()) return emptyList()
+        // INKVERSE pacote 323: lista igual a salva
+        // nao tem episodio novo e nao regrava
+        // episodio por episodio no banco; com
+        // 94960 animes, era escrita a toa na
+        // maioria dos titulos. Nome, numero e
+        // data continuam sincronizando ao abrir
+        // os detalhes do anime.
+        if (existentes.isNotEmpty() &&
+            episódios.map { it.url }.toSet() == existentes
+        ) {
+            return emptyList()
+        }
         AnimeBanco.sincronizarEpisodios(context, anime.id, episódios)
         // Primeira vez que este anime tem episódios salvos: so
         // cria a base. Sem isso, a primeira atualizacao marcaria

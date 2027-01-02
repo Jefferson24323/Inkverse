@@ -4076,3 +4076,24 @@ texto novo, sem NOVIDADES, sem migracao.
   tudo zera o selo. Lista nao apaga, so o
   numero de nao vistos. Textos novos nos
   tres idiomas.
+
+## INKVERSE pacote 323
+- Atualizacao da biblioteca mais rapida:
+  print dele com 3716 de 94960 animes. O
+  manga ja andava com 5 fontes sem
+  barreira e gravacao por diferenca; o
+  anime tinha 3 fontes, barreira a cada
+  pagina de 500, regravacao de todos os
+  episodios de todo titulo sem transacao
+  mesmo sem episodio novo, verificacao
+  gravada nas preferencias a cada titulo
+  e consulta de categorias por titulo.
+  Agora anime anda com 5 fontes igual ao
+  manga, um titulo por vez por fonte,
+  pagina nova entra quando uma fonte
+  libera, lista igual a salva nao regrava
+  nada, gravacao em transacao unica,
+  verificacao so pra titulo com intervalo
+  e categorias protegidas carregadas uma
+  vez. Cancelar, notificacao, contador e
+  manual sem limite nao mudam.
