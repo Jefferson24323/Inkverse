@@ -2392,4 +2392,9 @@
     <string name="ink_backup_salvando_mangas">Saving manga</string>
     <string name="ink_backup_salvando_animes">Saving anime</string>
     <string name="ink_backup_escrevendo_arquivo">Writing the backup file</string>
+    <string name="ink_mostrar_todos">Show all</string>
+    <string name="ink_capitulos_novos_manga_esperando">new manga chapter(s) waiting on the other side.</string>
+    <string name="ink_episodios_novos_anime_esperando">new anime episode(s) waiting on the other side.</string>
+    <string name="ink_ver_atualizacoes_manga">See manga updates</string>
+    <string name="ink_ver_atualizacoes_anime">See anime updates</string>
 </resources>

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.updates
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -12,6 +13,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.updates.UpdateScreen
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.UpdatesFilterDialog
+import eu.kanade.tachiyomi.ui.browse.anime.SeloAtualizacoesAnime
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -26,13 +28,21 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 
 @Composable
-fun UpdatesTab() {
+fun UpdatesTab(onVerAnimes: (() -> Unit)? = null) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val resultBus = LocalResultEventBus.current
     val viewModel = metroViewModel<UpdatesViewModel>()
     val settingsViewModel = metroViewModel<UpdatesSettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // INKVERSE pacote 322: episodio novo de
+    // anime esperando, pra tela vazia de manga
+    // dizer onde o numero da barra esta.
+    val seloAnime by SeloAtualizacoesAnime.contagem
+        .collectAsState()
+    LaunchedEffect(Unit) {
+        SeloAtualizacoesAnime.carregar(context)
+    }
 
     UpdateScreen(
         state = state,
@@ -54,6 +64,9 @@ fun UpdatesTab() {
         onCalendarClicked = { navigator.push(UpcomingRoute) },
         onFilterClicked = viewModel::showFilterDialog,
         hasActiveFilters = state.hasActiveFilters,
+        onClearFilters = settingsViewModel::clearFilters,
+        animeNovos = seloAnime,
+        onVerAnimes = onVerAnimes,
     )
 
     val onDismissDialog = { viewModel.setDialog(null) }

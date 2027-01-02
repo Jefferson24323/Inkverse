@@ -9,6 +9,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,7 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.components.AppBar
@@ -63,6 +67,9 @@ fun UpdateScreen(
     onOpenChapter: (UpdatesItem) -> Unit,
     onFilterClicked: () -> Unit,
     hasActiveFilters: Boolean,
+    onClearFilters: () -> Unit = {},
+    animeNovos: Int = 0,
+    onVerAnimes: (() -> Unit)? = null,
 ) {
     BackHandler(enabled = state.selectionMode) {
         onSelectAll(false)
@@ -121,6 +128,56 @@ fun UpdateScreen(
                                 .fillMaxSize(),
                         ) {
                             UpdatesLastUpdatedHeader(lastUpdated = lastUpdated)
+                            // INKVERSE pacote 322:
+                            // filtro escondendo tudo
+                            // tem saida na tela, e tela
+                            // vazia com numero na barra
+                            // diz onde o numero esta.
+                            if (hasActiveFilters) {
+                                TextButton(
+                                    onClick = onClearFilters,
+                                    modifier = Modifier.align(
+                                        Alignment.CenterHorizontally,
+                                    ),
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            MR.strings.ink_mostrar_todos,
+                                        ),
+                                    )
+                                }
+                            }
+                            if (animeNovos > 0) {
+                                Text(
+                                    text = animeNovos.toString() +
+                                        " " +
+                                        stringResource(
+                                            MR.strings
+                                                .ink_episodios_novos_anime_esperando,
+                                        ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .padding(horizontal = 24.dp),
+                                )
+                                if (onVerAnimes != null) {
+                                    TextButton(
+                                        onClick = onVerAnimes,
+                                        modifier = Modifier.align(
+                                            Alignment.CenterHorizontally,
+                                        ),
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_ver_atualizacoes_anime,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                             EmptyScreen(
                                 stringRes = if (hasActiveFilters) {
                                     MR.strings.error_no_match

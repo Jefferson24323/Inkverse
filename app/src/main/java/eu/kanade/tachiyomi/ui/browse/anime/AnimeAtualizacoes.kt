@@ -903,7 +903,9 @@ fun DialogoAtualizarBibliotecaAnimes(
 }
 
 @Composable
-fun HistoricoEAtualizacoesAnimes() {
+fun HistoricoEAtualizacoesAnimes(
+    onVerMangas: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     // INKVERSE pacote 196: a notificacao de episodios
     // novos grava a aba antes de abrir o app, pra cair
@@ -992,7 +994,9 @@ fun HistoricoEAtualizacoesAnimes() {
         Box(modifier = Modifier.weight(1f)) {
             when (aba) {
                 0 -> HistoricoAnimesContent()
-                1 -> AtualizacoesAnimesContent()
+                1 -> AtualizacoesAnimesContent(
+                    onVerMangas = onVerMangas,
+                )
                 else -> CalendarioLancamentosContent()
             }
         }
@@ -1083,7 +1087,10 @@ internal fun ChipHistoricoAnime(
 }
 
 @Composable
-fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
+fun AtualizacoesAnimesContent(
+    onVoltar: (() -> Unit)? = null,
+    onVerMangas: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val escopo = rememberCoroutineScope()
@@ -1133,10 +1140,29 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
     var totalReal by remember { mutableStateOf(0L) }
     var processandoId by remember { mutableStateOf<Long?>(null) }
     val textoNaFila = stringResource(MR.strings.ink_na_fila_pra_baixar_toque)
+    // INKVERSE pacote 322: o selo da barra soma
+    // os dois lados; a tela vazia precisa dizer
+    // quantos capitulos de manga estao
+    // esperando, pra lista e contador contarem
+    // a mesma coisa.
+    val fluxoNovosMangas = remember {
+        context.appGraph.libraryPreferences
+            .newUpdatesCount.changes()
+    }
+    val novosMangas by fluxoNovosMangas.collectAsState(
+        initial = context.appGraph.libraryPreferences
+            .newUpdatesCount.get(),
+    )
 
-    LaunchedEffect(Unit) {
-        // Abrir a tela zera o selo, igual ao manga.
-        SeloAtualizacoesAnime.limpar(context)
+    // INKVERSE pacote 322: ver zera o numero.
+    // Abrir a tela zera a parte de anime, igual
+    // ao manga, e se a atualizacao termina com
+    // a tela aberta zera de novo, porque ele
+    // esta vendo a lista. A lista nao apaga.
+    LaunchedEffect(estado.rodando) {
+        if (!estado.rodando) {
+            SeloAtualizacoesAnime.limpar(context)
+        }
     }
     LaunchedEffect(recarregar, estado.rodando) {
         val lista = runCatching { AnimeBanco.atualizações(context) }
@@ -1233,6 +1259,10 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
                             runCatching {
                                 AnimeBanco.limparAtualizacoes(context)
                             }
+                            // INKVERSE pacote 322:
+                            // limpar a lista tambem
+                            // zera o numero.
+                            SeloAtualizacoesAnime.limpar(context)
                             recarregar++
                         }
                     },
@@ -1354,20 +1384,81 @@ fun AtualizacoesAnimesContent(onVoltar: (() -> Unit)? = null) {
                     contentPadding = PaddingValues(24.dp),
                 ) {
                     item {
-                        Text(
-                            text = stringResource(
-                                if (atualizações.isEmpty()) {
-                                    MR.strings
-                                        .ink_nenhum_episodio_novo_por_aqui
-                                } else {
-                                    MR.strings
-                                        .ink_nenhuma_atualizacao_filtro
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant,
-                        )
+                        Column {
+                            Text(
+                                text = stringResource(
+                                    if (atualizações.isEmpty()) {
+                                        MR.strings
+                                            .ink_nenhum_episodio_novo_por_aqui
+                                    } else {
+                                        MR.strings
+                                            .ink_nenhuma_atualizacao_filtro
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            )
+                            // INKVERSE pacote 322:
+                            // filtro escondendo tudo
+                            // tem saida na tela.
+                            if (atualizações.isNotEmpty()) {
+                                TextButton(
+                                    onClick = {
+                                        filtro = 0
+                                        categoriaFiltro = null
+                                        prefsAtualizacoes.edit()
+                                            .putInt(
+                                                "atualizacoes_filtro",
+                                                0,
+                                            )
+                                            .putLong(
+                                                "atualizacoes_categoria",
+                                                -1L,
+                                            )
+                                            .apply()
+                                    },
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            MR.strings.ink_mostrar_todos,
+                                        ),
+                                    )
+                                }
+                            }
+                            // INKVERSE pacote 322: tela
+                            // vazia com numero na barra
+                            // diz onde o numero esta e
+                            // leva direto pra la.
+                            if (atualizações.isEmpty() &&
+                                novosMangas > 0
+                            ) {
+                                Text(
+                                    text = novosMangas.toString() +
+                                        " " +
+                                        stringResource(
+                                            MR.strings
+                                                .ink_capitulos_novos_manga_esperando,
+                                        ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 16.dp),
+                                )
+                                if (onVerMangas != null) {
+                                    TextButton(
+                                        onClick = onVerMangas,
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                MR.strings
+                                                    .ink_ver_atualizacoes_manga,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } else {

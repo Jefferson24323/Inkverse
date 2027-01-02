@@ -40,4 +40,19 @@ class UpdatesSettingsViewModel(
             it.next()
         }
     }
+
+    // INKVERSE pacote 322: Mostrar todos da
+    // tela vazia limpa o filtro inteiro, igual
+    // ao lado de anime.
+    fun clearFilters() {
+        with(updatesPreferences) {
+            filterDownloaded.set(TriState.DISABLED)
+            filterUnread.set(TriState.DISABLED)
+            filterStarted.set(TriState.DISABLED)
+            filterBookmarked.set(TriState.DISABLED)
+            filterExcludedScanlators.set(false)
+            filterIncludedCategories.set(emptyList())
+            filterExcludedCategories.set(emptyList())
+        }
+    }
 }

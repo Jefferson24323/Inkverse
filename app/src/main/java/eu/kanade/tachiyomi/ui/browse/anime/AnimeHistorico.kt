@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -100,6 +101,7 @@ import java.util.Locale
 
 @Composable
 fun HistoricoComAnimes() {
+    val context = LocalContext.current
     var midia by lembrarMidiaDivisao("historico", maximo = 2)
     Column(
         modifier = Modifier
@@ -113,8 +115,32 @@ fun HistoricoComAnimes() {
         )
         Box(modifier = Modifier.weight(1f)) {
             when (midia) {
-                0 -> HistoricoEAtualizacoesMangas()
-                1 -> HistoricoEAtualizacoesAnimes()
+                // INKVERSE pacote 322: o aviso da
+                // tela vazia leva direto pras
+                // Atualizacoes do outro lado, onde
+                // o numero da barra esta.
+                0 -> HistoricoEAtualizacoesMangas(
+                    onVerAnimes = {
+                        context.getSharedPreferences(
+                            "inkverse_anime",
+                            Context.MODE_PRIVATE,
+                        ).edit()
+                            .putInt("historico_aba_anime", 1)
+                            .apply()
+                        midia = 1
+                    },
+                )
+                1 -> HistoricoEAtualizacoesAnimes(
+                    onVerMangas = {
+                        context.getSharedPreferences(
+                            "inkverse_anime",
+                            Context.MODE_PRIVATE,
+                        ).edit()
+                            .putInt("historico_aba_manga", 1)
+                            .apply()
+                        midia = 0
+                    },
+                )
                 // INKVERSE pacote 170 (item 58 do PDF):
                 // historico unico, manga e anime por data.
                 else -> HistoricoUnificadoContent()
@@ -129,14 +155,36 @@ fun HistoricoComAnimes() {
 // existe e Calendario abre a tela de proximos lancamentos
 // que ja existe; nenhum chip morto.
 @Composable
-fun HistoricoEAtualizacoesMangas() {
+fun HistoricoEAtualizacoesMangas(
+    onVerAnimes: (() -> Unit)? = null,
+) {
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
     if (!principal) {
         HistoryTab()
         return
     }
     val navigator = LocalNavigator.current
-    var aba by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    // INKVERSE pacote 322: aba guardada igual a
+    // do anime, pro aviso do outro lado cair
+    // direto nas Atualizacoes de manga.
+    var aba by remember {
+        mutableIntStateOf(
+            context.getSharedPreferences(
+                "inkverse_anime",
+                Context.MODE_PRIVATE,
+            ).getInt("historico_aba_manga", 0)
+                .coerceIn(0, 1),
+        )
+    }
+    LaunchedEffect(aba) {
+        context.getSharedPreferences(
+            "inkverse_anime",
+            Context.MODE_PRIVATE,
+        ).edit()
+            .putInt("historico_aba_manga", aba)
+            .apply()
+    }
     // INKVERSE pacote 321: chip Atualizacoes do
     // manga com o mesmo selo de novos que o lado
     // de animes ja tinha, respeitando o
@@ -178,7 +226,7 @@ fun HistoricoEAtualizacoesMangas() {
         Box(modifier = Modifier.weight(1f)) {
             when (aba) {
                 0 -> HistoryTab()
-                else -> UpdatesTab()
+                else -> UpdatesTab(onVerAnimes = onVerAnimes)
             }
         }
     }

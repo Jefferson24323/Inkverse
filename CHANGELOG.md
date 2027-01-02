@@ -4058,3 +4058,21 @@ texto novo, sem NOVIDADES, sem migracao.
   fora. Chip do manga ganha o mesmo selo.
   Dois numeros guardados, sem varrer a
   biblioteca. Texto novo nos tres idiomas.
+
+## INKVERSE pacote 322
+- Atualizacoes mostra e o numero some ao
+  ver: tela de animes vazia com selo 68 na
+  barra, porque o selo soma os dois lados
+  (321), abrir a tela zerava so a parte de
+  anime e os 68 eram capitulos de manga
+  nao vistos, sem nada dizer isso. Agora
+  tela vazia avisa quantos esperam no outro
+  lado e o botao leva direto pras
+  Atualizacoes dele, nos dois lados; filtro
+  que esconde tudo ganha Mostrar todos nos
+  dois lados; ver zera a parte do lado ao
+  abrir e, no anime, ao terminar a
+  atualizacao com a tela aberta; Limpar
+  tudo zera o selo. Lista nao apaga, so o
+  numero de nao vistos. Textos novos nos
+  tres idiomas.
