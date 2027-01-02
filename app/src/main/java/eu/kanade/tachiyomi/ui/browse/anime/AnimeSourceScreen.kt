@@ -118,6 +118,7 @@ import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -380,6 +381,29 @@ fun AnimeSourceScreen(
         }
     }
 
+    // INKVERSE pacote 343: contador so dos
+    // novos. Print dele com 418 selecionados
+    // e o botao prometendo adicionar os 418,
+    // incluindo ja salvo visivel na grade:
+    // "a pessoa vai achar que add essa
+    // quantidade toda sem ter add". Ele
+    // pediu so quantos vao ser adicionados
+    // de verdade, sem dizer quantos ja
+    // estao salvos, igual ao AniZen, onde
+    // esse contador enganando nao existe
+    // (Apache 2.0, adaptado com credito).
+    // Titulo ainda nao conferido nao entra
+    // na conta ate a consulta voltar.
+    val novosSelecionados = remember(
+        selecionados,
+        estadoBiblioteca,
+    ) {
+        selecionados.count {
+            it in estadoBiblioteca.conferidas &&
+                it !in urlsBiblioteca
+        }
+    }
+
     fun alternarSelecao(anime: SAnime) {
         selecionados = if (anime.url in selecionados) {
             selecionados - anime.url
@@ -404,7 +428,6 @@ fun AnimeSourceScreen(
         salvandoSelecao = true
         escopo.launch {
             var novos = 0
-            var jaEstavam = 0
             try {
                 escolhidos.forEach { anime ->
                     if (AnimeBanco.adicionarBibliotecaComCategorias(
@@ -415,19 +438,26 @@ fun AnimeSourceScreen(
                         )
                     ) {
                         novos++
-                    } else {
-                        jaEstavam++
                     }
                 }
+                // INKVERSE pacote 343: aviso so
+                // com quantos entraram, sem dizer
+                // quantos ja estavam salvos, como
+                // ele pediu e igual ao AniZen.
                 context.toast(
                     when {
-                        jaEstavam == 0 ->
-                            "$novos anime(s) adicionado(s) à biblioteca."
-                        novos == 0 ->
-                            "Todos já estavam na biblioteca."
-                        else ->
-                            "$novos adicionado(s); " +
-                                "$jaEstavam já estava(m) na biblioteca."
+                        novos > 0 -> context.stringResource(
+                            MR.strings
+                                .ink_novos_adicionados_biblioteca,
+                            novos,
+                        )
+                        categoriaIds.isNotEmpty() ->
+                            context.stringResource(
+                                MR.strings.ink_categorias_salvas,
+                            )
+                        else -> context.stringResource(
+                            MR.strings.ink_nenhum_novo_adicionar,
+                        )
                     },
                 )
                 selecionados = emptySet()
@@ -919,7 +949,9 @@ fun AnimeSourceScreen(
             titleContent = {
                 Text(
                     text = if (modoSelecao) {
-                        selecionados.size.toString()
+                        // INKVERSE pacote 343: so os
+                        // novos, nao a selecao inteira.
+                        novosSelecionados.toString()
                     } else {
                         carregada?.nome
                             ?: stringResource(MR.strings.ink_fonte_de_anime)
@@ -1598,7 +1630,10 @@ fun AnimeSourceScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .weight(1f)
-                            .clickable(enabled = !salvandoSelecao) {
+                            .clickable(
+                                enabled = !salvandoSelecao &&
+                                    novosSelecionados > 0,
+                            ) {
                                 salvarSelecionados()
                             }
                             .padding(vertical = 10.dp),
@@ -1619,8 +1654,15 @@ fun AnimeSourceScreen(
                             )
                         }
                         Text(
-                            text = "Adicionar à biblioteca (" +
-                                selecionados.size + ")",
+                            // INKVERSE pacote 343: so
+                            // quantos vao entrar de
+                            // verdade, sem contar ja
+                            // salvo.
+                            text = stringResource(
+                                MR.strings
+                                    .ink_adicionar_novos_biblioteca,
+                                novosSelecionados,
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )

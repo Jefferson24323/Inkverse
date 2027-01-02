@@ -9,6 +9,8 @@
 
 ## Português
 
+- O contador de adicionar em lote agora mostra só os títulos novos que vão entrar de verdade na biblioteca, sem contar os que você já tinha salvo: selecionar muitos títulos não promete mais adicionar todos de uma vez.
+
 - A tela da fonte não pisca mais ao procurar títulos fora da biblioteca, e selecionar tudo pega só o que está visível na tela: o aviso de adicionar em lote não conta mais os títulos escondidos que você nem viu.
 
 - A atualização da biblioteca de animes agora acha os novos: anime que você acabou de adicionar é verificado primeiro e o episódio mais novo dele aparece em Atualizações, sem esperar a biblioteca inteira. A barra de baixo também cabe sem apertar, com os nomes sem cortar um por cima do outro.
@@ -22,6 +24,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- The batch-add counter now shows only the new titles that will really enter your library, without counting the ones you had already saved: selecting many titles no longer promises to add them all at once.
 
 - The source screen no longer flickers while searching for titles outside your library, and select all only picks what is visible on screen: the batch-add notice no longer counts hidden titles you never saw.
 

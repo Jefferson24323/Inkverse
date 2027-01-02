@@ -1178,6 +1178,10 @@
     <string name="ink_acima">Higher</string>
     <string name="ink_adicionar">Add</string>
     <string name="ink_adicionar_a_biblioteca">Add to library</string>
+    <string name="ink_adicionar_novos_biblioteca">Add to library (%1$d new)</string>
+    <string name="ink_novos_adicionados_biblioteca">%1$d anime added to your library.</string>
+    <string name="ink_nenhum_novo_adicionar">No new titles to add.</string>
+    <string name="ink_categorias_salvas">Categories saved.</string>
     <string name="ink_adicionar_repositorio">Add repository</string>
     <string name="ink_agora_nao">Not now</string>
     <string name="ink_aguardando_wi_fi_pra_baixar">Waiting for Wi-Fi to download. Tap to see downloads</string>

@@ -985,6 +985,10 @@
     <string name="ink_acima">Acima</string>
     <string name="ink_adicionar">Adicionar</string>
     <string name="ink_adicionar_a_biblioteca">Adicionar à biblioteca</string>
+    <string name="ink_adicionar_novos_biblioteca">Adicionar à biblioteca (%1$d novo(s))</string>
+    <string name="ink_novos_adicionados_biblioteca">%1$d anime(s) adicionado(s) à biblioteca.</string>
+    <string name="ink_nenhum_novo_adicionar">Nenhum título novo pra adicionar.</string>
+    <string name="ink_categorias_salvas">Categorias salvas.</string>
     <string name="ink_adicionar_repositorio">Adicionar repositório</string>
     <string name="ink_agora_nao">Agora não</string>
     <string name="ink_aguardando_wi_fi_pra_baixar">Aguardando Wi-Fi pra baixar. Toque pra ver os downloads</string>

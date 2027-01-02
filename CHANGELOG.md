@@ -4427,3 +4427,24 @@ texto novo, sem NOVIDADES, sem migracao.
   conferir a pagina; selecionar tudo
   e inverter so nos visiveis, igual
   ao AniZen (Apache 2.0 com credito).
+
+## INKVERSE pacote 343
+- Contador da selecao so com os novos,
+  print dele de 2027-01-02 com 418
+  selecionados e o botao prometendo
+  adicionar os 418: a pessoa vai
+  achar que adicionou tudo sem ter
+  adicionado. Ele pediu so quantos
+  vao ser adicionados de verdade, sem
+  dizer quantos ja estao salvos, e
+  lembrou que no AniZen nao tem isso
+  (conferido: botao sem numero e aviso
+  sem contar ja salvos, Apache 2.0
+  com credito). Contador da barra e
+  do botao so com selecionado
+  conferido e fora da biblioteca
+  (consulta do 342), botao desligado
+  com zero novo, aviso so com quantos
+  entraram. Textos novos nos tres
+  idiomas. Manga sem selecao em lote
+  na fonte, nao muda.
