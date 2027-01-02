@@ -215,11 +215,12 @@ object TorrentServerApi {
                 as? ConnectivityManager
             rede?.isActiveNetworkMetered
         }.getOrNull()
-        // INKVERSE pacote 302: rede nao medida
-        // (Wi-Fi) sem teto de envio, pra nao
-        // estrangular a troca de pecas; dados
-        // moveis continuam limitados.
-        return if (medido != false) 128 else 0
+        // INKVERSE pacote 329: rede nao medida
+        // (Wi-Fi) com teto de envio de 512 KB/s;
+        // sem teto o envio pode afogar a conexao
+        // e atrapalhar o proprio download. Dados
+        // moveis continuam em 128 KB/s.
+        return if (medido != false) 128 else 512
     }
 
     // INKVERSE pacote 272: mudar ajustes pode

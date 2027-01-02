@@ -23,6 +23,8 @@
 
 ## Português
 
+- Torrent com menos travamentos no meio do vídeo: o envio no Wi-Fi ganhou limite pra não afogar a conexão, o player junta mais vídeo antes de retomar depois de pausar esperando peça e o cache usa menos memória.
+
 - O Descobrir conteúdo do Início agora mostra os resultados conforme cada fonte responde, com barra dizendo quantas fontes já responderam, sem esperar a fonte mais lenta pra ver os primeiros resultados.
 
 - A notificação de backup e de atualização agora mostra o kanji da abertura do app, em neon roxo e ciano, no lugar do ícone genérico.
@@ -36,6 +38,8 @@
 - As Atualizações agora dizem onde está o número da barra de baixo: tela vazia avisa quantos capítulos ou episódios novos esperam no outro lado e leva direto pra lá, filtro que esconde tudo ganha Mostrar todos e ver as atualizações faz o número sumir.
 
 ## English
+
+- Torrent with fewer stutters during playback: upload on Wi-Fi is now capped so it does not flood the connection, the player buffers more video before resuming after waiting for pieces, and the cache uses less memory.
 
 - Discover content on Home now shows results as each source answers, with a bar saying how many sources have answered, without waiting for the slowest source to see the first results.
 

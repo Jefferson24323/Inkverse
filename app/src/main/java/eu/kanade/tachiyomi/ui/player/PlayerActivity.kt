@@ -1459,19 +1459,24 @@ internal fun PlayerInkverse(
             if (ehTorrent) {
                 // INKVERSE pacote 272: cache do MPV
                 // conforme a memoria do aparelho,
-                // igual ao cache do motor.
+                // igual ao cache do motor. Pacote
+                // 329: teto de 128 MiB (32 pra tras),
+                // igual ao stream comum, porque o
+                // motor ja guarda o cache dele.
                 val cacheMb = TorrentServerApi.cacheTorrentMb(context)
                 opcoes += "cache" to "yes"
-                opcoes += "demuxer-max-bytes" to "${cacheMb}MiB"
-                opcoes += "demuxer-max-back-bytes" to "${cacheMb / 4}MiB"
+                opcoes += "demuxer-max-bytes" to "${minOf(cacheMb, 128)}MiB"
+                opcoes += "demuxer-max-back-bytes" to "${minOf(cacheMb / 4, 32)}MiB"
                 opcoes += "demuxer-readahead-secs" to "120"
                 opcoes += "cache-secs" to "120"
                 // INKVERSE pacote 302: nao espera
-                // encher o cache pra comecar a tocar
-                // e retoma com 2s depois de pausar
-                // esperando peca.
+                // encher o cache pra comecar a tocar.
+                // Pacote 329: depois de pausar
+                // esperando peca, junta 8s de video
+                // antes de retomar, pra nao pausar de
+                // novo logo em seguida.
                 opcoes += "cache-pause-initial" to "no"
-                opcoes += "cache-pause-wait" to "2"
+                opcoes += "cache-pause-wait" to "8"
             } else if (caminho.startsWith("http")) {
                 // INKVERSE pacote 270: stream comum,
                 // HLS e servidor local com cache maior

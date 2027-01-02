@@ -4183,3 +4183,21 @@ texto novo, sem NOVIDADES, sem migracao.
   context que ja existia. Nada muda na
   tela e nenhuma funcao sai. Lint e R8
   ainda nao rodaram atras do erro.
+
+## INKVERSE pacote 329
+- Torrent com menos travamentos, do
+  arquivo de outra ferramenta que ele
+  mandou em 2027-01-01 22:39, conferido
+  contra o main: as quatro mudancas
+  ainda nao existiam e o arquivo nao
+  subiu como veio. Envio no Wi-Fi com
+  teto de 512 KB/s (antes sem teto,
+  pacote 302; dados moveis seguem em
+  128), retomada depois de pausar
+  esperando peca juntando 8s de video
+  em vez de 2s, e cache do MPV no
+  torrent com teto de 128 MiB e 32 MiB
+  pra tras, igual ao stream comum.
+  Torrent continua dependendo de fontes
+  e da internet; 0 fontes e torrent
+  morto.
