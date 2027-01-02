@@ -1547,6 +1547,9 @@
     <string name="ink_nenhum_capitulo_novo_por_aqui">Nenhum capítulo novo por aqui ainda. Quando sair capítulo das suas obras, ele aparece nesta tela.</string>
     <string name="ink_nenhum_episodio_baixado_ainda_abra">Nenhum episódio baixado ainda.\n\nAbra um anime e toque no ícone de baixar do episódio que você quer assistir sem internet. Ele aparece aqui enquanto baixa e fica guardado pra assistir offline.</string>
     <string name="ink_nenhum_episodio_novo_por_aqui">Nenhum episódio novo por aqui ainda.\n\nToque no ícone de atualizar acima (ou em Biblioteca -&gt; Animes -&gt; menu -&gt; Atualizar biblioteca) pra buscar episódios novos.</string>
+    <string name="ink_nenhuma_atualizacao_ainda">Nenhuma atualização por aqui ainda.\n\nToque no ícone de atualizar acima pra buscar capítulos e episódios novos.</string>
+    <string name="ink_baixar_capitulo">Baixar capítulo</string>
+    <string name="ink_marcar_como_lido">Marcar como lido</string>
     <string name="ink_nenhum_repositorio_cadastrado">Nenhum repositório cadastrado. Adicione um aqui em cima pra ver as extensões dele na aba Extensões.</string>
     <string name="ink_nenhum_resultado_nesta_fonte">Nenhum resultado nesta fonte.</string>
     <string name="ink_nenhuma_busca_salva_ainda">Nenhuma busca salva ainda</string>

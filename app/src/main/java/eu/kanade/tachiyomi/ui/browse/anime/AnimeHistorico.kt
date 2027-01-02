@@ -101,7 +101,6 @@ import java.util.Locale
 
 @Composable
 fun HistoricoComAnimes() {
-    val context = LocalContext.current
     var midia by lembrarMidiaDivisao("historico", maximo = 2)
     Column(
         modifier = Modifier
@@ -115,32 +114,11 @@ fun HistoricoComAnimes() {
         )
         Box(modifier = Modifier.weight(1f)) {
             when (midia) {
-                // INKVERSE pacote 322: o aviso da
-                // tela vazia leva direto pras
-                // Atualizacoes do outro lado, onde
-                // o numero da barra esta.
-                0 -> HistoricoEAtualizacoesMangas(
-                    onVerAnimes = {
-                        context.getSharedPreferences(
-                            "inkverse_anime",
-                            Context.MODE_PRIVATE,
-                        ).edit()
-                            .putInt("historico_aba_anime", 1)
-                            .apply()
-                        midia = 1
-                    },
-                )
-                1 -> HistoricoEAtualizacoesAnimes(
-                    onVerMangas = {
-                        context.getSharedPreferences(
-                            "inkverse_anime",
-                            Context.MODE_PRIVATE,
-                        ).edit()
-                            .putInt("historico_aba_manga", 1)
-                            .apply()
-                        midia = 0
-                    },
-                )
+                // INKVERSE pacote 330: Atualizacoes
+                // mostra manga e anime na mesma tela,
+                // sem mandar pra outro lugar.
+                0 -> HistoricoEAtualizacoesMangas()
+                1 -> HistoricoEAtualizacoesAnimes()
                 // INKVERSE pacote 170 (item 58 do PDF):
                 // historico unico, manga e anime por data.
                 else -> HistoricoUnificadoContent()
@@ -155,9 +133,7 @@ fun HistoricoComAnimes() {
 // existe e Calendario abre a tela de proximos lancamentos
 // que ja existe; nenhum chip morto.
 @Composable
-fun HistoricoEAtualizacoesMangas(
-    onVerAnimes: (() -> Unit)? = null,
-) {
+fun HistoricoEAtualizacoesMangas() {
     val principal = LocalAppLayout.current == AppLayout.INKVERSE
     if (!principal) {
         HistoryTab()
@@ -227,7 +203,7 @@ fun HistoricoEAtualizacoesMangas(
         Box(modifier = Modifier.weight(1f)) {
             when (aba) {
                 0 -> HistoryTab()
-                else -> UpdatesTab(onVerAnimes = onVerAnimes)
+                else -> UpdatesTab()
             }
         }
     }

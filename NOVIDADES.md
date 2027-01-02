@@ -24,4 +24,8 @@
 
 ## Português
 
+- Atualizações de mangá e anime na mesma tela: capítulo novo e episódio novo aparecem juntos na aba Atualizações, com selo de mangá ou anime, sem precisar trocar de lugar pra ver o que o contador anuncia.
+
 ## English
+
+- Manga and anime updates on the same screen: new chapters and new episodes show together in the Updates tab, with a manga or anime badge, with no need to switch places to see what the counter announces.

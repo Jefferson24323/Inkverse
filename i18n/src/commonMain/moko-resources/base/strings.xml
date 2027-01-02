@@ -1740,6 +1740,9 @@
     <string name="ink_nenhum_capitulo_novo_por_aqui">No new chapters here yet. When a chapter of your titles comes out, it appears on this screen.</string>
     <string name="ink_nenhum_episodio_baixado_ainda_abra">No downloaded episodes yet.\n\nOpen an anime and tap the download icon on the episode you want to watch without internet. It appears here while downloading and stays saved for offline watching.</string>
     <string name="ink_nenhum_episodio_novo_por_aqui">No new episodes here yet.\n\nTap the refresh icon above (or go to Library -&gt; Anime -&gt; menu -&gt; Update library) to look for new episodes.</string>
+    <string name="ink_nenhuma_atualizacao_ainda">No updates here yet.\n\nTap the refresh icon above to look for new chapters and episodes.</string>
+    <string name="ink_baixar_capitulo">Download chapter</string>
+    <string name="ink_marcar_como_lido">Mark as read</string>
     <string name="ink_nenhum_repositorio_cadastrado">No repository registered. Add one above to see its extensions in the Extensions tab.</string>
     <string name="ink_nenhum_resultado_nesta_fonte">No results on this source.</string>
     <string name="ink_nenhuma_busca_salva_ainda">No saved search yet</string>

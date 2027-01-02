@@ -63,14 +63,21 @@ import androidx.core.content.PermissionChecker
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.presentation.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.updates.UpdatesItem
+import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -86,6 +93,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -93,7 +101,9 @@ import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.MangaRoute
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Book
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
@@ -105,6 +115,7 @@ import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
@@ -114,6 +125,7 @@ import java.util.Collections
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Instant
 import mihon.icons.materialsymbols.R as MaterialSymbolsR
 
 // INKVERSE auditoria 26: atualizar a biblioteca de animes e a
@@ -1012,9 +1024,7 @@ fun DialogoAtualizarBibliotecaAnimes(
 }
 
 @Composable
-fun HistoricoEAtualizacoesAnimes(
-    onVerMangas: (() -> Unit)? = null,
-) {
+fun HistoricoEAtualizacoesAnimes() {
     val context = LocalContext.current
     // INKVERSE pacote 196: a notificacao de episodios
     // novos grava a aba antes de abrir o app, pra cair
@@ -1103,9 +1113,7 @@ fun HistoricoEAtualizacoesAnimes(
         Box(modifier = Modifier.weight(1f)) {
             when (aba) {
                 0 -> HistoricoAnimesContent()
-                1 -> AtualizacoesAnimesContent(
-                    onVerMangas = onVerMangas,
-                )
+                1 -> AtualizacoesAnimesContent()
                 else -> CalendarioLancamentosContent()
             }
         }
@@ -1293,7 +1301,6 @@ private fun notificacoesPermitidas(context: Context): Boolean {
 @Composable
 fun AtualizacoesAnimesContent(
     onVoltar: (() -> Unit)? = null,
-    onVerMangas: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -1302,6 +1309,16 @@ fun AtualizacoesAnimesContent(
     var atualizações by remember {
         mutableStateOf<List<AtualizacaoAnimeSalva>>(emptyList())
     }
+    // INKVERSE pacote 330: manga e anime na
+    // mesma lista de Atualizacoes, igual dos
+    // dois lados, sem mandar pra outro lugar.
+    var atualizacoesMangas by remember {
+        mutableStateOf<List<UpdatesWithRelations>>(emptyList())
+    }
+    var baixadosMangasIds by remember {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    val updatesViewModel = metroViewModel<UpdatesViewModel>()
     var carregou by remember { mutableStateOf(false) }
     var recarregar by remember { mutableIntStateOf(0) }
     var mostrarDialogo by remember { mutableStateOf(false) }
@@ -1344,19 +1361,6 @@ fun AtualizacoesAnimesContent(
     var totalReal by remember { mutableStateOf(0L) }
     var processandoId by remember { mutableStateOf<Long?>(null) }
     val textoNaFila = stringResource(MR.strings.ink_na_fila_pra_baixar_toque)
-    // INKVERSE pacote 322: o selo da barra soma
-    // os dois lados; a tela vazia precisa dizer
-    // quantos capitulos de manga estao
-    // esperando, pra lista e contador contarem
-    // a mesma coisa.
-    val fluxoNovosMangas = remember {
-        context.appGraph.libraryPreferences
-            .newUpdatesCount.changes()
-    }
-    val novosMangas by fluxoNovosMangas.collectAsState(
-        initial = context.appGraph.libraryPreferences
-            .newUpdatesCount.get(),
-    )
     // INKVERSE pacote 325: ultima atualizacao
     // da biblioteca no topo, igual a de manga.
     val ultimaAtualizacao = remember(recarregar, estado.rodando) {
@@ -1374,6 +1378,11 @@ fun AtualizacoesAnimesContent(
     LaunchedEffect(estado.rodando) {
         if (!estado.rodando) {
             SeloAtualizacoesAnime.limpar(context)
+            // INKVERSE pacote 330: ele esta vendo
+            // os dois lados aqui, entao o numero
+            // de manga tambem zera.
+            context.appGraph.libraryPreferences
+                .newUpdatesCount.set(0)
         }
     }
     LaunchedEffect(recarregar, estado.rodando) {
@@ -1400,6 +1409,35 @@ fun AtualizacoesAnimesContent(
                 ) != null
             }.map { it.episodioId }.toSet()
         }
+        // INKVERSE pacote 330: capitulos novos
+        // de manga entram na mesma lista, com a
+        // mesma janela de tres meses da tela de
+        // manga.
+        val mangasNovos = runCatching {
+            context.appGraph.getUpdates.subscribe(
+                Instant.fromEpochMilliseconds(
+                    System.currentTimeMillis() -
+                        90L * 24 * 60 * 60 * 1000,
+                ),
+                unread = null,
+                started = null,
+                bookmarked = null,
+                hideExcludedScanlators = false,
+                includedCategories = emptyList(),
+                excludedCategories = emptyList(),
+            ).first()
+        }.getOrDefault(emptyList())
+        atualizacoesMangas = mangasNovos
+        baixadosMangasIds = mangasNovos.filter { item ->
+            context.appGraph.downloadManager
+                .isChapterDownloaded(
+                    item.chapterName,
+                    item.scanlator,
+                    item.chapterUrl,
+                    item.mangaTitle,
+                    item.sourceId,
+                )
+        }.map { it.chapterId }.toSet()
         carregou = true
     }
     val filtradas = remember(
@@ -1421,6 +1459,22 @@ fun AtualizacoesAnimesContent(
                 categoriaEscolhida in
                 atribuicoes[item.animeId].orEmpty()
             passaFiltro && passaCategoria
+        }
+    }
+    // INKVERSE pacote 330: o mesmo filtro vale
+    // pros capitulos de manga da lista junta.
+    val filtradasMangas = remember(
+        atualizacoesMangas,
+        filtro,
+        baixadosMangasIds,
+    ) {
+        atualizacoesMangas.filter { item ->
+            when (filtro) {
+                1 -> item.chapterId in baixadosMangasIds
+                2 -> item.lastPageRead > 0 && !item.read
+                3 -> item.lastPageRead == 0 && !item.read
+                else -> true
+            }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -1606,7 +1660,9 @@ fun AtualizacoesAnimesContent(
                 recarregar++
             },
         ) {
-            if (carregou && filtradas.isEmpty()) {
+            if (carregou && filtradas.isEmpty() &&
+                filtradasMangas.isEmpty()
+            ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(24.dp),
@@ -1615,9 +1671,11 @@ fun AtualizacoesAnimesContent(
                         Column {
                             Text(
                                 text = stringResource(
-                                    if (atualizações.isEmpty()) {
+                                    if (atualizações.isEmpty() &&
+                                        atualizacoesMangas.isEmpty()
+                                    ) {
                                         MR.strings
-                                            .ink_nenhum_episodio_novo_por_aqui
+                                            .ink_nenhuma_atualizacao_ainda
                                     } else {
                                         MR.strings
                                             .ink_nenhuma_atualizacao_filtro
@@ -1630,7 +1688,9 @@ fun AtualizacoesAnimesContent(
                             // INKVERSE pacote 322:
                             // filtro escondendo tudo
                             // tem saida na tela.
-                            if (atualizações.isNotEmpty()) {
+                            if (atualizações.isNotEmpty() ||
+                                atualizacoesMangas.isNotEmpty()
+                            ) {
                                 TextButton(
                                     onClick = {
                                         filtro = 0
@@ -1654,57 +1714,39 @@ fun AtualizacoesAnimesContent(
                                     )
                                 }
                             }
-                            // INKVERSE pacote 322: tela
-                            // vazia com numero na barra
-                            // diz onde o numero esta e
-                            // leva direto pra la.
-                            if (atualizações.isEmpty() &&
-                                novosMangas > 0
-                            ) {
-                                Text(
-                                    text = novosMangas.toString() +
-                                        " " +
-                                        stringResource(
-                                            MR.strings
-                                                .ink_capitulos_novos_manga_esperando,
-                                        ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme
-                                        .onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 16.dp),
-                                )
-                                if (onVerMangas != null) {
-                                    TextButton(
-                                        onClick = onVerMangas,
-                                    ) {
-                                        Text(
-                                            stringResource(
-                                                MR.strings
-                                                    .ink_ver_atualizacoes_manga,
-                                            ),
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
             } else {
                 // Agrupado por dia, igual ao manga: Hoje,
                 // Ontem e a data, com a contagem do dia.
+                // INKVERSE pacote 330: o dia junta
+                // episodio de anime e capitulo de manga.
                 val grupos = filtradas.groupBy { item ->
                     inicioDoDiaAtualizacao(item.encontradoEm)
                 }
+                val gruposMangas = filtradasMangas.groupBy { item ->
+                    inicioDoDiaAtualizacao(
+                        item.dateFetch.toEpochMilliseconds(),
+                    )
+                }
+                val dias = (grupos.keys + gruposMangas.keys)
+                    .distinct()
+                    .sortedDescending()
                 LazyColumn(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    grupos.forEach { (dia, itens) ->
+                    dias.forEach { dia ->
+                        val itens = grupos[dia].orEmpty()
+                        val itensMangas = gruposMangas[dia].orEmpty()
                         item(key = "dia-" + dia) {
                             Text(
                                 text = rotuloDiaAtualizacao(dia) +
-                                    " (" + itens.size + ")",
+                                    " (" +
+                                    (itens.size + itensMangas.size) +
+                                    ")",
                                 style = MaterialTheme.typography
                                     .titleSmall,
                                 fontWeight = FontWeight.Bold,
@@ -1818,6 +1860,67 @@ fun AtualizacoesAnimesContent(
                                 },
                             )
                         }
+                        items(
+                            itensMangas,
+                            key = { "manga-" + it.chapterId },
+                        ) { item ->
+                            LinhaAtualizacaoManga(
+                                item = item,
+                                baixado = item.chapterId in
+                                    baixadosMangasIds,
+                                onAbrir = {
+                                    navigator.push(
+                                        MangaRoute(item.mangaId),
+                                    )
+                                },
+                                onLer = {
+                                    context.startActivity(
+                                        ReaderActivity.newIntent(
+                                            context,
+                                            item.mangaId,
+                                            item.chapterId,
+                                        ),
+                                    )
+                                },
+                                onBaixar = {
+                                    updatesViewModel
+                                        .downloadChapters(
+                                            listOf(
+                                                UpdatesItem(
+                                                    update = item,
+                                                    downloadStateProvider = {
+                                                        Download.State
+                                                            .NOT_DOWNLOADED
+                                                    },
+                                                    downloadProgressProvider = {
+                                                        0
+                                                    },
+                                                ),
+                                            ),
+                                            ChapterDownloadAction.START,
+                                        )
+                                    recarregar++
+                                },
+                                onMarcarLido = {
+                                    updatesViewModel.markUpdatesRead(
+                                        listOf(
+                                            UpdatesItem(
+                                                update = item,
+                                                downloadStateProvider = {
+                                                    Download.State
+                                                        .NOT_DOWNLOADED
+                                                },
+                                                downloadProgressProvider = {
+                                                    0
+                                                },
+                                            ),
+                                        ),
+                                        true,
+                                    )
+                                    recarregar++
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -1850,7 +1953,7 @@ private fun rotuloDiaAtualizacao(dia: Long): String {
 }
 
 @Composable
-private fun LinhaAtualizacaoAnime(
+internal fun LinhaAtualizacaoAnime(
     item: AtualizacaoAnimeSalva,
     baixado: Boolean,
     processando: Boolean,
@@ -1904,6 +2007,11 @@ private fun LinhaAtualizacaoAnime(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+            )
+            // INKVERSE pacote 330: selo do lado,
+            // pra lista junta nao confundir.
+            SeloMidiaAtualizacao(
+                texto = stringResource(MR.strings.ink_anime),
             )
             Text(
                 text = item.episodioNome.ifBlank { stringResource(MR.strings.ink_episodio_novo) },
@@ -1962,6 +2070,126 @@ private fun LinhaAtualizacaoAnime(
                 MaterialSymbols.Rounded.Delete,
                 contentDescription = stringResource(MR.strings.ink_tirar_das_atualizacoes),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// INKVERSE pacote 330: selo Mangá/Anime de
+// cada item da lista junta de Atualizacoes.
+@Composable
+internal fun SeloMidiaAtualizacao(texto: String) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+    }
+}
+
+// INKVERSE pacote 330: capitulo de manga na
+// mesma lista e no mesmo desenho da linha de
+// anime: capa abre o manga, toque le, baixar
+// e marcar lido igual ao outro lado.
+@Composable
+private fun LinhaAtualizacaoManga(
+    item: UpdatesWithRelations,
+    baixado: Boolean,
+    onAbrir: () -> Unit,
+    onLer: () -> Unit,
+    onBaixar: () -> Unit,
+    onMarcarLido: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onLer)
+            .padding(10.dp),
+    ) {
+        MangaCover.Book(
+            data = item.coverData,
+            contentDescription = item.mangaTitle,
+            modifier = Modifier.width(52.dp),
+            onClick = onAbrir,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = TraducaoAutomatica.textoTraduzido(
+                    item.mangaTitle,
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            SeloMidiaAtualizacao(
+                texto = stringResource(MR.strings.ink_manga),
+            )
+            Text(
+                text = item.chapterName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "Encontrado em " +
+                    formatarQuandoAtualizacao(
+                        item.dateFetch.toEpochMilliseconds(),
+                    ) +
+                    if (baixado) {
+                        " \u2022 " + stringResource(
+                            MR.strings.ink_so_baixados,
+                        )
+                    } else {
+                        ""
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onLer) {
+            Icon(
+                MaterialSymbols.Rounded.Book,
+                contentDescription = stringResource(
+                    MR.strings.ink_continuar_lendo,
+                ),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        IconButton(
+            onClick = onBaixar,
+            enabled = !baixado,
+        ) {
+            Icon(
+                MaterialSymbols.Rounded.Download,
+                contentDescription = stringResource(
+                    MR.strings.ink_baixar_capitulo,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onMarcarLido) {
+            Icon(
+                MaterialSymbols.Rounded.Check,
+                contentDescription = stringResource(
+                    MR.strings.ink_marcar_como_lido,
+                ),
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
     }

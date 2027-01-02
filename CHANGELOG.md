@@ -4201,3 +4201,15 @@ texto novo, sem NOVIDADES, sem migracao.
   Torrent continua dependendo de fontes
   e da internet; 0 fontes e torrent
   morto.
+
+## INKVERSE pacote 330
+- Atualizacoes mostra manga e anime na
+  mesma tela, pedido dele em 2027-01-01
+  23:14 depois do print da tela de anime
+  vazia com 89 capitulos no outro lado:
+  era pra mostrar ali, sem outro lugar,
+  igual ao manga. Lista junta agrupada
+  por dia na tela de anime e secao de
+  anime na tela de manga, selo em cada
+  item, mesmo filtro, aviso de outro
+  lado fora, ver zera os dois numeros.

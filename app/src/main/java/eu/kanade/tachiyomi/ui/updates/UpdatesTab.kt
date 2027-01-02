@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -16,14 +20,24 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.updates.UpdateScreen
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.UpdatesFilterDialog
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
+import eu.kanade.tachiyomi.ui.browse.anime.AnimeFontes
+import eu.kanade.tachiyomi.ui.browse.anime.AtualizacaoAnimeSalva
 import eu.kanade.tachiyomi.ui.browse.anime.AvisoNotificacoesDesligadas
+import eu.kanade.tachiyomi.ui.browse.anime.HistoricoAnimeSalvo
 import eu.kanade.tachiyomi.ui.browse.anime.SeloAtualizacoesAnime
+import eu.kanade.tachiyomi.ui.browse.anime.baixarAtualizacaoAnime
+import eu.kanade.tachiyomi.ui.browse.anime.retomarEpisodioSalvo
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel.Event
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -32,20 +46,27 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 
 @Composable
-fun UpdatesTab(onVerAnimes: (() -> Unit)? = null) {
+fun UpdatesTab() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val resultBus = LocalResultEventBus.current
     val viewModel = metroViewModel<UpdatesViewModel>()
     val settingsViewModel = metroViewModel<UpdatesSettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // INKVERSE pacote 322: episodio novo de
-    // anime esperando, pra tela vazia de manga
-    // dizer onde o numero da barra esta.
-    val seloAnime by SeloAtualizacoesAnime.contagem
-        .collectAsState()
-    LaunchedEffect(Unit) {
-        SeloAtualizacoesAnime.carregar(context)
+    // INKVERSE pacote 330: episodio de anime
+    // na mesma tela das atualizacoes de manga,
+    // sem mandar pra outro lugar. Ver zera o
+    // numero dos dois lados.
+    val escopo = rememberCoroutineScope()
+    var animeItems by remember {
+        mutableStateOf<List<AtualizacaoAnimeSalva>>(emptyList())
+    }
+    var recarregarAnime by remember { mutableIntStateOf(0) }
+    LaunchedEffect(recarregarAnime) {
+        animeItems = runCatching {
+            AnimeBanco.atualizações(context)
+        }.getOrDefault(emptyList())
+        SeloAtualizacoesAnime.limpar(context)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -74,8 +95,78 @@ fun UpdatesTab(onVerAnimes: (() -> Unit)? = null) {
             onFilterClicked = viewModel::showFilterDialog,
             hasActiveFilters = state.hasActiveFilters,
             onClearFilters = settingsViewModel::clearFilters,
-            animeNovos = seloAnime,
-            onVerAnimes = onVerAnimes,
+            animeItems = animeItems,
+            onAbrirAnime = { item ->
+                AnimeFontes.lembrarAnime(
+                    item.fonteId,
+                    SAnime.create().apply {
+                        url = item.animeUrl
+                        title = item.animeTitulo
+                        thumbnail_url = item.capa
+                    },
+                )
+                navigator.push(
+                    AnimeDetailsRoute(item.fonteId, item.animeUrl),
+                )
+            },
+            onAssistirAnime = { item ->
+                escopo.launch {
+                    val erro = retomarEpisodioSalvo(
+                        context,
+                        HistoricoAnimeSalvo(
+                            animeId = item.animeId,
+                            fonteId = item.fonteId,
+                            animeUrl = item.animeUrl,
+                            animeTitulo = item.animeTitulo,
+                            capa = item.capa,
+                            episodioId = item.episodioId,
+                            episodioUrl = item.episodioUrl,
+                            episodioNome = item.episodioNome,
+                            episodioNumero = item.episodioNumero,
+                            episodioMiniatura = null,
+                            posicaoMs = 0L,
+                            duracaoMs = 0L,
+                            assistidoEm = 0L,
+                        ),
+                    )
+                    if (erro != null) context.toast(erro)
+                    recarregarAnime++
+                }
+            },
+            onBaixarAnime = { item ->
+                escopo.launch {
+                    val erro = baixarAtualizacaoAnime(context, item)
+                    if (erro != null) context.toast(erro)
+                    recarregarAnime++
+                }
+            },
+            onMarcarAnime = { item ->
+                escopo.launch {
+                    runCatching {
+                        AnimeBanco.marcarAssistido(
+                            context,
+                            item.episodioId,
+                            true,
+                        )
+                        AnimeBanco.removerAtualizacao(
+                            context,
+                            item.episodioId,
+                        )
+                    }
+                    recarregarAnime++
+                }
+            },
+            onRemoverAnime = { item ->
+                escopo.launch {
+                    runCatching {
+                        AnimeBanco.removerAtualizacao(
+                            context,
+                            item.episodioId,
+                        )
+                    }
+                    recarregarAnime++
+                }
+            },
         )
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -28,6 +29,8 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
 import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.ui.browse.anime.AtualizacaoAnimeSalva
+import eu.kanade.tachiyomi.ui.browse.anime.LinhaAtualizacaoAnime
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.delay
@@ -68,8 +71,14 @@ fun UpdateScreen(
     onFilterClicked: () -> Unit,
     hasActiveFilters: Boolean,
     onClearFilters: () -> Unit = {},
-    animeNovos: Int = 0,
-    onVerAnimes: (() -> Unit)? = null,
+    // INKVERSE pacote 330: episodios de anime
+    // na mesma tela, sem mandar pra outro lugar.
+    animeItems: List<AtualizacaoAnimeSalva> = emptyList(),
+    onAbrirAnime: (AtualizacaoAnimeSalva) -> Unit = {},
+    onAssistirAnime: (AtualizacaoAnimeSalva) -> Unit = {},
+    onBaixarAnime: (AtualizacaoAnimeSalva) -> Unit = {},
+    onMarcarAnime: (AtualizacaoAnimeSalva) -> Unit = {},
+    onRemoverAnime: (AtualizacaoAnimeSalva) -> Unit = {},
 ) {
     BackHandler(enabled = state.selectionMode) {
         onSelectAll(false)
@@ -121,7 +130,7 @@ fun UpdateScreen(
                     enabled = !state.selectionMode,
                     indicatorPadding = contentPadding,
                 ) {
-                    if (state.items.isEmpty()) {
+                    if (state.items.isEmpty() && animeItems.isEmpty()) {
                         Column(
                             modifier = Modifier
                                 .padding(contentPadding)
@@ -147,37 +156,6 @@ fun UpdateScreen(
                                     )
                                 }
                             }
-                            if (animeNovos > 0) {
-                                Text(
-                                    text = animeNovos.toString() +
-                                        " " +
-                                        stringResource(
-                                            MR.strings
-                                                .ink_episodios_novos_anime_esperando,
-                                        ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme
-                                        .onSurfaceVariant,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .padding(horizontal = 24.dp),
-                                )
-                                if (onVerAnimes != null) {
-                                    TextButton(
-                                        onClick = onVerAnimes,
-                                        modifier = Modifier.align(
-                                            Alignment.CenterHorizontally,
-                                        ),
-                                    ) {
-                                        Text(
-                                            stringResource(
-                                                MR.strings
-                                                    .ink_ver_atualizacoes_anime,
-                                            ),
-                                        )
-                                    }
-                                }
-                            }
                             EmptyScreen(
                                 stringRes = if (hasActiveFilters) {
                                     MR.strings.error_no_match
@@ -192,6 +170,57 @@ fun UpdateScreen(
                             contentPadding = contentPadding,
                         ) {
                             updatesLastUpdatedItem(lastUpdated)
+
+                            // INKVERSE pacote 330: anime
+                            // aqui mesmo, com selo, igual
+                            // a lista junta do outro lado.
+                            if (animeItems.isNotEmpty()) {
+                                item(key = "anime-header") {
+                                    Text(
+                                        text = stringResource(
+                                            MR.strings.ink_animes,
+                                        ) + " (" + animeItems.size + ")",
+                                        style = MaterialTheme.typography
+                                            .titleSmall,
+                                        modifier = Modifier.padding(
+                                            horizontal = 16.dp,
+                                        ),
+                                    )
+                                }
+                                items(
+                                    animeItems,
+                                    key = { "anime-" + it.episodioId },
+                                ) { item ->
+                                    Column(
+                                        modifier = Modifier.padding(
+                                            start = 12.dp,
+                                            end = 12.dp,
+                                            bottom = 10.dp,
+                                        ),
+                                    ) {
+                                        LinhaAtualizacaoAnime(
+                                            item = item,
+                                            baixado = false,
+                                            processando = false,
+                                            onAbrir = {
+                                                onAbrirAnime(item)
+                                            },
+                                            onAssistir = {
+                                                onAssistirAnime(item)
+                                            },
+                                            onBaixar = {
+                                                onBaixarAnime(item)
+                                            },
+                                            onMarcarVisto = {
+                                                onMarcarAnime(item)
+                                            },
+                                            onRemover = {
+                                                onRemoverAnime(item)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
 
                             updatesUiItems(
                                 uiModels = state.getUiModel(),

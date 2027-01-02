@@ -62,6 +62,7 @@ import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
 import tachiyomi.domain.track.interactor.UpsertTrack
+import tachiyomi.domain.updates.interactor.GetUpdates
 
 @DependencyGraph(
     scope = AppScope::class,
@@ -126,6 +127,10 @@ interface AppGraph : ViewModelGraph {
     // INKVERSE pacote 170 (item 58 do PDF): historico
     // unico le e remove o lado manga por aqui.
     val getHistory: GetHistory
+
+    // INKVERSE pacote 330: atualizacoes de manga
+    // na mesma tela das de anime.
+    val getUpdates: GetUpdates
     val removeHistory: RemoveHistory
     val getFavorites: GetFavorites
     val networkToLocalManga: NetworkToLocalManga
