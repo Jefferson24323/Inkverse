@@ -156,21 +156,24 @@ class ExtensionsViewModel(
         searchQuery,
         isRefreshing,
         preferences.extensionUpdatesCount.changes(),
-        basePreferences.extensionInstaller.changes(),
-        extensionManager.installFailure,
-    ) { items, searchQuery, isRefreshing, updates, installer, erroInstalacao ->
+        combine(
+            basePreferences.extensionInstaller.changes(),
+            extensionManager.installFailure,
+            ::Pair,
+        ),
+    ) { items, searchQuery, isRefreshing, updates, instaladorEErro ->
         State(
             isLoading = items == null,
             isRefreshing = isRefreshing,
             items = items?.first?.first.orEmpty(),
             updates = updates,
-            installer = installer,
+            installer = instaladorEErro.first,
             searchQuery = searchQuery,
             hiddenByLanguage = items?.first?.second?.first ?: 0,
             hiddenLanguages = items?.first?.second?.second.orEmpty(),
             hiddenByContentWarning = items?.first?.third ?: 0,
             semCatalogo = items?.second ?: false,
-            erroInstalacao = erroInstalacao,
+            erroInstalacao = instaladorEErro.second,
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())

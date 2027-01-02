@@ -2423,8 +2423,9 @@ object AnimeBanco {
                 in 18..22 -> 2
                 else -> 3
             }
-            val dias = if (janela.third > 0L) {
-                ((agora - janela.third) / diaMs)
+            val primeiro = janela.third ?: 0L
+            val dias = if (primeiro > 0L) {
+                ((agora - primeiro) / diaMs)
                     .coerceIn(7L, 30L)
             } else {
                 30L

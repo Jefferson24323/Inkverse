@@ -4285,7 +4285,7 @@ private fun CabecalhoAnime(
                 // fonte junto, nao a URL crua.
                 data = CapaFonteAnime(
                     fonteId = fonteId,
-                    url = capa,
+                    url = capa.orEmpty(),
                     naBiblioteca = naBiblioteca &&
                         capaPersonalizada == null,
                 ),

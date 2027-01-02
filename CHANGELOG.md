@@ -4764,3 +4764,19 @@ texto novo, sem NOVIDADES, sem migracao.
   e pasta desktop/ fora do build Android, sem
   mudar nada do app. Kotlin com Compose
   Multiplatform no desktop, fatias W0 a W7.
+
+## INKVERSE pacote 362
+- Correcao do Montar vermelho de
+  2027-01-02: 23 erros de codigo em 4
+  arquivos da leva recente. Habitos
+  (352) usando agregado do SQL
+  anulavel sem tratar o nulo; capa do
+  cabecalho dos detalhes (353) anulavel
+  no modelo que pede texto; combine com
+  6 fluxos nas extensoes (349) perdendo
+  o tipo de cada um; remember sem import
+  nas Atualizacoes (344). Correcao nos
+  quatro lugares, nada muda na tela e
+  nenhuma funcao sai. Varredura da leva
+  sem outro caso igual; lint e R8 ainda
+  nao rodaram atras dos erros.
