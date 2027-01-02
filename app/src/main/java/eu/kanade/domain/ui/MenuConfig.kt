@@ -2,35 +2,41 @@ package eu.kanade.domain.ui
 
 // INKVERSE pacote 236 (Etapa 7, documento do menu):
 // personalizar o menu inferior do layout principal.
-// Ordem e ocultos guardados so neste aparelho
-// (conta por ultimo). Vazio = padrao dos prints:
-// Inicio, Biblioteca, Historico, Navegar e Mais,
-// com Atualizacoes fora da barra como sempre foi.
+// Ordem e ocultos guardados so neste aparelho.
+// Vazio = padrao dos prints dele (pacote 335):
+// Inicio, Biblioteca, Atualizacoes, Historico,
+// Navegar e Mais, cada uma com sua tela.
 object MenuConfig {
 
     val destinosPadrao = listOf(
         "inicio",
         "biblioteca",
+        "atualizacoes",
         "historico",
         "navegar",
-        "atualizacoes",
         "mais",
     )
 
     // Nunca saem da barra: Inicio e a entrada do app,
-    // Biblioteca e area essencial e Mais guarda as
-    // configuracoes. Ocultar os outros nao quebra
-    // rota: Historico tem atalho no Inicio, Navegar
-    // e alcancado pela busca global e Atualizacoes
-    // pela secao de novidades e notificacoes.
-    val essenciais = setOf("inicio", "biblioteca", "mais")
+    // Biblioteca e area essencial, Atualizacoes e
+    // Historico sao abas separadas a pedido dele
+    // (pacote 335, junto fica apertado) e Mais guarda
+    // as configuracoes. So Navegar pode sair, e ele
+    // continua alcancavel pela busca global.
+    val essenciais = setOf(
+        "inicio",
+        "biblioteca",
+        "atualizacoes",
+        "historico",
+        "mais",
+    )
 
-    val ocultosPadrao = setOf("atualizacoes")
+    val ocultosPadrao = emptySet<String>()
 
-    // Limites do componente atual da barra: no maximo
-    // 5 itens legiveis, no minimo os 3 essenciais.
-    const val MAXIMO_VISIVEL = 5
-    const val MINIMO_VISIVEL = 3
+    // Limites da barra: no maximo as 6 abas, no
+    // minimo as 5 essenciais.
+    const val MAXIMO_VISIVEL = 6
+    const val MINIMO_VISIVEL = 5
 
     fun ordem(salvo: String): List<String> {
         return HomeConfig.ordem(salvo, destinosPadrao)

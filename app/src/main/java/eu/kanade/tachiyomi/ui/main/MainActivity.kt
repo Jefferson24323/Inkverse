@@ -738,17 +738,16 @@ class MainActivity : BaseActivity() {
                     .apply()
                 TabEvent.AnimeSearch
             }
-            // INKVERSE pacote 196: notificacao de episodios
-            // novos cai no Historico, lado Animes, aba
-            // Atualizacoes.
+            // INKVERSE pacotes 196 e 335: notificacao de
+            // episodios novos cai na aba Atualizacoes,
+            // lado Animes, separada do Historico.
             Constants.SHORTCUT_ANIME_UPDATES -> {
                 getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
                     .edit()
-                    .putInt("midia_divisao_historico", 1)
-                    .putInt("historico_aba_anime", 1)
+                    .putInt("midia_divisao_atualizacoes", 1)
                     .apply()
                 navigator.popToRoot()
-                TabEvent.History
+                TabEvent.Updates
             }
             // INKVERSE pacote 205: toque no widget e na
             // notificacao por obra abre o anime certo,
@@ -775,7 +774,6 @@ class MainActivity : BaseActivity() {
                 getSharedPreferences("inkverse_anime", Context.MODE_PRIVATE)
                     .edit()
                     .putInt("midia_divisao_historico", 1)
-                    .putInt("historico_aba_anime", 0)
                     .apply()
                 navigator.popToRoot()
                 TabEvent.History

@@ -72,6 +72,7 @@ import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.browse.anime.AtualizacoesComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.BibliotecaComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.HistoricoComAnimes
 import eu.kanade.tachiyomi.ui.browse.anime.MostrarAnimesBibliotecaEvent
@@ -80,7 +81,6 @@ import eu.kanade.tachiyomi.ui.inicio.InicioTab
 import eu.kanade.tachiyomi.ui.inicio.MiniContinuarFlutuante
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.more.MoreTab
-import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
@@ -286,7 +286,7 @@ fun HomeScreen() {
                         }
 
                         entry<TopLevelRoute.Updates> {
-                            UpdatesTab()
+                            AtualizacoesComAnimes()
                         }
 
                         entry<TopLevelRoute.History> {
@@ -463,14 +463,10 @@ private fun tabBadge(
     // INKVERSE pacote 321: o contador de coisas
     // novas da barra soma capitulo novo de manga
     // e episodio novo de anime, os dois nao
-    // vistos. Mora na aba Atualizacoes; layout
-    // sem essa aba mostra no Historico, onde as
-    // Atualizacoes ficam, sem duplicar.
-    val abaNovidades = if (TopLevelRoute.Updates in abas) {
-        TopLevelRoute.Updates
-    } else {
-        TopLevelRoute.History
-    }
+    // vistos. Mora na aba Atualizacoes, que o
+    // pacote 335 pos em toda barra, separada do
+    // Historico, sem duplicar.
+    val abaNovidades = TopLevelRoute.Updates
     val count by produceState(initialValue = 0, tab, abas) {
         val graph = context.appGraph
         when (tab) {
@@ -556,6 +552,7 @@ private val spec = materialFadeThroughIn(
 private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Inicio,
     TopLevelRoute.Library,
+    TopLevelRoute.Updates,
     TopLevelRoute.History,
     TopLevelRoute.Browse,
     TopLevelRoute.More,
@@ -605,8 +602,9 @@ private fun abasDoLayout(
         AppLayout.CRUNCHYROLL -> listOf(
             TopLevelRoute.Inicio,
             TopLevelRoute.Library,
-            TopLevelRoute.Browse,
             TopLevelRoute.Updates,
+            TopLevelRoute.History,
+            TopLevelRoute.Browse,
             TopLevelRoute.More,
         )
         AppLayout.KOTOTORO -> listOf(
@@ -618,16 +616,18 @@ private fun abasDoLayout(
         )
         AppLayout.NETFLIX -> listOf(
             TopLevelRoute.Inicio,
-            TopLevelRoute.Updates,
             TopLevelRoute.Library,
+            TopLevelRoute.Updates,
+            TopLevelRoute.History,
             TopLevelRoute.Browse,
             TopLevelRoute.More,
         )
         AppLayout.PRIME_VIDEO, AppLayout.DISNEY -> listOf(
             TopLevelRoute.Inicio,
-            TopLevelRoute.Browse,
             TopLevelRoute.Library,
+            TopLevelRoute.Updates,
             TopLevelRoute.History,
+            TopLevelRoute.Browse,
             TopLevelRoute.More,
         )
     }
@@ -647,11 +647,7 @@ private fun rotuloAba(layout: AppLayout, tab: TopLevelRoute): String {
                 else -> MR.strings.ink_minha_lista
             }
             TopLevelRoute.History -> MR.strings.ink_historico
-            TopLevelRoute.Updates -> when (layout) {
-                AppLayout.CRUNCHYROLL -> MR.strings.ink_simulcasts
-                AppLayout.KOTOTORO -> MR.strings.ink_fluxo
-                else -> MR.strings.ink_novidades
-            }
+            TopLevelRoute.Updates -> MR.strings.ink_atualizacoes
             TopLevelRoute.Browse -> MR.strings.ink_explorar
             TopLevelRoute.More -> if (layout == AppLayout.DISNEY) {
                 MR.strings.ink_perfil

@@ -9,6 +9,8 @@
 
 ## Português
 
+- Histórico e Atualizações agora são abas separadas na barra de baixo: Atualizações fica depois da Biblioteca e antes do Histórico, cada uma com sua tela, e o número de coisas novas fica na aba Atualizações e some quando você abre a aba.
+
 - Procurar anime na fonte ficou igual ao AniZen: tocar na lupa abre o campo Pesquisar no topo da mesma tela, com os chips Popular, Recentes e Filtrar embaixo, e enquanto carrega aparecem os cartões cinza na grade.
 
 - A aba Atualizações agora é igual à do AniZen: cabeçalho com filtro, calendário e atualizar, episódios e capítulos agrupados por anime e mangá com expandir, e seleção segurando o item, nos dois lados.
@@ -20,6 +22,8 @@
 - Atualizações de mangá e anime na mesma tela: capítulo novo e episódio novo aparecem juntos na aba Atualizações, com selo de mangá ou anime, sem precisar trocar de lugar pra ver o que o contador anuncia.
 
 ## English
+
+- History and Updates are now separate tabs in the bottom bar: Updates sits after Library and before History, each with its own screen, and the new-items count lives on the Updates tab and clears when you open it.
 
 - Searching anime in a source now matches AniZen: tapping the magnifier opens the Search field at the top of the same screen, with the Popular, Latest and Filter chips below, and grey placeholder cards fill the grid while loading.
 

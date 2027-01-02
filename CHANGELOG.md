@@ -4275,3 +4275,18 @@ texto novo, sem NOVIDADES, sem migracao.
   grade de cartoes de carregamento igual ao
   print. Estado e busca nao mudam (310, 297,
   318 continuam).
+
+## INKVERSE pacote 335
+- Historico e Atualizacoes em abas separadas na
+  barra, pedido dele em 2027-01-01 23:28 com
+  print do Historico com selo 92 e quatro prints
+  de como ele quer (Biblioteca, Atualizacoes,
+  Historico, Navegar, Mais). Atualizacoes sai de
+  dentro do Historico e vira aba propria depois
+  da Biblioteca em todos os layouts, mantendo o
+  Inicio na frente no layout principal; Historico
+  volta a ser so historico e a aba Atualizacoes
+  mostra a lista junta do pacote 330 igual ao
+  AniZen (333) nos dois lados. Contador de novos
+  mora na aba Atualizacoes e some ao abrir; no
+  menu personalizavel as duas viram essenciais.

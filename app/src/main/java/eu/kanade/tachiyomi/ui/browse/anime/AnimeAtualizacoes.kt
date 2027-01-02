@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -65,10 +63,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.MangaCover
-import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -114,7 +110,6 @@ import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowLeft
 import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Refresh
-import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.Circle
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.updates.model.UpdatesWithRelations
@@ -1025,105 +1020,6 @@ fun DialogoAtualizarBibliotecaAnimes(
             }
         },
     )
-}
-
-@Composable
-fun HistoricoEAtualizacoesAnimes() {
-    val context = LocalContext.current
-    // INKVERSE pacote 196: a notificacao de episodios
-    // novos grava a aba antes de abrir o app, pra cair
-    // direto nas Atualizacoes de anime.
-    var aba by remember {
-        mutableIntStateOf(
-            context
-                .getSharedPreferences(
-                    "inkverse_anime",
-                    Context.MODE_PRIVATE,
-                )
-                .getInt("historico_aba_anime", 0)
-                .coerceIn(0, 2),
-        )
-    }
-    val selo by SeloAtualizacoesAnime.contagem.collectAsState()
-    LaunchedEffect(Unit) {
-        SeloAtualizacoesAnime.carregar(context)
-    }
-    val principal = LocalAppLayout.current == AppLayout.INKVERSE
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            if (principal) {
-                // INKVERSE pacote 183: chips com icone,
-                // selecionado em gradiente, igual ao print.
-                ChipHistoricoAnime(
-                    texto = stringResource(MR.strings.ink_historico),
-                    icone = MaterialSymbols.Rounded.Schedule,
-                    ativo = aba == 0,
-                    onClick = { aba = 0 },
-                )
-                ChipHistoricoAnime(
-                    texto = stringResource(
-                        MR.strings.ink_atualizacoes,
-                    ),
-                    icone = MaterialSymbols.Rounded.Notifications,
-                    ativo = aba == 1,
-                    selo = selo,
-                    onClick = { aba = 1 },
-                )
-                ChipHistoricoAnime(
-                    texto = stringResource(
-                        MR.strings.ink_calendario_de_lancamentos,
-                    ),
-                    icone = MaterialSymbols.Rounded.CalendarMonth,
-                    ativo = aba == 2,
-                    onClick = { aba = 2 },
-                )
-            } else {
-                FilterChip(
-                    selected = aba == 0,
-                    onClick = { aba = 0 },
-                    label = {
-                        Text(stringResource(MR.strings.ink_historico))
-                    },
-                )
-                FilterChip(
-                    selected = aba == 1,
-                    onClick = { aba = 1 },
-                    label = {
-                        Text(
-                            stringResource(MR.strings.ink_atualizacoes) +
-                                if (selo > 0) " (" + selo + ")" else "",
-                        )
-                    },
-                )
-                FilterChip(
-                    selected = aba == 2,
-                    onClick = { aba = 2 },
-                    label = {
-                        Text(
-                            stringResource(
-                                MR.strings
-                                    .ink_calendario_de_lancamentos,
-                            ),
-                        )
-                    },
-                )
-            }
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            when (aba) {
-                0 -> HistoricoAnimesContent()
-                1 -> AtualizacoesAnimesContent(
-                    onCalendario = { aba = 2 },
-                )
-                else -> CalendarioLancamentosContent()
-            }
-        }
-    }
 }
 
 // INKVERSE pacote 183: chip do historico de animes no

@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -66,15 +64,11 @@ import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.launch
-import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeDetailsRoute
 import mihon.core.navigation.LocalNavigator
-import mihon.core.navigation.UpcomingRoute
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Favorite
-import mihon.icons.materialsymbols.rounded.Notifications
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.Favorite
@@ -83,7 +77,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.collectAsState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -114,11 +107,11 @@ fun HistoricoComAnimes() {
         )
         Box(modifier = Modifier.weight(1f)) {
             when (midia) {
-                // INKVERSE pacote 330: Atualizacoes
-                // mostra manga e anime na mesma tela,
-                // sem mandar pra outro lugar.
-                0 -> HistoricoEAtualizacoesMangas()
-                1 -> HistoricoEAtualizacoesAnimes()
+                // INKVERSE pacote 335: Historico e so
+                // historico; Atualizacoes e aba propria
+                // na barra, separada, a pedido dele.
+                0 -> HistoryTab()
+                1 -> HistoricoAnimesContent()
                 // INKVERSE pacote 170 (item 58 do PDF):
                 // historico unico, manga e anime por data.
                 else -> HistoricoUnificadoContent()
@@ -127,83 +120,35 @@ fun HistoricoComAnimes() {
     }
 }
 
-// INKVERSE pacote 184: o lado de mangas ganha os mesmos
-// chips com icone do lado de animes, no layout principal.
-// Atualizacoes e a tela de atualizacoes de manga que ja
-// existe e Calendario abre a tela de proximos lancamentos
-// que ja existe; nenhum chip morto.
+// INKVERSE pacote 335: aba Atualizacoes propria
+// na barra, separada do Historico, igual aos
+// prints dele. Divisao Mangas | Animes como nas
+// outras telas; cada lado mostra a lista junta
+// de manga e anime do pacote 330, igual ao
+// AniZen (333), e ver a tela zera o contador.
 @Composable
-fun HistoricoEAtualizacoesMangas() {
-    val principal = LocalAppLayout.current == AppLayout.INKVERSE
-    if (!principal) {
-        HistoryTab()
-        return
-    }
-    val navigator = LocalNavigator.current
-    val context = LocalContext.current
-    // INKVERSE pacote 322: aba guardada igual a
-    // do anime, pro aviso do outro lado cair
-    // direto nas Atualizacoes de manga.
-    var aba by remember {
-        mutableIntStateOf(
-            context.getSharedPreferences(
-                "inkverse_anime",
-                Context.MODE_PRIVATE,
-            ).getInt("historico_aba_manga", 0)
-                .coerceIn(0, 1),
+fun AtualizacoesComAnimes() {
+    var midia by lembrarMidiaDivisao("atualizacoes")
+    var calendario by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        DivisaoMangasAnimes(
+            midia = midia,
+            onMudar = {
+                midia = it
+                calendario = false
+            },
         )
-    }
-    LaunchedEffect(aba) {
-        context.getSharedPreferences(
-            "inkverse_anime",
-            Context.MODE_PRIVATE,
-        ).edit()
-            .putInt("historico_aba_manga", aba)
-            .apply()
-    }
-    // INKVERSE pacote 321: chip Atualizacoes do
-    // manga com o mesmo selo de novos que o lado
-    // de animes ja tinha, respeitando o
-    // interruptor de mostrar a contagem.
-    // Pacote 328: sem declarar o context de novo,
-    // ele ja existe no comeco desta funcao.
-    val mostrarSelo by context.appGraph.libraryPreferences
-        .newShowUpdatesCount.collectAsState()
-    val seloMangas by context.appGraph.libraryPreferences
-        .newUpdatesCount.collectAsState()
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            ChipHistoricoAnime(
-                texto = stringResource(MR.strings.ink_historico),
-                icone = MaterialSymbols.Rounded.Schedule,
-                ativo = aba == 0,
-                onClick = { aba = 0 },
-            )
-            ChipHistoricoAnime(
-                texto = stringResource(MR.strings.ink_atualizacoes),
-                icone = MaterialSymbols.Rounded.Notifications,
-                ativo = aba == 1,
-                selo = if (mostrarSelo) seloMangas else 0,
-                onClick = { aba = 1 },
-            )
-            ChipHistoricoAnime(
-                texto = stringResource(
-                    MR.strings.ink_calendario_de_lancamentos,
-                ),
-                icone = MaterialSymbols.Rounded.CalendarMonth,
-                ativo = false,
-                onClick = { navigator.push(UpcomingRoute) },
-            )
-        }
         Box(modifier = Modifier.weight(1f)) {
-            when (aba) {
-                0 -> HistoryTab()
-                else -> UpdatesTab()
+            when {
+                calendario -> CalendarioLancamentosContent()
+                midia == 0 -> UpdatesTab()
+                else -> AtualizacoesAnimesContent(
+                    onCalendario = { calendario = true },
+                )
             }
         }
     }
