@@ -16,6 +16,9 @@ import androidx.core.content.ContextCompat
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
+import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.data.library.EstadoAtualizacaoAutomatica
+import eu.kanade.tachiyomi.data.library.EstadoAutomatica
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeAtualizacaoAutomatica
 import kotlinx.coroutines.launch
@@ -123,6 +126,12 @@ data object SettingsLibraryScreen : SearchableSettings {
 
         val autoUpdateInterval by autoUpdateIntervalPref.collectAsState()
 
+        val estadoAutomatica by remember(context) {
+            EstadoAtualizacaoAutomatica.fluxo(
+                context,
+                EstadoAtualizacaoAutomatica.LADO_MANGA,
+            )
+        }.collectAsState(initial = EstadoAutomatica())
         val included by autoUpdateCategoriesPref.collectAsState()
         val excluded by autoUpdateCategoriesExcludePref.collectAsState()
         var showCategoriesDialog by rememberSaveable { mutableStateOf(false) }
@@ -148,6 +157,15 @@ data object SettingsLibraryScreen : SearchableSettings {
             preferenceItems = listOf(
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.ink_automatico_info),
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        MR.strings.ink_automatica_estado_titulo,
+                    ),
+                    subtitle = textoEstadoAutomatica(
+                        estadoAutomatica,
+                        autoUpdateInterval > 0,
+                    ),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = autoUpdateIntervalPref,
@@ -224,14 +242,33 @@ data object SettingsLibraryScreen : SearchableSettings {
     private fun getGrupoAtualizacaoAutomaticaAnimes(
         context: Context,
     ): Preference.PreferenceGroup {
+        val prefLigadaAnime = remember(context) {
+            AnimeAtualizacaoAutomatica.prefLigada(context)
+        }
+        val ligadaAnime by prefLigadaAnime.collectAsState()
+        val estadoAutomatica by remember(context) {
+            EstadoAtualizacaoAutomatica.fluxo(
+                context,
+                EstadoAtualizacaoAutomatica.LADO_ANIME,
+            )
+        }.collectAsState(initial = EstadoAutomatica())
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.ink_anime_atualizacao_automatica_grupo),
             preferenceItems = listOf(
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.ink_anime_atualizacao_automatica_info),
                 ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        MR.strings.ink_automatica_estado_titulo,
+                    ),
+                    subtitle = textoEstadoAutomatica(
+                        estadoAutomatica,
+                        ligadaAnime,
+                    ),
+                ),
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = AnimeAtualizacaoAutomatica.prefLigada(context),
+                    preference = prefLigadaAnime,
                     title = stringResource(MR.strings.ink_anime_atualizar_automaticamente),
                     subtitle = stringResource(MR.strings.ink_anime_atualizar_automaticamente_resumo),
                     onValueChanged = {
@@ -361,5 +398,69 @@ data object SettingsLibraryScreen : SearchableSettings {
                 ),
             ),
         )
+    }
+
+    // INKVERSE pacote 358 (plano 2027, item 1):
+    // estado da atualizacao automatica em
+    // linguagem simples, igual nos dois lados.
+    @Composable
+    private fun textoEstadoAutomatica(
+        estado: EstadoAutomatica,
+        ligada: Boolean,
+    ): String {
+        val agora = System.currentTimeMillis()
+        val atual = when {
+            estado.rodando -> stringResource(
+                MR.strings.ink_automatica_rodando,
+            )
+            !ligada -> stringResource(MR.strings.disabled)
+            estado.tentativa > 0 &&
+                estado.proximaMillis > agora ->
+                stringResource(
+                    MR.strings.ink_automatica_tentativa,
+                    relativeTimeSpanString(
+                        estado.proximaMillis,
+                    ),
+                    estado.tentativa + 1,
+                )
+            estado.agendada &&
+                estado.proximaMillis > agora ->
+                stringResource(
+                    MR.strings.ink_automatica_agendada,
+                    relativeTimeSpanString(
+                        estado.proximaMillis,
+                    ),
+                )
+            else -> stringResource(
+                MR.strings.ink_automatica_aguardando,
+            )
+        }
+        val ultima = when {
+            estado.ultimaMillis <= 0L -> stringResource(
+                MR.strings.ink_automatica_nunca,
+            )
+            estado.ultimoResultado ==
+                EstadoAtualizacaoAutomatica.CONCLUIDA ->
+                stringResource(
+                    MR.strings.ink_automatica_ultima_concluida,
+                    relativeTimeSpanString(
+                        estado.ultimaMillis,
+                    ),
+                )
+            estado.ultimoResultado ==
+                EstadoAtualizacaoAutomatica.FALHOU ->
+                stringResource(
+                    MR.strings.ink_automatica_ultima_falhou,
+                    relativeTimeSpanString(
+                        estado.ultimaMillis,
+                    ),
+                )
+            else -> ""
+        }
+        return if (ultima.isEmpty()) {
+            atual
+        } else {
+            atual + " · " + ultima
+        }
     }
 }

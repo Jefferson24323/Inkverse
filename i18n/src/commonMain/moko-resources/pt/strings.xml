@@ -2300,4 +2300,12 @@
     <string name="ink_traduzir_titulos_filtros">Traduzir títulos e filtros</string>
     <string name="ink_traduzir_titulos_filtros_resumo">Títulos da biblioteca (mangás e animes, em lote ao abrir) e textos das fontes traduzidos automaticamente, com o título original guardado. Só o título/rótulo é enviado ao serviço de tradução; desligado, nada sai do aparelho.</string>
     <string name="ink_idioma_traducao">Idioma da tradução</string>
+    <string name="ink_automatica_estado_titulo">Estado da atualização automática</string>
+    <string name="ink_automatica_rodando">Em andamento agora</string>
+    <string name="ink_automatica_agendada">Agendada · próxima %s</string>
+    <string name="ink_automatica_aguardando">Agendada · aguardando condições (rede/bateria)</string>
+    <string name="ink_automatica_tentativa">Não deu na última tentativa · tenta de novo %1$s (tentativa %2$d)</string>
+    <string name="ink_automatica_ultima_concluida">Última rodada concluída %s</string>
+    <string name="ink_automatica_ultima_falhou">Última rodada falhou %s</string>
+    <string name="ink_automatica_nunca">Ainda não rodou sozinha</string>
 </resources>

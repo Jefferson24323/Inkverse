@@ -9,6 +9,8 @@
 
 ## Português
 
+- Agora dá pra ver o estado da atualização automática em Configurações, Biblioteca, nos mangás e nos animes: se está desligada, rodando, agendada e pra quando, esperando rede ou bateria, tentando de novo depois de não dar, e quando foi a última rodada e se ela terminou ou falhou. E quando a rodada automática não dá, ela espera cada vez mais antes de tentar de novo, em vez de desistir de primeira.
+
 - Duas partes das configurações agora falam o idioma do app: a atualização automática de animes e a tradução automática estavam sempre em português, mesmo com o app em outro idioma. E o renderizador de alta qualidade foi pras configurações do Leitor e o instalador de extensões pras do Navegar, onde ficam as lojas. Nada mudou de valor, só de lugar e de idioma.
 
 - As configurações do Player ficaram mais fáceis de achar: as opções que ficavam nos grupos avançados, longe do resto, agora ficam junto do grupo delas — gestos com gestos, decodificador com imagem, áudio e legenda avançados com legendas e áudio. Nada mudou de valor, só de lugar.
@@ -52,6 +54,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- You can now see the automatic update status in Settings, Library, for manga and anime: whether it is off, running, scheduled and for when, waiting for network or battery, trying again after a failed try, and when the last round was and whether it finished or failed. And when an automatic round does not work, it waits longer each time before trying again, instead of giving up on the first try.
 
 - Two parts of the settings now speak the app language: automatic anime updates and automatic translation were always in Portuguese, even with the app in another language. And the high quality renderer moved to the Reader settings and the extension installer to the Browse settings, where the stores are. Nothing changed value, only place and language.
 

@@ -109,16 +109,27 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     override suspend fun doWork(): Result {
         graph.inject(this)
 
-        if (tags.contains(WORK_NAME_AUTO)) {
+        val automatica = tags.contains(WORK_NAME_AUTO)
+        if (automatica) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
                 val restrictions = libraryPreferences.autoUpdateDeviceRestrictions.get()
                 if ((DEVICE_ONLY_ON_WIFI in restrictions) && !context.isConnectedToWifi()) {
+                    EstadoAtualizacaoAutomatica.registrar(
+                        context,
+                        EstadoAtualizacaoAutomatica.LADO_MANGA,
+                        EstadoAtualizacaoAutomatica.TENTAR_DE_NOVO,
+                    )
                     return Result.retry()
                 }
             }
 
             // Find a running manual worker. If exists, try again later
             if (context.workManager.isRunning(WORK_NAME_MANUAL)) {
+                EstadoAtualizacaoAutomatica.registrar(
+                    context,
+                    EstadoAtualizacaoAutomatica.LADO_MANGA,
+                    EstadoAtualizacaoAutomatica.TENTAR_DE_NOVO,
+                )
                 return Result.retry()
             }
         }
@@ -133,6 +144,13 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         return withContext(Dispatchers.IO) {
             try {
                 updateChapterList()
+                if (automatica) {
+                    EstadoAtualizacaoAutomatica.registrar(
+                        context,
+                        EstadoAtualizacaoAutomatica.LADO_MANGA,
+                        EstadoAtualizacaoAutomatica.CONCLUIDA,
+                    )
+                }
                 Result.success()
             } catch (e: Exception) {
                 if (e is CancellationException) {
@@ -140,7 +158,27 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                     Result.success()
                 } else {
                     logcat(LogPriority.ERROR, e)
-                    Result.failure()
+                    // INKVERSE pacote 358: falha da rodada
+                    // automatica tenta de novo com backoff
+                    // exponencial ate 3 vezes, em vez de
+                    // desistir de primeira.
+                    if (automatica && runAttemptCount < 3) {
+                        EstadoAtualizacaoAutomatica.registrar(
+                            context,
+                            EstadoAtualizacaoAutomatica.LADO_MANGA,
+                            EstadoAtualizacaoAutomatica.TENTAR_DE_NOVO,
+                        )
+                        Result.retry()
+                    } else {
+                        if (automatica) {
+                            EstadoAtualizacaoAutomatica.registrar(
+                                context,
+                                EstadoAtualizacaoAutomatica.LADO_MANGA,
+                                EstadoAtualizacaoAutomatica.FALHOU,
+                            )
+                        }
+                        Result.failure()
+                    }
                 }
             } finally {
                 notifier.cancelProgressNotification()
@@ -482,7 +520,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                     .addTag(TAG)
                     .addTag(WORK_NAME_AUTO)
                     .setConstraints(constraints)
-                    .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
+                    .setBackoffCriteria(
+                        BackoffPolicy.EXPONENTIAL,
+                        10,
+                        TimeUnit.MINUTES,
+                    )
                     .build()
 
                 context.workManager.enqueueUniquePeriodicWork(
@@ -506,7 +548,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                         .addTag(WORK_NAME_AUTO)
                         .setConstraints(constraints)
                         .setBackoffCriteria(
-                            BackoffPolicy.LINEAR,
+                            BackoffPolicy.EXPONENTIAL,
                             10,
                             TimeUnit.MINUTES,
                         )

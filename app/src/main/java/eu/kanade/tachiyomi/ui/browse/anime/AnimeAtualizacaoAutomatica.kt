@@ -22,6 +22,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.library.EstadoAtualizacaoAutomatica
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -183,7 +184,11 @@ object AnimeAtualizacaoAutomatica {
             )
                 .addTag(NOME_TRABALHO)
                 .setConstraints(restricoes)
-                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    10,
+                    TimeUnit.MINUTES,
+                )
                 .build()
             workManager.enqueueUniquePeriodicWork(
                 NOME_TRABALHO,
@@ -528,7 +533,14 @@ class AnimeAtualizacaoAutomaticaWorker(
     override suspend fun doWork(): Result {
         val config = AnimeAtualizacaoAutomatica.ler(applicationContext)
         if (!config.ligada) return Result.success()
-        if (AnimeAtualizador.estado.value.rodando) return Result.retry()
+        if (AnimeAtualizador.estado.value.rodando) {
+            EstadoAtualizacaoAutomatica.registrar(
+                applicationContext,
+                EstadoAtualizacaoAutomatica.LADO_ANIME,
+                EstadoAtualizacaoAutomatica.TENTAR_DE_NOVO,
+            )
+            return Result.retry()
+        }
 
         // INKVERSE pacote 299: igual ao manga, a rodada
         // sobe pra primeiro plano (quando o Android
@@ -556,7 +568,14 @@ class AnimeAtualizacaoAutomaticaWorker(
                 delay(500)
             }
         }
-        if (!comecou) return Result.retry()
+        if (!comecou) {
+            EstadoAtualizacaoAutomatica.registrar(
+                applicationContext,
+                EstadoAtualizacaoAutomatica.LADO_ANIME,
+                EstadoAtualizacaoAutomatica.TENTAR_DE_NOVO,
+            )
+            return Result.retry()
+        }
 
         // Teto de espera: o Android pode parar o trabalho em
         // segundo plano antes disso; o que ja foi encontrado
@@ -574,6 +593,13 @@ class AnimeAtualizacaoAutomaticaWorker(
         // avisar duas vezes.
         // Erro de fonte nao vira nova tentativa: a proxima
         // rodada do intervalo tenta de novo sozinha.
+        if (!AnimeAtualizador.estado.value.rodando) {
+            EstadoAtualizacaoAutomatica.registrar(
+                applicationContext,
+                EstadoAtualizacaoAutomatica.LADO_ANIME,
+                EstadoAtualizacaoAutomatica.CONCLUIDA,
+            )
+        }
         return Result.success()
     }
 

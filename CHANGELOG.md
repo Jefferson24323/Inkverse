@@ -4722,3 +4722,14 @@ texto novo, sem NOVIDADES, sem migracao.
   do Leitor, Extensoes pra tela do Navegar e
   Biblioteca fica no Avancado (acao tecnica).
   Mesma chave, valor e comportamento.
+
+## INKVERSE pacote 358
+- Plano 2027, item 1: estado da atualizacao
+  automatica na tela (Configuracoes ->
+  Biblioteca, mangas e animes: desligada, em
+  andamento, agendada com proxima hora,
+  aguardando condicoes, tentativa com hora e
+  numero, ultima rodada concluida/falhou) e
+  retry com backoff conferido: exponencial de
+  10 minutos nos dois lados e falha automatica
+  de mangas tentando ate 3 vezes.
