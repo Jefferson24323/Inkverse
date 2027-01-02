@@ -4827,3 +4827,15 @@ texto novo, sem NOVIDADES, sem migracao.
   (mediana), ultima e amostras, no relatorio
   tambem, com apagar pra comecar antes novo.
   Sem rede, sem titulo, nada liga sozinho.
+
+## INKVERSE pacote 367
+- Plano 2027, validacao no aparelho: checklist
+  completo em portugues simples pro celular
+  principal, cobrindo a leva recente, os itens
+  do plano e a matriz de estados do PDF (app
+  aberto, minimizado, tela bloqueada, reinicio,
+  economia de bateria, rede caindo). Doc novo
+  INKVERSE-PLANO-2027-CHECKLIST-367.md. Sem
+  codigo e sem NOVIDADES: quem valida e o
+  aparelho dele, e o que falhar vira correcao
+  numerada.
