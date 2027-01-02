@@ -4816,3 +4816,14 @@ texto novo, sem NOVIDADES, sem migracao.
   mesma EmptyScreen do manga. Antes era so
   um texto simples. Filtro sem resultado
   continua com o aviso e Limpar filtros.
+
+## INKVERSE pacote 366
+- Plano 2027, medicoes antes/depois: registro
+  local leve (MedicoesDesempenho) do toque ate
+  o video comecar, da primeira abertura de
+  cada aba e da rodada de atualizacao dos
+  dois lados. Primeira medicao vira o antes
+  congelado; Diagnostico mostra antes, agora
+  (mediana), ultima e amostras, no relatorio
+  tambem, com apagar pra comecar antes novo.
+  Sem rede, sem titulo, nada liga sozinho.

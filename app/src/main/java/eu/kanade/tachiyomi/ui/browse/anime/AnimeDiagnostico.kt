@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.PreferenceScaffold
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.data.library.MedicaoDesempenho
+import eu.kanade.tachiyomi.data.library.MedicoesDesempenho
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toast
@@ -103,6 +105,7 @@ private data class DiagnosticoApp(
     val downloadsComErro: List<Pair<String, String>>,
     val espacoUsadoBytes: Long,
     val espacoLivreBytes: Long,
+    val medicoes: List<MedicaoDesempenho>,
 )
 
 @Composable
@@ -325,6 +328,10 @@ fun DiagnosticoScreen() {
                             )
                         }
                     },
+                    onApagarMedicoes = {
+                        MedicoesDesempenho.apagar(context)
+                        recarregar++
+                    },
                     onExportar = {
                         relatorioExportar = relatorio
                         runCatching {
@@ -347,9 +354,27 @@ private fun gruposDiagnostico(
     onTestarFontes: () -> Unit,
     onCopiar: () -> Unit,
     onCompartilhar: () -> Unit,
+    onApagarMedicoes: () -> Unit,
     onExportar: () -> Unit,
 ): List<Preference> {
     val erros = errosConhecidos(dados)
+    val itensMedicoes =
+        if (dados.medicoes.isEmpty()) {
+            listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        MR.strings.ink_medicoes_sem_medicao,
+                    ),
+                ),
+            )
+        } else {
+            dados.medicoes.map { medicao ->
+                Preference.PreferenceItem.TextPreference(
+                    title = rotuloMedicao366(medicao.chave),
+                    subtitle = textoMedicao366(medicao),
+                )
+            }
+        }
     return listOf(
         Preference.PreferenceGroup(
             title = stringResource(MR.strings.ink_diagnostico_relatorio),
@@ -410,6 +435,27 @@ private fun gruposDiagnostico(
                         }
                     },
                     onClick = onExportar,
+                ),
+            ),
+        ),
+        Preference.PreferenceGroup(
+            title = stringResource(MR.strings.ink_medicoes),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        MR.strings.ink_medicoes_explicacao,
+                    ),
+                ),
+            ) + itensMedicoes + listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(
+                        MR.strings.ink_medicoes_apagar,
+                    ),
+                    subtitle = stringResource(
+                        MR.strings
+                            .ink_medicoes_apagar_explicacao,
+                    ),
+                    onClick = onApagarMedicoes,
                 ),
             ),
         ),
@@ -817,6 +863,7 @@ private suspend fun coletarDiagnostico(
             },
         espacoUsadoBytes = AnimeDownloads.espacoUsadoBytes(app),
         espacoLivreBytes = AnimeDownloads.espacoLivreBytes(app),
+        medicoes = MedicoesDesempenho.ler(app),
     )
 }
 
@@ -893,6 +940,62 @@ private fun limparMotivoDiagnostico(
             ),
             "$1: [oculto]",
         )
+}
+
+// INKVERSE pacote 366: rotulo e resumo de
+// cada medicao, na tela e no relatorio.
+@Composable
+private fun rotuloMedicao366(chave: String): String {
+    return stringResource(
+        when (chave) {
+            MedicoesDesempenho.PLAY ->
+                MR.strings.ink_medicoes_play
+            MedicoesDesempenho.TELA_INICIO ->
+                MR.strings.ink_medicoes_tela_inicio
+            MedicoesDesempenho.TELA_BIBLIOTECA ->
+                MR.strings.ink_medicoes_tela_biblioteca
+            MedicoesDesempenho.TELA_ATUALIZACOES ->
+                MR.strings.ink_medicoes_tela_atualizacoes
+            MedicoesDesempenho.TELA_HISTORICO ->
+                MR.strings.ink_medicoes_tela_historico
+            MedicoesDesempenho.TELA_NAVEGAR ->
+                MR.strings.ink_medicoes_tela_navegar
+            MedicoesDesempenho.TELA_MAIS ->
+                MR.strings.ink_medicoes_tela_mais
+            MedicoesDesempenho.ATUALIZACAO_MANGA ->
+                MR.strings.ink_medicoes_atualizacao_manga
+            else ->
+                MR.strings.ink_medicoes_atualizacao_anime
+        },
+    )
+}
+
+private fun formatarDuracao366(ms: Long): String {
+    return if (ms < 1000) {
+        ms.toString() + " ms"
+    } else {
+        String.format(
+            Locale.getDefault(),
+            "%.1f s",
+            ms / 1000.0,
+        )
+    }
+}
+
+@Composable
+private fun textoMedicao366(
+    medicao: MedicaoDesempenho,
+): String {
+    return stringResource(MR.strings.ink_medicoes_antes) +
+        " " + formatarDuracao366(medicao.antesMs) +
+        " - " +
+        stringResource(MR.strings.ink_medicoes_agora) +
+        " " + formatarDuracao366(medicao.agoraMs) +
+        " - " +
+        stringResource(MR.strings.ink_medicoes_ultima) +
+        " " + formatarDuracao366(medicao.ultimaMs) +
+        " - " + medicao.amostras + " " +
+        stringResource(MR.strings.ink_medicoes_amostras)
 }
 
 // Mesmo relatorio da tela, em texto simples pra copiar,
@@ -1000,6 +1103,20 @@ private fun montarRelatorio(
                 limparMotivoDiagnostico(
                     textoTesteFonte(teste),
                 )
+        }
+    }
+    linhas += ""
+    linhas += stringResource(MR.strings.ink_medicoes)
+    if (dados.medicoes.isEmpty()) {
+        linhas += "- " +
+            stringResource(
+                MR.strings.ink_medicoes_sem_medicao,
+            )
+    } else {
+        for (medicao in dados.medicoes) {
+            linhas += "- " +
+                rotuloMedicao366(medicao.chave) +
+                ": " + textoMedicao366(medicao)
         }
     }
     linhas += ""

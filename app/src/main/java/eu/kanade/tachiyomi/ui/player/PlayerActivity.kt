@@ -100,6 +100,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.library.MedicoesDesempenho
 import eu.kanade.tachiyomi.torrentServer.TorrentServerApi
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeBanco
 import eu.kanade.tachiyomi.ui.browse.anime.AnimeDownloads
@@ -1840,6 +1841,7 @@ internal fun PlayerInkverse(
         // primeiro ciclo com duracao (auditoria 38).
         var ciclosCapitulos = 10
         var marcaQuedaLimpa = false
+        var medicaoPlay366 = false
         while (!destruido) {
             delay(500)
             if (destruido) break
@@ -1894,6 +1896,13 @@ internal fun PlayerInkverse(
             } ?: continue
             runCatching {
                 duracaoMs = (leitura.duracaoSeg * 1000).toLong()
+                if (!medicaoPlay366 && duracaoMs > 0) {
+                    medicaoPlay366 = true
+                    MedicoesDesempenho.concluir(
+                        context,
+                        MedicoesDesempenho.PLAY,
+                    )
+                }
                 if (!arrastandoBarra) {
                     posicaoMs = (leitura.posicaoSeg * 1000).toLong()
                 }

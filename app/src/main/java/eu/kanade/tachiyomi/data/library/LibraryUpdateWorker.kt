@@ -138,6 +138,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         libraryPreferences.lastUpdatedTimestamp.set(Clock.System.now().toEpochMilliseconds())
 
+        val inicioMedicao366 =
+            android.os.SystemClock.elapsedRealtime()
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
         addMangaToQueue(categoryId)
 
@@ -181,6 +183,13 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                     }
                 }
             } finally {
+                MedicoesDesempenho.registrar(
+                    context,
+                    MedicoesDesempenho.ATUALIZACAO_MANGA,
+                    android.os.SystemClock
+                        .elapsedRealtime() -
+                        inicioMedicao366,
+                )
                 notifier.cancelProgressNotification()
             }
         }

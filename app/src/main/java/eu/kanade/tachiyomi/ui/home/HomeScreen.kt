@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.home
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +45,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +79,7 @@ import eu.kanade.presentation.theme.LocalEstiloContainerAba
 import eu.kanade.presentation.theme.barraFlutuante
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.library.MedicoesDesempenho
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.anime.AtualizacoesComAnimes
@@ -202,6 +205,25 @@ sealed interface TopLevelRoute : NavKey {
     }
 }
 
+// INKVERSE pacote 366: primeira abertura da
+// aba na sessao, da composicao ate o
+// primeiro quadro desenhado.
+@Composable
+private fun MedirAberturaAba366(chave: String) {
+    val context = LocalContext.current
+    val inicio = remember {
+        SystemClock.elapsedRealtime()
+    }
+    LaunchedEffect(chave) {
+        withFrameNanos { }
+        MedicoesDesempenho.registrar(
+            context,
+            chave,
+            SystemClock.elapsedRealtime() - inicio,
+        )
+    }
+}
+
 @Composable
 fun HomeScreen() {
     val tabNavigator = rememberNavigator(TopLevelRoute.Inicio)
@@ -307,6 +329,9 @@ fun HomeScreen() {
                                 estilo = estilosContainer["inicio"]
                                     ?: EstiloContainer.PADRAO,
                             ) {
+                                MedirAberturaAba366(
+                                    MedicoesDesempenho.TELA_INICIO,
+                                )
                                 InicioTab()
                             }
                         }
@@ -316,6 +341,9 @@ fun HomeScreen() {
                                 estilo = estilosContainer["biblioteca"]
                                     ?: EstiloContainer.PADRAO,
                             ) {
+                                MedirAberturaAba366(
+                                    MedicoesDesempenho.TELA_BIBLIOTECA,
+                                )
                                 BibliotecaComAnimes()
                             }
                         }
@@ -325,6 +353,9 @@ fun HomeScreen() {
                                 estilo = estilosContainer["atualizacoes"]
                                     ?: EstiloContainer.PADRAO,
                             ) {
+                                MedirAberturaAba366(
+                                    MedicoesDesempenho.TELA_ATUALIZACOES,
+                                )
                                 AtualizacoesComAnimes()
                             }
                         }
@@ -334,6 +365,9 @@ fun HomeScreen() {
                                 estilo = estilosContainer["historico"]
                                     ?: EstiloContainer.PADRAO,
                             ) {
+                                MedirAberturaAba366(
+                                    MedicoesDesempenho.TELA_HISTORICO,
+                                )
                                 HistoricoComAnimes()
                             }
                         }
@@ -343,6 +377,9 @@ fun HomeScreen() {
                                 estilo = estilosContainer["navegar"]
                                     ?: EstiloContainer.PADRAO,
                             ) {
+                                MedirAberturaAba366(
+                                    MedicoesDesempenho.TELA_NAVEGAR,
+                                )
                                 BrowseTab()
                             }
                         }
@@ -352,6 +389,9 @@ fun HomeScreen() {
                                 estilo = estilosContainer["mais"]
                                     ?: EstiloContainer.PADRAO,
                             ) {
+                                MedirAberturaAba366(
+                                    MedicoesDesempenho.TELA_MAIS,
+                                )
                                 MoreTab()
                             }
                         }

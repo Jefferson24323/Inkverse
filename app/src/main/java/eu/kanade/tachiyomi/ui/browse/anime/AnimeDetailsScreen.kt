@@ -103,6 +103,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
+import eu.kanade.tachiyomi.data.library.MedicoesDesempenho
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.TraducaoAutomatica
@@ -951,6 +952,11 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
     }
 
     fun abrirEpisodio(episodio: SEpisode) {
+        // INKVERSE pacote 366: toque ate o
+        // primeiro sinal de video no player.
+        MedicoesDesempenho.marcarInicio(
+            MedicoesDesempenho.PLAY,
+        )
         val baixado = runCatching {
             AnimeDownloads.baixado(
                 context,

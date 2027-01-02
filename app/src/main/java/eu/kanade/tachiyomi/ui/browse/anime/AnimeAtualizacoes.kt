@@ -74,6 +74,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.data.coil.CapaFonteAnime
 import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.data.library.MedicoesDesempenho
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -326,12 +327,24 @@ object AnimeAtualizador {
         if (fluxoEstado.value.rodando) return
         val contextoApp = context.applicationContext
         tarefa = escopo.launch {
-            executar(
-                contextoApp,
-                somenteAssistindo,
-                limite,
-                automatica,
-            )
+            val inicioMedicao366 =
+                android.os.SystemClock.elapsedRealtime()
+            try {
+                executar(
+                    contextoApp,
+                    somenteAssistindo,
+                    limite,
+                    automatica,
+                )
+            } finally {
+                MedicoesDesempenho.registrar(
+                    contextoApp,
+                    MedicoesDesempenho.ATUALIZACAO_ANIME,
+                    android.os.SystemClock
+                        .elapsedRealtime() -
+                        inicioMedicao366,
+                )
+            }
         }
     }
 
