@@ -2,6 +2,9 @@
 package eu.kanade.presentation.more.settings.screen
 
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -50,6 +53,7 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.ui.player.LegendasInternet
 import eu.kanade.tachiyomi.ui.player.MpvConf
+import eu.kanade.tachiyomi.ui.player.MpvConfigUsuario
 import eu.kanade.tachiyomi.ui.player.PlayerPreferencias
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1183,6 +1187,15 @@ data object SettingsPlayerScreen : SearchableSettings {
                     ) {
                         EditorMpvConf()
                     },
+                    // INKVERSE pacote 354: arquivos do
+                    // usuario na pasta mpv-config.
+                    Preference.PreferenceItem.CustomPreference(
+                        title = stringResource(
+                            MR.strings.ink_arquivos_mpv_usuario,
+                        ),
+                    ) {
+                        ArquivosMpvUsuario()
+                    },
                 ),
             ),
         )
@@ -1814,6 +1827,155 @@ private fun EditorMpvConf() {
                 }
             },
         )
+    }
+}
+
+// INKVERSE pacote 354: arquivos MPV do usuario na
+// pasta mpv-config. Mostra a pasta e o estado de cada
+// arquivo, importa mpv.conf/input.conf validando antes
+// de gravar (invalido nao grava e mantem o que ja
+// estava la) e remove os dois. Arquivo invalido na
+// pasta e ignorado pelo player, com o motivo aqui.
+@Composable
+private fun ArquivosMpvUsuario() {
+    val context = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    var recarregar by remember { mutableStateOf(0) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+    val estadoMpv = remember(recarregar) {
+        MpvConfigUsuario.estadoMpvConf(context)
+    }
+    val estadoInput = remember(recarregar) {
+        MpvConfigUsuario.estadoInputConf(context)
+    }
+    fun importar(nome: String, uri: Uri?) {
+        if (uri == null) return
+        escopo.launch {
+            val resultado = withContext(Dispatchers.IO) {
+                val texto = runCatching {
+                    context.contentResolver
+                        .openInputStream(uri)
+                        ?.use { entrada ->
+                            val bytes = entrada.readBytes()
+                            if (bytes.size > 64 * 1024) {
+                                null
+                            } else {
+                                String(bytes, Charsets.UTF_8)
+                            }
+                        }
+                }.getOrNull()
+                if (texto == null) {
+                    "nao deu pra ler o arquivo escolhido"
+                } else {
+                    MpvConfigUsuario.importar(
+                        context,
+                        nome,
+                        texto,
+                    )
+                }
+            }
+            aviso = resultado
+            recarregar++
+        }
+    }
+    val escolherMpv = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        importar(MpvConfigUsuario.NOME_MPV_CONF, uri)
+    }
+    val escolherInput = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        importar(MpvConfigUsuario.NOME_INPUT_CONF, uri)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = stringResource(
+                MR.strings.ink_arquivos_mpv_usuario,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = stringResource(
+                MR.strings.ink_arquivos_mpv_usuario_ajuda,
+            ) + "\n" + MpvConfigUsuario.caminhoTexto(context),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            text = linhaEstadoArquivo(estadoMpv),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            text = linhaEstadoArquivo(estadoInput),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        aviso?.let { mensagem ->
+            Text(
+                text = mensagem,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Row {
+            TextButton(
+                onClick = {
+                    escolherMpv.launch(arrayOf("*/*"))
+                },
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_importar_mpv_conf,
+                    ),
+                )
+            }
+            TextButton(
+                onClick = {
+                    escolherInput.launch(arrayOf("*/*"))
+                },
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_importar_input_conf,
+                    ),
+                )
+            }
+            TextButton(
+                onClick = {
+                    MpvConfigUsuario.remover(context)
+                    aviso = null
+                    recarregar++
+                },
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_remover_arquivos_mpv,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun linhaEstadoArquivo(
+    estado: MpvConfigUsuario.Estado,
+): String {
+    return when {
+        !estado.presente ->
+            estado.nome + ": " +
+                stringResource(MR.strings.ink_arquivo_mpv_ausente)
+        estado.valido ->
+            estado.nome + ": " +
+                stringResource(MR.strings.ink_arquivo_mpv_valendo) +
+                " (" + estado.detalhe + ")"
+        else ->
+            estado.nome + ": " +
+                stringResource(MR.strings.ink_arquivo_mpv_ignorado) +
+                " - " + estado.detalhe
     }
 }
 

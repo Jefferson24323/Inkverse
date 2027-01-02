@@ -4680,3 +4680,14 @@ texto novo, sem NOVIDADES, sem migracao.
   capa dele. Capa do AniList e icone
   de loja continuam na URL crua, que
   e o certo pra elas. Sem texto novo.
+
+## INKVERSE pacote 354
+- Arquivos MPV do usuario na pasta mpv-config
+  (mpv.conf e input.conf) com a mesma validacao
+  dos editores: so os dois nomes, arquivo dentro
+  da pasta, teto de tamanho e texto; invalido e
+  ignorado com o motivo na tela, sem quebrar o
+  player nem apagar o editor. Importar valida
+  antes de gravar. O mpv.conf do arquivo vale
+  depois do editor; botoes do input.conf somam.
+  Lua/script continuam fora por seguranca.

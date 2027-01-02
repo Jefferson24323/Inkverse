@@ -1280,6 +1280,14 @@
     <string name="ink_editar_categorias">Editar categorias</string>
     <string name="ink_editar_input_conf">Editar input.conf</string>
     <string name="ink_editar_mpv_conf">Editar mpv.conf</string>
+    <string name="ink_arquivos_mpv_usuario">Seus arquivos MPV (pasta mpv-config)</string>
+    <string name="ink_arquivos_mpv_usuario_ajuda">Deixe seu mpv.conf e seu input.conf nesta pasta, ou importe por aqui. Só esses dois arquivos valem, conferidos com a mesma regra dos editores acima: sem script nem comando externo. Arquivo inválido é ignorado e nunca apaga a configuração do editor. O mpv.conf do arquivo vale depois do editor.</string>
+    <string name="ink_importar_mpv_conf">Importar mpv.conf</string>
+    <string name="ink_importar_input_conf">Importar input.conf</string>
+    <string name="ink_remover_arquivos_mpv">Remover arquivos</string>
+    <string name="ink_arquivo_mpv_ausente">não está na pasta</string>
+    <string name="ink_arquivo_mpv_valendo">valendo</string>
+    <string name="ink_arquivo_mpv_ignorado">ignorado</string>
     <string name="ink_editar_pastas">Editar pastas</string>
     <string name="ink_em_andamento">Em andamento</string>
     <string name="ink_em_todas_fontes_anime_instaladas">Em todas as fontes de anime instaladas</string>

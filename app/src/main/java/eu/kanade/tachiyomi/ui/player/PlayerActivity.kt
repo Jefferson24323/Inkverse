@@ -5454,9 +5454,19 @@ internal fun PlayerInkverse(
                     // INKVERSE (auditoria 49): botoes
                     // customizados e do input.conf, igual
                     // aos prints. So aparece o que ele ligou.
-                    val botoesInput = InputConf.analisar(
-                        configPlayer.inputConf,
-                    )
+                    // INKVERSE pacote 354: botoes do
+                    // input.conf do arquivo somam aos
+                    // do editor, sem repetir e no
+                    // mesmo teto de linhas.
+                    val botoesInput = (
+                        InputConf.analisar(
+                            configPlayer.inputConf,
+                        ) + MpvConfigUsuario.botoesInputConf(
+                            context,
+                        )
+                        ).distinctBy {
+                        it.tecla + " " + it.comando
+                    }.take(InputConf.MAX_LINHAS)
                     if (configPlayer.botaoPular85 ||
                         configPlayer.botaoVoltar85 ||
                         configPlayer.botaoLegenda ||

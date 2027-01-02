@@ -611,6 +611,13 @@ internal class InkverseMPVView(context: Context) : BaseMPVView(context, null) {
         for (itemConf in MpvConf.analisar(config.mpvConf).opcoes) {
             opcao(itemConf.chave, itemConf.valor)
         }
+        // INKVERSE pacote 354: mpv.conf do arquivo na
+        // pasta mpv-config, depois do editor. Ja vem
+        // validado igual ao editor; invalido nao entra
+        // e nao apaga nada do editor.
+        for (itemArquivo in MpvConfigUsuario.opcoesMpvConf(context)) {
+            opcao(itemArquivo.chave, itemArquivo.valor)
+        }
         // INKVERSE (auditoria 66): Anime4K interno por
         // ultimo, depois dos padroes e do mpv.conf do
         // usuario (que continua sem poder mandar

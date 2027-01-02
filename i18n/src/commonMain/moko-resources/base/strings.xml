@@ -1473,6 +1473,14 @@
     <string name="ink_editar_categorias">Edit categories</string>
     <string name="ink_editar_input_conf">Edit input.conf</string>
     <string name="ink_editar_mpv_conf">Edit mpv.conf</string>
+    <string name="ink_arquivos_mpv_usuario">Your MPV files (mpv-config folder)</string>
+    <string name="ink_arquivos_mpv_usuario_ajuda">Drop your own mpv.conf and input.conf in this folder, or import them here. Only these two files count, checked with the same rules as the editors above: no scripts or external commands. An invalid file is ignored and never erases the editor settings. The file mpv.conf applies after the editor.</string>
+    <string name="ink_importar_mpv_conf">Import mpv.conf</string>
+    <string name="ink_importar_input_conf">Import input.conf</string>
+    <string name="ink_remover_arquivos_mpv">Remove files</string>
+    <string name="ink_arquivo_mpv_ausente">not in the folder</string>
+    <string name="ink_arquivo_mpv_valendo">in use</string>
+    <string name="ink_arquivo_mpv_ignorado">ignored</string>
     <string name="ink_editar_pastas">Edit folders</string>
     <string name="ink_em_andamento">Ongoing</string>
     <string name="ink_em_todas_fontes_anime_instaladas">Across all installed anime sources</string>

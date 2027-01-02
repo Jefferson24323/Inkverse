@@ -9,6 +9,8 @@
 
 ## Português
 
+- Agora dá pra usar seu próprio mpv.conf e input.conf: deixe os arquivos na pasta mpv-config do app ou importe em Configurações → Player → Avançado. Eles são conferidos com a mesma regra dos editores, e arquivo inválido é ignorado com o motivo na tela, sem quebrar o player.
+
 - As capas dos animes agora carregam em todas as telas, não só na fonte aberta: biblioteca, detalhes, histórico, atualizações, downloads e o Continuar do Início buscam a capa do mesmo jeito, então fonte que protegia a imagem não deixa mais a capa vazia nessas telas.
 
 - As estatísticas ganharam seus hábitos e a distribuição de notas, nos mangás e nos animes: período preferido, ritmo por semana, destaque das últimas 24h e dos últimos 30 dias, e as notas de 1 a 10 em barras. E o Diagnóstico agora exporta o relatório em arquivo, sem chave, senha nem lista da sua biblioteca.
@@ -44,6 +46,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- You can now use your own mpv.conf and input.conf: drop the files in the app mpv-config folder or import them in Settings → Player → Advanced. They are checked with the same rules as the editors, and an invalid file is ignored with the reason on screen, without breaking the player.
 
 - Anime covers now load on every screen, not only in the open source: library, details, history, updates, downloads and the Continue row on Home fetch covers the same way, so a source that protected its images no longer leaves covers empty on those screens.
 
