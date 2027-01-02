@@ -4793,3 +4793,17 @@ texto novo, sem NOVIDADES, sem migracao.
   codigo da versao igual ao AniZen, pendente
   nao some pelo filtro 18+ e o selo soma
   manga + anime.
+
+## INKVERSE pacote 364
+- Crash ao selecionar na Biblioteca de Animes
+  (arquivo do erro dele de 2027-01-02 10:37,
+  PDF do log na 0.7.8):
+  IllegalFormatConversionException em
+  BibliotecaAnimesContent. O texto
+  ink_selecionados_contagem estava duplicado
+  nos tres idiomas, %1$s e %1$d, e Biblioteca
+  e Detalhes passavam a contagem como texto.
+  Agora uma definicao so pedindo numero e as
+  tres telas passando numero; os outros
+  quatro duplicados identicos tambem ficam
+  um so.

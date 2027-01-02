@@ -1855,7 +1855,7 @@ fun AnimeDetailsScreen(fonteId: Long, animeUrl: String) {
                 Text(
                     text = stringResource(
                         MR.strings.ink_selecionados_contagem,
-                        episodiosSelecionados.size.toString(),
+                        episodiosSelecionados.size,
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,

@@ -1290,7 +1290,7 @@ private fun BibliotecaAnimesContent() {
                 Text(
                     text = stringResource(
                         MR.strings.ink_selecionados_contagem,
-                        selecionados.size.toString(),
+                        selecionados.size,
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,

@@ -1072,7 +1072,6 @@
     <string name="ink_retomar_todos">Retomar todos</string>
     <string name="ink_cancelar_todos">Cancelar todos</string>
     <string name="ink_cancelar_todos_confirmar">Cancelar todos os downloads da fila? Os episódios já baixados continuam no aparelho.</string>
-    <string name="ink_selecionados_contagem">%1$s selecionado(s)</string>
     <string name="ink_remover_da_biblioteca">Remover da biblioteca</string>
     <string name="ink_remover_da_biblioteca_confirmar">Remover %1$s anime(s) da biblioteca? Episódios assistidos, histórico e downloads continuam no aparelho.</string>
     <string name="ink_apagar_downloads_selecionados">Apagar downloads</string>
@@ -1328,8 +1327,6 @@
     <string name="ink_migrar_de_fonte">Migrar de %1$s</string>
     <string name="ink_fonte_nao_instalada_migrar">Não instalada \u2022 toque pra ver e migrar estes animes</string>
     <string name="ink_animes_nesta_fonte_toque">%1$s anime(s) na biblioteca nesta fonte. Toque num anime pra migrar, ou selecione vários pra migrar juntos.</string>
-    <string name="ink_selecionar_todos">Selecionar todos</string>
-    <string name="ink_limpar_selecao">Limpar seleção</string>
     <string name="ink_migrar_selecionados">Migrar selecionados (%1$s)</string>
     <string name="ink_selecionar_fonte_destino">Selecionar fonte de destino</string>
     <string name="ink_fonte_selecionada">Fonte selecionada</string>
@@ -1866,7 +1863,6 @@
     <string name="ink_velocidade_ao_abrir_o_episodio">Velocidade ao abrir o episódio: %s</string>
     <string name="ink_velocidade_ao_segurar">Velocidade ao segurar</string>
     <string name="ink_velocidade_padrao">Velocidade padrão</string>
-    <string name="ink_ver_atualizacoes">Ver atualizações</string>
     <string name="ink_ver_detalhes_salvos">Ver detalhes salvos</string>
     <string name="ink_ver_em_grade">Ver em grade</string>
     <string name="ink_ver_em_lista">Ver em lista</string>
@@ -2149,7 +2145,6 @@
     <string name="ink_descubra_ainda_mais">Descubra ainda mais!</string>
     <string name="ink_descubra_mais_sub">Receba recomendações personalizadas com base no seu histórico.</string>
     <string name="ink_ver_mais">Ver mais</string>
-    <string name="ink_fontes_disponiveis">Fontes Disponíveis</string>
     <string name="ink_fontes_disponiveis_sub">Explore suas fontes favoritas de mangás</string>
     <string name="ink_continue_onde_parou">Continue de onde parou</string>
     <string name="ink_mais_antigo">Mais antigo</string>
