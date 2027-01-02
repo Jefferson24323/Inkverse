@@ -1,6 +1,12 @@
 package eu.kanade.tachiyomi.ui.browse.anime
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -46,15 +52,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.PermissionChecker
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -709,6 +719,18 @@ object AnimeAtualizador {
                     append(" Veja em Atualizações.")
                 }
             }
+            // INKVERSE pacote 325: horario da
+            // ultima atualizacao, pra aba mostrar
+            // no topo igual a de manga.
+            runCatching {
+                context.getSharedPreferences(
+                    "inkverse_anime",
+                    Context.MODE_PRIVATE,
+                ).edit().putLong(
+                    "ultima_atualizacao_biblioteca",
+                    System.currentTimeMillis(),
+                ).apply()
+            }
             publicar(mensagemFinal = resumo, rodando = false)
             // INKVERSE pacote 196: notificacao com
             // acoes, igual ao manga. Modo anonimo nao
@@ -1165,6 +1187,101 @@ internal fun ChipHistoricoAnime(
     }
 }
 
+// INKVERSE pacote 325: a notificacao de
+// progresso (311) some em silencio sem a
+// permissao de notificacao do Android, e
+// ela so era pedida nas boas-vindas. Este
+// aviso aparece nas Atualizacoes dos dois
+// lados enquanto estiver desligada, com
+// botao pra ativar na hora; negada uma
+// vez, o botao abre as configuracoes de
+// notificacao do app.
+@Composable
+fun AvisoNotificacoesDesligadas() {
+    val context = LocalContext.current
+    var permitidas by remember {
+        mutableStateOf(notificacoesPermitidas(context))
+    }
+    var jaPediu by remember { mutableStateOf(false) }
+    val pedirPermissao =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { concedida ->
+            jaPediu = true
+            permitidas = concedida ||
+                notificacoesPermitidas(context)
+        }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        permitidas = notificacoesPermitidas(context)
+    }
+    if (permitidas) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerLow,
+            )
+            .padding(start = 12.dp, end = 4.dp),
+    ) {
+        Icon(
+            MaterialSymbols.Rounded.Notifications,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(
+                MR.strings.ink_notificacoes_desligadas_aviso,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = {
+                if (!jaPediu &&
+                    Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.TIRAMISU
+                ) {
+                    pedirPermissao.launch(
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    )
+                } else {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings
+                                    .ACTION_APP_NOTIFICATION_SETTINGS,
+                            ).putExtra(
+                                Settings.EXTRA_APP_PACKAGE,
+                                context.packageName,
+                            ),
+                        )
+                    }
+                }
+            },
+        ) {
+            Text(stringResource(MR.strings.ink_ativar))
+        }
+    }
+}
+
+private fun notificacoesPermitidas(context: Context): Boolean {
+    if (!NotificationManagerCompat.from(context)
+            .areNotificationsEnabled()
+    ) {
+        return false
+    }
+    return Build.VERSION.SDK_INT <
+        Build.VERSION_CODES.TIRAMISU ||
+        PermissionChecker.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PermissionChecker.PERMISSION_GRANTED
+}
+
 @Composable
 fun AtualizacoesAnimesContent(
     onVoltar: (() -> Unit)? = null,
@@ -1232,6 +1349,14 @@ fun AtualizacoesAnimesContent(
         initial = context.appGraph.libraryPreferences
             .newUpdatesCount.get(),
     )
+    // INKVERSE pacote 325: ultima atualizacao
+    // da biblioteca no topo, igual a de manga.
+    val ultimaAtualizacao = remember(recarregar, estado.rodando) {
+        prefsAtualizacoes.getLong(
+            "ultima_atualizacao_biblioteca",
+            0L,
+        )
+    }
 
     // INKVERSE pacote 322: ver zera o numero.
     // Abrir a tela zera a parte de anime, igual
@@ -1379,6 +1504,22 @@ fun AtualizacoesAnimesContent(
             }
         }
         BannerAtualizacaoAnimes()
+        AvisoNotificacoesDesligadas()
+        if (ultimaAtualizacao > 0L) {
+            Text(
+                text = stringResource(
+                    MR.strings.updates_last_update_info,
+                    relativeTimeSpanString(ultimaAtualizacao),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 4.dp,
+                ),
+            )
+        }
         // INKVERSE pacote 196: filtros igual aos do manga,
         // com a escolha guardada no aparelho.
         Row(

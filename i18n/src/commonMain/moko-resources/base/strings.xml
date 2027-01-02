@@ -1233,6 +1233,7 @@
     <string name="ink_atraso_padrao_da_legenda">Default subtitle delay</string>
     <string name="ink_atualizacao_de_outra_loja">Update from another store</string>
     <string name="ink_atualizacoes">Updates</string>
+    <string name="ink_notificacoes_desligadas_aviso">Notifications are off, so update progress will not show outside the app. Turn them on to follow it.</string>
     <string name="ink_atualizar">Refresh</string>
     <string name="ink_atualizar_agora">Update now</string>
     <string name="ink_verificar_todos_assistindo">All %1$d anime you already started will be checked, with no limit, most recently watched first. It may take a while; you can cancel midway.</string>

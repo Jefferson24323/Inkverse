@@ -23,6 +23,8 @@
 
 ## Português
 
+- A aba Atualizações agora avisa se as notificações estão desligadas, com botão pra ativar na hora e ver o progresso da atualização fora do app; a aba de animes também mostra quando foi a última atualização da biblioteca, igual à de mangás.
+
 - Atualizar a biblioteca agora carrega a capa que falta, em mangás e animes: título sem capa busca a capa na fonte durante a atualização, e quem já tem capa não muda nada.
 
 - Atualizar a biblioteca de animes ficou mais rápido: mais fontes ao mesmo tempo, sem esperar a fonte mais lenta da página e sem regravar episódio que não mudou.
@@ -30,6 +32,8 @@
 - As Atualizações agora dizem onde está o número da barra de baixo: tela vazia avisa quantos capítulos ou episódios novos esperam no outro lado e leva direto pra lá, filtro que esconde tudo ganha Mostrar todos e ver as atualizações faz o número sumir.
 
 ## English
+
+- The Updates tab now warns when notifications are off, with a button to turn them on right away and see update progress outside the app; the anime tab also shows when the library was last updated, like the manga tab.
 
 - Updating the library now loads the missing cover, for manga and anime: a title without a cover fetches it from the source during the update, and titles that already have one do not change.
 

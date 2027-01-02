@@ -957,6 +957,7 @@
     <string name="ink_atraso_padrao_da_legenda">Atraso padrão da legenda</string>
     <string name="ink_atualizacao_de_outra_loja">Atualização de outra loja</string>
     <string name="ink_atualizacoes">Atualizações</string>
+    <string name="ink_notificacoes_desligadas_aviso">As notificações estão desligadas, por isso o progresso da atualização não aparece fora da aplicação. Ative para acompanhar.</string>
     <string name="ink_atualizar">Atualizar</string>
     <string name="ink_atualizar_agora">Atualizar agora</string>
     <string name="ink_verificar_todos_assistindo">Todos os %1$d animes que você já começou serão verificados, sem limite, os vistos mais recentemente primeiro. Pode demorar; dá pra cancelar no meio.</string>

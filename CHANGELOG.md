@@ -4116,3 +4116,22 @@ texto novo, sem NOVIDADES, sem migracao.
   busca nada a mais; capa personalizada
   nao e tocada. Consulta nova sem
   migracao.
+
+## INKVERSE pacote 325
+- Notificacao de progresso e aba
+  Atualizacoes: prints dele com a
+  notificacao de outro app na tela de
+  bloqueio e a aba Atualizacoes de outro
+  app. A notificacao do 311 existia, mas
+  some em silencio sem a permissao de
+  notificacao do Android, so pedida nas
+  boas-vindas. Agora as Atualizacoes dos
+  dois lados avisam com botao Ativar
+  pedindo a permissao na hora ou abrindo
+  as configuracoes do app, e a aba de
+  animes mostra a ultima atualizacao da
+  biblioteca no topo igual a de manga,
+  com o horario gravado ao fim da
+  rodada. Lista de hoje e baixar em cada
+  item ja existiam; contador, aviso do
+  outro lado e filtros nao mudam.
