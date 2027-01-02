@@ -9,6 +9,8 @@
 
 ## Português
 
+- As configurações do Player ficaram mais fáceis de achar: as opções que ficavam nos grupos avançados, longe do resto, agora ficam junto do grupo delas — gestos com gestos, decodificador com imagem, áudio e legenda avançados com legendas e áudio. Nada mudou de valor, só de lugar.
+
 - Os relacionados do anime agora ficam no menu dos detalhes: toque nos três pontos e em Relacionados pra ver as obras relacionadas sem rolar a lista de episódios inteira. Se a fonte não tiver relacionados, o app avisa na tela em vez de não mostrar nada.
 
 - Agora dá pra usar seu próprio mpv.conf e input.conf: deixe os arquivos na pasta mpv-config do app ou importe em Configurações → Player → Avançado. Eles são conferidos com a mesma regra dos editores, e arquivo inválido é ignorado com o motivo na tela, sem quebrar o player.
@@ -48,6 +50,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- Player settings are now easier to find: the options that lived in the advanced groups, far from the rest, now sit with their own group — gestures with gestures, decoder with image, advanced audio and subtitles with subtitles and audio. Nothing changed value, only place.
 
 - Related titles are now in the anime details menu: tap the three dots and Related to see them without scrolling the whole episode list. If the source has no related titles, the app says so instead of showing nothing.
 

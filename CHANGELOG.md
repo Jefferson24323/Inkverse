@@ -4702,3 +4702,12 @@ texto novo, sem NOVIDADES, sem migracao.
   sem relacionados sao ditos na tela, com
   Tentar de novo. Manga sem equivalente: a API
   de extensao de manga nao expoe relacionados.
+
+## INKVERSE pacote 356
+- Organizacao das configuracoes, fatia 2:
+  grupos avancados do Player juntados nos
+  grupos base da mesma tela (Gestos,
+  Imagem e decodificador, Legendas e audio),
+  mesma chave, valor e comportamento, so
+  onde a opcao mora. Leitor ja estava em
+  grupos nomeados, sem o que juntar.
