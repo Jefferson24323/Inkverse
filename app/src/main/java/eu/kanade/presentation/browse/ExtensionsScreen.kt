@@ -327,6 +327,7 @@ private fun ExtensionContent(
         val dismiss = { notLoadedState = null }
         if (extension.reason is Extension.NotLoaded.Reason.Untrusted) {
             ExtensionTrustDialog(
+                extension = extension,
                 onClickConfirm = {
                     onTrustExtension(extension)
                     dismiss()
@@ -707,18 +708,93 @@ private fun ExtensionNotLoadedDialog(
     )
 }
 
+// INKVERSE pacote 359 (plano 2027, item 2):
+// origem e assinatura em linguagem simples.
+// A protecao nao muda: sem bater com loja
+// cadastrada, a extensao continua parada sem
+// carregar, e confiar continua decisao dele.
 @Composable
 private fun ExtensionTrustDialog(
+    extension: Extension.NotLoaded,
     onClickConfirm: () -> Unit,
     onClickDismiss: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    val carimbo = (
+        extension.reason as?
+            Extension.NotLoaded.Reason.Untrusted
+        )
+        ?.signatureHash.orEmpty()
+    val loja = extension.store
+    val carimboCurto = carimbo.chunked(4)
+        .take(4).joinToString(" ") +
+        if (carimbo.length > 16) "…" else ""
     AlertDialog(
         title = {
             Text(text = stringResource(MR.strings.untrusted_extension))
         },
         text = {
-            Text(text = stringResource(MR.strings.untrusted_extension_message))
+            Column(
+                verticalArrangement = Arrangement
+                    .spacedBy(MaterialTheme.padding.small),
+            ) {
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_confianca_quem,
+                        extension.name,
+                        extension.versionName,
+                    ),
+                )
+                Text(
+                    text = if (loja != null) {
+                        stringResource(
+                            MR.strings.ink_confianca_origem_loja,
+                            loja.name,
+                        )
+                    } else {
+                        stringResource(
+                            MR.strings.ink_confianca_origem_fora,
+                        )
+                    },
+                )
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_confianca_assinatura,
+                    ),
+                )
+                if (carimboCurto.isNotBlank()) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.ink_confianca_carimbo,
+                            carimboCurto,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_confianca_risco,
+                    ),
+                )
+                Text(
+                    text = stringResource(
+                        MR.strings.ink_confianca_vale,
+                    ),
+                )
+                TextButton(
+                    onClick = onDismissRequest,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.action_not_now,
+                        ),
+                    )
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = onClickConfirm) {

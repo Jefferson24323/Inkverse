@@ -9,6 +9,8 @@
 
 ## Português
 
+- O aviso de extensão não confiável agora explica de onde ela veio e o que a assinatura significa, em linguagem simples: qual é a extensão, se ela veio de uma loja cadastrada ou não, que a assinatura é o carimbo de quem fez a extensão e por isso ela ficou parada sem carregar, e até onde confiar vale. E agora tem um botão Agora não, pra fechar sem confiar nem desinstalar. A proteção continua a mesma.
+
 - Agora dá pra ver o estado da atualização automática em Configurações, Biblioteca, nos mangás e nos animes: se está desligada, rodando, agendada e pra quando, esperando rede ou bateria, tentando de novo depois de não dar, e quando foi a última rodada e se ela terminou ou falhou. E quando a rodada automática não dá, ela espera cada vez mais antes de tentar de novo, em vez de desistir de primeira.
 
 - Duas partes das configurações agora falam o idioma do app: a atualização automática de animes e a tradução automática estavam sempre em português, mesmo com o app em outro idioma. E o renderizador de alta qualidade foi pras configurações do Leitor e o instalador de extensões pras do Navegar, onde ficam as lojas. Nada mudou de valor, só de lugar e de idioma.
@@ -54,6 +56,8 @@
 - A fonte de anime não reinicia mais ao voltar pra ela: reabrir a mesma fonte continua de onde você estava, com a mesma listagem, busca, páginas carregadas e posição, sem procurar os títulos fora da biblioteca desde o começo de novo.
 
 ## English
+
+- The untrusted extension warning now explains where it came from and what the signature means, in plain language: which extension it is, whether it came from a registered store or not, that the signature is the stamp of whoever made it and that is why it stayed stopped instead of loading, and how far trusting it goes. And there is now a Not now button, to close without trusting or uninstalling. The protection is the same as before.
 
 - You can now see the automatic update status in Settings, Library, for manga and anime: whether it is off, running, scheduled and for when, waiting for network or battery, trying again after a failed try, and when the last round was and whether it finished or failed. And when an automatic round does not work, it waits longer each time before trying again, instead of giving up on the first try.
 

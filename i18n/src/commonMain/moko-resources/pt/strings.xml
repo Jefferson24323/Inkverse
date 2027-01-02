@@ -2308,4 +2308,11 @@
     <string name="ink_automatica_ultima_concluida">Última rodada concluída %s</string>
     <string name="ink_automatica_ultima_falhou">Última rodada falhou %s</string>
     <string name="ink_automatica_nunca">Ainda não rodou sozinha</string>
+    <string name="ink_confianca_quem">%1$s, versão %2$s, está instalada mas ainda não carregou.</string>
+    <string name="ink_confianca_origem_loja">De onde ela veio: da loja %s, que você tem cadastrada.</string>
+    <string name="ink_confianca_origem_fora">De onde ela veio: ela está neste aparelho, mas não veio de nenhuma loja que você tem cadastrada. Pode ter sido instalada por arquivo, ou a loja dela pode ter saído do seu cadastro.</string>
+    <string name="ink_confianca_assinatura">A assinatura é o carimbo de quem fez a extensão. O INKVERSE confere esse carimbo com o das lojas que você tem cadastradas, e este não bate com nenhuma delas, por isso a extensão ficou parada em vez de carregar.</string>
+    <string name="ink_confianca_carimbo">Carimbo desta extensão: %s</string>
+    <string name="ink_confianca_risco">Extensão roda código dentro do app. Uma extensão ruim pode ler login salvo ou fazer coisa que você não pediu. Só confie se você sabe de onde ela veio.</string>
+    <string name="ink_confianca_vale">Confiar vale só para esta versão com este carimbo. Atualização com outro carimbo pergunta de novo, e dá para tirar a confiança depois em Configurações, Navegar.</string>
 </resources>

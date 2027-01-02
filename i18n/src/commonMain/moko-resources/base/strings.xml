@@ -2539,4 +2539,11 @@
     <string name="ink_automatica_ultima_concluida">Last round finished %s</string>
     <string name="ink_automatica_ultima_falhou">Last round failed %s</string>
     <string name="ink_automatica_nunca">Has not run on its own yet</string>
+    <string name="ink_confianca_quem">%1$s, version %2$s, is installed but has not loaded yet.</string>
+    <string name="ink_confianca_origem_loja">Where it came from: the %s store, which you have registered.</string>
+    <string name="ink_confianca_origem_fora">Where it came from: it is on this device, but it did not come from any store you have registered. It may have been installed from a file, or its store may have been removed from your list.</string>
+    <string name="ink_confianca_assinatura">The signature is the stamp of whoever made the extension. INKVERSE checks that stamp against the stores you have registered, and this one does not match any of them, so the extension stayed stopped instead of loading.</string>
+    <string name="ink_confianca_carimbo">Stamp of this extension: %s</string>
+    <string name="ink_confianca_risco">An extension runs code inside the app. A bad one can read saved logins or do things you did not ask for. Only trust it if you know where it came from.</string>
+    <string name="ink_confianca_vale">Trusting covers only this version with this stamp. An update with a different stamp will ask again, and you can take the trust back later in Settings, Browse.</string>
 </resources>

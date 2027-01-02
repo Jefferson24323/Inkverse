@@ -4733,3 +4733,12 @@ texto novo, sem NOVIDADES, sem migracao.
   retry com backoff conferido: exponencial de
   10 minutos nos dois lados e falha automatica
   de mangas tentando ate 3 vezes.
+
+## INKVERSE pacote 359
+- Plano 2027, item 2: origem e assinatura
+  compreensiveis no dialogo de extensao nao
+  confiavel (qual extensao, de onde veio,
+  assinatura como carimbo de quem fez,
+  comeco do carimbo, risco claro, ate onde
+  confiar vale e botao Agora nao), sem
+  afrouxar nenhuma protecao.
