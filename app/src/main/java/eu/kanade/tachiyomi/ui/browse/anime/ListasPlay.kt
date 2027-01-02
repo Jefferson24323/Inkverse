@@ -234,6 +234,9 @@ fun MinhasListasPlayScreen() {
                 )
             }
         }
+        // INKVERSE pacote 368: IPTV por lista
+        // cadastrada pela pessoa, na Play.
+        SecaoIptvPlay()
         // Hoje toda fonte instalada declara so Anime
         // (LEGACY_ANIME); outro tipo mostra o aviso
         // honesto em vez de lista inventada.

@@ -4839,3 +4839,15 @@ texto novo, sem NOVIDADES, sem migracao.
   codigo e sem NOVIDADES: quem valida e o
   aparelho dele, e o que falhar vira correcao
   numerada.
+
+## INKVERSE pacote 368
+- Referencias/Hikari, IPTV por lista
+  cadastrada na Play: secao IPTV em Minhas
+  listas, adicionar pelo nome e endereco
+  colado (M3U), canais com nome, logo e
+  grupo, busca e contagem, toque abrindo
+  no player MPV. Nenhuma lista embutida,
+  nada raspado de site especifico, listas
+  so no aparelho, com recarregar e remover.
+  Hikari GPLv3: so comportamento, codigo
+  proprio; Media3 dele nao entra.
